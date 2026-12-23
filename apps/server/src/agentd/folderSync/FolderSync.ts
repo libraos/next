@@ -418,8 +418,22 @@ const make = Effect.gen(function* () {
     if (localSessionId === null) return yield* fault("not_this_computer");
     const account = yield* access.account;
     if (account === null) return yield* fault("signed_out");
+    const refused = (refusal: AgentdFolderSyncRefusal) =>
+      new AgentdFolderSyncError({
+        reason: "folder_refused",
+        message: MESSAGES.folder_refused,
+        refusal,
+      });
     const { root } = yield* rootOfProject(projectId);
+    if (root === null) return yield* refused("missing");
+    const copiesOf = () =>
+      [...folders.values()].filter(
+        ({ record }) => record.account === account && record.root === root,
+      );
     const looked = yield* inspect(root);
+    // A copy grows as people work in it; only the first one has the limits.
+    if (looked.refusal !== null && !copiesOf().some(({ record }) => record.whole))
+      return yield* refused(looked.refusal);
     const environmentId = EnvironmentId.make(
       yield* access
         .link(workspace)
@@ -430,23 +444,10 @@ const make = Effect.gen(function* () {
         ),
     );
     if (account !== signedIn) yield* followAccount;
-    const refused = (refusal: AgentdFolderSyncRefusal) =>
-      new AgentdFolderSyncError({
-        reason: "folder_refused",
-        message: MESSAGES.folder_refused,
-        refusal,
-      });
-    if (root === null) return yield* refused("missing");
     return yield* lock.withLock(
       root,
       Effect.gen(function* () {
-        const known = [...folders.values()].find(
-          ({ record }) =>
-            record.account === account &&
-            record.root === root &&
-            record.environmentId === environmentId,
-        );
-        // A copy grows as people work in it; only the first one has the limits.
+        const known = copiesOf().find(({ record }) => record.environmentId === environmentId);
         if (looked.refusal !== null && known?.record.whole !== true)
           return yield* refused(looked.refusal);
         const folder =
