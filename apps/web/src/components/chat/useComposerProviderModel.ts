@@ -40,6 +40,8 @@ export function useComposerProviderModel(
     readonly projectModelSelection: ModelSelection | null | undefined;
     readonly promptInjectionState: ReturnType<typeof getComposerPromptInjectionState>;
     readonly threadStarted: boolean;
+    /** Shown in place of the draft's own model. */
+    readonly shownModelSelection?: ModelSelection | null;
   },
 ) {
   const {
@@ -54,8 +56,19 @@ export function useComposerProviderModel(
     lockedProvider,
     lockedInstanceId,
     threadStarted,
+    shownModelSelection,
   } = input;
-  const draftModelState = useComposerDraftModelState(threadRef);
+  const storedModelState = useComposerDraftModelState(threadRef);
+  const draftModelState = shownModelSelection
+    ? {
+        ...storedModelState,
+        activeProvider: shownModelSelection.instanceId,
+        modelSelectionByProvider: {
+          ...storedModelState.modelSelectionByProvider,
+          [shownModelSelection.instanceId]: shownModelSelection,
+        },
+      }
+    : storedModelState;
   const providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry> = providerInstanceEntriesFor(
     providerStatuses,
     settings,

@@ -88,6 +88,7 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as RuntimePolicy from "./RuntimePolicy.ts";
 import { ROLLBACK_FAILED_MESSAGE } from "./CheckpointRollbackService.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
@@ -4984,6 +4985,63 @@ it.layer(layerSharedApplicationDataPlaneTest)("run output after a stop", (it) =>
       yield* complete("before-fresh");
       yield* send("fresh", undefined, true);
       yield* refused("fresh");
+    }),
+  );
+});
+
+it.layer(layerProjectDeletionTest)("chats without a project", (it) => {
+  it.effect("are told apart from projects and from folders a person chose", () =>
+    Effect.gen(function* () {
+      const projects = yield* ProjectService.ProjectService;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const policies = yield* RuntimePolicy.RuntimePolicyV2;
+      const path = yield* Path.Path;
+      const { baseDir } = yield* ServerConfig.ServerConfig;
+      const scratch = path.join(baseDir, "scratch");
+      const createProject = Effect.fn(function* (name: string, workspaceRoot: string) {
+        const projectId = ProjectId.make(`scratch-policy-${name}`);
+        yield* projects.create({
+          commandId: CommandId.make(`scratch-policy-project-${name}`),
+          projectId,
+          title: name,
+          workspaceRoot,
+        });
+        return projectId;
+      });
+      const noProject = yield* createProject("none", scratch);
+      const project = yield* createProject("project", "/work/scratch-policy");
+      // What "Turn into a project" leaves: the same folder, now a project's own.
+      const promoted = yield* createProject("promoted", path.join(scratch, "promoted"));
+      const scratchFolder = Effect.fn(function* (
+        name: string,
+        projectId: ProjectId,
+        worktreePath: string | null,
+      ) {
+        const threadId = ThreadId.make(`scratch-policy-${name}`);
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make(`scratch-policy-thread-${name}`),
+          threadId,
+          projectId,
+          title: name,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath,
+        });
+        const { thread } = yield* orchestrator.getThreadProjection(threadId);
+        return (yield* policies.resolve({ thread, modelSelection })).scratchFolder;
+      });
+
+      assert.isTrue(yield* scratchFolder("own-folder", noProject, path.join(scratch, "notes")));
+      assert.isTrue(yield* scratchFolder("no-folder", noProject, null));
+      assert.isUndefined(yield* scratchFolder("chosen-folder", noProject, "/work/chosen"));
+      assert.isUndefined(yield* scratchFolder("project", project, null));
+      assert.isUndefined(yield* scratchFolder("worktree", project, "/work/worktrees/feature"));
+      assert.isUndefined(yield* scratchFolder("promoted", promoted, null));
     }),
   );
 });

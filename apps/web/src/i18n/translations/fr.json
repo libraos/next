@@ -6907,6 +6907,11 @@
   "5fe8a6634a3529f6": "Envoi des commentaires",
   "67a503b54c93e830": "Chargement des messages",
   "1d71de619ed453a1": "Préparation du worktree",
+  "52f5ed5ec694cc56": [
+    "La passerelle de votre entreprise n’a pas ",
+    ["models"],
+    ". Choisissez un autre modèle."
+  ],
   "9c56cbf99bb32118": "Les modèles LibraOS ne fonctionnent pas dans cet espace de travail. Choisis un autre modèle.",
   "14e47f82040ceff1": "L’API Presse-papiers n’est pas disponible pour copier la commande.",
   "fe23c9028563a843": "Impossible de copier la commande dans le presse-papiers.",
@@ -9795,6 +9800,7 @@
   "4552217de7cf1f5d": "Consomme moins de votre forfait que sur cet ordinateur.",
   "34a8f3048017313c": "Ensuite, elle utilise les modèles de l’entreprise et le forfait de votre équipe.",
   "b184d18b761defda": "Cette discussion est longue : seuls ses messages les plus récents suivent. Les plus anciens restent sur cet ordinateur.",
+  "a77b4921114808fe": "Les images et les fichiers de cette discussion restent sur cet ordinateur, car votre espace de travail cloud utilise encore une ancienne version de LibraOS Next. Elle sera mise à jour dès qu’aucune discussion n’y sera en cours. Pour les emporter, attendez ce moment, puis continuez.",
   "2f9ffd29d196dc28": "Certaines images ou certains fichiers de cette discussion ne peuvent pas suivre. Ils restent sur cet ordinateur, et la discussion y indique leur nom.",
   "a6d1477540368780": "Elle sera déplacée une fois la réponse en cours terminée.",
   "d0f400f4d167ad0c": "Ton message est en file d’attente et partira avec le modèle par défaut de ta passerelle dès qu’il sera là.",
@@ -25472,12 +25478,15 @@
   "94c83d48eec2526e": "Échec du paiement",
   "a945a6b908426a80": "Limite atteinte",
   "e1bcdbdf8a2b48ae": "Dépassement activé",
+  "9ac2e6108b1e077c": "Choisissez un autre modèle.",
   "a2ba193e74ee5e1b": "cette machine",
   "b10f221842c07d3e": ["Les modèles LibraOS ne fonctionnent pas sur ", ["machine"]],
   "bc8113185141f629": [
     ["machine"],
     " utilise ta propre passerelle, donc ton message n’a pas été envoyé. Choisis l’un des modèles de cette passerelle, puis renvoie-le."
   ],
+  "bff35081c32cf0c8": ["La passerelle de votre entreprise n’a pas ", ["models"]],
+  "2339b3e7deca3f3d": "Votre message n’a pas été envoyé. Choisissez un autre modèle, puis renvoyez-le.",
   "c879ae46294a7c76": "le modèle choisi",
   "26957a438aefdd24": ["Les modèles LibraOS ne sont pas encore sur ", ["machine"]],
   "b7c7a16518210dbc": [["provider"], " n’est pas sur ", ["machine"]],

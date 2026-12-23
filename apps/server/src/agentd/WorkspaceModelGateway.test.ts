@@ -116,6 +116,12 @@ describe("workspaceDefaultModel", () => {
       instanceId: "gw-workspace-claude",
       model: "claude-haiku-5-5",
     });
+    // LibraOS's own default before the first one listed, which can be the dearest (core#2179).
+    const dearestFirst = listing("gw-workspace-claude", [
+      "claude-fable-5-2",
+      "anthropic/claude-opus-5-6",
+    ]) as never;
+    expect(workspaceDefaultModel(dearestFirst, null)?.model).toBe("anthropic/claude-opus-5-6");
     const codexOnly = listing("gw-workspace-codex", ["acme/coder", "gpt-9.2-sol"]) as never;
     expect(workspaceDefaultModel(codexOnly, null)).toEqual({
       instanceId: "gw-workspace-codex",

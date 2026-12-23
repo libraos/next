@@ -193,6 +193,8 @@ export const enabledInstanceSettings = (variant: {
 });
 
 export interface ProviderReplayLayerOptions {
+  /** Where the messages' files are, for a test that stores them itself. */
+  readonly attachmentsDir?: string;
   readonly databaseLayer?: Layer.Layer<
     SqlClient.SqlClient,
     MigrationError | PlatformError.PlatformError | SqlError
@@ -293,7 +295,13 @@ export function layerWithRegistry<Error>(
 ) {
   const layerServerConfig = Layer.effect(
     ServerConfig.ServerConfig,
-    makeReplayServerConfig(scenario.name).pipe(Effect.orDie),
+    makeReplayServerConfig(scenario.name).pipe(
+      Effect.map((config) => ({
+        ...config,
+        attachmentsDir: options.attachmentsDir ?? config.attachmentsDir,
+      })),
+      Effect.orDie,
+    ),
   ).pipe(Layer.provide(NodeServices.layer));
   // A thread without a worktree would otherwise fall back to process.cwd(), so checkpoints
   // would run git against the checkout running the tests and race its other users.

@@ -17,6 +17,7 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
 import * as CodexAdapterSupport from "../src/orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 /** A turn the adapter was asked to run: its thread and the text the provider got. */
@@ -24,6 +25,8 @@ export interface CapturedTurn {
   readonly threadId: ThreadId;
   readonly providerThreadId: ProviderThreadId;
   readonly text: string;
+  /** The names of the files it got with it. */
+  readonly attachments: ReadonlyArray<string>;
 }
 
 /**
@@ -39,6 +42,8 @@ export const makeCapturingCodexAdapter = (
     readonly holdTurn?: Effect.Effect<void>;
     /** The agent it stands for; Codex when absent. */
     readonly driver?: string;
+    /** Takes history as Codex does, beside the turn's text; the captured text then starts with it. */
+    readonly injectsHistory?: boolean;
   },
 ) => {
   const driver = ProviderDriverKind.make(options.driver ?? "codex");
@@ -60,6 +65,7 @@ export const makeCapturingCodexAdapter = (
             readonly turnInput: ProviderAdapter.ProviderAdapterTurnInput;
           }
         >();
+        let injected = "";
         const now = yield* DateTime.now;
         const providerSession: OrchestrationV2ProviderSession = {
           id: sessionInput.providerSessionId,
@@ -185,7 +191,8 @@ export const makeCapturingCodexAdapter = (
                 {
                   threadId: turnInput.threadId,
                   providerThreadId: turnInput.providerThread.id,
-                  text: turnInput.message.text,
+                  text: injected + turnInput.message.text,
+                  attachments: turnInput.message.attachments.map(({ name }) => name),
                 },
               ]);
               if (options.holdTurn !== undefined) {
@@ -209,6 +216,17 @@ export const makeCapturingCodexAdapter = (
               }
               yield* finishTurn(turnInput);
             }),
+          ...(options.injectsHistory === true
+            ? {
+                injectHistory: ({ messages, context }) =>
+                  Effect.sync(() => {
+                    injected = historyResponseItems(messages, context)
+                      .map(({ content }) => `${content[0]!.text}\n\n`)
+                      .join("");
+                    return true;
+                  }),
+              }
+            : {}),
           steerTurn: () => Effect.void,
           // A held turn ends as interrupted, as a live provider reports after Stop.
           interruptTurn: ({ providerTurnId }) =>

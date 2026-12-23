@@ -54,6 +54,12 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
       history: ProviderAdapter.ProviderAdapterHistoricalContext,
     ) => Effect.Effect<boolean, InjectError>;
     readonly persist: (handoff: OrchestrationV2ContextHandoff) => Effect.Effect<void, PersistError>;
+    /** Says where the files of the handed-over messages are, in at most `limit` bytes. */
+    readonly describeFiles?: (input: {
+      readonly handoffs: ReadonlyArray<OrchestrationV2ContextHandoff>;
+      readonly deliveredItemIds: ReadonlySet<string>;
+      readonly limit: number;
+    }) => Effect.Effect<string>;
   }) {
     const nativeThreadId = input.providerThread.nativeThreadRef?.nativeId ?? undefined;
     const pending = input.handoffs.filter(
@@ -77,6 +83,15 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
     if (historyCost([], coverage) > Math.min(4_000, budget / 2)) {
       const strategies = Array.from(new Set(pending.map((handoff) => handoff.strategy)));
       coverage = `Context handoff (${strategies.join(", ")}). ${pending.length} handoff records; detailed coverage references omitted. Recover an omitted item only when the request needs it, with thread_read({threadId:"${input.providerThread.appThreadId ?? pending[0]!.threadId}",view:"activity",itemId:"<omitted item ID>",maxCharsPerItem:4000}); continue long text with textOffset=nextTextOffset until null. Follow fork/handoff source references in activity. Items included below need no read.`;
+    }
+    if (input.describeFiles !== undefined) {
+      const files = yield* input.describeFiles({
+        handoffs: pending,
+        deliveredItemIds: input.alreadyDeliveredItemIds,
+        // An eighth goes to the omitted item IDs, and the counters and wording need up to 1 KB.
+        limit: Math.min(budget / 4, (budget * 7) / 8 - historyCost([], coverage) - 1_024),
+      });
+      if (files !== "") coverage = `${coverage}\n${files}`;
     }
     const seen = new Set(input.alreadyDeliveredItemIds);
     const messages = pending

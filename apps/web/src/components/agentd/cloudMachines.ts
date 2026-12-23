@@ -77,7 +77,7 @@ function storedAtom<T, E>(key: string, initial: T, schema: Schema.Codec<T, E>) {
 }
 
 const marksAtom = storedAtom(CLOUD_MACHINES_KEY, NO_MARKS, CloudMachineMarks);
-const accountsAtom = storedAtom(CLOUD_ACCOUNTS_KEY, {}, CloudAccounts);
+export const cloudAccountsAtom = storedAtom(CLOUD_ACCOUNTS_KEY, {}, CloudAccounts);
 
 // Its own mount of each query: held while the app runs, it would otherwise keep a menu or page
 // that opens later from reading Engine again.
@@ -115,7 +115,7 @@ export const cloudMachinesAtom = Atom.make((get) => {
     ? get(cloudWorkspacesAtom)
     : null;
   const lastUsed = new Set(
-    Object.values(get(accountsAtom)).flatMap(
+    Object.values(get(cloudAccountsAtom)).flatMap(
       (account) => (there === null ? account.workspace : lastUsedThere(account, there)) ?? [],
     ),
   );

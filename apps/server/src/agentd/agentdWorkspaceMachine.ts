@@ -8,6 +8,8 @@ import {
 } from "@t3tools/ssh/tunnel";
 
 import { UNSUPPORTED, type Output } from "./agentdWorkspaces.ts";
+import { isExactServiceVersion } from "../cloud/serviceProtocol.ts";
+import type { WorkspaceUpdateState } from "./relay/workspaceUpdate.ts";
 import type { HeldWorkersKey } from "./WorkspaceModelGateway.ts";
 
 declare const __T3CODE_BUILD_RELEASE_BASE_URL__: string | undefined;
@@ -80,9 +82,11 @@ export function launchCommand(name: string, release: RemoteT3RunnerOptions) {
   };
 }
 
+const cliOf = (stateKey: string, words: string) =>
+  `"$HOME/.t3/ssh-launch/${stateKey}/run-t3.sh" relay workspace ${words} --base-dir "$HOME/.t3"`;
+
 // The CLI the launch left inside, against the server's own home.
-const insideCli = (name: string, words: string) =>
-  `"$HOME/.t3/ssh-launch/${workspaceStateKey(name)}/run-t3.sh" relay workspace ${words} --base-dir "$HOME/.t3"`;
+const insideCli = (name: string, words: string) => cliOf(workspaceStateKey(name), words);
 
 /** The inside server's environment id and public keys; its last line is that JSON. */
 export function identityCommand(name: string, release?: RemoteT3RunnerOptions) {
@@ -220,6 +224,73 @@ export function stopCommand(name: string) {
     args: exec(name, ["sh", "-s"]),
     stdin: buildRemoteStopScript(workspaceStateKey(name), null),
   };
+}
+
+/**
+ * Stops the server inside when it is older than `release` and no chat runs there: the version is
+ * installed first, and its CLI asks right before the stop, in the same script (core#2177). A
+ * server that stays keeps its own CLI: this version's can't open a database that server uses.
+ */
+export function stopForUpdateCommand(name: string, release: RemoteT3RunnerOptions) {
+  const key = `libraos-update-${name}`;
+  return {
+    args: exec(name, loginShell("")),
+    stdin: `${buildRemoteRunnerSetupScript(key, release)}if [ "$(cat "$HOME/.t3/ssh-launch/${workspaceStateKey(name)}/managed" 2>/dev/null || true)" != "managed" ]; then
+  printf '{"update":"unknown"}\\n'
+  exit 0
+fi
+UPDATE_STATE="$(${cliOf(key, "update-state")} </dev/null)"
+printf '%s\\n' "$UPDATE_STATE"
+case "$UPDATE_STATE" in *'"update":"ready"'*) ;; *) exit 0 ;; esac
+${buildRemoteStopScript(workspaceStateKey(name), null)}`,
+  };
+}
+
+/** The server version installed inside last, for when this app's own can't be. */
+export function installedCommand(name: string) {
+  return {
+    args: exec(name, ["sh", "-s"]),
+    stdin: `cd "$HOME/.t3/runtime/versions" 2>/dev/null || exit 0
+for VERSION in $(ls -1t); do
+  if [ "$(cat "$VERSION/.install-complete" 2>/dev/null || true)" = "$VERSION" ]; then
+    printf '{"installed":"%s"}\\n' "$VERSION"
+    exit 0
+  fi
+done
+`,
+  };
+}
+
+export function installedOf(output: Output): RemoteT3RunnerOptions | null {
+  const version = output.code === 0 ? lastJson(output.stdout)?.installed : undefined;
+  return typeof version === "string" && isExactServiceVersion(version)
+    ? installedRelease(version)
+    : null;
+}
+
+/** A version that is inside already, so it names no source to download it from. */
+export const installedRelease = (version: string): RemoteT3RunnerOptions => ({
+  archiveVersion: version,
+  releaseBaseUrl: "",
+});
+
+/** The new server is still upgrading its database: another launch now would end it midway. */
+export const stillUpgrading = (output: Output) =>
+  output.code === null || /still upgrading its database/.test(output.stderr);
+
+/**
+ * What the server inside said before the stop: `ready`, with the version it is, and then it was
+ * told to stop; null when it couldn't be asked, and nothing was stopped.
+ */
+export function updateStateOf(output: Output): WorkspaceUpdateState | null {
+  for (const line of output.stdout.split("\n")) {
+    const said = lastJson(line);
+    if (said?.update === "busy" || said?.update === "current" || said?.update === "unknown")
+      return { update: said.update };
+    if (said?.update === "ready" && typeof said.from === "string")
+      return { update: "ready", from: said.from };
+  }
+  return null;
 }
 
 function lastJson(stdout: string): Record<string, unknown> | null {

@@ -310,6 +310,9 @@ const layerReplayHost = TestProviderHost.layer().pipe(
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 
+/** Where the files sent to a thread are, for a test that stores none. */
+export const REPLAY_ATTACHMENTS = "/state/attachments";
+
 const layerReplayHostWithAttachments = (
   attachmentsDir: string,
   resolveExtractedTextPath?: (path: string) => Effect.Effect<string | undefined>,
@@ -375,12 +378,10 @@ export const openCode2ReplayAdapter = (
   }).pipe(
     Effect.provide(
       Layer.mergeAll(
-        options?.attachmentsDir === undefined
-          ? layerReplayHost
-          : layerReplayHostWithAttachments(
-              options.attachmentsDir,
-              options.resolveExtractedTextPath,
-            ),
+        layerReplayHostWithAttachments(
+          options?.attachmentsDir ?? REPLAY_ATTACHMENTS,
+          options?.resolveExtractedTextPath,
+        ),
         IdAllocator.layer,
       ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
     ),
