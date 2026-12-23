@@ -27,7 +27,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../../config.ts";
-import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import { ACTIVE_RUN_STATUSES } from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import { makeFolderDisk } from "./folderDisk.ts";
@@ -87,7 +87,7 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const config = yield* ServerConfig.ServerConfig;
   const projects = yield* ProjectService.ProjectService;
-  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const sink = yield* EventSink.EventSinkV2;
   const disk = yield* makeFolderDisk;
   // A request whose connection was lost can still be at work when the next one comes.
   const lock = yield* KeyedLock.make<string>();
@@ -190,9 +190,12 @@ const make = Effect.gen(function* () {
     function* (copy, seen) {
       const root = yield* rootOf(copy);
       const now = projectIdAt(root).pipe(Effect.flatMap(activityOf));
+      // Before the look, so nothing that happens meanwhile is missed.
+      const afterSequence = yield* sink.latestSequence().pipe(Effect.mapError(failed));
       const first = yield* now;
       if (first.version !== seen) return first;
-      const events = orchestrator.streamDomainEvents.pipe(
+      const events = sink.stream({ afterSequence }).pipe(
+        Stream.map(({ event }) => event),
         Stream.filter(
           ({ type }) =>
             type === "run.created" ||
@@ -225,8 +228,10 @@ const make = Effect.gen(function* () {
       if (typeof scan === "string") return yield* new FolderCopyError({ reason: "too_many_files" });
       const after = yield* activityOf(projectId);
       return {
-        // A turn that came and went while the files were read could have changed any of them.
-        activity: { ...after, running: after.running || after.version !== before.version },
+        // A turn that came and went while the files were read could have changed any of them. No
+        // version is like this one, so the next question for a change is answered at once.
+        activity:
+          after.version === before.version ? after : { ...after, version: "", running: true },
         files: [...scan.files.values()],
         emptyFolders: scan.emptyFolders,
         stays: scan.stays,

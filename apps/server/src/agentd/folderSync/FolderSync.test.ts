@@ -1,0 +1,571 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a lying workspace names a hash synchronously
+import * as NodeCrypto from "node:crypto";
+
+import { expect, it } from "@effect/vitest";
+import { AGENTD_FOLDER_SYNC_MAX_BYTES, type AgentdFolderSync } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
+
+import { layerIgnoringCase } from "./folderDiskFaults.testkit.ts";
+import { FolderSyncLinkError } from "./FolderSyncAccess.ts";
+import { layerTestHost, makeWorld, workspaceId } from "./FolderSync.testkit.ts";
+
+const savedFiles = (folder: AgentdFolderSync) =>
+  folder.saves.map(({ files }) => files.map(({ path, change }) => `${change} ${path}`));
+const hasSaves = (count: number) => (folder: AgentdFolderSync) =>
+  folder.saves.length === count && folder.status.state === "in_step";
+
+it.live("copies a folder, saves what an agent changed, and undoes it on both sides", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, projectId } = world;
+    yield* here.put("Plan.txt", "plan 1");
+    yield* here.put("notes/One.txt", "one");
+    yield* here.put(".env", "KEY=1");
+    const { sync, start, until, bring } = yield* world.boot;
+
+    expect(yield* sync.check({ projectId })).toEqual({
+      allowed: true,
+      name: "Client docs",
+      files: 2,
+      bytes: 9,
+      stays: [{ path: ".env", reason: "credentials" }],
+      staysTotal: 1,
+    });
+    const started = yield* start;
+    expect(started.environmentId).toBe(workspaceId);
+    expect(yield* there.tree).toEqual({ "Plan.txt": "plan 1", "notes/One.txt": "one" });
+    const copy = yield* workspace.projects.getById(started.projectId);
+    expect(Option.getOrThrow(copy).title).toBe("Client docs");
+    // Asked again, it is the same copy.
+    expect(yield* start).toEqual(started);
+
+    const turn = yield* workspace.turn(
+      "a",
+      1,
+      Effect.all([
+        there.put("Plan.txt", "plan 2"),
+        there.put("out/Report.txt", "report"),
+        there.put(".env.local", "KEY=2"),
+      ]),
+    );
+    const saved = yield* until(hasSaves(1));
+    expect(savedFiles(saved)).toEqual([["changed Plan.txt", "new out/Report.txt"]]);
+    expect(saved.saves[0]).toMatchObject({ turns: [turn], undo: "available", filesTotal: 2 });
+    expect(saved.staysThere).toEqual([{ path: ".env.local", reason: "credentials" }]);
+    expect(yield* here.tree).toEqual({
+      ".env": "KEY=1",
+      "Plan.txt": "plan 2",
+      "notes/One.txt": "one",
+      "out/Report.txt": "report",
+    });
+
+    // The person edits one of them: Undo asks first, and changes nothing until told.
+    yield* here.put("Plan.txt", "plan 2, edited");
+    const undo = { folderId: started.folderId, saveId: saved.saves[0]!.saveId };
+    expect(yield* sync.undo({ ...undo, edited: "ask" })).toEqual({
+      kind: "asks",
+      edited: ["Plan.txt"],
+    });
+    expect((yield* here.tree)["out/Report.txt"]).toBe("report");
+    expect(yield* sync.undo({ ...undo, edited: "replace" })).toEqual({
+      kind: "undone",
+      files: ["Plan.txt", "out/Report.txt"],
+      left: [],
+      waiting: [],
+    });
+    expect(yield* here.tree).toEqual({
+      ".env": "KEY=1",
+      "Plan.txt": "plan 1",
+      "notes/One.txt": "one",
+    });
+    expect((yield* bring(started.folderId)).folder.saves[0]?.undo).toBe("undone");
+    expect(yield* there.tree).toEqual({
+      ".env.local": "KEY=2",
+      "Plan.txt": "plan 1",
+      "notes/One.txt": "one",
+    });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("lets neither side's version of a file go when both changed it", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace } = world;
+    yield* here.put("Plan.docx", "plan 1");
+    const { start, until, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    const { turn, end } = yield* workspace.beginTurn("a");
+    yield* there.put("Plan.docx", "plan 2, cloud");
+    yield* here.put("Plan.docx", "plan 2, here");
+    // Nothing moves while the agent works.
+    yield* until(({ status }) => status.state === "waiting" && status.reason === "turn_running");
+    const during = yield* bring(folderId);
+    expect(during).toMatchObject({
+      ready: false,
+      folder: { notBack: { turnRunning: true }, saves: [] },
+    });
+    expect(yield* there.tree).toEqual({ "Plan.docx": "plan 2, cloud" });
+    yield* end;
+
+    const saved = yield* until(hasSaves(1));
+    expect(saved.saves[0]).toMatchObject({
+      turns: [turn],
+      files: [{ path: "Plan (from Cloud).docx", change: "beside", of: "Plan.docx" }],
+    });
+    const both = { "Plan.docx": "plan 2, here", "Plan (from Cloud).docx": "plan 2, cloud" };
+    expect(yield* here.tree).toEqual(both);
+    expect((yield* bring(folderId)).ready).toBe(true);
+    expect(yield* there.tree).toEqual(both);
+    expect(yield* here.tree).toEqual(both);
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("asks before a file an agent deleted goes, and puts it back", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace } = world;
+    yield* here.put("a/Old.txt", "old");
+    yield* here.put("a/Keep.txt", "keep");
+    yield* here.put("Mine.txt", "mine");
+    yield* here.put("Edited.txt", "1");
+    const { sync, start, until, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    const turn = yield* workspace.turn("a", 1, there.remove("a"));
+    const asked = yield* until(({ deletions }) => deletions.length > 0);
+    expect(asked.deletions).toEqual([
+      { path: "a/Keep.txt", turns: [turn] },
+      { path: "a/Old.txt", turns: [turn] },
+    ]);
+    expect(yield* here.tree).toMatchObject({ "a/Old.txt": "old", "a/Keep.txt": "keep" });
+
+    expect(
+      yield* sync.answerDeletion({ folderId, paths: ["a/Keep.txt", "Mine.txt"], answer: "keep" }),
+    ).toEqual({ deleted: [], kept: ["a/Keep.txt"], waiting: [] });
+    expect(
+      yield* sync.answerDeletion({ folderId, paths: ["a/Old.txt"], answer: "delete" }),
+    ).toEqual({ deleted: ["a/Old.txt"], kept: [], waiting: [] });
+    // Deleted here, and unchanged there: gone there as well. Changed there: it comes back.
+    yield* here.remove("Mine.txt");
+    yield* here.remove("Edited.txt");
+    yield* there.put("Edited.txt", "2");
+    const { ready, folder } = yield* bring(folderId);
+    expect(ready).toBe(true);
+    const left = { "a/Keep.txt": "keep", "Edited.txt": "2" };
+    expect(yield* here.tree).toEqual(left);
+    expect(yield* there.tree).toEqual(left);
+    expect(folder.deletions).toEqual([]);
+    expect(savedFiles(folder)).toEqual([["deleted a/Old.txt"], ["new Edited.txt"]]);
+    expect(folder.saves[0]?.turns).toEqual([turn]);
+    expect(folder.saves[1]?.turns).toEqual([]);
+
+    const saveId = folder.saves[0]!.saveId;
+    expect(yield* sync.undo({ folderId, saveId, edited: "ask" })).toMatchObject({
+      kind: "undone",
+      files: ["a/Old.txt"],
+    });
+    yield* bring(folderId);
+    expect(yield* there.tree).toEqual({ ...left, "a/Old.txt": "old" });
+    expect(yield* here.tree).toEqual({ ...left, "a/Old.txt": "old" });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("saves what ended while this computer was off, for two threads on one copy", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace } = world;
+    yield* here.put("One.txt", "1");
+    yield* here.put("Two.txt", "1");
+    const before = yield* world.boot;
+    const { folderId, projectId } = yield* before.start;
+    yield* before.stop;
+
+    const a = yield* workspace.beginTurn("a");
+    const b = yield* workspace.beginTurn("b");
+    yield* there.put("One.txt", "2");
+    yield* a.end;
+    // One of the two still works, so nothing is saved yet.
+    const after = yield* world.boot;
+    yield* after.until(({ status }) => status.state === "waiting");
+    expect(yield* here.tree).toEqual({ "One.txt": "1", "Two.txt": "1" });
+    yield* there.put("Two.txt", "2");
+    yield* b.end;
+    const saved = yield* after.until(hasSaves(1));
+    expect(saved.saves[0]?.turns).toEqual([a.turn, b.turn]);
+    expect(yield* here.tree).toEqual({ "One.txt": "2", "Two.txt": "2" });
+    // The other thread finds the same copy.
+    expect(yield* after.start).toMatchObject({ folderId, projectId });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("finds out what a crash between a file and the state left", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, faults } = world;
+    yield* here.put("a.txt", "1");
+    yield* here.put("b.txt", "1");
+    const before = yield* world.boot;
+    const { folderId } = yield* before.start;
+    // The first file is written, and then the server is gone.
+    const crashed = yield* Deferred.make<void>();
+    let written = 0;
+    faults.before = (move, path) =>
+      move === "rename" && path.startsWith(world.root) && ++written === 2
+        ? Deferred.succeed(crashed, undefined).pipe(Effect.andThen(Effect.never))
+        : Effect.void;
+    const turn = yield* workspace.turn(
+      "a",
+      1,
+      Effect.all([there.put("a.txt", "2"), there.put("b.txt", "2")]),
+    );
+    yield* Deferred.await(crashed);
+    yield* before.stop;
+    faults.before = () => Effect.void;
+    expect(yield* here.tree).toMatchObject({ "a.txt": "2", "b.txt": "1" });
+
+    const after = yield* world.boot;
+    const saved = yield* after.until(({ saves }) => saves[0]?.files.length === 2);
+    // One reply is one save, also when its first part was never said to be done.
+    expect(savedFiles(saved)).toEqual([["changed a.txt", "changed b.txt"]]);
+    expect(saved.saves[0]?.turns).toEqual([turn]);
+    expect(yield* here.tree).toEqual({ "a.txt": "2", "b.txt": "2" });
+    const { saveId } = saved.saves[0]!;
+    expect(yield* after.sync.undo({ folderId, saveId, edited: "ask" })).toMatchObject({
+      kind: "undone",
+      files: ["a.txt", "b.txt"],
+    });
+    expect(yield* here.tree).toEqual({ "a.txt": "1", "b.txt": "1" });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("waits for an open document and a full disk, and never calls them saved", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, faults, root } = world;
+    yield* here.put("Open.docx", "1");
+    yield* here.put("Free.txt", "1");
+    const { start, until, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    faults.fail = (move, path) =>
+      move === "rename" && path === `${root}/Open.docx` ? "EBUSY" : null;
+    const first = yield* workspace.turn(
+      "a",
+      1,
+      Effect.all([there.put("Open.docx", "2"), there.put("Free.txt", "2")]),
+    );
+    const waiting = yield* until(
+      ({ status }) => status.state === "waiting" && status.reason === "file_open",
+    );
+    expect(waiting).toMatchObject({
+      status: { files: ["Open.docx"] },
+      notBack: { files: ["Open.docx"] },
+    });
+    expect(savedFiles(waiting)).toEqual([["changed Free.txt"]]);
+    expect(yield* here.tree).toEqual({ "Open.docx": "1", "Free.txt": "2" });
+
+    faults.fail = (move, path) => (move === "write" && path.startsWith(root) ? "ENOSPC" : null);
+    const full = yield* bring(folderId);
+    expect(full.folder.status).toMatchObject({ reason: "disk_full", files: ["Open.docx"] });
+    expect(yield* here.tree).toEqual({ "Open.docx": "1", "Free.txt": "2" });
+
+    faults.fail = () => null;
+    const done = yield* bring(folderId);
+    expect(done.folder).toMatchObject({
+      status: { state: "in_step" },
+      notBack: { files: [], turnRunning: false },
+    });
+    // It belongs to the turn that made it, however late it is saved.
+    expect(savedFiles(done.folder)).toEqual([["changed Free.txt", "changed Open.docx"]]);
+    expect(done.folder.saves[0]?.turns).toEqual([first]);
+    expect(yield* here.tree).toEqual({ "Open.docx": "2", "Free.txt": "2" });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("saves once the workspace answers again, and doesn't mind one that sleeps", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, online } = world;
+    yield* here.put("a.txt", "1");
+    const { start, until, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    online.now = false;
+    // Nothing is owed, so a sleeping workspace is no news until a message is sent to it.
+    const asked = yield* bring(folderId);
+    expect(asked).toMatchObject({
+      ready: false,
+      folder: { status: { reason: "workspace_unreachable" }, notBack: { files: [] } },
+    });
+    online.now = true;
+    yield* until(({ status }) => status.state === "in_step");
+    const { end } = yield* workspace.beginTurn("a");
+    yield* until(({ notBack }) => notBack.turnRunning);
+    online.now = false;
+    yield* there.put("a.txt", "2");
+    yield* end;
+    const away = yield* until(
+      ({ status }) => status.state === "waiting" && status.reason === "workspace_unreachable",
+    );
+    expect(away.notBack.turnRunning).toBe(true);
+    expect(yield* here.tree).toEqual({ "a.txt": "1" });
+    online.now = true;
+    const saved = yield* until(hasSaves(1));
+    expect(saved.notBack).toEqual({ files: [], turnRunning: false });
+    expect(yield* here.tree).toEqual({ "a.txt": "2" });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("never touches the copy of the account signed in before", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, signIn } = world;
+    yield* here.put("a.txt", "1");
+    const { sync, start, until, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    yield* signIn("team:grace@example.com");
+    yield* sync.subscribe.pipe(
+      Stream.filter((event) => event.kind === "folders" && event.folders.length === 0),
+      Stream.runHead,
+    );
+    yield* workspace.turn("a", 1, there.put("a.txt", "2"));
+    yield* here.put("b.txt", "private to the next account");
+    for (const asked of [
+      bring(folderId),
+      sync.undo({ folderId, saveId: "any", edited: "replace" }),
+      sync.answerDeletion({ folderId, paths: ["a.txt"], answer: "delete" }),
+      sync.forget({ folderId }),
+    ])
+      expect((yield* Effect.flip(asked as typeof start)).reason).toBe("not_found");
+    expect(yield* here.tree).toEqual({ "a.txt": "1", "b.txt": "private to the next account" });
+    expect(yield* there.tree).toEqual({ "a.txt": "2" });
+
+    // The other account gets a copy of its own; the first goes on with its one when it is back.
+    const other = yield* start;
+    expect(other.folderId).not.toBe(folderId);
+    expect(yield* workspace.copies).toHaveLength(2);
+    yield* signIn("team:ada@example.com");
+    const back = yield* until((folder) => folder.folderId === folderId && hasSaves(1)(folder));
+    expect(savedFiles(back)).toEqual([["changed a.txt"]]);
+    expect(yield* here.tree).toMatchObject({ "a.txt": "2" });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("puts nothing in place that a workspace has no business to send", () =>
+  Effect.gen(function* () {
+    const evil = [
+      "../outside.txt",
+      "/tmp/absolute.txt",
+      "a/../../outside.txt",
+      "link/outside.txt",
+      "CON",
+      "aux.txt",
+      "a:b.txt",
+      ".env",
+      ".git/hooks/post-checkout",
+      ".libraos-saving-x",
+    ];
+    const content = new TextEncoder().encode("evil");
+    let lying = false;
+    let forged = false;
+    const world = yield* makeWorld({
+      copies: (real) => ({
+        ...real,
+        manifest: (copy) =>
+          real.manifest(copy).pipe(
+            Effect.map((manifest) =>
+              lying
+                ? {
+                    ...manifest,
+                    files: [
+                      ...manifest.files,
+                      ...[...evil, "fine.txt", "forged.txt"].map((path) => ({
+                        path,
+                        hash: NodeCrypto.createHash("sha256").update(content).digest("hex"),
+                        size: content.length,
+                      })),
+                    ],
+                    emptyFolders: ["../made", "/tmp/made", "link/made", "good"],
+                  }
+                : manifest,
+            ),
+          ),
+        read: (_copy, files) =>
+          Effect.succeed(
+            files.map((head) => ({
+              head,
+              bytes:
+                head.path === "forged.txt" && forged ? new TextEncoder().encode("live") : content,
+            })),
+          ),
+      }),
+    });
+    const { here, top, root } = world;
+    const fs = yield* FileSystem.FileSystem;
+    yield* here.put("a.txt", "1");
+    const { start, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    yield* fs.symlink(top, `${root}/link`);
+    lying = true;
+    forged = true;
+    const { folder } = yield* bring(folderId);
+    expect(folder.saves.flatMap(({ files }) => files.map(({ path }) => path))).toEqual([
+      "fine.txt",
+    ]);
+    expect((yield* fs.readDirectory(root)).sort()).toEqual(["a.txt", "fine.txt", "good", "link"]);
+    expect((yield* fs.readDirectory(top)).sort()).toEqual([
+      "Client docs",
+      "computer-state",
+      "workspace-state",
+      ...(yield* fs.readDirectory(top)).filter((name) => name.startsWith("workspace-state-")),
+    ]);
+    expect(folder.staysThere.map(({ path }) => path)).toEqual(
+      expect.arrayContaining(evil.filter((path) => path !== "link/outside.txt")),
+    );
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("keeps apart names that a disk here takes for the same one", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld({ disk: layerIgnoringCase });
+    const { here, there, workspace } = world;
+    yield* here.put("Plan.txt", "1");
+    const { start, until } = yield* world.boot;
+    yield* start;
+    yield* workspace.turn(
+      "a",
+      1,
+      Effect.all([
+        there.put("plan.txt", "other"),
+        there.put("New.txt", "one"),
+        there.put("new.txt", "two"),
+      ]),
+    );
+    const saved = yield* until(hasSaves(1));
+    expect(savedFiles(saved)).toEqual([["new New.txt"]]);
+    expect(saved.staysThere).toEqual([
+      { path: "new.txt", reason: "name" },
+      { path: "plan.txt", reason: "name" },
+    ]);
+    expect(yield* here.tree).toEqual({ "Plan.txt": "1", "New.txt": "one" });
+    expect(yield* there.tree).toMatchObject({ "Plan.txt": "1", "plan.txt": "other" });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("copies up to the limit, and leaves a result that is over it there", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, projectId } = world;
+    const size = AGENTD_FOLDER_SYNC_MAX_BYTES;
+    yield* here.put("big.bin", new Uint8Array(size + 1));
+    const { sync, start, until } = yield* world.boot;
+    expect(yield* sync.check({ projectId })).toMatchObject({
+      allowed: false,
+      refusal: "too_large",
+    });
+    expect(yield* Effect.flip(start)).toMatchObject({
+      reason: "folder_refused",
+      refusal: "too_large",
+    });
+    expect(yield* workspace.copies).toEqual([]);
+    yield* here.put("big.bin", new Uint8Array(size));
+    expect(yield* sync.check({ projectId })).toMatchObject({ allowed: true, bytes: size });
+    yield* start;
+    expect(Object.keys(yield* there.tree)).toEqual(["big.bin"]);
+
+    yield* workspace.turn(
+      "a",
+      1,
+      Effect.all([there.put("huge.bin", new Uint8Array(size + 1)), there.put("small.txt", "s")]),
+    );
+    const saved = yield* until(hasSaves(1));
+    expect(savedFiles(saved)).toEqual([["new small.txt"]]);
+    expect(saved.staysThere).toEqual([{ path: "huge.bin", reason: "large" }]);
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("says when a workspace can't hold a copy, is older, or is gone", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, links, linkResult } = world;
+    yield* here.put("a.txt", "1");
+    const { sync, start, until, bring } = yield* world.boot;
+    const local = { projectId: world.projectId, workspace: "work" };
+    expect((yield* Effect.flip(sync.start(local, null))).reason).toBe("not_this_computer");
+    yield* Ref.update(workspace.descriptor, (descriptor) => ({
+      ...descriptor,
+      capabilities: { ...descriptor.capabilities, folderCopies: false },
+    }));
+    expect((yield* Effect.flip(start)).reason).toBe("workspace_older");
+    yield* Ref.update(workspace.descriptor, (descriptor) => ({
+      ...descriptor,
+      capabilities: { ...descriptor.capabilities, folderCopies: true },
+    }));
+    workspace.faults.fail = (move) => (move === "write" ? "ENOSPC" : null);
+    expect((yield* Effect.flip(start)).reason).toBe("workspace_disk_full");
+    workspace.faults.fail = () => null;
+    const { folderId } = yield* start;
+    expect(yield* workspace.copies).toHaveLength(1);
+
+    // An agent deleted the copy itself: that isn't every file deleted one by one.
+    yield* workspace.removeCopies;
+    const lost = yield* bring(folderId);
+    expect(lost.folder).toMatchObject({ status: { reason: "copy_missing" }, deletions: [] });
+    expect((yield* start).folderId).toBe(folderId);
+    expect(yield* there.tree).toEqual({ "a.txt": "1" });
+
+    const { end } = yield* workspace.beginTurn("a");
+    yield* until(({ notBack }) => notBack.turnRunning);
+    yield* links.unlink(workspaceId);
+    yield* Ref.set(
+      linkResult,
+      new FolderSyncLinkError({ reason: "gone", message: "It isn’t connected." }),
+    );
+    const gone = yield* bring(folderId);
+    expect(gone.folder).toMatchObject({
+      status: { reason: "workspace_gone" },
+      notBack: { turnRunning: true },
+    });
+    expect(yield* here.tree).toEqual({ "a.txt": "1" });
+    yield* end;
+    yield* sync.forget({ folderId });
+    expect((yield* Effect.flip(bring(folderId))).reason).toBe("not_found");
+    expect(yield* here.tree).toEqual({ "a.txt": "1" });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("deletes nothing there when the folder here is gone", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, root } = world;
+    const fs = yield* FileSystem.FileSystem;
+    yield* here.put("a.txt", "1");
+    const { start, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    yield* fs.rename(root, `${root} elsewhere`);
+    expect((yield* bring(folderId)).folder.status).toMatchObject({ reason: "folder_missing" });
+    // Its drive isn't there, and the place it is put at is an empty folder.
+    yield* fs.makeDirectory(root);
+    expect((yield* bring(folderId)).folder.status).toMatchObject({ reason: "folder_missing" });
+    expect(yield* there.tree).toEqual({ "a.txt": "1" });
+    yield* fs.remove(root);
+    yield* fs.rename(`${root} elsewhere`, root);
+    expect((yield* bring(folderId)).ready).toBe(true);
+    // The person deleted the only file: that is a deletion.
+    yield* here.remove("a.txt");
+    expect((yield* bring(folderId)).ready).toBe(true);
+    expect(yield* there.tree).toEqual({});
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("lets in only a link with full access, and no browser", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld({ access: "auto" });
+    yield* world.here.put("a.txt", "1");
+    const { start } = yield* world.boot;
+    expect((yield* Effect.flip(start)).reason).toBe("workspace_unreachable");
+    expect(yield* world.workspace.copies).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);

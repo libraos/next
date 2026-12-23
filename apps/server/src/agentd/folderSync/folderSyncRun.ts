@@ -44,6 +44,8 @@ export interface OpenFolder {
   seen: string | null;
   /** The last sync could compare both sides, so the workspace answers. */
   reached: boolean;
+  /** Its watcher hears at once when a turn there ends. */
+  following: boolean;
 }
 
 export interface SyncOutcome {
@@ -61,6 +63,31 @@ const mergeTurns = (
 ): ReadonlyArray<AgentdFolderSyncTurn> => [
   ...new Map(lists.flat().map((turn) => [turn.runId, turn])).values(),
 ];
+
+/** Whether a save goes on with the one before it: a file was open, or the server stopped midway. */
+const isSameReply = (last: StoredSave, next: StoredSave) =>
+  last.state === "saved" &&
+  next.undoes === undefined &&
+  next.turns.length > 0 &&
+  next.turns.map(({ runId }) => runId).join() === last.turns.map(({ runId }) => runId).join() &&
+  // A deletion the person agreed to is undone by itself.
+  [...last.files, ...next.files].every(
+    ({ change, settled }) => change !== "deleted" && settled !== true,
+  );
+const joinSaves = (last: StoredSave, next: StoredSave): StoredSave => {
+  const files = new Map(last.files.map((file) => [file.path, file]));
+  for (const file of next.files) {
+    const first = files.get(file.path);
+    // Undo goes back to before the reply, not to between its two parts.
+    files.set(
+      file.path,
+      first === undefined
+        ? file
+        : { ...first, after: file.after, change: first.before === null ? first.change : "changed" },
+    );
+  }
+  return { ...last, savedAt: next.savedAt, files: [...files.values()] };
+};
 
 type Waits = Map<string, AgentdFolderSyncWaitReason>;
 const WAITS_FIRST: ReadonlyArray<AgentdFolderSyncWaitReason> = [
@@ -138,10 +165,14 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     change: Partial<StoredFolder> = {},
   ) {
     const current = change.saves ?? folder.record.saves;
+    const others = current.filter(({ saveId }) => saveId !== save.saveId);
+    const last = others.findLast(({ undoes }) => undoes === undefined);
     const saves =
       save.files.length === 0
-        ? current.filter(({ saveId }) => saveId !== save.saveId)
-        : replaceSave(current, { ...save, state: "saved" });
+        ? others
+        : last !== undefined && isSameReply(last, save)
+          ? replaceSave(others, joinSaves(last, save))
+          : replaceSave(current, { ...save, state: "saved" });
     yield* commit(folder, { ...change, saves: boundSaves(saves, yield* DateTime.now) });
     yield* store.dropUnneeded(folder.record);
   });
@@ -168,7 +199,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
   const applySave = Effect.fn("FolderSyncRun.applySave")(function* <E>(
     folder: OpenFolder,
     save: Pick<StoredSave, "turns" | "files" | "undoes">,
-    /** The new content of files, by their hash; one that isn't there any more is left out. */
+    /** The new content of files, by their path here; one that isn't there any more is left out. */
     contentsOf: (
       files: ReadonlyArray<StoredFile>,
     ) => Effect.Effect<ReadonlyMap<string, Uint8Array>, E>,
@@ -197,7 +228,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
         const contents = writes.length === 0 ? new Map() : yield* contentsOf(writes);
         for (const file of files) {
           const { path, before, after } = file;
-          const bytes: Uint8Array | undefined = after === null ? undefined : contents.get(after);
+          const bytes: Uint8Array | undefined = after === null ? undefined : contents.get(path);
           if (after !== null && bytes === undefined) {
             failures.set(path, "changed");
             continue;
@@ -424,9 +455,9 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
               Effect.map(
                 (contents) =>
                   new Map(
-                    wanted.flatMap(({ path, after }) => {
+                    wanted.flatMap(({ path }) => {
                       const bytes = contents.get(from.get(path)!.path);
-                      return bytes === undefined ? [] : [[after!, bytes] as const];
+                      return bytes === undefined ? [] : [[path, bytes] as const];
                     }),
                   ),
               ),
@@ -551,7 +582,9 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     const waiting = { reason, files, since };
     folder.status = { state: "waiting", ...waiting };
     // A full disk can't take the state either; it is right in memory.
-    yield* commit(folder, { waiting }).pipe(Effect.catch(() => changed(folder)));
+    // Without the copy there is no telling what an agent deleted: the folder here is whole.
+    const change = reason === "copy_missing" ? { waiting, deletions: {} } : { waiting };
+    yield* commit(folder, change).pipe(Effect.catch(() => changed(folder)));
   });
 
   /** An agent began to work in the copy. */
@@ -590,6 +623,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
           folder.status = { state: "in_step" };
           yield* commit(folder, { waiting: null, inStepAt: yield* DateTime.now });
         }
+        folder.reached = true;
         return { sent, through } satisfies SyncOutcome;
       }
     }).pipe(
@@ -672,10 +706,10 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       folder,
       { turns: [], undoes: save.saveId, files },
       (wanted) =>
-        Effect.forEach(wanted, ({ after }) =>
+        Effect.forEach(wanted, ({ path, after }) =>
           store
             .readOld(folderId, after!)
-            .pipe(Effect.map(Option.map((bytes) => [after!, bytes] as const))),
+            .pipe(Effect.map(Option.map((bytes) => [path, bytes] as const))),
         ).pipe(Effect.map((all) => new Map(all.flatMap(Option.toArray)))),
       { sizeOf: ({ path }) => sizes.get(path) ?? 0, step: () => Effect.void },
     );

@@ -9,7 +9,7 @@ import * as Path from "effect/Path";
 
 import { makeFolderDisk } from "./folderDisk.ts";
 import { PARTIAL_PREFIX } from "./folderNames.ts";
-import { layerFaultyDisk, layerIgnoringCase, noFaults } from "./folderSync.testkit.ts";
+import { layerFaultyDisk, layerIgnoringCase, noFaults } from "./folderDiskFaults.testkit.ts";
 
 const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const text = (content: string) => new TextEncoder().encode(content);
