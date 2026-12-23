@@ -253,6 +253,57 @@ const planAtom = Atom.family((planKey: string) => {
 export const folderPlanAtom = (project: ScopedProjectRef, picked: boolean) =>
   planAtom(`${copyKey(project)}${picked ? PICKED : ""}`);
 
+const PLAN_MS = 30_000;
+
+/** The plan once the server has said; still unread when it hasn't in time. */
+export async function settleFolderPlan(
+  project: ScopedProjectRef,
+  picked: boolean,
+): Promise<FolderPlan> {
+  const atom = folderPlanAtom(project, picked);
+  await waitForAtomValue({
+    registry: appAtomRegistry,
+    atom,
+    predicate: (plan) => plan.kind !== "unread",
+    timeoutMs: PLAN_MS,
+  });
+  return appAtomRegistry.get(atom);
+}
+
+/** Why a folder's chat runs on this computer; null when the person chose that. */
+export function folderStaysReason(
+  why: Extract<FolderPlan, { kind: "here" }>["why"],
+): string | null {
+  switch (why) {
+    case "chosen":
+      return null;
+    case "too_large":
+      return m(msg("This folder is larger than the 50 MB that Cloud can take."));
+    case "too_many_files":
+      return m(msg("This folder has more than the 10,000 files that Cloud can take."));
+    case "home_folder":
+      return m(
+        msg("This is your whole home folder. Add only the folder you work in to use Cloud."),
+      );
+    case "drive_root":
+      return m(msg("This is a whole drive. Add only the folder you work in to use Cloud."));
+    case "personal_folder":
+      return m(
+        msg(
+          "This is a whole Desktop, Documents, Downloads or cloud drive folder. Add only the folder you work in to use Cloud.",
+        ),
+      );
+    case "system_folder":
+      return m(msg("This folder belongs to the system or to LibraOS Next, so it isn’t copied."));
+    case "missing":
+      return m(msg("This folder isn’t where it was on this computer."));
+    case "unreadable":
+      return m(msg("LibraOS Next isn’t allowed to read this folder."));
+    case "unknown":
+      return m(msg("Cloud can’t open the files in this folder."));
+  }
+}
+
 /** Asks the server again, as what a dialog says would go has to be what goes. */
 export const checkFolderAgain = (project: ScopedProjectRef) =>
   appAtomRegistry.refresh(checkAtom(copyKey(project)));

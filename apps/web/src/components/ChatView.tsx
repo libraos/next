@@ -115,7 +115,7 @@ import {
 import { useWakeOnSend } from "./agentd/useWakeOnSend";
 import { useFolderOnSend } from "./agentd/useFolderOnSend";
 import { useFolderChatEnd } from "./agentd/FolderSyncLines";
-import { useFolderOfCopy } from "./agentd/folderSync";
+import { useFolderHere, useFolderOfCopy } from "./agentd/folderSync";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -1643,7 +1643,12 @@ export default function ChatView(props: ChatViewProps) {
     activeProjectIsScratch && draftId !== null,
   );
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
-  const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsScratch;
+  // agentd: a folder's copy is opened as the folder on this computer (core#2185).
+  const folderHere = useFolderOfCopy(activeProjectRef);
+  // Where a folder's chats run is what the person said for it, never the machine with less to do.
+  const folderIsCopied = useFolderHere(activeProjectRef) !== null || folderHere !== null;
+  const canAutoBalanceEnvironments =
+    hasMultipleEnvironments && !activeProjectIsScratch && !folderIsCopied;
   const activeEnvironmentOption =
     logicalProjectEnvironments.find(
       (environment) => environment.environmentId === activeThread?.environmentId,
@@ -2231,10 +2236,6 @@ export default function ChatView(props: ChatViewProps) {
   const ownerDocument = view.document;
   const scriptKeybindings =
     environmentById.get(environmentId)?.serverConfig?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
-  // agentd: a folder's copy is opened as the folder on this computer (core#2185).
-  const folderHere = useFolderOfCopy(
-    activeProject ? scopeProjectRef(activeProject.environmentId, activeProject.id) : null,
-  );
   const openInEnvironmentId =
     (folderHere === null ? null : primaryEnvironment?.environmentId) ??
     activeThread?.environmentId ??
@@ -3400,7 +3401,7 @@ export default function ChatView(props: ChatViewProps) {
   // agentd: a chat in a folder's copy first gets what changed on this computer (core#2185).
   const folderOnSend = useFolderOnSend({
     engine: primaryEnvironment?.environmentId ?? null,
-    project: activeProject ? scopeProjectRef(activeProject.environmentId, activeProject.id) : null,
+    project: activeProjectRef,
     draftTarget: composerDraftTarget,
     selections: fanoutSelectionsAtom,
     sendsTo: composerSendsTo,
