@@ -10,6 +10,7 @@ import { useLibraosGatewayConnected } from "~/lib/libraosGatewayState";
 import { rightPanelHostRef, useRightPanelStore } from "~/rightPanelStore";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
+import { useReasonText } from "./amounts";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { BlockedTaskStart } from "./BlockedTaskStart";
 import { ProviderRefusedStart, providerRefusalOf } from "./ProviderRefusedStart";
@@ -43,6 +44,7 @@ export function TaskDraftCard({
 }) {
   const gt = useGT();
   const resolve = useMessages();
+  const reasonText = useReasonText();
   const { cwd, thread } = useTaskDirectory(threadRef);
   const defaults = useTaskDefaults(cwd, threadRef.environmentId, fields.size);
   const gatewayConnected = useLibraosGatewayConnected(threadRef.environmentId);
@@ -229,7 +231,7 @@ export function TaskDraftCard({
       ) : result !== null && !checkFlagged ? (
         <OfferedCloudTask environmentId={threadRef.environmentId} taskId={offered}>
           <p role="status" className="wrap-anywhere whitespace-pre-wrap text-xs">
-            {result}
+            {reasonText(result)}
           </p>
         </OfferedCloudTask>
       ) : null}

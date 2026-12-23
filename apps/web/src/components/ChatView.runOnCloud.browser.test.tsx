@@ -41,6 +41,7 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { environmentCatalog } from "~/connection/catalog";
 import { getRouter } from "~/router";
 import { agentdEnvironment } from "~/lib/agentdState";
+import { libraosGatewayQueries } from "~/lib/libraosGatewayState";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readProject } from "~/state/entities";
 import { readEnvironment } from "~/state/environments";
@@ -1872,4 +1873,58 @@ it("another offline machine, such as an SSH host, keeps the reconnecting banner 
   await expect.element(page.getByText("Not connected: message not sent")).toBeVisible();
   expect(cloud.control.wakes).toEqual([]);
   expect(sentTexts()).not.toContain("Hello");
+});
+
+// Last in the file: who is signed in outlives the test.
+it("a team member reads a refused wake without the limit's amount", async () => {
+  using _status = answerRpc(WS_METHODS.libraosGatewayStatus, () =>
+    Effect.succeed({
+      connected: true,
+      models: [],
+      agentd: null,
+      account: { email: "inv@example.com", workspace: "Seat team" },
+      signIn: null,
+      notice: null,
+    }),
+  );
+  using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, () =>
+    Effect.succeed({
+      member: true,
+      admin: { name: "Ada", email: "ada@example.com" },
+      plan: { name: "Team", memberLimit: null },
+    }),
+  );
+  using _teams = answerRpc(WS_METHODS.libraosGatewayTeamAccounts, () =>
+    Effect.succeed({
+      accounts: [
+        {
+          accountId: "acc_seat",
+          name: "Seat team",
+          role: "member",
+          group: "member",
+          billingOnly: false,
+          canUseModels: true,
+          plan: "Team",
+          status: "ok",
+          current: true,
+        },
+      ],
+    }),
+  );
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using cloud = savedCloudWorkspace(CLOUD);
+  await using _app = await mountSavedThread();
+  // The app's reads outlive one test: another one's account may still be here.
+  await act(() => appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID)));
+  await expect.element(page.getByText("Saved while idle")).toBeVisible();
+  await page.getByRole("button", { name: "Wake", exact: true }).click();
+  cloud.control.woken.resolve({ refused: "Today's spending limit of $2.00 is reached." });
+
+  await expect
+    .element(
+      page.getByText(
+        "Today's spending limit is reached. Nothing was sent. Choose Wake, then press Send again once your workspace is back.",
+      ),
+    )
+    .toBeVisible();
 });

@@ -1,6 +1,7 @@
 import { RegistryProvider } from "@effect/atom-react";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
+  type AgentdSchedule,
   type AgentdTask,
   WS_METHODS,
   LibraosGatewayError,
@@ -1226,3 +1227,47 @@ it.each([
     expect(usagePage().element().textContent).not.toMatch(AMOUNT);
   },
 );
+
+it("Settings → Automations shows a team member a dollar cap only where they turn it on", async () => {
+  localStorage.clear();
+  using _environment = installFakeEnvironment([]);
+  using _console = fakeConsole([memberSeat], memberSeat.accountId);
+  const schedule = (name: string, enabled: boolean): AgentdSchedule => ({
+    name,
+    source: "engine",
+    where: "local",
+    state: enabled ? "enabled" : "disabled",
+    enabled,
+    cron: "0 9 * * 1-5",
+    timezone: "UTC",
+    nextDue: null,
+    lastRun: null,
+    clock: "local",
+    owner: null,
+    goal: "Review dependencies",
+    repo: null,
+    problem: enabled ? "this schedule's runs spent $4.10 of max_spend $5.00 in the last 30d" : null,
+    digest: "3298b4d4aa70",
+    definition: [
+      { key: "budget", value: "30m,$2" },
+      { key: "max_spend", value: "$5" },
+      { key: "spend_window", value: "30d" },
+    ],
+  });
+  using _schedules = answerRpc(WS_METHODS.agentdSchedules, () =>
+    Effect.succeed({
+      state: "listed",
+      canDraft: true,
+      schedules: [schedule("deps-on", true), schedule("deps-off", false)],
+    }),
+  );
+  await using _app = await openApp("/settings/automations");
+  await vi.waitFor(() => expect(kept().member?.[SEAT]).toBe(true));
+  const on = page.getByRole("listitem", { name: "deps-on" });
+  await expect.element(on.getByRole("button", { name: "Disable" })).toBeVisible();
+  await expectText(on, "budget:30m");
+  expect(on.element().textContent).not.toMatch(AMOUNT);
+  const off = page.getByRole("listitem", { name: "deps-off" });
+  await expect.element(off.getByRole("button", { name: "Enable" })).toBeVisible();
+  await expectText(off, "budget:30m,$2max_spend:$5spend_window:30d");
+});

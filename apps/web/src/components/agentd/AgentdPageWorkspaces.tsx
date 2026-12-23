@@ -43,7 +43,7 @@ import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { useAmountsHidden } from "./amounts";
+import { useAmountsHidden, useReasonText } from "./amounts";
 import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { ExternalLink } from "./LibraosCredits";
@@ -420,6 +420,7 @@ function WorkspaceCard({
   const locale = useLocale();
   const gt = useGT();
   const amountsHidden = useAmountsHidden();
+  const reasonText = useReasonText();
   const cost = (value: number) => money(locale, workspace.currency, value);
   const budget = workspaceBudget(workspace);
   const spentPercent =
@@ -565,7 +566,7 @@ function WorkspaceCard({
       ) : null}
       {/* Engine's problem for one opened elsewhere says what the sentence below does. */}
       {workspace.problem === null || !workspace.localKey ? null : (
-        <p className="text-destructive">{workspace.problem}</p>
+        <p className="text-destructive">{reasonText(workspace.problem)}</p>
       )}
       {workspace.localKey ? null : (
         <p className="text-muted-foreground">

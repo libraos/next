@@ -6,6 +6,7 @@ import { type ComposerThreadTarget, composerTargetKey } from "../../composerDraf
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { useReasonText } from "./amounts";
 import {
   type CloudMachine,
   clearWakeError,
@@ -42,6 +43,7 @@ export function useWakeOnSend(input: {
 } {
   const { machine, draftTarget, selections, sendsTo, ready, send, changed } = input;
   const gt = useGT();
+  const reasonText = useReasonText();
   const key = composerTargetKey(draftTarget);
   const queued = useCloudWakeStore((state) => state.queued[key]);
   const wake = useCloudWakeStore((state) =>
@@ -116,7 +118,7 @@ export function useWakeOnSend(input: {
         group: "environment",
         icon: <CircleAlertIcon className="size-4" aria-hidden="true" />,
         title: gt`Couldn’t wake your cloud workspace`,
-        description: `${wake.error} ${gt`Nothing was sent. Choose Wake, then press Send again once your workspace is back.`}`,
+        description: `${reasonText(wake.error)} ${gt`Nothing was sent. Choose Wake, then press Send again once your workspace is back.`}`,
         actions: wakeButton,
         dismissLabel: gt`Dismiss`,
         onDismiss: () => clearWakeError(machine.environmentId),

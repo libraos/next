@@ -14,6 +14,7 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { Button } from "../ui/button";
 import { SettingsPageContainer, SettingsSection } from "../settings/settingsLayout";
 import { AgentdLoading, AgentdReadError, AgentdTimestamp } from "./AgentdPageReads";
+import { useReasonText } from "./amounts";
 import {
   AutomationDefinition,
   AutomationEnableCommand,
@@ -131,6 +132,7 @@ function AutomationRow({
   readonly refresh: () => void;
 }) {
   const resolve = useMessages();
+  const reasonText = useReasonText();
   const action = useScheduleAction(environmentId, refresh);
   // Bound to the definition the person read: a refresh that changes it asks again.
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
@@ -140,7 +142,8 @@ function AutomationRow({
   const lastRun = schedule.lastRun;
   const definition = definitionKey(schedule);
   const confirming = confirmingDelete === definition;
-  const canEnable = canEnableAgentdSchedule(schedule);
+  // Enable approves the whole definition, so beside it all of it shows.
+  const approves = action.allowed && canEnableAgentdSchedule(schedule);
 
   const runNow = async () => {
     setStarted(false);
@@ -160,9 +163,7 @@ function AutomationRow({
           {automationStateInWords(schedule.state, resolve)}
         </p>
       </div>
-      {schedule.goal ? (
-        <AutomationGoal goal={schedule.goal} whole={action.allowed && canEnable} />
-      ) : null}
+      {schedule.goal ? <AutomationGoal goal={schedule.goal} whole={approves} /> : null}
       <div className="space-y-0.5 text-xs">
         <AutomationWhen
           cron={schedule.cron}
@@ -170,7 +171,7 @@ function AutomationRow({
           next={schedule.enabled && schedule.nextDue ? [schedule.nextDue] : []}
         />
         <AutomationWhere where={schedule.where} clock={schedule.clock} />
-        <AutomationDefinition fields={schedule.definition} />
+        <AutomationDefinition fields={schedule.definition} whole={approves} />
         {lastRun ? (
           <p className="text-muted-foreground">
             <T>Last run:</T> {lastRun.state} · <AgentdTimestamp value={lastRun.at} />
@@ -203,9 +204,11 @@ function AutomationRow({
           </p>
         ) : null}
         {schedule.problem ? (
-          <p className="wrap-anywhere text-destructive-foreground">{schedule.problem}</p>
+          <p className="wrap-anywhere text-destructive-foreground">
+            {reasonText(schedule.problem)}
+          </p>
         ) : null}
-        {!schedule.enabled && !(action.allowed && canEnable) ? (
+        {!schedule.enabled && !approves ? (
           <AutomationEnableCommand command={automationEnableCommand(schedule)} />
         ) : null}
       </div>
@@ -221,7 +224,7 @@ function AutomationRow({
             >
               {action.pending === "disable" ? <T>Disabling…</T> : <T>Disable</T>}
             </Button>
-          ) : canEnable ? (
+          ) : approves ? (
             <Button
               type="button"
               size="xs"
@@ -291,7 +294,7 @@ function AutomationRow({
       ) : null}
       {action.error ? (
         <p role="alert" className="wrap-anywhere text-xs text-destructive-foreground">
-          {action.error}
+          {reasonText(action.error)}
         </p>
       ) : null}
     </li>

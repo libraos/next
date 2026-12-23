@@ -11,7 +11,7 @@ import { useEffect, useId, useState } from "react";
 
 import { useAgentdWorkspaceTask, useAgentdWorkspaceTasks } from "../../lib/agentdState";
 import { Badge } from "../ui/badge";
-import { useAmountsHidden } from "./amounts";
+import { useAmountsHidden, useReasonText } from "./amounts";
 import { TaskBranch } from "./BackgroundTaskCard";
 import { WorkspaceError } from "./AgentdWorkspaceAccess";
 import {
@@ -208,6 +208,7 @@ function TaskFacts({ task, row }: { readonly task: AgentdTask; readonly row: Age
   const resolve = useMessages();
   const locale = useLocale();
   const amountsHidden = useAmountsHidden();
+  const reasonText = useReasonText();
   const cost =
     task.costUsd === null || amountsHidden
       ? null
@@ -286,7 +287,7 @@ function TaskFacts({ task, row }: { readonly task: AgentdTask; readonly row: Age
           <dt className="text-muted-foreground">
             <T>Note</T>
           </dt>
-          <dd className="wrap-anywhere whitespace-pre-wrap">{task.note}</dd>
+          <dd className="wrap-anywhere whitespace-pre-wrap">{reasonText(task.note)}</dd>
         </>
       )}
     </dl>

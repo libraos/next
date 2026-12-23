@@ -24,6 +24,7 @@ import { Button } from "../ui/button";
 import { AgentdWorkspaceCredentials, type CredentialChange } from "./AgentdWorkspaceCredentials";
 import { AgentdWorkspaceMachine } from "./AgentdWorkspaceMachine";
 import { AgentdWorkspacePorts } from "./AgentdWorkspacePorts";
+import { useReasonText } from "./amounts";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { ExternalLink } from "./LibraosCredits";
 import { dashShown } from "@t3tools/client-runtime/agentd/workspaces";
@@ -492,6 +493,7 @@ export function WorkspacesOffText() {
 
 /** Engine's refusals of an agent session, in plain words; any other is Engine's own message. */
 function RefusalText({ error }: { readonly error: AgentdWorkspaceError }): ReactNode {
+  const reasonText = useReasonText();
   switch (error.code) {
     case "workspaces_unavailable":
       return <WorkspacesOffText />;
@@ -529,7 +531,7 @@ function RefusalText({ error }: { readonly error: AgentdWorkspaceError }): React
     case "gateway_key_left":
       return <WithApiKeysLink message={error.message} />;
     default:
-      return error.message;
+      return reasonText(error.message);
   }
 }
 
