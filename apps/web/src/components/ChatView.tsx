@@ -94,7 +94,7 @@ import {
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useRemoteControlBanner } from "./agentd/remoteControl/useRemoteControlBanner";
 import { useMissingProviderBanner } from "./agentd/useMissingProviderBanner";
-import type { RunOnEnd } from "./agentd/cloudRun";
+import { type RunOnEnd, useRunOnTarget } from "./agentd/cloudRun";
 import { useRunOnSend } from "./agentd/useRunOnSend";
 import { useCloudMachine } from "./agentd/cloudWake";
 import {
@@ -1725,8 +1725,13 @@ export default function ChatView(props: ChatViewProps) {
     const draft = store.getComposerDraft(composerDraftTarget);
     return (draft?.images.length ?? 0) > 0 || (draft?.files.length ?? 0) > 0;
   });
+  // agentd: a chat for the company gateway runs none of this machine's models (core#2155), nor
+  // does one whose Send still asks LibraOS whether it is for that gateway.
+  const { sendsTo: runOnTarget } = useRunOnTarget(draftId);
+  const runsOnCompanyCloud = runOnTarget?.kind === "cloud" && runOnTarget.company === true;
   const automaticEnvironment = Boolean(
     clientSettingsHydrated &&
+    !runsOnCompanyCloud &&
     canAutoBalanceDraft &&
     draftThread?.environmentSelection !== "manual" &&
     (!composerHasAttachments || Boolean(draftThread?.loadBalancedEnvironmentId)) &&
@@ -2250,12 +2255,11 @@ export default function ChatView(props: ChatViewProps) {
     activeProviderStatus,
   );
   const providerStatusDismissed = useProviderStatusBannerDismissed(providerStatusDismissalKey);
-  const visibleProviderStatus = shouldShowProviderStatusBanner(
-    activeProviderStatus,
-    providerStatusDismissed,
-  )
-    ? activeProviderStatus
-    : null;
+  const visibleProviderStatus =
+    !runsOnCompanyCloud &&
+    shouldShowProviderStatusBanner(activeProviderStatus, providerStatusDismissed)
+      ? activeProviderStatus
+      : null;
   const hasTimelineTopBanner = Boolean(timelineThreadError) || visibleProviderStatus !== null;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadWorktreePath = activeThread?.worktreePath ?? null;
@@ -3290,7 +3294,7 @@ export default function ChatView(props: ChatViewProps) {
       providerEnvironmentId === undefined
         ? null
         : (environmentById.get(providerEnvironmentId)?.label ?? null),
-    instanceId: missingInstanceId,
+    instanceId: runsOnCompanyCloud ? undefined : missingInstanceId,
     model:
       composerSelectedModelSelection?.instanceId === missingInstanceId
         ? (composerSelectedModelSelection?.model ?? null)
@@ -3394,6 +3398,7 @@ export default function ChatView(props: ChatViewProps) {
       );
     const fallback =
       !isServerThread &&
+      !runsOnCompanyCloud &&
       multipleModelSelections === null &&
       !composerModelSelectionExplicit &&
       draftFallback?.fallback &&
@@ -4258,7 +4263,7 @@ export default function ChatView(props: ChatViewProps) {
       workspaceMutationId={filesMutationId}
       workspaceRevision={workspaceRevision.revision}
       getShortcutContext={getShortcutContextStable}
-      onSendAnnotation={sendPreviewAnnotationStable}
+      onSendAnnotation={runsOnCompanyCloud ? undefined : sendPreviewAnnotationStable}
       onCloseSurface={closeRightPanelSurface}
       sideChatParentPanel={sideChatParentPanel}
       onBackToSubagents={subagentsSurfaceAvailable ? addSubagentsSurfaceStable : undefined}
@@ -4794,6 +4799,7 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 environmentUnavailable={activeEnvironmentUnavailableState}
                                 sendWakesEnvironment={wakeOnSend.sendWakes}
+                                runsElsewhere={runsOnCompanyCloud}
                                 activePendingApproval={activePendingApproval}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
@@ -4843,7 +4849,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onSend={onComposerSendStable}
                                 onWakeForSend={wakeOnSend.sendWakes ? onWakeForSend : undefined}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
-                                captureDetachedSend={captureDetachedSend}
+                                {...(runsOnCompanyCloud ? {} : { captureDetachedSend })}
                                 onResume={onComposerResumeStable}
                                 onInterrupt={onInterruptStable}
                                 onSelectActivePendingUserInputOption={

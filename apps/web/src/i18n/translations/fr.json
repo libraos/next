@@ -15677,6 +15677,12 @@
   "3fd866cfc5bf5e05": "Votre espace de travail cloud exécute un LibraOS Next trop ancien pour recevoir une clé LibraOS. Reconnectez-le depuis Machines pour le mettre à jour.",
   "9f3003b6e419db64": "Les workers de votre espace de travail cloud n’ont pas reçu la clé LibraOS. Réessayez dans une minute.",
   "14a4081f7a59632d": "LibraOS Engine n’a pas pu savoir si les workers de votre espace de travail cloud ont un modèle. Réessayez dans une minute.",
+  "270a6f0b7b5dd1a1": "LibraOS n’a pas encore indiqué où s’exécutent vos discussions. Vous pouvez aussi choisir un emplacement dans « Exécuter sur ».",
+  "90a21f9e097805ab": [
+    "LibraOS Engine n’a pas pu utiliser la passerelle de votre entreprise : ",
+    ["reason"]
+  ],
+  "7877cccef034ca1e": "La passerelle de votre entreprise n’est pas encore configurée sur cet ordinateur. Vous pouvez aussi choisir un autre emplacement dans « Exécuter sur ».",
   "cbec718baa50ee24": [
     [
       "count",
@@ -25339,6 +25345,8 @@
   "78c8d375ef65b5fe": "Votre message n’a pas été envoyé. Choisissez Réessayer, puis appuyez à nouveau sur Envoyer une fois le projet en place.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
+  "6a805b23ce4dbf06": "Demande à LibraOS où s’exécutent vos discussions…",
+  "6ae49431e6bfea96": "Configuration de la passerelle de votre entreprise sur cet ordinateur…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
@@ -26637,6 +26645,11 @@
   "ddbdb9e78b326745": "Le définir dans les Paramètres",
   "c0bd4d18962c45cb": "LibraOS Cloud, facturé sur votre compte LibraOS.",
   "065606ccfdfe779a": "Votre propre passerelle, facturée par son exploitant.",
+  "4f38fad06fd5a28e": [
+    "La passerelle de votre entreprise à l’adresse ",
+    { "i": 1, "v": "v" },
+    ", configurée par votre compte LibraOS."
+  ],
   "ea0e30feac12517d": [
     "Votre passerelle à l’adresse ",
     {

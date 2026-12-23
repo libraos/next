@@ -1,4 +1,4 @@
-import type { AgentdWorkspaceDefaults } from "@t3tools/contracts";
+import { type AgentdWorkspaceDefaults, libraosGatewayOrigin } from "@t3tools/contracts";
 
 type Defaults = Extract<AgentdWorkspaceDefaults, { state: "read" }>;
 
@@ -16,6 +16,17 @@ export type WorkspaceSource =
   /** Signed in and Engine has the account, yet it names nothing to open with. */
   | { readonly kind: "none" };
 
+/**
+ * Whether Engine holds a key for a gateway of its own. The company gateway's, which the sign-in set,
+ * is the account's too, as LibraOS Cloud's is (core#2155).
+ */
+export const holdsGatewayKey = ({ credential, provider, gateway }: Defaults): boolean =>
+  credential === "key_file" ||
+  (credential === "account" &&
+    provider === "gateway" &&
+    gateway !== null &&
+    gateway !== libraosGatewayOrigin());
+
 export function workspaceSource(
   defaults: Defaults,
   account: {
@@ -26,8 +37,8 @@ export function workspaceSource(
     readonly canLink: boolean;
   },
 ): WorkspaceSource {
+  if (holdsGatewayKey(defaults)) return { kind: "gateway", origin: defaults.gateway };
   if (defaults.credential === "account") return { kind: "cloud" };
-  if (defaults.credential === "key_file") return { kind: "gateway", origin: defaults.gateway };
   if (account.signedOut) return { kind: "signIn" };
   return account.linked === false && account.canLink ? { kind: "finishSignIn" } : { kind: "none" };
 }

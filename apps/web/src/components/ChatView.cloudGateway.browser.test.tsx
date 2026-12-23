@@ -13,6 +13,7 @@ import {
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   EnvironmentId,
+  type LibraosCompanyGateway,
   type ModelSelection,
   type OrchestrationProjectShell,
   type OrchestrationV2ShellStreamItem,
@@ -39,6 +40,7 @@ import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { environmentCatalog } from "~/connection/catalog";
 import { agentdEnvironment } from "~/lib/agentdState";
+import { libraosGatewayQueries } from "~/lib/libraosGatewayState";
 import { getRouter } from "~/router";
 import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
 import { readProject } from "~/state/entities";
@@ -52,7 +54,7 @@ import {
   installFakeEnvironment,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
-import { act, render } from "../../test/render";
+import { act, render, stubGlobal } from "../../test/render";
 import { chooseCloud, confirmCloud, useRunOnStore } from "./agentd/cloudRun";
 import { CloudGatewayKeeper, useCloudGatewayStore } from "./agentd/cloudGateway";
 import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
@@ -351,14 +353,19 @@ function newDraft(name: string, projectId = PROJECT_ID, branch: string | null = 
 }
 
 async function mount(draftId: DraftId) {
+  await using stack = new AsyncDisposableStack();
+  await openApp(draftId, stack);
+  return stack.move();
+}
+
+async function openApp(draftId: DraftId, stack: AsyncDisposableStack) {
   const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
   await router.load();
-  await using stack = new AsyncDisposableStack();
   // AppRoot brings its own router.
   stack.use(await render(<AppRoot router={router} />, { router: false }));
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
   await vi.waitFor(() => expect(readProject(scopeProjectRef(ENVIRONMENT_ID, HOME))).toBeTruthy());
-  return stack.move();
+  return router;
 }
 
 const pickCloud = (draftId: DraftId) =>
@@ -968,4 +975,200 @@ it("keeps the draft and says why when where new workspaces open can't be read; n
   await vi.waitFor(() => expect(cloud.opens).toMatchObject([{ name: "cloud-2" }]));
   expect(cloud.actions).toEqual(["open"]);
   expect(cloud.launches).toHaveLength(0);
+});
+
+/** The desktop app, where Cloud can be run on; set once the app is up, as its shell reads it. */
+const desktopApp = () =>
+  stubGlobal(
+    "desktopBridge",
+    new Proxy(
+      {},
+      {
+        get(_target, name) {
+          if (name === "getLocalEnvironmentBootstraps") return () => [];
+          if (name === "getLocalEnvironmentEnabled") return () => true;
+          if (name === "getWindowZoomFactor") return () => 1;
+          if (typeof name === "string" && name.startsWith("on")) return () => () => {};
+          return undefined;
+        },
+      },
+    ),
+  );
+
+/**
+ * Signed in to an Enterprise account. `gateway.setUp` says where its company gateway stands on this
+ * computer; without `gateway` the account is on none.
+ */
+async function enterpriseDraft(
+  name: string,
+  gateway: Pick<LibraosCompanyGateway, "setUp"> | null,
+  /** LibraOS says where the account stands once this is done. */
+  answered: Promise<void> = Promise.resolve(),
+) {
+  await using app = new AsyncDisposableStack();
+  const router = await openApp(newDraft(`${name}-before`, HOME), app);
+  const readAgain = () =>
+    act(() => {
+      appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID));
+      appAtomRegistry.refresh(libraosGatewayQueries.credits(ENVIRONMENT_ID));
+    });
+  const stack = app.use(new DisposableStack());
+  stack.use(desktopApp());
+  stack.use(
+    answerRpc(WS_METHODS.libraosGatewayStatus, () =>
+      Effect.succeed({
+        connected: true,
+        models: [],
+        agentd: null,
+        account: { email: ACCOUNT, workspace: "Acme" },
+        enterprise: true,
+        signIn: null,
+        notice: null,
+      }),
+    ),
+  );
+  stack.use(
+    answerRpc(WS_METHODS.libraosGatewayCredits, () =>
+      Effect.map(
+        Effect.promise(() => answered),
+        () => ({
+          member: true,
+          admin: { name: null, email: null },
+          plan: { name: "Enterprise", memberLimit: null },
+          route: null,
+          ...(gateway === null
+            ? {}
+            : {
+                gateway: {
+                  url: "https://gateway.example.com",
+                  message: "Model use for your team is on your company gateway.",
+                  workspaceLimits: { perDay: 50, perMonth: 400 },
+                  ...gateway,
+                },
+              }),
+        }),
+      ),
+    ),
+  );
+  stack.defer(() => {
+    useRunOnStore.setState({ choices: {} });
+    localStorage.removeItem("libraos:run-on-choices:v1");
+    localStorage.removeItem("libraos:company-gateway:v1");
+  });
+  app.defer(async () => {
+    stack.dispose();
+    await readAgain();
+  });
+  await readAgain();
+  // Opened now, as the chat reads what app it is in when it is drawn.
+  const draftId = newDraft(name);
+  await act(() => router.navigate({ to: "/draft/$draftId", params: { draftId } }));
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  const opened = app.move();
+  return { draftId, [Symbol.asyncDispose]: () => opened.disposeAsync() };
+}
+
+const COMPANY_LIMITS = [
+  { per: "day", usd: 50 },
+  { per: "month", usd: 400 },
+];
+
+it("the first message after an Enterprise sign-in waits for the company gateway, then goes to Cloud with its limits and no price to confirm (core#2155)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  const gateway: { setUp: NonNullable<LibraosCompanyGateway["setUp"]> } = { setUp: "pending" };
+  await using _draft = await enterpriseDraft("company-first-message", gateway);
+  await using machine = await freshCloudMachine(true);
+
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByText("Setting up your company gateway on this computer…"))
+    .toBeVisible();
+  expect(cloud.actions).toEqual([]);
+  expect(cloud.launches).toHaveLength(0);
+
+  // The server has set the key in LibraOS Engine.
+  cloud.control.newOnes = "gateway";
+  gateway.setUp = "here";
+  const project = await machine.created;
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({
+    initialMessage: { text: "First message" },
+    modelSelection: OWN_DEFAULT,
+  });
+  expect(JSON.stringify(cloud.launches[0])).toContain(project.id);
+  expect(cloud.opens).toMatchObject([{ action: "open", limits: COMPANY_LIMITS }]);
+  expect(useRunOnStore.getState().confirming).toBeNull();
+});
+
+it("says why when LibraOS Engine can't take the company gateway, and sends nothing from this computer (core#2155)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  // Set up as far as LibraOS says, while Engine still opens workspaces on LibraOS Cloud.
+  await using _draft = await enterpriseDraft("company-not-in-engine", { setUp: "here" });
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByText(/Your company gateway isn’t set up on this computer yet/))
+    .toBeVisible();
+  expect(composerText()).toBe("First message");
+  expect(cloud.actions).toEqual([]);
+  expect(cloud.launches).toHaveLength(0);
+});
+
+it("a chat for the company gateway goes out though this computer has no model to run it, once LibraOS says where it runs (core#2155)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  hiddenProviders.set(ENVIRONMENT_ID, ["codex", "libraosClaude", "gw-workspace-claude"]);
+  const answered = Promise.withResolvers<void>();
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  cloud.control.newOnes = "gateway";
+  await using _draft = await enterpriseDraft(
+    "company-no-models-here",
+    { setUp: "here" },
+    answered.promise,
+  );
+  await using machine = await freshCloudMachine(true);
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText("Asking LibraOS where your chats run…")).toBeVisible();
+  expect(cloud.launches).toHaveLength(0);
+  answered.resolve();
+  await machine.created;
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ modelSelection: OWN_DEFAULT });
+});
+
+it("a chat the person put on this computer stays there, and is remembered (core#2155)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  cloud.control.newOnes = "gateway";
+  await using draft = await enterpriseDraft("company-chosen-here", { setUp: "here" });
+  // The wide strip has its own Run on; the page keeps its size for the tests after this one.
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(1400, 900);
+  await page.getByRole("button", { name: "Run on" }).click();
+  await expect
+    .element(page.getByRole("menuitemradio", { name: "Cloud", exact: true }))
+    .toHaveAttribute("aria-checked", "true");
+  await page.getByRole("menuitemradio", { name: /^Local/ }).click();
+  await page.viewport(innerWidth, innerHeight);
+  expect(localStorage.getItem("libraos:run-on-choices:v1")).toContain(draft.draftId);
+  await type("Stay here");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(JSON.stringify(cloud.launches[0])).toContain(PROJECT_ID);
+  expect(cloud.actions).toEqual([]);
+});
+
+it("an Enterprise account on no company gateway sends from this computer, as before (core#2155)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  await using _draft = await enterpriseDraft("enterprise-without-gateway", null);
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ modelSelection: FABLE });
+  expect(JSON.stringify(cloud.launches[0])).toContain(PROJECT_ID);
+  expect(cloud.actions).toEqual([]);
 });

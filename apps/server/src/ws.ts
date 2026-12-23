@@ -3543,7 +3543,7 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
                     .connection(input.gatewayId)
                     .pipe(Effect.orElseSucceed(() => null))
                 : null;
-            return yield* agentd.workspaceGatewayKey(savedGatewayKeyInput(input, saved));
+            return yield* libraosGateway.workspaceGatewayKey(savedGatewayKeyInput(input, saved));
           },
         ),
         [WS_METHODS.agentdWorkspaceCredential]: (input) => agentd.workspaceCredential(input),

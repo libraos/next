@@ -14791,6 +14791,9 @@
   "3fd866cfc5bf5e05": "클라우드 워크스페이스의 LibraOS Next가 너무 오래되어 LibraOS 키를 받을 수 없습니다. 머신에서 다시 연결해 업데이트하세요.",
   "9f3003b6e419db64": "클라우드 워크스페이스의 Worker가 LibraOS 키를 받지 못했습니다. 1분 후에 다시 시도하세요.",
   "14a4081f7a59632d": "LibraOS Engine이 클라우드 워크스페이스의 Worker에 모델이 있는지 확인하지 못했습니다. 1분 후에 다시 시도하세요.",
+  "270a6f0b7b5dd1a1": "채팅을 어디에서 실행할지 LibraOS가 아직 알려주지 않았습니다. ‘실행 위치’에서 직접 선택할 수도 있습니다.",
+  "90a21f9e097805ab": ["LibraOS Engine이 회사 게이트웨이를 설정하지 못했습니다: ", ["reason"]],
+  "7877cccef034ca1e": "이 컴퓨터에 회사 게이트웨이가 아직 설정되지 않았습니다. ‘실행 위치’에서 다른 위치를 선택할 수도 있습니다.",
   "cbec718baa50ee24": [
     [
       "count",
@@ -24004,6 +24007,8 @@
   "78c8d375ef65b5fe": "메시지를 보내지 않았습니다. 다시 시도를 선택한 뒤 프로젝트가 준비되면 보내기를 다시 누르세요.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
+  "6a805b23ce4dbf06": "채팅을 어디에서 실행할지 LibraOS에 확인하는 중…",
+  "6ae49431e6bfea96": "이 컴퓨터에 회사 게이트웨이를 설정하는 중…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
@@ -25225,6 +25230,10 @@
   "ddbdb9e78b326745": "설정에서 지정",
   "c0bd4d18962c45cb": "LibraOS Cloud, LibraOS 계정으로 청구됩니다.",
   "065606ccfdfe779a": "내 게이트웨이, 운영자가 요금을 청구합니다.",
+  "4f38fad06fd5a28e": [
+    { "i": 1, "v": "v" },
+    "의 회사 게이트웨이, LibraOS 계정으로 설정되었습니다."
+  ],
   "ea0e30feac12517d": [
     {
       "i": 1,

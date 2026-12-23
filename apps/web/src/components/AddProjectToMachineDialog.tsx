@@ -45,6 +45,7 @@ import { holdProjectCloneToasts, silenceProjectCloneToasts } from "../state/proj
 import { projectEnvironment } from "../state/projects";
 import { useDebouncedValue } from "../state/queries";
 import { useEnvironmentQuery } from "../state/query";
+import { setRunOnTarget } from "./agentd/cloudRun";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
@@ -224,6 +225,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
         loadBalancedEnvironmentId: null,
       });
       seedDraftModelSelection(draftId, targetRef);
+      setRunOnTarget(draftId, null);
       return;
     }
     void handleNewThread(targetRef);

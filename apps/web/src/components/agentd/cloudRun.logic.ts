@@ -2,15 +2,18 @@ import {
   AgentdGitHubRepository,
   type AgentdWorkspace,
   type AgentdWorkspaceDefaults,
-  type EnvironmentId,
+  EnvironmentId,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import { parseGitRemoteRepository } from "@t3tools/shared/git";
 import * as Schema from "effect/Schema";
 
+import type { CompanyCloud } from "./companyCloud.logic";
+
 /** What a new thread runs on when it isn't a machine that has the project yet. */
 export type RunOnTarget =
-  | { readonly kind: "cloud"; readonly account: string }
+  /** `company`: on the company gateway their LibraOS account set up here (core#2155). */
+  | { readonly kind: "cloud"; readonly account: string; readonly company?: true }
   /** A connected machine without the project: the project is cloned there on send. */
   | { readonly kind: "machine"; readonly environmentId: EnvironmentId };
 
@@ -34,6 +37,39 @@ export type CloudAccount = typeof CloudAccount.Type;
 export const CloudAccounts = Schema.Record(Schema.String, CloudAccount);
 export const CLOUD_ACCOUNTS_KEY = "libraos:run-on-cloud:v1";
 export const CLOUD_WORKSPACE_NAME = "cloud";
+
+/** Where the person put one new chat in Run on, kept with its draft: a company's default yields. */
+const RunOnChoice = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("here") }),
+  Schema.Struct({ kind: Schema.Literal("machine"), environmentId: EnvironmentId }),
+]);
+export type RunOnChoice = typeof RunOnChoice.Type;
+/** By draft. */
+export const RunOnChoices = Schema.Record(Schema.String, RunOnChoice);
+export type RunOnChoices = typeof RunOnChoices.Type;
+
+/**
+ * What a new chat runs on when it isn't the draft's own machine: what was picked, else Cloud for
+ * an account on its company gateway, unless the draft is on Cloud already or was opened in a
+ * worktree of its machine (`placed`).
+ */
+export function runOnTargetOf(input: {
+  readonly target: RunOnTarget | undefined;
+  readonly choice: RunOnChoice | undefined;
+  readonly company: CompanyCloud;
+  readonly placed: boolean;
+}): RunOnTarget | undefined {
+  const { target, choice, company, placed } = input;
+  if (company.state === "none" || target?.kind === "machine") return target;
+  if (target !== undefined) {
+    // Cloud, picked before LibraOS named a company gateway: it stays Cloud either way.
+    if (company.state === "unread") return target;
+  } else {
+    if (choice !== undefined) return choice.kind === "machine" ? choice : undefined;
+    if (placed) return undefined;
+  }
+  return { kind: "cloud", account: company.account, company: true };
+}
 
 export type CloudRunStep = "workspace" | "open" | "wake" | "connect" | "approve" | "project";
 

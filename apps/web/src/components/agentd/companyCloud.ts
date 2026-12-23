@@ -1,0 +1,117 @@
+import { useAtomValue } from "@effect/atom-react";
+import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { msg } from "gt-react";
+import { useEffect } from "react";
+
+import { m } from "~/i18n/messages";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { readLocalStorageValue, writeLocalStorageValue } from "../../hooks/useLocalStorage";
+import { libraosGatewayQueries } from "../../lib/libraosGatewayState";
+import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import {
+  CompanyAccounts,
+  type CompanyCloud,
+  companyCloudOf,
+  enterpriseAccount,
+  rememberedCompany,
+  sameCompanyCloud,
+} from "./companyCloud.logic";
+
+const COMPANY_ACCOUNTS_KEY = "libraos:company-gateway:v1";
+const NO_ACCOUNTS: CompanyAccounts = {};
+const NONE: CompanyCloud = { state: "none", account: null };
+
+/** From this computer's sign-in; the balance is read only for an Enterprise account. */
+const companyCloudAtom = Atom.make((get): CompanyCloud => {
+  const engine = get(primaryEnvironmentIdAtom);
+  if (engine === null) return NONE;
+  const accounts = readLocalStorageValue(COMPANY_ACCOUNTS_KEY, NO_ACCOUNTS, CompanyAccounts);
+  const status = Option.getOrNull(AsyncResult.value(get(libraosGatewayQueries.status(engine))));
+  const last = status === null ? rememberedCompany(accounts) : null;
+  if (last !== null) return { state: "unread", account: last };
+  const account = enterpriseAccount(status);
+  if (account === null) return NONE;
+  const credits = get(libraosGatewayQueries.credits(engine));
+  const previous = Option.getOrNull(get.self<CompanyCloud>());
+  // While read again after a sign-in or a switch, the last answer can be another account's.
+  const read =
+    AsyncResult.isSuccess(credits) && (!credits.waiting || previous?.account === account)
+      ? credits.value
+      : undefined;
+  const next = companyCloudOf(account, read, accounts[account]);
+  return previous !== null && sameCompanyCloud(previous, next) ? previous : next;
+}).pipe(Atom.withLabel("agentd-company-cloud"));
+const noCompanyCloudAtom = Atom.make(NONE).pipe(Atom.withLabel("agentd-company-cloud:off"));
+
+function remember(company: CompanyCloud) {
+  const { account } = company;
+  if (account === null || company.state === "unread") return;
+  const limits = company.state === "none" ? null : company.limits;
+  const known = readLocalStorageValue(COMPANY_ACCOUNTS_KEY, NO_ACCOUNTS, CompanyAccounts)[account];
+  if (
+    known === limits ||
+    (known && limits && known.perDay === limits.perDay && known.perMonth === limits.perMonth)
+  )
+    return;
+  writeLocalStorageValue(
+    COMPANY_ACCOUNTS_KEY,
+    (accounts) => ({ ...accounts, [account]: limits }),
+    NO_ACCOUNTS,
+    CompanyAccounts,
+  );
+}
+
+// As Run on → Cloud: only the desktop app connects a workspace.
+const atomHere = () => (window.desktopBridge ? companyCloudAtom : noCompanyCloudAtom);
+
+export const readCompanyCloud = () => appAtomRegistry.get(atomHere());
+
+/** Read only while `enabled`, as for a new thread's draft. */
+export function useCompanyCloud(enabled: boolean): CompanyCloud {
+  const company = useAtomValue(enabled ? atomHere() : noCompanyCloudAtom);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps LibraOS's last answer for the next start, whose first chat can be sent before it answers
+  useEffect(() => remember(company), [company]);
+  return company;
+}
+
+const POLL_MS = 2_000;
+// LibraOS Engine sets the key in seconds once it can; one it refuses is asked a few times more.
+const WAIT_MS = { pending: 90_000, refused: 15_000, unread: 20_000 };
+
+/** Waits until the company gateway is set up here, or it is known that none is, or not in time. */
+export async function settleCompanyCloud(
+  onWait: (company: CompanyCloud) => void,
+  stillWanted: () => boolean,
+): Promise<CompanyCloud> {
+  const started = Date.now();
+  for (;;) {
+    const company = readCompanyCloud();
+    const engine = appAtomRegistry.get(primaryEnvironmentIdAtom);
+    if (company.state === "none" || company.state === "here" || engine === null) return company;
+    const kind =
+      company.state === "unread" ? "unread" : company.problem === null ? "pending" : "refused";
+    const waited = Date.now() - started;
+    if (waited > WAIT_MS[kind] || !stillWanted()) return company;
+    onWait(company);
+    // The server sets the key as it answers.
+    if (waited > POLL_MS / 2) await new Promise((resolve) => window.setTimeout(resolve, POLL_MS));
+    await executeAtomQuery(appAtomRegistry, libraosGatewayQueries.credits(engine), {
+      reportFailure: false,
+      refresh: true,
+    });
+  }
+}
+
+/** Why a chat for the company gateway can't start yet. */
+export const companyCloudProblem = (company: CompanyCloud) =>
+  company.state === "unread"
+    ? m(msg("LibraOS hasn’t said yet where your chats run. You can also choose a place in Run on."))
+    : company.state === "pending" && company.problem !== null
+      ? m(msg`LibraOS Engine couldn’t take your company gateway: ${{ reason: company.problem }}`)
+      : m(
+          msg(
+            "Your company gateway isn’t set up on this computer yet. You can also choose another place in Run on.",
+          ),
+        );

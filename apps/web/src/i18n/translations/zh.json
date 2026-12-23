@@ -14502,6 +14502,9 @@
   "3fd866cfc5bf5e05": "你的云端工作区运行的 LibraOS Next 太旧，无法接收 LibraOS 密钥。请在“机器”中重新连接以更新它。",
   "9f3003b6e419db64": "你的云端工作区中的 Worker 没有拿到 LibraOS 密钥。请一分钟后重试。",
   "14a4081f7a59632d": "LibraOS Engine 无法确定你的云端工作区中的 Worker 是否有可用的模型。请一分钟后重试。",
+  "270a6f0b7b5dd1a1": "LibraOS 尚未说明你的聊天在哪里运行。你也可以在“运行于”中自行选择位置。",
+  "90a21f9e097805ab": ["LibraOS Engine 无法使用你公司的网关：", ["reason"]],
+  "7877cccef034ca1e": "你公司的网关尚未在这台计算机上设置好。你也可以在“运行于”中选择其他位置。",
   "cbec718baa50ee24": [
     [
       "count",
@@ -23571,6 +23574,8 @@
   "78c8d375ef65b5fe": "你的消息未发送。请选择重试，待项目就绪后再次点击发送。",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
+  "6a805b23ce4dbf06": "正在向 LibraOS 查询你的聊天在哪里运行…",
+  "6ae49431e6bfea96": "正在这台计算机上设置你公司的网关…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
@@ -24759,6 +24764,7 @@
   "ddbdb9e78b326745": "在设置中指定",
   "c0bd4d18962c45cb": "LibraOS Cloud，从你的 LibraOS 账号扣费。",
   "065606ccfdfe779a": "你自己的网关，由它的运营方计费。",
+  "4f38fad06fd5a28e": ["你公司的网关 ", { "i": 1, "v": "v" }, "，由你的 LibraOS 账号设置。"],
   "ea0e30feac12517d": [
     "你的网关 ",
     {

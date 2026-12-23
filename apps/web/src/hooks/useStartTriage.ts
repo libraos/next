@@ -9,6 +9,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { type M, useMessages, msg } from "gt-react";
 
+import { setRunOnTarget } from "~/components/agentd/cloudRun";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { currentClientMetadata } from "~/connection/platform";
 import { projectEnvironment } from "~/state/projects";
@@ -86,7 +87,10 @@ export function useStartTriage() {
     // A null result means the user went elsewhere; only a throw is a failure.
     await handleNewThread(scopeProjectRef(project.value.environmentId, project.value.id), {
       prompt: prepared.value.prompt,
-    }).catch(() => fail(m(msg("LibraOS Next could not open a new thread."))));
+    })
+      // agentd: the playbook is on this machine, so Cloud is no default for it (core#2155).
+      .then((opened) => opened && setRunOnTarget(opened.draftId, null))
+      .catch(() => fail(m(msg("LibraOS Next could not open a new thread."))));
   };
 
   return async (environmentId: EnvironmentId) => {

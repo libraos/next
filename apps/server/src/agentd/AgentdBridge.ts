@@ -50,7 +50,6 @@ import {
   type AgentdWorkspaceTaskInput,
   type AgentdWorkspaceTasks,
   type AgentdWorkspaceDefaults,
-  type AgentdWorkspaceGatewayKey,
   type AgentdWorkspaceGatewayKeyInput,
   type AgentdWorkspacePorts,
   type AgentdCloudReposInput,
@@ -113,7 +112,12 @@ import * as ProcessRunner from "../processRunner.ts";
 import { makeAgentdCloud, UPGRADE_ROUTING } from "./agentdCloud.ts";
 import { makeWorkspaceCredentials } from "./agentdWorkspaceCredentials.ts";
 import { makeSchedules } from "./agentdSchedules.ts";
-import { makeWorkspaces } from "./agentdWorkspaces.ts";
+import {
+  type GatewayChange,
+  type GatewayKeyChanged,
+  type HeldGatewayKey,
+  makeWorkspaces,
+} from "./agentdWorkspaces.ts";
 import { makeCloudReview } from "./agentdCloudReview.ts";
 import {
   type AgentdCloudEndpoint,
@@ -228,7 +232,12 @@ export class AgentdBridge extends Context.Service<
     /** `workspace credential set` / `clear`; the key goes to Engine on stdin. */
     readonly workspaceGatewayKey: (
       input: AgentdWorkspaceGatewayKeyInput,
-    ) => Effect.Effect<AgentdWorkspaceGatewayKey, AgentdError>;
+      account?: boolean,
+    ) => Effect.Effect<GatewayKeyChanged, AgentdError>;
+    /** The gateway key Engine holds and whether it is the account's; null when it doesn't answer. */
+    readonly workspaceGatewayHeld: Effect.Effect<HeldGatewayKey | null, AgentdError>;
+    /** The gateway's last change in Engine's settings history; null when Engine doesn't say. */
+    readonly workspaceGatewayChange: Effect.Effect<GatewayChange | null, AgentdError>;
     /** `workspace ports`: what listens inside a workspace. */
     readonly workspaceListening: (name: string) => Effect.Effect<AgentdWorkspacePorts, AgentdError>;
     readonly workspaceAction: (
@@ -1578,6 +1587,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaceAgentAccessDisclosure: workspaces.agentAccessDisclosure,
     workspaceListening: workspaces.ports,
     workspaceGatewayKey: workspaces.gatewayKey,
+    workspaceGatewayHeld: workspaces.gatewayHeld,
+    workspaceGatewayChange: workspaces.gatewayChange,
     workspaceCredential: workspaceCredentials.credential,
     schedules: schedules.list,
     scheduleAction: schedules.act,

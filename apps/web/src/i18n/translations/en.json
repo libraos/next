@@ -15377,6 +15377,9 @@
   "3fd866cfc5bf5e05": "Your cloud workspace runs a LibraOS Next too old to take a LibraOS key. Connect it again from Machines to update it.",
   "9f3003b6e419db64": "Your cloud workspace’s workers didn’t get the LibraOS key. Try again in a minute.",
   "14a4081f7a59632d": "LibraOS Engine couldn’t tell whether your cloud workspace’s workers have a model. Try again in a minute.",
+  "270a6f0b7b5dd1a1": "LibraOS hasn’t said yet where your chats run. You can also choose a place in Run on.",
+  "90a21f9e097805ab": ["LibraOS Engine couldn’t take your company gateway: ", ["reason"]],
+  "7877cccef034ca1e": "Your company gateway isn’t set up on this computer yet. You can also choose another place in Run on.",
   "cbec718baa50ee24": [
     [
       "count",
@@ -24928,6 +24931,8 @@
   "78c8d375ef65b5fe": "Your message wasn’t sent. Choose Retry, then press Send again once the project is there.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
+  "6a805b23ce4dbf06": "Asking LibraOS where your chats run…",
+  "6ae49431e6bfea96": "Setting up your company gateway on this computer…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
@@ -26205,6 +26210,14 @@
   "ddbdb9e78b326745": "Set it in Settings",
   "c0bd4d18962c45cb": "LibraOS Cloud, billed to your LibraOS account.",
   "065606ccfdfe779a": "Your own gateway, billed by whoever runs it.",
+  "4f38fad06fd5a28e": [
+    "Your company gateway at ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", set by your LibraOS account."
+  ],
   "ea0e30feac12517d": [
     "Your gateway at ",
     {

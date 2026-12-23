@@ -218,6 +218,9 @@ export function savedGatewayKeyInput(
   return { action: "set", url: saved.base, key: saved.key };
 }
 
+/** `change`: the id of an account key's own change in Engine's history, null when it can't be told. */
+export type GatewayKeyChanged = AgentdWorkspaceGatewayKey & { readonly change?: string | null };
+
 /** `workspace credential set|clear --json`: exit 0 is done; else Engine's reason, never the key. */
 function workspaceGatewayKeyOf(output: Output, secret: string): AgentdWorkspaceGatewayKey {
   const refusal = lines(output.stdout)
@@ -256,6 +259,79 @@ export function workspaceDefaultsOf(output: Output): AgentdWorkspaceDefaults {
     canOpen: answer.can_open === true,
     reason: isCode(answer.reason) ? answer.reason : null,
   };
+}
+
+/** The key Engine holds for a gateway, for workspaces. */
+export interface HeldGatewayKey {
+  /** Null: Engine holds none. */
+  readonly origin: string | null;
+  /** Set as the account's (`--account`); null when Engine doesn't say. */
+  readonly account: boolean | null;
+  /** New workspaces open on LibraOS Cloud, not on this gateway. */
+  readonly opensCloud: boolean;
+}
+
+const jsonOf = (output: Output): unknown => {
+  if (output.code !== 0) return null;
+  try {
+    return JSON.parse(output.stdout);
+  } catch {
+    return null;
+  }
+};
+
+/** `config get`: the gateway set with a key, null for none; undefined when Engine doesn't answer. */
+function gatewaySettingOf(output: Output): string | null | undefined {
+  const settings = record(jsonOf(output));
+  if (settings === null) return undefined;
+  return settings["gateway.key_file"] === "configured" ? text(settings["gateway.url"]) : null;
+}
+
+/** The last change of Engine's gateway. */
+export interface GatewayChange {
+  /** Null: it never changed. */
+  readonly id: string | null;
+  /** The gateway a person or this app saved; null for a clear, and for `init --model-key`. */
+  readonly origin: string | null;
+}
+
+// Engine shows its newest 50 changes.
+const HISTORY_SHOWN = 50;
+
+/** `config history`, newest first; null when Engine doesn't say. */
+function settingsHistoryOf(output: Output) {
+  const history = jsonOf(output);
+  return Array.isArray(history) ? history.map(record) : null;
+}
+type SettingsHistory = ReturnType<typeof settingsHistoryOf>;
+
+const changedGateway = (change: Record<string, unknown> | null) =>
+  (change?.key === "gateway.url" || change?.key === "gateway+dispatch") &&
+  change.state !== "failed";
+
+/** The gateway's last change, null when Engine doesn't say. */
+function gatewayChangeOf(history: SettingsHistory): GatewayChange | null {
+  if (history === null) return null;
+  const last = history.find(changedGateway);
+  if (last === undefined) return history.length < HISTORY_SHOWN ? { id: null, origin: null } : null;
+  const id = text(last?.id);
+  // "https://gateway.example.com/v1 (key changed …)", "(cleared …)" or "init --model-key".
+  const [address = ""] = (text(last?.new_value) ?? "").split(" ");
+  return id === null ? null : { id, origin: gatewayOriginOf(address) };
+}
+
+/**
+ * The id of a change made between two reads of the history; null when it can't be told from
+ * another made in that time. The history doesn't say which of them put which key there.
+ */
+function onlyGatewayChange(before: SettingsHistory, after: SettingsHistory): string | null {
+  if (before === null || after === null) return null;
+  const known = new Set(before.map((change) => text(change?.id)));
+  const since = after.filter((change) => !known.has(text(change?.id)));
+  // More than Engine shows: another can be out of sight.
+  if (since.length >= HISTORY_SHOWN) return null;
+  const [only, ...others] = since.filter(changedGateway);
+  return others.length === 0 ? text(only?.id) : null;
 }
 
 /** open's and wake's `to_set`: an item or a place Engine doesn't name is left out; null for none. */
@@ -518,6 +594,14 @@ export const makeWorkspaces = ({
       }),
     );
   });
+  const defaults = Effect.fn("AgentdWorkspaces.defaults")(function* (
+    timeout: Duration.Input = "30 seconds",
+  ) {
+    return workspaceDefaultsOf(yield* engine(["workspace", "defaults", "--json"], timeout));
+  });
+  const history = engine(["config", "history", "--json"], "30 seconds").pipe(
+    Effect.map(settingsHistoryOf),
+  );
   return {
     list,
     /** Every workspace this computer holds the key of; a saved one answers from Engine's record. */
@@ -548,12 +632,32 @@ export const makeWorkspaces = ({
     ) {
       return workspaceStartOf(name, yield* engine(args, "20 minutes"));
     }),
-    defaults: Effect.fn("AgentdWorkspaces.defaults")(function* () {
-      return workspaceDefaultsOf(yield* engine(["workspace", "defaults", "--json"], "30 seconds"));
-    }),
+    defaults,
+    /** Null when Engine doesn't answer. */
+    gatewayHeld: Effect.gen(function* () {
+      // Engine itself waits a minute for a gateway that doesn't answer.
+      const read = yield* defaults("75 seconds");
+      if (read.state !== "read") return null;
+      const named = read.provider === "cloud" ? null : read.gateway;
+      // It names no gateway while it opens on LibraOS Cloud, or can't use the key: its settings do.
+      const gateway =
+        named ?? gatewaySettingOf(yield* engine(["config", "get", "--json"], "30 seconds"));
+      if (gateway === undefined) return null;
+      const held: HeldGatewayKey = {
+        origin: gateway === null ? null : (gatewayOriginOf(gateway) ?? gateway),
+        // "none" beside a gateway is a key that gateway refuses, whoever set it.
+        account:
+          named === null || read.credential === "none" ? null : read.credential === "account",
+        opensCloud: read.provider === "cloud",
+      };
+      return held;
+    }).pipe(Effect.withSpan("AgentdWorkspaces.gatewayHeld")),
+    gatewayChange: history.pipe(Effect.map(gatewayChangeOf)),
+    /** `account`: a sign-in's key, which Engine then tells from one the person set. */
     gatewayKey: Effect.fn("AgentdWorkspaces.gatewayKey")(function* (
       input: AgentdWorkspaceGatewayKeyInput,
-    ) {
+      account = false,
+    ): Effect.fn.Return<GatewayKeyChanged, AgentdError> {
       const refused = (message: string): AgentdWorkspaceGatewayKey => ({
         kind: "error",
         error: { code: "failed", message },
@@ -570,14 +674,25 @@ export const makeWorkspaces = ({
       const secret = input.key.trim();
       if (secret === "" || /[\r\n\0]/.test(secret))
         return refused("Paste the gateway key on one line.");
-      return workspaceGatewayKeyOf(
+      const before = account ? yield* history : null;
+      const answer = workspaceGatewayKeyOf(
         yield* engine(
-          ["workspace", "credential", "set", "--url", origin, "--json"],
+          [
+            "workspace",
+            "credential",
+            "set",
+            "--url",
+            origin,
+            ...(account ? ["--account"] : []),
+            "--json",
+          ],
           "1 minute",
           `${secret}\n`,
         ),
         secret,
       );
+      if (!account || answer.kind !== "done") return answer;
+      return { ...answer, change: onlyGatewayChange(before, yield* history) };
     }),
     /** One connection to the workspace; called on a person's action only, never on a timer. */
     ports: Effect.fn("AgentdWorkspaces.ports")(function* (name: string) {

@@ -5,6 +5,7 @@ import {
   getCloneDestinationPath,
   getCloneDirectoryPath,
 } from "@t3tools/client-runtime/operations/projects";
+import { useAtomValue } from "@effect/atom-react";
 import { inferProjectTitleFromPath } from "@t3tools/client-runtime/state/projects";
 import {
   executeAtomQuery,
@@ -22,13 +23,18 @@ import {
 import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
+import type { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 import { create } from "zustand";
 
 import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
-import { getLocalStorageItem, writeLocalStorageValue } from "../../hooks/useLocalStorage";
+import { DraftId, type DraftSessionState, useComposerDraftStore } from "../../composerDraftStore";
+import {
+  getLocalStorageItem,
+  readLocalStorageValue,
+  writeLocalStorageValue,
+} from "../../hooks/useLocalStorage";
 import { addProjectToMachine } from "../../lib/addProjectToMachine";
 import { agentdEnvironment } from "../../lib/agentdState";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
@@ -52,17 +58,27 @@ import {
   type CloudRunStep,
   DEFAULT_CLOUD_LIMITS,
   type PlacedProject,
+  type RunOnChoice,
+  RunOnChoices,
   type RunOnTarget,
   type UsedWorkspace,
   ensureRunOnTarget,
   githubRepositoryOf,
   lastUsedThere,
   placeProject,
+  runOnTargetOf,
   withLastUsed,
   workspacePlace,
 } from "./cloudRun.logic";
 import { hasLibraosGateway } from "./cloudGateway.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
+import {
+  companyCloudProblem,
+  readCompanyCloud,
+  settleCompanyCloud,
+  useCompanyCloud,
+} from "./companyCloud";
+import type { CompanyCloud } from "./companyCloud.logic";
 import type { QueuedSendEnd } from "./cloudWake";
 import {
   listsOwnGateway,
@@ -111,14 +127,19 @@ function writeCloudAccount(
 }
 
 export interface CloudRunProgress {
-  readonly step: CloudRunStep | "models" | "send";
+  readonly step: CloudRunStep | "account" | "company" | "models" | "send";
   readonly userCode?: string;
   readonly error?: string;
 }
 
+const RUN_ON_CHOICES_KEY = "libraos:run-on-choices:v1";
+const NO_CHOICES: RunOnChoices = {};
+
 interface RunOnState {
   /** By draft: what a new thread runs on when it isn't a machine that has the project. */
   readonly targets: Readonly<Record<string, RunOnTarget>>;
+  /** By draft: where the person put it instead of a company's default; survives a restart. */
+  readonly choices: RunOnChoices;
   readonly progress: Readonly<Record<string, CloudRunProgress>>;
   /** The draft whose project is now on its target, waiting for the composer to send it. */
   readonly resend: DraftId | null;
@@ -128,6 +149,7 @@ interface RunOnState {
 
 export const useRunOnStore = create<RunOnState>(() => ({
   targets: {},
+  choices: readLocalStorageValue(RUN_ON_CHOICES_KEY, NO_CHOICES, RunOnChoices),
   progress: {},
   resend: null,
   confirming: null,
@@ -142,6 +164,62 @@ function setKeyed<K extends "targets" | "progress">(
     const { [draftId]: _previous, ...rest } = state[key];
     return { [key]: value === null ? rest : { ...rest, [draftId]: value } } as Partial<RunOnState>;
   });
+}
+
+/** Null drops it, and a draft that is gone goes with it. */
+function keepChoice(draftId: DraftId, choice: RunOnChoice | null) {
+  const { choices } = useRunOnStore.getState();
+  if (choice === null && choices[draftId] === undefined) return;
+  const drafts = useComposerDraftStore.getState();
+  const others = Object.entries(choices).filter(
+    ([id]) => id !== draftId && drafts.getDraftSession(DraftId.make(id)) !== null,
+  );
+  const next = Object.fromEntries(choice === null ? others : [...others, [draftId, choice]]);
+  useRunOnStore.setState({ choices: next });
+  writeLocalStorageValue(RUN_ON_CHOICES_KEY, next, NO_CHOICES, RunOnChoices);
+}
+
+function isPlaced(
+  machines: Atom.Type<typeof cloudMachinesAtom>,
+  draft: DraftSessionState | null,
+): boolean {
+  if (draft === null) return false;
+  const machine = machines.get(draft.environmentId);
+  // Until Engine says that new workspaces open there, Cloud's steps ask it (core#2145).
+  return draft.worktreePath !== null || (machine?.cloud === true && machine.guessed !== true);
+}
+
+function readRunOnTarget(draftId: DraftId): RunOnTarget | undefined {
+  const { targets, choices } = useRunOnStore.getState();
+  return runOnTargetOf({
+    target: targets[draftId],
+    choice: choices[draftId],
+    company: readCompanyCloud(),
+    placed: isPlaced(
+      appAtomRegistry.get(cloudMachinesAtom),
+      useComposerDraftStore.getState().getDraftSession(draftId),
+    ),
+  });
+}
+
+/**
+ * What the draft runs on. `sendsTo` is what a Send goes to: also Cloud while LibraOS hasn't said
+ * whether the account is on its company gateway, which the Send waits for and Run on doesn't show.
+ */
+export function useRunOnTarget(draftId: DraftId | null): {
+  readonly target: RunOnTarget | undefined;
+  readonly sendsTo: RunOnTarget | undefined;
+  readonly company: CompanyCloud;
+} {
+  const company = useCompanyCloud(draftId !== null);
+  const target = useRunOnStore((state) => (draftId === null ? undefined : state.targets[draftId]));
+  const choice = useRunOnStore((state) => (draftId === null ? undefined : state.choices[draftId]));
+  const draft = useComposerDraftStore((store) =>
+    draftId === null ? null : store.getDraftSession(draftId),
+  );
+  const placed = isPlaced(useAtomValue(cloudMachinesAtom), draft);
+  const sendsTo = draftId === null ? undefined : runOnTargetOf({ target, choice, company, placed });
+  return { target: company.state === "unread" ? target : sendsTo, sendsTo, company };
 }
 
 /** The provider and model of each, which a Send's models must keep to go out. */
@@ -205,11 +283,17 @@ export function setRunOnTarget(draftId: DraftId, target: RunOnTarget | null) {
   dropPendingSend(draftId);
   setKeyed("targets", draftId, target);
   setKeyed("progress", draftId, null);
+  if (target === null) keepChoice(draftId, { kind: "here" });
+  else keepChoice(draftId, target.kind === "machine" ? target : null);
 }
 
 /** Choosing Cloud: the first time for an account, the price and limits are confirmed first. */
 export function chooseCloud(draftId: DraftId, account: string) {
-  if (readCloudAccount(account) === null)
+  const company = readCompanyCloud();
+  // The company gateway's limits are the company's: nothing to confirm (core#2155).
+  if (company.state === "here" || company.state === "pending")
+    setRunOnTarget(draftId, { kind: "cloud", account: company.account, company: true });
+  else if (readCloudAccount(account) === null)
     useRunOnStore.setState({ confirming: { draftId, account } });
   else setRunOnTarget(draftId, { kind: "cloud", account });
 }
@@ -584,6 +668,19 @@ function watchSend(
   };
 }
 
+/** The draft goes out from the machine it is on, as the Send left it; without a Send, it stays. */
+function sendWhereItIs(draftId: DraftId, pending: PendingSend) {
+  const session = useComposerDraftStore.getState().getDraftSession(draftId);
+  if (pending.send === null || session === null || draftPlace(draftId) !== pending.place) {
+    dropPendingSend(draftId);
+    setKeyed("progress", draftId, null);
+    return;
+  }
+  pending.projectRef = scopeProjectRef(session.environmentId, session.projectId);
+  setKeyed("progress", draftId, { step: "send" });
+  useRunOnStore.setState({ resend: draftId });
+}
+
 /**
  * Runs the steps for a draft with a pending target, showing each in the composer. The draft is
  * only pointed at the project once it is there, and then sent by the composer as usual. `send` is
@@ -596,8 +693,8 @@ export async function startRunOn(input: {
   readonly send: RunOnSent | null;
 }) {
   const { draftId, engine, source } = input;
-  const target = useRunOnStore.getState().targets[draftId];
-  if (!target) return;
+  const target = readRunOnTarget(draftId);
+  if (!target) return setKeyed("progress", draftId, null);
   dropPendingSend(draftId);
   const pending: PendingSend = {
     place: draftPlace(draftId),
@@ -611,8 +708,21 @@ export async function startRunOn(input: {
   const progress = (next: CloudRunProgress) => {
     if (current()) setKeyed("progress", draftId, next);
   };
-  const account = target.kind === "cloud" ? readCloudAccount(target.account) : null;
+  const toCompany = target.kind === "cloud" && target.company === true;
   try {
+    if (toCompany) {
+      const unread = readCompanyCloud().state === "unread";
+      const company = await settleCompanyCloud(
+        (now) => progress({ step: now.state === "unread" ? "account" : "company" }),
+        current,
+      );
+      if (!current()) return;
+      // Not on a company gateway after all: it goes out from where Run on shows it.
+      if (unread && company.state === "none") return sendWhereItIs(draftId, pending);
+      if (company.state !== "here") throw new Error(companyCloudProblem(company));
+      writeCloudAccount(target.account, { limits: company.limits });
+    }
+    const account = target.kind === "cloud" ? readCloudAccount(target.account) : null;
     if (target.kind === "cloud" && (engine === null || account === null))
       throw new Error(m(msg("Sign in to LibraOS on this computer to run threads in the cloud.")));
     const deps = cloudRunDeps(
@@ -627,6 +737,13 @@ export async function startRunOn(input: {
       (there) => (account === null ? null : lastUsedThere(account, there)) ?? cloudWorkspace(),
       {
         ...deps,
+        readWorkspaces: async () => {
+          const there = await deps.readWorkspaces();
+          // Elsewhere it would be billed to the person, who confirmed no price there.
+          if (toCompany && there.place.kind !== "gateway")
+            throw new Error(companyCloudProblem({ state: "none", account: target.account }));
+          return there;
+        },
         // A workspace on its own gateway can list that gateway's models after it answers, and a
         // Send with no model picked, or with one of LibraOS's, needs them (core#2138).
         ensureProject: async (environmentId, cloud) => {
@@ -691,6 +808,8 @@ export async function startRunOn(input: {
             send.sentTo = { choice: null, models };
           }
           setKeyed("targets", draftId, null);
+          // On its machine now, wherever that is: a company's default doesn't move it again.
+          keepChoice(draftId, { kind: "here" });
           if (send === null) {
             pendingSends.delete(draftId);
             setKeyed("progress", draftId, null);

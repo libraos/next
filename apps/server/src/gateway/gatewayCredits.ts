@@ -22,6 +22,7 @@ import {
 
 import * as Schema from "effect/Schema";
 
+import { gatewayOriginOf } from "../agentd/agentdWorkspaces.ts";
 import { consoleCreditsUrl, consolePageUrl } from "./consoleOrigin.ts";
 import { cloudRefusal, cloudSaid } from "./deviceSignIn.ts";
 
@@ -103,6 +104,113 @@ function parseCompanyGateway(value: unknown): { gateway?: LibraosCompanyGateway 
       ? "Model use for your team is on your company gateway."
       : `Model use for your team is on your company gateway: ${url}`);
   return { gateway: { url, message } };
+}
+
+export type CompanyWorkspaceLimits = NonNullable<LibraosCompanyGateway["workspaceLimits"]>;
+
+/**
+ * A credits answer on the person's key for their company gateway (core#2155): Console can get one,
+ * `unissued` when it can't for this gateway, `none` for an account that is on no such gateway.
+ */
+export type CompanyKeySaid =
+  | { readonly workspaceLimits: CompanyWorkspaceLimits }
+  | "unissued"
+  | "none";
+
+/** Null when the read says nothing: it failed, or can't be read. */
+export function companyKeyOf(status: number, body: unknown): CompanyKeySaid | null {
+  if (status < 200 || status >= 300 || parseCredits(body, LIBRAOS_CLOUD_ORIGIN) === null)
+    return null;
+  const value = isRecord(body) ? body.gateway : undefined;
+  if (!isRecord(value) || parseCompanyGateway(value).gateway === undefined) return "none";
+  const limits = isRecord(value.workspace_limits) ? value.workspace_limits : {};
+  const { per_day: perDay, per_month: perMonth } = limits;
+  if (value.issues_keys !== true) return "unissued";
+  if (!isAmount(perDay) || !isAmount(perMonth) || perDay <= 0 || perMonth <= 0) return "unissued";
+  return { workspaceLimits: { perDay, perMonth } };
+}
+
+/** The balance with where the person's key for its company gateway stands here. */
+export function withCompanySetUp(
+  credits: LibraosGatewayCredits | null,
+  added: Pick<LibraosCompanyGateway, "setUp" | "workspaceLimits">,
+): LibraosGatewayCredits | null {
+  if (credits?.gateway === undefined) return credits;
+  const gateway = { ...credits.gateway, ...added };
+  return "member" in credits ? { ...credits, gateway } : { ...credits, gateway };
+}
+
+export type CompanyKeyAnswer =
+  | {
+      readonly kind: "issued";
+      readonly keyId: string;
+      readonly origin: string;
+      readonly key: string;
+      /** By this computer's clock, as below. */
+      readonly endsAt: number;
+    }
+  | { readonly kind: "renewed"; readonly endsAt: number }
+  /** The key can't be renewed any more: a new one is to be asked for. */
+  | { readonly kind: "ended" }
+  /** Console's word that there is no key for the person now. */
+  | { readonly kind: "none" }
+  /** Anything else changes nothing here. `retryAfter`: at least how long Console asks to wait. */
+  | { readonly kind: "failed"; readonly retryAfter: number };
+
+/**
+ * POST /v1/enterprise-gateway-key and its /renew. The key's end is counted from Console's own
+ * clock (its Date header), so one that differs here makes no fresh key look ended.
+ */
+export function readCompanyKeyAnswer(
+  answer: {
+    readonly status: number;
+    readonly body: unknown;
+    readonly retryAfter: string | undefined;
+    readonly date: string | undefined;
+  },
+  now: number,
+): CompanyKeyAnswer {
+  const { status, body } = answer;
+  const failed = {
+    kind: "failed",
+    retryAfter: Math.max(0, Number(answer.retryAfter ?? "") || 0) * 1000,
+  } as const;
+  if (!isRecord(body)) return failed;
+  if (status === 409 && body.error === "key_ended") return { kind: "ended" };
+  if (status === 409 && body.error === "not_on_gateway") return { kind: "none" };
+  if (status === 403 && body.error === "gateway_account_disabled") return { kind: "none" };
+  const { key_id: keyId, url, key, expires_at: expiresAt } = body;
+  if (status < 200 || status >= 300 || typeof keyId !== "string" || !isTime(expiresAt))
+    return failed;
+  const sent = Date.parse(answer.date ?? "");
+  const endsAt = now + Date.parse(expiresAt) - (Number.isNaN(sent) ? now : sent);
+  if (key === undefined) return { kind: "renewed", endsAt };
+  const origin = typeof url === "string" ? gatewayOriginOf(url) : null;
+  if (
+    origin === null ||
+    typeof key !== "string" ||
+    key.trim() === "" ||
+    /[\r\n\0]/.test(key.trim())
+  )
+    return failed;
+  return { kind: "issued", keyId, origin, key: key.trim(), endsAt };
+}
+
+/**
+ * The gateway's list of the person's workspaces: the names of those it saved because the key they
+ * rested on had ended, which a new key opens again. Null when it can't be read.
+ */
+export function closedWithKey(status: number, body: unknown): ReadonlyArray<string> | null {
+  if (status < 200 || status >= 300 || !isRecord(body) || !Array.isArray(body.workspaces))
+    return null;
+  return body.workspaces.flatMap((row) =>
+    isRecord(row) &&
+    typeof row.name === "string" &&
+    row.state === "saved" &&
+    row.saved_reason === "entitlement_closed"
+      ? [row.name]
+      : [],
+  );
 }
 
 function parseMemberLimit(value: unknown): LibraosGatewayMemberLimit | null {

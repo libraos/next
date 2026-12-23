@@ -1,4 +1,8 @@
-import { EnvironmentId, type AgentdWorkspaceDefaults } from "@t3tools/contracts";
+import {
+  type AgentdWorkspaceDefaults,
+  EnvironmentId,
+  type LibraosCompanyGateway,
+} from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -11,6 +15,8 @@ const fake = vi.hoisted(() => ({
   keyRun: vi.fn(),
   libraos: null as { connected: boolean; account?: { email: string } | null } | null,
   gateways: [] as Array<{ id: string; name: string; url: string; hasKey: boolean }>,
+  setUp: undefined as LibraosCompanyGateway["setUp"],
+  creditsRefreshed: vi.fn(),
 }));
 
 vi.mock("~/lib/agentdState", () => ({
@@ -20,6 +26,10 @@ vi.mock("~/lib/agentdState", () => ({
 }));
 vi.mock("~/lib/libraosGatewayState", () => ({
   useLibraosGateway: () => ({ data: fake.libraos }),
+  useLibraosCredits: () => ({
+    data: { gateway: { setUp: fake.setUp } },
+    refresh: fake.creditsRefreshed,
+  }),
   useLibraosSignIn: () => ({ canChange: true, view: null, start: () => {} }),
   useLibraosGatewayCommands: () => ({ canChange: true }),
   openLibraosSignInPage: () => {},
@@ -58,6 +68,8 @@ function setup(defaults: AgentdWorkspaceDefaults, gateways: typeof fake.gateways
   fake.gateways = gateways;
   fake.libraos = { connected: true, account: { email: "ana@example.com" } };
   fake.refreshed.mockReset();
+  fake.setUp = undefined;
+  fake.creditsRefreshed.mockReset();
   fake.keyRun.mockReset().mockResolvedValue({ _tag: "Success", value: { kind: "done" } });
   return render(<WorkspaceSourceSettings environmentId={here} />);
 }
@@ -124,4 +136,24 @@ it("names the gateway a saved key is for and removes the key", async () => {
     .toBeVisible();
   await page.getByRole("button", { name: "Remove key" }).click();
   expect(keysSent()).toEqual([{ action: "clear" }]);
+});
+
+it("says when the gateway comes with the LibraOS account, whose key can still be replaced (core#2155)", async () => {
+  const opening = setup({
+    ...READ,
+    provider: "gateway",
+    credential: "account",
+    gateway: "https://gateway.example.com",
+  });
+  fake.setUp = "here";
+  await using _screen = await opening;
+  await expect
+    .element(
+      page.getByText("Your company gateway at gateway.example.com, set by your LibraOS account."),
+    )
+    .toBeVisible();
+  await page.getByRole("button", { name: "Remove key" }).click();
+  expect(keysSent()).toEqual([{ action: "clear" }]);
+  // Read again, as it is the account's no more.
+  await expect.poll(() => fake.creditsRefreshed.mock.calls.length).toBe(1);
 });

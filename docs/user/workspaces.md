@@ -34,6 +34,14 @@ address** and **Gateway key**, and choose **Save key**. The key goes to LibraOS 
 kept by the app. After **Remove key**, new workspaces open on LibraOS Cloud when you're signed
 in; workspaces already open stay on the gateway that opened them.
 
+If your company runs LibraOS on its own gateway (Enterprise), signing in to LibraOS sets that
+gateway up here, with no address or key to enter. **Settings → Workspaces** then names your company
+gateway and says it was set by your LibraOS account. The key lasts a day and renews itself while Next
+runs. If your computer was off or asleep for longer, your workspaces close until Next runs again:
+it then gets a new key and opens them by itself. Signing out, or switching to another team, removes
+the key. A gateway key you enter yourself is never replaced, and once you save or remove one here,
+your company's comes back only when you sign in again.
+
 If you are signed in to LibraOS but LibraOS Engine on this computer isn't connected to your
 account yet, the section says "Sign-in didn’t finish on this computer" and offers **Finish
 sign-in**, which asks once in your browser.
@@ -150,6 +158,12 @@ the model you chose, the message box says what is missing, with **Retry**, and s
 never switches to another model by itself, so choose another one there if you want to go on without
 waiting. A Claude or ChatGPT subscription signs in on each machine, so the model picker says when
 the cloud workspace needs that sign-in and opens it there.
+
+With your company gateway set up by your LibraOS account, new threads in the LibraOS Next app run on
+**Cloud** unless you choose another place in **Run on**, which Next then keeps for that thread. Your
+company sets the spending limits, so there is no price or limit to confirm. If you send before the
+gateway is ready, the line above the message box says it is being set up, and your message goes once
+it is.
 
 The first time you pick **Cloud**, Next shows what the workspace costs an hour while it runs, that
 models are billed separately, and the daily and monthly limits ($2 and $20 unless you change

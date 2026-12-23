@@ -68,7 +68,7 @@ import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProj
 import { type RunOnEntry, useRunOnEntries } from "./agentd/runOnEntries";
 import { RunOnChoices } from "./agentd/RunOnMenu";
 
-import { setRunOnTarget, useRunOnStore } from "./agentd/cloudRun";
+import { setRunOnTarget, useRunOnTarget } from "./agentd/cloudRun";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
@@ -868,21 +868,20 @@ export const BranchToolbar = memo(function BranchToolbar({
     environmentId,
   );
   // Picking a machine that has the project, or Auto, leaves Cloud or a machine to add it to.
-  // Read from the store, not the rows: a pick clears the target even when its row is gone.
-  const targetChosen = useRunOnStore(
-    (state) => runOnDraftId !== null && state.targets[runOnDraftId] !== undefined,
-  );
+  // Not from the rows: a pick clears the target even when its row is gone.
+  const targetChosen = useRunOnTarget(runOnDraftId).sendsTo !== undefined;
   const leaveTarget = () => {
     if (runOnDraftId !== null) setRunOnTarget(runOnDraftId, null);
   };
-  const pickEnvironment = targetChosen
-    ? (id: EnvironmentId) => {
-        leaveTarget();
-        onEnvironmentChange?.(id);
-      }
-    : onEnvironmentChange;
+  const pickEnvironment =
+    targetChosen || (runOnDraftId !== null && onEnvironmentChange)
+      ? (id: EnvironmentId) => {
+          leaveTarget();
+          onEnvironmentChange?.(id);
+        }
+      : onEnvironmentChange;
   const pickAuto =
-    targetChosen && onAutoEnvironment
+    runOnDraftId !== null && onAutoEnvironment
       ? () => {
           leaveTarget();
           onAutoEnvironment();

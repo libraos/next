@@ -17,7 +17,7 @@ import { useLibraosGateway } from "../../lib/libraosGatewayState";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentsDenyingScope } from "../../state/session";
 import { cloudMachinesAtom } from "./cloudMachines";
-import { chooseCloud, setRunOnTarget, useRunOnStore } from "./cloudRun";
+import { chooseCloud, setRunOnTarget, useRunOnTarget } from "./cloudRun";
 
 /**
  * An entry of a new thread's Run on menu. With `target`, it is something the draft runs on (Cloud,
@@ -76,7 +76,7 @@ export function useRunOnEntries(
   const asked = engine !== null && account !== null ? engine : null;
   const workspaces = useAgentdWorkspaces(asked).data;
   const defaults = useAgentdWorkspaceDefaults(asked).data;
-  const chosen = useRunOnStore((state) => (draftId === null ? undefined : state.targets[draftId]));
+  const { target: chosen, company } = useRunOnTarget(draftId);
   const { environments } = useEnvironments();
   // A session not read yet (a relay still connecting) is no refusal; only the host's answer is.
   const cannotClone = useEnvironmentsDenyingScope(environments, AuthSourceControlWriteScope);
@@ -89,9 +89,11 @@ export function useRunOnEntries(
   const hasRemote = Boolean(project?.repositoryIdentity?.locator.remoteUrl);
   const entries: RunOnEntry[] = [];
   const canOpen =
-    workspaces?.state === "listed" &&
-    (workspaces.workspaces.some((workspace) => workspace.localKey) ||
-      (defaults?.state === "read" && defaults.canOpen));
+    company.state === "here" ||
+    company.state === "pending" ||
+    (workspaces?.state === "listed" &&
+      (workspaces.workspaces.some((workspace) => workspace.localKey) ||
+        (defaults?.state === "read" && defaults.canOpen)));
   // A chosen target stays listed and shown while its row would otherwise go (a failed workspace
   // list, the project now there): Send goes to it, so the menu must say so.
   const cloudAccount = account ?? (chosen?.kind === "cloud" ? chosen.account : null);
