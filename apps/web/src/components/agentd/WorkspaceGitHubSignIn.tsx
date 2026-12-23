@@ -111,7 +111,7 @@ export function GitHubSignInButtons({
 }
 
 /** Where the sign-in stands, in words; null before one. */
-export function useGitHubSignInText({ engine, name }: OfWorkspace): string | null {
+function useGitHubSignInText({ engine, name }: OfWorkspace): string | null {
   const gt = useGT();
   const reasonText = useReasonText();
   const signIn = useGitHubSignIn(engine, name);
