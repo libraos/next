@@ -108,6 +108,14 @@ const cloudWorkspacesAtom = Atom.make((get): CloudWorkspaces | null => {
   return workspaces !== null && place !== null ? { workspaces, place } : null;
 }).pipe(Atom.withLabel("agentd-cloud-workspaces"));
 
+/** Engine is being asked for its list: what the last one lacks can be on it. */
+export const listingWorkspacesAtom = Atom.make((get): boolean => {
+  const engine = get(primaryEnvironmentIdAtom);
+  if (engine === null) return false;
+  const listed = get(agentdEnvironment.workspaces({ environmentId: engine, input: {} }, MOUNT));
+  return AsyncResult.isInitial(listed) || listed.waiting;
+}).pipe(Atom.withLabel("agentd-listing-workspaces"));
+
 const NONE_LISTED: ReadonlyArray<AgentdWorkspace> = [];
 
 /** Engine's workspaces, asked only by an app that has one as a machine. */

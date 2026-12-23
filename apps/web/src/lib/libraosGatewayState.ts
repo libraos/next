@@ -11,9 +11,11 @@ import {
   AuthOrchestrationReadScope,
   WS_METHODS,
   type EnvironmentId,
+  type LibraosGatewayAccount,
   type LibraosGatewayCheckout,
   type LibraosCloudRouteSetting,
   type LibraosGatewaySignIn,
+  type LibraosGatewayStatus,
   type LibraosPlanResetRefusal,
   type LibraosTeamRole,
   type RunId,
@@ -23,6 +25,7 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useGT, useMessages } from "gt-react";
 import { useContext, useEffect, useState } from "react";
 
@@ -91,24 +94,52 @@ const statusReadAt = (environmentId: EnvironmentId, get: <A>(atom: Atom.Atom<A>)
   return last !== null && AsyncResult.isSuccess(last) ? last.timestamp : null;
 };
 
-interface SwitchedAccount {
-  readonly account: string;
-  readonly role: LibraosTeamRole;
-  /** The status read before the switch, which still names the account before it. */
+interface AnsweredAccount {
+  /** Null for nobody, or a pasted key. */
+  readonly account: LibraosGatewayAccount | null;
+  /** The person's on it, which only a switch's answer says. */
+  readonly role: LibraosTeamRole | null;
+  /** The status read before the answer, which still names the account before it. */
   readonly statusReadAt: number | null;
 }
-const lastSwitch = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make<SwitchedAccount | null>(null).pipe(
+const lastAnswer = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make<AnsweredAccount | null>(null).pipe(
     Atom.keepAlive,
-    Atom.withLabel(`environment-data:libraos-gateway:last-switch:${environmentId}`),
+    Atom.withLabel(`environment-data:libraos-gateway:last-answer:${environmentId}`),
   ),
+);
+const answeredAccount = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const last = get(lastAnswer(environmentId));
+    return last?.statusReadAt === statusReadAt(environmentId, get) ? last : null;
+  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:answered-account:${environmentId}`)),
 );
 const switchedAccount = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
-    const last = get(lastSwitch(environmentId));
-    return last?.statusReadAt === statusReadAt(environmentId, get) ? last : null;
+    const answered = get(answeredAccount(environmentId));
+    return answered === null || answered.role === null
+      ? null
+      : { account: libraosAccountKey(answered.account), role: answered.role };
   }).pipe(Atom.withLabel(`environment-data:libraos-gateway:switched-account:${environmentId}`)),
 );
+const signedIn = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const answered = get(answeredAccount(environmentId));
+    if (answered !== null) return answered.account;
+    return Option.getOrUndefined(AsyncResult.value(get(liveStatus(environmentId))))?.account;
+  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:signed-in:${environmentId}`)),
+);
+
+/** What a sign-in, sign-out or switch here answered counts from now, before the status is read. */
+const noteAnswer = (
+  environmentId: EnvironmentId,
+  registry: AtomRegistry.AtomRegistry,
+  answer: Pick<AnsweredAccount, "account" | "role">,
+) =>
+  registry.set(lastAnswer(environmentId), {
+    ...answer,
+    statusReadAt: statusReadAt(environmentId, (atom) => registry.get(atom)),
+  });
 
 // Console's balance for the connected key. No timer: it is read again when the window regains
 // focus, which is also when someone comes back from paying in the browser. It names the plan, so
@@ -166,6 +197,13 @@ export const libraosGatewayQueries = {
   credits: (environmentId: EnvironmentId) => credits({ environmentId, input: {} }),
   /** The account a switch here connected, until the status is read after it; else null. */
   switchedAccount,
+  /** As `switchedAccount`, also after a sign-in or a sign-out. */
+  answeredAccount,
+  /**
+   * Who is signed in now, by the last sign-in, sign-out or switch here, else by the status: null
+   * for nobody, or a pasted key; undefined while neither says.
+   */
+  signedIn,
 };
 
 /** @public for libraosTeamsState, which reads the team atoms. */
@@ -215,6 +253,17 @@ const refreshStatus = (
     registry.refresh(team({ environmentId: target.environmentId, input: {} }));
   });
 
+// A key set or taken out here answers with the status after it.
+const settleAccount = (
+  target: { readonly environmentId: EnvironmentId },
+  registry: AtomRegistry.AtomRegistry,
+  exit: Exit.Exit<LibraosGatewayStatus, unknown>,
+) =>
+  Effect.sync(() => {
+    if (Exit.isSuccess(exit))
+      noteAnswer(target.environmentId, registry, { account: exit.value.account, role: null });
+  }).pipe(Effect.andThen(refreshStatus(target, registry)));
+
 // A sign-in sets a gateway the person had removed again, so that there was none says nothing now.
 const forgetNoCompany = () =>
   writeLocalStorageValue(COMPANY_ACCOUNTS_KEY, withoutNoCompany, NO_ACCOUNTS, CompanyAccounts);
@@ -255,13 +304,13 @@ const libraosGatewayEnvironment = {
     label: "environment-data:libraos-gateway:connect",
     tag: WS_METHODS.libraosGatewayConnect,
     scheduler,
-    onSettled: refreshStatus,
+    onSettled: settleAccount,
   }),
   disconnect: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:libraos-gateway:disconnect",
     tag: WS_METHODS.libraosGatewayDisconnect,
     scheduler,
-    onSettled: refreshStatus,
+    onSettled: settleAccount,
   }),
   signInStart: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:libraos-gateway:sign-in-start",
@@ -276,7 +325,7 @@ const libraosGatewayEnvironment = {
     onSettled: (target, registry, exit) =>
       Effect.sync(() => {
         if (Exit.isSuccess(exit)) forgetNoCompany();
-      }).pipe(Effect.andThen(refreshStatus(target, registry))),
+      }).pipe(Effect.andThen(settleAccount(target, registry, exit))),
   }),
   signInCancel: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:libraos-gateway:sign-in-cancel",
@@ -321,14 +370,10 @@ const libraosGatewayEnvironment = {
       Effect.sync(() => {
         if (!Exit.isSuccess(exit)) return;
         const { environmentId } = target;
-        const before = Option.getOrNull(AsyncResult.value(registry.get(liveStatus(environmentId))));
         const { name, role } = exit.value.account;
-        registry.set(lastSwitch(environmentId), {
-          // As the server keeps it: the same person, on the account Console answered with.
-          account: libraosAccountKey({ email: before?.account?.email ?? "", workspace: name }),
-          role,
-          statusReadAt: statusReadAt(environmentId, (atom) => registry.get(atom)),
-        });
+        // As the server keeps it: the same person, on the account Console answered with.
+        const email = registry.get(signedIn(environmentId))?.email ?? "";
+        noteAnswer(environmentId, registry, { account: { email, workspace: name }, role });
       }).pipe(Effect.andThen(refreshStatus(target, registry))),
   }),
   // A dry run only prices the invite; one sent moves the Team.

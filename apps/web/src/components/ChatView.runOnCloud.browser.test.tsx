@@ -7,7 +7,7 @@ import {
   BearerConnectionRegistration,
   BearerConnectionTarget,
 } from "@t3tools/client-runtime/connection";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   type AgentdWorkspace,
@@ -31,6 +31,7 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
+import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
@@ -44,7 +45,12 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { environmentCatalog } from "~/connection/catalog";
 import { getRouter } from "~/router";
 import { agentdEnvironment } from "~/lib/agentdState";
-import { libraosGatewayQueries } from "~/lib/libraosGatewayState";
+import {
+  libraosGatewayQueries,
+  libraosTeamCommands,
+  useLibraosGatewayCommands,
+} from "~/lib/libraosGatewayState";
+import { libraosAccountKey } from "~/lib/libraosGatewayState.logic";
 import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
 import { readProject } from "~/state/entities";
 import { readEnvironment } from "~/state/environments";
@@ -72,7 +78,7 @@ import {
 import { CloudAccountKeeper, readSignedInKey } from "./agentd/cloudAccounts";
 import { useCloudGatewayStore } from "./agentd/cloudGateway";
 import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
-import { useCloudWakeStore } from "./agentd/cloudWake";
+import { useCloudWakeStore, watchQueuedSend } from "./agentd/cloudWake";
 import { setGitHubSignIn } from "./agentd/workspaceGitHub";
 
 // Machines a test took offline, as a saved workspace's is: its session ends and connecting fails.
@@ -1184,51 +1190,85 @@ it("Send wakes a saved workspace, shows the message queued, and sends it once it
   expect(page.getByText("Waking…").elements()).toHaveLength(0);
 });
 
-it("a message in the first person's chat isn't sent once another one signed in, and goes out when they are back (core#2181)", async () => {
-  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+const FIRST = { email: "first@example.com", workspace: "Acme" };
+const SECOND = { email: "second@example.com", workspace: "Acme" };
+
+/** The account menu's Sign out. */
+function SignOut() {
+  const { disconnect } = useLibraosGatewayCommands(ENVIRONMENT_ID);
+  const signOut = () => void disconnect({ environmentId: ENVIRONMENT_ID, input: {} });
+  return <button onClick={signOut}>Sign out here</button>;
+}
+
+/**
+ * A chat on the first person's connected workspace, and LibraOS Engine's list of it by the key it
+ * holds (core#2181). The workspace itself runs all along. `start` says who is signed in as the app
+ * opens, and what else holds then.
+ */
+async function firstPersonsChat({
+  machine = CLOUD,
+  ...start
+}: {
+  readonly machine?: EnvironmentId;
+  readonly signedIn: typeof FIRST;
+  readonly outage?: boolean;
+  readonly listed?: Promise<void>;
+}) {
   await using stack = new AsyncDisposableStack();
-  const first = { email: "first@example.com", workspace: "Acme" };
-  let signedIn: typeof first | null = first;
-  let listed = Promise.resolve();
+  stack.use(installFakeEnvironment([SAVED_THREAD], { acceptCommands: true }));
+  const now = {
+    signedIn: start.signedIn as typeof FIRST | null,
+    /** The gateway doesn't answer LibraOS Engine. */
+    outage: start.outage === true,
+    /** Its key was set by hand, and stays through any sign-in. */
+    keyByHand: false,
+    /** LibraOS Engine lists nothing before this is done, and LibraOS names no account. */
+    listed: start.listed ?? Promise.resolve(),
+    read: Promise.resolve(),
+  };
+  const status = () => ({
+    connected: now.signedIn !== null,
+    models: [],
+    agentd: null,
+    account: now.signedIn,
+    signIn: null,
+    notice: null,
+  });
   stack.use(
     answerRpc(WS_METHODS.libraosGatewayStatus, () =>
-      Effect.sync(() => ({
-        connected: signedIn !== null,
-        models: [],
-        agentd: null,
-        account: signedIn,
-        signIn: null,
-        notice: null,
-      })),
+      Effect.map(
+        Effect.promise(() => now.read),
+        status,
+      ),
     ),
   );
-  // As LibraOS Engine lists it by the key it holds; the workspace itself runs all along.
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaces, () =>
       Effect.map(
-        Effect.promise(() => listed),
+        Effect.promise(() => now.listed),
         () => {
-          const theirs = signedIn === first;
+          const theirs = now.signedIn === FIRST;
+          const reached = !now.outage && (theirs || now.keyByHand);
           const workspace = {
             name: "cloud",
-            state: theirs ? "running" : "unreachable",
+            state: reached ? "running" : "unreachable",
             localKey: true,
             pricePerHour: null,
             limitPerDay: null,
             limitPerMonth: null,
             currency: "USD",
             repo: null,
-            problem: null,
+            problem: now.outage ? "The computing gateway did not answer" : null,
             limitReached: null,
             spentToday: null,
             spentMonth: null,
-            environmentId: CLOUD,
+            environmentId: machine,
             connectedWith: {
-              email: first.email,
+              email: FIRST.email,
               signedIn: theirs,
-              workspace: theirs ? first.workspace : null,
+              workspace: theirs ? FIRST.workspace : null,
             },
-            ...(theirs ? {} : { unmanaged: "missing" }),
+            ...(reached || now.outage ? {} : { unmanaged: "missing" }),
           } satisfies AgentdWorkspace;
           return { state: "listed", workspaces: [workspace] };
         },
@@ -1236,28 +1276,58 @@ it("a message in the first person's chat isn't sent once another one signed in, 
     ),
   );
   stack.use(opensOnLibraosCloud());
-  const signIn = (account: typeof first | null) =>
+  stack.use(
+    answerRpc(WS_METHODS.libraosGatewayDisconnect, () =>
+      Effect.sync(() => {
+        now.signedIn = null;
+        return status();
+      }),
+    ),
+  );
+  stack.use(
+    answerRpc(WS_METHODS.libraosGatewaySwitchTeam, () =>
+      Effect.sync(() => {
+        now.signedIn = { ...FIRST, workspace: "Other" };
+        return {
+          account: {
+            accountId: "acc_other",
+            name: "Other",
+            role: "member",
+            group: "member",
+            billingOnly: false,
+            canUseModels: true,
+            plan: "Team",
+            status: "ok",
+            current: true,
+          },
+        };
+      }),
+    ),
+  );
+  const signIn = (account: typeof FIRST | null) =>
     act(() => {
-      signedIn = account;
+      now.signedIn = account;
       appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID));
     });
   // The tests after this one share the page, and with it who was last read as signed in.
   stack.defer(async () => {
+    now.read = Promise.resolve();
     await signIn(null);
-    await vi.waitFor(() => expect(readSignedInKey()).not.toContain(first.email));
+    await vi.waitFor(() => expect(readSignedInKey()).not.toContain(FIRST.email));
   });
-  const phase = () => readEnvironment(CLOUD)?.connection.phase;
   const remembered = () => localStorage.getItem("libraos:cloud-machine-accounts:v1") ?? "";
-  const send = page.getByRole("button", { name: "Submit message", exact: true });
-  markCloudMachine(CLOUD, "cloud");
+  markCloudMachine(machine, "cloud");
   stack.defer(() => {
     forgetCloudMachine("cloud");
     localStorage.removeItem("libraos:cloud-machine-accounts:v1");
+    window.dispatchEvent(new StorageEvent("storage", { key: "libraos:cloud-machine-accounts:v1" }));
+    useCloudWakeStore.setState({ wakes: {}, queued: {} });
   });
   stack.use(
     await mountSavedThread({
+      machine,
       whileConnected: async () => {
-        await signIn(first);
+        await signIn(now.signedIn);
         await act(() =>
           appAtomRegistry.refresh(
             agentdEnvironment.workspaces({ environmentId: ENVIRONMENT_ID, input: {} }),
@@ -1272,33 +1342,124 @@ it("a message in the first person's chat isn't sent once another one signed in, 
     await render(
       <AppAtomRegistryProvider>
         <CloudAccountKeeper engine={ENVIRONMENT_ID} />
+        <SignOut />
       </AppAtomRegistryProvider>,
       { router: false },
     ),
   );
-  await vi.waitFor(() => expect(remembered()).toContain(first.email));
+  const opened = stack.move();
+  return {
+    now,
+    signIn,
+    remembered,
+    phase: () => readEnvironment(machine)?.connection.phase,
+    send: page.getByRole("button", { name: "Submit message", exact: true }),
+    whose: page.getByText("This chat is in another account’s cloud workspace"),
+    queued: () => Object.values(useCloudWakeStore.getState().queued),
+    [Symbol.asyncDispose]: () => opened.disposeAsync(),
+  };
+}
+it("a message in the first person's chat isn't sent once another one signed in, and goes out when they are back (core#2181)", async () => {
+  await using chat = await firstPersonsChat({ signedIn: FIRST });
+  const { now, signIn, phase, send } = chat;
+  await vi.waitFor(() => expect(chat.remembered()).toContain(FIRST.email));
   await type("Only in my own workspace");
 
   // Sent before LibraOS Engine has said whose the workspace is.
   const listing = Promise.withResolvers<void>();
-  listed = listing.promise;
-  await signIn({ email: "second@example.com", workspace: "Acme" });
+  now.listed = listing.promise;
+  await signIn(SECOND);
   await send.click();
   expect(phase()).toBe("connected");
   listing.resolve();
-  await expect
-    .element(page.getByText("This chat is in another account’s cloud workspace"))
-    .toBeVisible();
+  await expect.element(chat.whose).toBeVisible();
   await vi.waitFor(() => expect(phase()).toBe("available"));
   expect(composerText()).toContain("Only in my own workspace");
   expect(sentTexts()).not.toContain("Only in my own workspace");
   expect(page.getByText("Answer 0 for thread-on-cloud.").elements()).toHaveLength(1);
   expect(page.getByText(/is offline/).elements()).toHaveLength(0);
 
-  await signIn(first);
+  await signIn(FIRST);
   await vi.waitFor(() => expect(phase()).toBe("connected"));
   await send.click();
   await vi.waitFor(() => expect(sentTexts()).toContain("Only in my own workspace"));
+});
+
+it.for(["switching teams", "signing out"] as const)(
+  "a message right after %s isn't sent to the workspace of the account before, though who is signed in isn't read again yet (core#2181)",
+  async (change) => {
+    await using chat = await firstPersonsChat({ signedIn: FIRST });
+    const { now } = chat;
+    await vi.waitFor(() => expect(chat.remembered()).toContain(FIRST.email));
+    await type("Not for the first one");
+    const read = Promise.withResolvers<void>();
+    const listing = Promise.withResolvers<void>();
+    using _answered = { [Symbol.dispose]: () => [read, listing].forEach((each) => each.resolve()) };
+    Object.assign(now, { read: read.promise, listed: listing.promise });
+    // Sent before it, and only waiting for the composer by now.
+    const waiting = watchQueuedSend(
+      scopeThreadRef(CLOUD, SAVED_THREAD.id),
+      Atom.make(null),
+      () => [],
+      () => {},
+    );
+    if (change === "signing out")
+      // Drawn after the app, so out of the pointer's reach.
+      await act(() =>
+        (page.getByRole("button", { name: "Sign out here" }).element() as HTMLElement).click(),
+      );
+    else
+      await runAtomCommand(appAtomRegistry, libraosTeamCommands.switchTeam, {
+        environmentId: ENVIRONMENT_ID,
+        input: { accountId: "acc_other" },
+      });
+    await vi.waitFor(() => expect(now.signedIn).not.toBe(FIRST));
+    await vi.waitFor(() => expect(readSignedInKey()).not.toBe(libraosAccountKey(FIRST)));
+    expect(waiting()).toBe("edited");
+    await chat.send.click();
+    await vi.waitFor(() => expect(chat.queued()).toHaveLength(1));
+    expect(chat.phase()).toBe("connected");
+    listing.resolve();
+    await expect.element(chat.whose).toBeVisible();
+    await vi.waitFor(() => expect(chat.queued()).toHaveLength(0));
+    expect(sentTexts()).not.toContain("Not for the first one");
+    expect(composerText()).toContain("Not for the first one");
+  },
+);
+
+it("in an outage, a message in a chat of an account this app never saw waits until LibraOS Engine can say whose the workspace is (core#2181)", async () => {
+  const listing = Promise.withResolvers<void>();
+  using _answered = { [Symbol.dispose]: () => listing.resolve() };
+  // As after an update from a version that kept no account: no earlier test used this machine.
+  await using chat = await firstPersonsChat({
+    machine: EnvironmentId.make("environment-cloud-before-update"),
+    signedIn: SECOND,
+    outage: true,
+    listed: listing.promise,
+  });
+  const { now, send } = chat;
+  expect(chat.remembered()).toBe("");
+  await type("From the second");
+  // LibraOS Engine still waits for the gateway.
+  await send.click();
+  await vi.waitFor(() => expect(chat.queued()).toHaveLength(1));
+  expect(sentTexts()).not.toContain("From the second");
+  listing.resolve();
+  await expect.element(chat.whose).toBeVisible();
+  await expect.element(page.getByText("Sign in as first@example.com to go on.")).toBeVisible();
+  // It can't tell, so the machine stays as it is, and another Send asks again.
+  expect(chat.phase()).toBe("connected");
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(chat.queued()).toHaveLength(0));
+  expect(sentTexts()).not.toContain("From the second");
+  expect(composerText()).toContain("From the second");
+
+  // The gateway's key was set by hand, so it is theirs to use after all.
+  Object.assign(now, { outage: false, keyByHand: true });
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(sentTexts()).toContain("From the second"));
+  expect(chat.remembered()).toBe("");
 });
 
 // Saved workspaces this app hasn't heard from since it started: no earlier test used their ids.

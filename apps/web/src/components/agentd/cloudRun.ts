@@ -87,7 +87,7 @@ import {
   withLastUsed,
   workspacePlace,
 } from "./cloudRun.logic";
-import { machinesInDoubtAtom, maySendTo, readSignedInKey } from "./cloudAccounts";
+import { machinesInDoubtAtom, maySendTo, readSignedInKey, signedInChanged } from "./cloudAccounts";
 import { hasLibraosGateway } from "./cloudGateway.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
 import { updateCloudServer } from "./cloudServer";
@@ -332,8 +332,6 @@ const termsChanged = () =>
   new Error(
     m(msg("Where this chat would run, or what it may spend, changed while it waited for you.")),
   );
-
-const signedInChanged = (since: string | null) => since !== null && since !== readSignedInKey();
 
 /**
  * Steps toward Cloud end once another account than `since` is signed in (core#2181): they would

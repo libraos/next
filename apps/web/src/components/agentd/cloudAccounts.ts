@@ -9,7 +9,7 @@ import { EnvironmentId, type LibraosGatewayAccount } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { Atom } from "effect/reactivity";
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
 
@@ -26,7 +26,7 @@ import { libraosAccountKey } from "../../lib/libraosGatewayState.logic";
 import { environmentPresentations } from "../../state/presentation";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { environmentShell } from "../../state/shell";
-import { cloudMachinesAtom, machineWorkspacesAtom } from "./cloudMachines";
+import { cloudMachinesAtom, listingWorkspacesAtom, machineWorkspacesAtom } from "./cloudMachines";
 import { standingOf } from "./cloudRun.logic";
 import { useCompanyCloud } from "./companyCloud";
 
@@ -63,9 +63,7 @@ function rememberAccount(environmentId: EnvironmentId, account: LibraosGatewayAc
 /** Who is signed in here: null for nobody, or a pasted key; undefined while that isn't read. */
 const signedInAtom = Atom.make((get): LibraosGatewayAccount | null | undefined => {
   const engine = get(primaryEnvironmentIdAtom);
-  if (engine === null) return undefined;
-  const status = Option.getOrNull(AsyncResult.value(get(libraosGatewayQueries.status(engine))));
-  return status === null ? undefined : status.account;
+  return engine === null ? undefined : get(libraosGatewayQueries.signedIn(engine));
 }).pipe(Atom.withLabel("agentd-cloud-signed-in"));
 
 /** Changes with who is signed in here; null while that isn't read. */
@@ -74,9 +72,16 @@ export function readSignedInKey(): string | null {
   return signedIn === undefined ? null : libraosAccountKey(signedIn);
 }
 
+/** Whether another account than `since` (null when that wasn't read) is signed in here now. */
+export const signedInChanged = (since: string | null) =>
+  since !== null && since !== readSignedInKey();
+
 /** A machine that may be another account's. */
 export interface MachineInDoubt {
-  /** LibraOS Engine's list says it can't be used; else only another account is signed in now. */
+  /**
+   * LibraOS Engine's list says it can't be used; else another account than its own is signed in
+   * now, and Engine has still to say if that one may use it, or couldn't.
+   */
   readonly known: boolean;
   /**
    * The account to sign in to for it, without its name while the app never saw that. Null when it
@@ -101,19 +106,18 @@ export const machinesInDoubtAtom = Atom.make((get): ReadonlyMap<EnvironmentId, M
     const account = accounts[environmentId];
     const workspace = listed.get(environmentId);
     const standing = workspace === undefined ? "ours" : standingOf(workspace);
-    if (standing === "others" || standing === "gone") {
+    const signedIn = get(signedInAtom);
+    const key = signedIn === undefined ? undefined : libraosAccountKey(signedIn);
+    const cleared = key !== undefined && key === get(clearedAtom).get(environmentId);
+    if (standing === "others" || standing === "gone" || (standing === "unsaid" && !cleared)) {
       const email = standing === "gone" ? undefined : workspace?.connectedWith?.email;
       const name = account?.email.toLowerCase() === email?.toLowerCase() ? account?.workspace : "";
       inDoubt.set(environmentId, {
-        known: true,
+        known: standing !== "unsaid",
         account: email === undefined ? null : { email, workspace: name ?? "" },
       });
-    } else if (account !== undefined) {
-      const signedIn = get(signedInAtom);
-      if (signedIn === undefined) continue;
-      const key = libraosAccountKey(signedIn);
-      if (key !== libraosAccountKey(account) && key !== get(clearedAtom).get(environmentId))
-        inDoubt.set(environmentId, { known: false, account });
+    } else if (account !== undefined && key !== undefined && !cleared) {
+      if (key !== libraosAccountKey(account)) inDoubt.set(environmentId, { known: false, account });
     }
   }
   return inDoubt;
@@ -130,8 +134,26 @@ export const cloudEnvironmentAtom = Atom.make((get): EnvironmentId | null => {
   return null;
 }).pipe(Atom.withLabel("agentd-cloud-environment"));
 
-export const isInDoubt = (environmentId: EnvironmentId) =>
+/** What the app knows now says that the machine may be another account's. */
+export const mayBeAnothers = (environmentId: EnvironmentId) =>
   appAtomRegistry.get(machinesInDoubtAtom).has(environmentId);
+
+/**
+ * Whether LibraOS Engine has to be asked before anything is sent to that machine: also before its
+ * first list since the app started, which a gateway that doesn't answer holds up, unless the
+ * account signed in now is known to have connected it.
+ */
+export function isInDoubt(environmentId: EnvironmentId): boolean {
+  if (mayBeAnothers(environmentId)) return true;
+  if (!appAtomRegistry.get(cloudMachinesAtom).has(environmentId)) return false;
+  const account = appAtomRegistry.get(machineAccountsAtom)[environmentId];
+  if (account !== undefined && libraosAccountKey(account) === readSignedInKey()) return false;
+  const listed = appAtomRegistry.get(machineWorkspacesAtom);
+  return (
+    !listed.some((each) => each.environmentId === environmentId) &&
+    appAtomRegistry.get(listingWorkspacesAtom)
+  );
+}
 
 interface KeptApart {
   /** Machines a Send was kept back from, until LibraOS Engine says that they may be used. */
@@ -164,13 +186,14 @@ export function useKeptApart(environmentId: EnvironmentId | null): MachineInDoub
 
 /**
  * Whether a Send may go to that machine. LibraOS Engine is asked when another account than the
- * machine's is signed in, or its last list ruled the machine out: a gateway key the person set by
- * hand stays theirs through any sign-in. Not known, it may not.
+ * machine's is signed in, or its last list ruled the machine out or couldn't tell: a gateway key
+ * the person set by hand stays theirs through any sign-in. Not known, it may not.
  */
 export async function maySendTo(environmentId: EnvironmentId): Promise<boolean> {
   const engine = appAtomRegistry.get(primaryEnvironmentIdAtom);
   if (engine === null || !isInDoubt(environmentId)) return true;
   const asker = readSignedInKey();
+  const doubted = mayBeAnothers(environmentId);
   const listed = await executeAtomQuery(
     appAtomRegistry,
     agentdEnvironment.workspaces({ environmentId: engine, input: {} }),
@@ -180,11 +203,15 @@ export async function maySendTo(environmentId: EnvironmentId): Promise<boolean> 
     listed._tag === "Success" && listed.value.state === "listed"
       ? listed.value.workspaces.find((each) => each.environmentId === environmentId)
       : undefined;
+  // One that Engine doesn't list, or couldn't, can be used unless something says it is another's.
+  const theirs =
+    workspace === undefined
+      ? !doubted && !mayBeAnothers(environmentId)
+      : standingOf(workspace) === "ours";
   // Another sign-in while Engine was asked: its answer can be of before that.
-  const may =
-    workspace !== undefined && standingOf(workspace) === "ours" && asker === readSignedInKey();
+  const may = theirs && !signedInChanged(asker);
   note("refused", environmentId, !may);
-  if (may && asker !== null)
+  if (may && workspace !== undefined && asker !== null)
     appAtomRegistry.set(
       clearedAtom,
       new Map(appAtomRegistry.get(clearedAtom)).set(environmentId, asker),

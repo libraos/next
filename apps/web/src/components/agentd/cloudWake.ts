@@ -25,7 +25,7 @@ import {
 import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
 import { readEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
-import { maySendTo, useKeptApart } from "./cloudAccounts";
+import { mayBeAnothers, maySendTo, useKeptApart } from "./cloudAccounts";
 import {
   draftPlace,
   modelsKey,
@@ -288,6 +288,7 @@ export function watchQueuedSend(
   const place = placeOf(target);
   const models = modelsKey(sendsTo());
   const sent = queuedDraftSend(target, selections, sendsTo);
+  const machine = typeof target === "string" ? sent?.from : target.environmentId;
   const unpicked = unpickedDraftProject(target, selections);
   holdModel(target, sent === null || sent.picked ? undefined : sent.models[0]);
   const finishEdits = watchComposerSendEdits(target);
@@ -313,6 +314,8 @@ export function watchQueuedSend(
     stopWatchingPlace();
     stopWatchingChoice();
     if (finishEdits() !== "ready" || rechosen || placeOf(target) !== place) return "edited";
+    // Another account signed in after LibraOS Engine was asked, while the composer wasn't ready.
+    if (machine !== undefined && mayBeAnothers(machine)) return "edited";
     const now = modelsKey(sendsTo());
     // Back on a gateway, the composer shows the same models as that gateway has them.
     const there = sent === null ? null : readModelsThere(sent.from, sent);
