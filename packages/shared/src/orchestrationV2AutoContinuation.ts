@@ -56,6 +56,19 @@ export function withoutCompletionStatus(text: string, streaming = false): string
   return hide ? end.slice(0, start).trimEnd() : text;
 }
 
+// "status" also counts where a line or sentence starts; elsewhere only "Status", as asked for. "Set
+// the ticket to status: done" and "What does Status: done mean?" are a person's own words.
+const COPIED_STATUS =
+  /(?:(^|[.!?…]\s|[。！？])\s*[*_(]*[Ss]|\s[*_(]*S)tatus:[ *_]*(?:[Dd]one|[Rr]emaining|[Bb]locked)(?! *[A-Za-z0-9,?？]).*/gm;
+
+/**
+ * A suggested next message without the status line its model copied from the agent's answers,
+ * on a line of its own or run on after the message ("Thanks! Status: done").
+ */
+export function withoutCopiedStatus(suggestion: string): string {
+  return withoutCompletionStatus(suggestion).replace(COPIED_STATUS, "$1").trim();
+}
+
 /** Only these get a notice; a stop, error, limit, question or blocker already shows in the thread. */
 export type AutoContinuationStopReason = "limit_reached" | "no_progress";
 

@@ -16,6 +16,7 @@ import {
   PI_T3_MCP_EXTENSION_SOURCE,
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
+  T3_PI_SCRATCH_FOLDER_ENV,
 } from "./mcpExtensionSource.ts";
 import { loadMcpBridge } from "./mcpBridge.testkit.ts";
 
@@ -61,6 +62,7 @@ async function loadHooks(
       }>;
     };
   },
+  env: Record<string, string> = {},
 ) {
   const handlers = new Map<string, unknown>();
   const source = NodeModule.stripTypeScriptTypes(
@@ -71,7 +73,7 @@ async function loadHooks(
   );
   await NodeVM.runInNewContext(`${source}\nt3McpExtension(pi)`, {
     process: {
-      env: toolPolicy ? { T3_PI_RUNTIME_MODE: toolPolicy.mode } : {},
+      env: toolPolicy ? { ...env, T3_PI_RUNTIME_MODE: toolPolicy.mode } : env,
       argv,
       platform: NodePath.sep === "\\" ? "win32" : "posix",
       cwd: () => toolPolicy?.cwd,
@@ -89,6 +91,29 @@ async function loadHooks(
   });
   return handlers;
 }
+
+describe("Pi untrusted folder notice", () => {
+  it.each([
+    { chat: "in a project", env: {}, notices: 1 },
+    { chat: "without a project", env: { [T3_PI_SCRATCH_FOLDER_ENV]: "1" }, notices: 0 },
+  ])("shows $notices in a chat $chat", async ({ env, notices }) => {
+    const hook = (await loadHooks([], [], undefined, env)).get("before_agent_start") as (
+      event: object,
+      ctx: object,
+    ) => void;
+    const shown: Array<string> = [];
+    hook(
+      {},
+      {
+        cwd: "/work/folder",
+        isProjectTrusted: () => false,
+        ui: { notify: (message: string) => shown.push(message) },
+      },
+    );
+    assert.lengthOf(shown, notices);
+    for (const message of shown) assert.include(message, "/work/folder because the folder is not");
+  });
+});
 
 describe("Pi orchestration prompt section", () => {
   it.each([
