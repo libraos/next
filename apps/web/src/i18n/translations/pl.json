@@ -24369,7 +24369,7 @@
     ["workspace"],
     " → Dane logowania."
   ],
-  "560e0cbb750cfb7b": "Twoja wiadomość zostanie wysłana, gdy obszar roboczy będzie zalogowany.",
+  "3f141a6545f2f8e5": "Reszta wykona się sama, gdy obszar roboczy będzie zalogowany.",
   "3646f5426099c08d": ["Jeszcze nie wysłano: Cloud nie może otworzyć ", ["repo"]],
   "9d4433da0b85dcd4": "Jeszcze nie wysłano: Cloud wymaga logowania do GitHuba",
   "c4ed0a68ee621b46": ["około ", ["cost"]],

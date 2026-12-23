@@ -71,9 +71,9 @@ run on this computer or in the workspace's **Terminal**. These notes show only u
 page, reload it, or act on a workspace again, and aren't shown later.
 
 The repository is checked out for you, and the workspace says when it "is checked out". That needs
-a GitHub sign-in inside: the tick brings one in. Without it, set GitHub under **Credentials** and
-the repository is checked out right after. If you sign in with `gh auth login` in **Terminal**
-instead, choose **Check out**.
+a GitHub sign-in inside: the tick brings one in. Without it, choose **Sign in to GitHub** under
+**Credentials** and the repository is checked out right after. If you signed in another way, choose
+**Check out**.
 
 If the checkout fails, the workspace shows why. Choose **Try again**, or run the command it shows in
 **Terminal**. Both are safe to repeat.
@@ -99,10 +99,33 @@ sessions**.
 - **Credentials** shows the **Git identity**, **GitHub** and **Model** set inside and where each
   comes from. They stay inside through save and wake until you clear them, and nothing is shown
   back once saved. GitHub is optional, and "Needed for private repositories, pushes and pull
-  requests": choose **Use this computer’s GitHub sign-in**, or run `gh auth login` in
-  **Terminal**. A model key is optional too, because LibraOS Engine gives the workspace a key of
+  requests": [sign in to GitHub](#sign-a-workspace-in-to-github), or choose **Use this computer’s
+  GitHub sign-in** to copy that one in. A model key is optional too, because LibraOS Engine gives the workspace a key of
   its own from the gateway. To use another, choose **Use my own key**, or run `claude` or
   `codex login` in **Terminal** to sign in to a subscription inside.
+
+## Sign a workspace in to GitHub
+
+A private GitHub repository, a push and a pull request need a GitHub sign-in inside the workspace. A
+public repository doesn't, and nothing asks before one is needed.
+
+**Sign in to GitHub** is beside **GitHub** under the workspace's **Credentials**, and in the chat when
+a message or **Continue in Cloud** waits for it:
+
+1. Choose **Sign in to GitHub**. A one-time code appears.
+2. Choose **Copy code**, then **Open GitHub**, and enter the code there. It lasts 15 minutes.
+3. Once GitHub has it, the app says "Signed in to GitHub as" and your account. A message or move that
+   waited goes on by itself.
+
+The sign-in is made and kept inside the workspace: it doesn't pass through LibraOS or this computer.
+If the workspace has no git name and email yet, it takes them from your GitHub account, with GitHub's
+no-reply address.
+
+If that account can't open the repository, the app names the repository, and you can **Sign in as
+another account**. GitHub signs in the account your browser is signed in to there, so switch accounts
+on GitHub first. **Cancel sign-in** ends it, and the code then signs nothing in. A workspace that has
+its GitHub access from LibraOS Console keeps that, and shows no sign-in button under
+**Credentials**.
 
 ## Run a new thread in the cloud
 
@@ -184,8 +207,9 @@ A thread with no repository starts in the workspace's home folder. A **No projec
 there.
 
 A GitHub repository is checked out in the workspace as [above](#open-a-workspace), so it needs a
-GitHub sign-in there; if the checkout fails, the line says why and **Retry** tries again. A
-checkout already there is kept, and your branch is checked out in it only when it has no
+GitHub sign-in there if it is private. Without one, your message waits, with
+[**Sign in to GitHub**](#sign-a-workspace-in-to-github) beside it, and goes out once you are signed
+in. If the checkout fails, the line says why and **Retry** tries again. A checkout already there is kept, and your branch is checked out in it only when it has no
 uncommitted changes.
 
 Once your workspace is connected, it shows as **Cloud** everywhere in the app, and picking **Cloud**
@@ -215,8 +239,8 @@ once it is done. Nothing runs in the cloud until you send the next message.
   the workspace is signed in to another account, the app names both and you choose.
 - **Projects.** The cloud gets a project's code through Git, so the project needs a Git remote.
   Commits you have not pushed and uncommitted changes go along. A private GitHub repository needs a
-  GitHub sign-in in the workspace: add it in **Settings → Workspaces**, under the workspace's
-  **Credentials**. A chat without a project takes its files with it.
+  GitHub sign-in in the workspace: the app offers
+  [**Sign in to GitHub**](#sign-a-workspace-in-to-github) when it is missing, then goes on. A chat without a project takes its files with it.
 - **What stays here.** Files Git ignores, changes to `.env` files, and `node_modules` stay on this
   computer, and the chat names those Git doesn't ignore. A very long chat takes its newest messages,
   and very large attachments stay; the app says so before the chat moves.

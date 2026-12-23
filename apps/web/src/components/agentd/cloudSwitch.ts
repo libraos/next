@@ -69,7 +69,7 @@ import {
   useCompanyCloud,
 } from "./companyCloud";
 import { listsOwnGateway, ownGatewayModelsLate } from "./ownGatewayDefault";
-import { nextGitHubSignIn } from "./workspaceGitHub";
+import { cancelGitHubSignIn, nextGitHubSignIn } from "./workspaceGitHub";
 
 // Continue in Cloud (core#2172): a chat of this computer goes on in the person's cloud workspace.
 // The steps are Run on → Cloud's, then a link between the two machines and the thread's own move.
@@ -156,6 +156,9 @@ const isMoving = () => {
 /** Cancels the steps and leaves the chat as it was; false once the move itself has started. */
 export function cancelCloudSwitch(): boolean {
   if (isMoving()) return false;
+  const open = useCloudSwitchStore.getState().open;
+  if (open?.phase.kind === "github")
+    void cancelGitHubSignIn(open.threadRef.environmentId, open.phase.needed.workspace);
   running = null;
   useCloudSwitchStore.setState({ open: null });
   return true;

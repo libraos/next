@@ -22617,7 +22617,7 @@
     ["workspace"],
     " → Credentials."
   ],
-  "560e0cbb750cfb7b": "Your message goes out once your workspace is signed in.",
+  "3f141a6545f2f8e5": "This goes on by itself once your workspace is signed in.",
   "3646f5426099c08d": ["Not sent yet: Cloud can’t open ", ["repo"]],
   "9d4433da0b85dcd4": "Not sent yet: Cloud needs a GitHub sign-in",
   "c4ed0a68ee621b46": ["about ", ["cost"]],

@@ -62,6 +62,7 @@ import type { CredentialChange } from "./AgentdWorkspaceCredentials";
 import { useWorkspaceSource, WorkspaceSourceLine } from "./AgentdWorkspaceSource";
 import { workspacePlace } from "./cloudRun.logic";
 import { useModalReturnDirectory } from "./taskPlan";
+import { setGitHubSignIn } from "./workspaceGitHub";
 import { workspaceGitHubHash } from "./WorkspaceGitHubSignIn";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -126,6 +127,8 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
     setCheckout(null);
     const result = await run({ environmentId, input: { name, action, ...options } });
     setActing(null);
+    // Another one of this name has no sign-in yet.
+    if (action === "rm") setGitHubSignIn(environmentId, name, null);
     if (action === "open" && result._tag === "Success")
       setCheckout(checkoutAfterOpen(result.value));
     setOutcome({

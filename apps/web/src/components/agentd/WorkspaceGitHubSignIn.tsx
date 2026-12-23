@@ -208,7 +208,7 @@ export function GitHubNeededNotice({
   const why = useGitHubNeededText(needed);
   if (part === "description")
     return signIn?.kind === "code"
-      ? gt`Your message goes out once your workspace is signed in.`
+      ? gt`This goes on by itself once your workspace is signed in.`
       : signIn?.kind === "failed"
         ? text
         : why;

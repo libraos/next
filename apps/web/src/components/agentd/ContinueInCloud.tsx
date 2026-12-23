@@ -76,7 +76,6 @@ import {
   usesOwnAccount,
 } from "./cloudSwitch.logic";
 import { ApproveWorkspaceSignIn, cloudStepTitle } from "./useRunOnSend";
-import { cancelGitHubSignIn } from "./workspaceGitHub";
 import {
   GitHubSignInOtherWays,
   useGitHubNeededText,
@@ -557,16 +556,7 @@ function GitHubNeeded({
         </div>
       </DialogPanel>
       <DialogFooter>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            cancelCloudSwitch();
-            void cancelGitHubSignIn(engine, needed.workspace);
-          }}
-        >
-          <T>Cancel</T>
-        </Button>
+        <Cancel />
         <GitHubSignInOtherWays
           engine={engine}
           name={needed.workspace}

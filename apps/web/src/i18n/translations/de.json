@@ -22894,7 +22894,7 @@
     ["workspace"],
     " → Zugangsdaten anmelden."
   ],
-  "560e0cbb750cfb7b": "Deine Nachricht wird gesendet, sobald dein Workspace angemeldet ist.",
+  "3f141a6545f2f8e5": "Es geht von selbst weiter, sobald dein Workspace angemeldet ist.",
   "3646f5426099c08d": ["Noch nicht gesendet: Cloud kann ", ["repo"], " nicht öffnen"],
   "9d4433da0b85dcd4": "Noch nicht gesendet: Cloud braucht eine GitHub-Anmeldung",
   "c4ed0a68ee621b46": ["etwa ", ["cost"]],
