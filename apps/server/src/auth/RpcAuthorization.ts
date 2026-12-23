@@ -316,6 +316,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentdBeforeSendReview]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdPlaceholders]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdHostedKnowledgeStatus]: AuthOrchestrationReadScope,
+  // Names the files a project's folder has.
+  [WS_METHODS.agentdFolderSyncCheck]: AuthFilesystemReadScope,
+  [WS_METHODS.agentdSubscribeFolderSync]: AuthOrchestrationReadScope,
   [WS_METHODS.libraosGatewayStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.libraosGatewayCredits]: AuthOrchestrationReadScope,
   [WS_METHODS.libraosGatewayPlans]: AuthOrchestrationReadScope,

@@ -1,6 +1,8 @@
 import {
   type AgentdCloudEstimateInput,
   type AgentdCloudReposInput,
+  type AgentdFolderSync,
+  type AgentdFolderSyncEvent,
   type AgentdWorkspaceTaskInput,
   type AgentdTaskProgress,
   WS_METHODS,
@@ -48,6 +50,20 @@ export function applyTaskProgressFrame(
     events:
       added.length === 0 ? held.events : [...held.events, ...added].slice(-TASK_PROGRESS_LIMIT),
   };
+}
+
+/** The folders a client shows, after one more event of `agentdSubscribeFolderSync`. */
+export function applyFolderSyncEvent(
+  held: ReadonlyArray<AgentdFolderSync>,
+  event: AgentdFolderSyncEvent,
+): ReadonlyArray<AgentdFolderSync> {
+  if (event.kind === "folders") return event.folders;
+  if (event.kind === "forgotten")
+    return held.filter((folder) => folder.folderId !== event.folderId);
+  const { folder } = event;
+  return held.some((each) => each.folderId === folder.folderId)
+    ? held.map((each) => (each.folderId === folder.folderId ? folder : each))
+    : [...held, folder];
 }
 
 /**
@@ -585,6 +601,47 @@ export function createAgentdEnvironmentAtoms<R, E>(
     hostedKnowledgeDisconnect: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:hosted-knowledge-disconnect",
       tag: WS_METHODS.agentdHostedKnowledgeDisconnect,
+      scheduler,
+    }),
+    // A folder outside Git, copied to a workspace and kept in step (core#2185).
+    folderSync: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:agentd:folder-sync",
+      tag: WS_METHODS.agentdSubscribeFolderSync,
+      transform: (events) =>
+        events.pipe(
+          Stream.scan((): ReadonlyArray<AgentdFolderSync> => [], applyFolderSyncEvent),
+          // Without the scan's own start: an empty list says that no folder has a copy.
+          Stream.drop(1),
+        ),
+    }),
+    folderSyncCheck: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:folder-sync-check",
+      tag: WS_METHODS.agentdFolderSyncCheck,
+      scheduler,
+    }),
+    folderSyncStart: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:folder-sync-start",
+      tag: WS_METHODS.agentdFolderSyncStart,
+      scheduler,
+    }),
+    folderSyncBringUpToDate: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:folder-sync-bring-up-to-date",
+      tag: WS_METHODS.agentdFolderSyncBringUpToDate,
+      scheduler,
+    }),
+    folderSyncUndo: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:folder-sync-undo",
+      tag: WS_METHODS.agentdFolderSyncUndo,
+      scheduler,
+    }),
+    folderSyncAnswerDeletion: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:folder-sync-answer-deletion",
+      tag: WS_METHODS.agentdFolderSyncAnswerDeletion,
+      scheduler,
+    }),
+    folderSyncForget: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:folder-sync-forget",
+      tag: WS_METHODS.agentdFolderSyncForget,
       scheduler,
     }),
     eula: createEnvironmentRpcQueryAtomFamily(runtime, {

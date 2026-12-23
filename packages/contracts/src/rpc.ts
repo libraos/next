@@ -589,6 +589,20 @@ import {
   AgentdHostedKnowledgeStatus,
 } from "./agentdHostedKnowledge.ts";
 import {
+  AgentdFolderSyncAnswerDeletionInput,
+  AgentdFolderSyncBroughtUpToDate,
+  AgentdFolderSyncCheck,
+  AgentdFolderSyncCheckInput,
+  AgentdFolderSyncDeletionAnswered,
+  AgentdFolderSyncError,
+  AgentdFolderSyncEvent,
+  AgentdFolderSyncFolderInput,
+  AgentdFolderSyncStarted,
+  AgentdFolderSyncStartInput,
+  AgentdFolderSyncUndoInput,
+  AgentdFolderSyncUndone,
+} from "./agentdFolderSync.ts";
+import {
   AgentdScheduleActionInput,
   AgentdScheduleActionResult,
   AgentdSchedules,
@@ -1127,6 +1141,13 @@ export const WS_METHODS = {
   agentdHostedKnowledgePreview: "agentd.hostedKnowledgePreview",
   agentdHostedKnowledgeConnect: "agentd.hostedKnowledgeConnect",
   agentdHostedKnowledgeDisconnect: "agentd.hostedKnowledgeDisconnect",
+  agentdFolderSyncCheck: "agentd.folderSyncCheck",
+  agentdFolderSyncStart: "agentd.folderSyncStart",
+  agentdFolderSyncBringUpToDate: "agentd.folderSyncBringUpToDate",
+  agentdSubscribeFolderSync: "agentd.subscribeFolderSync",
+  agentdFolderSyncUndo: "agentd.folderSyncUndo",
+  agentdFolderSyncAnswerDeletion: "agentd.folderSyncAnswerDeletion",
+  agentdFolderSyncForget: "agentd.folderSyncForget",
 
   libraosGatewayStatus: "libraosGateway.status",
   libraosGatewayConnect: "libraosGateway.connect",
@@ -3721,6 +3742,57 @@ const WsAgentdHostedKnowledgeDisconnectRpc = Rpc.make(WS_METHODS.agentdHostedKno
   error: AgentdHostedKnowledgeRpcError,
 });
 
+const AgentdFolderSyncRpcError = Schema.Union([
+  AgentdFolderSyncError,
+  EnvironmentAuthorizationError,
+]);
+
+/** Whether a project's folder can be copied to a workspace, and what would go. */
+const WsAgentdFolderSyncCheckRpc = Rpc.make(WS_METHODS.agentdFolderSyncCheck, {
+  payload: AgentdFolderSyncCheckInput,
+  success: AgentdFolderSyncCheck,
+  error: AgentdFolderSyncRpcError,
+});
+
+/** Only after the person agreed: copies the folder, or finds the copy it has. */
+const WsAgentdFolderSyncStartRpc = Rpc.make(WS_METHODS.agentdFolderSyncStart, {
+  payload: AgentdFolderSyncStartInput,
+  success: AgentdFolderSyncStarted,
+  error: AgentdFolderSyncRpcError,
+});
+
+const WsAgentdFolderSyncBringUpToDateRpc = Rpc.make(WS_METHODS.agentdFolderSyncBringUpToDate, {
+  payload: AgentdFolderSyncFolderInput,
+  success: AgentdFolderSyncBroughtUpToDate,
+  error: AgentdFolderSyncRpcError,
+});
+
+const WsAgentdSubscribeFolderSyncRpc = Rpc.make(WS_METHODS.agentdSubscribeFolderSync, {
+  payload: Schema.Struct({}),
+  success: AgentdFolderSyncEvent,
+  error: AgentdFolderSyncRpcError,
+  stream: true,
+});
+
+const WsAgentdFolderSyncUndoRpc = Rpc.make(WS_METHODS.agentdFolderSyncUndo, {
+  payload: AgentdFolderSyncUndoInput,
+  success: AgentdFolderSyncUndone,
+  error: AgentdFolderSyncRpcError,
+});
+
+const WsAgentdFolderSyncAnswerDeletionRpc = Rpc.make(WS_METHODS.agentdFolderSyncAnswerDeletion, {
+  payload: AgentdFolderSyncAnswerDeletionInput,
+  success: AgentdFolderSyncDeletionAnswered,
+  error: AgentdFolderSyncRpcError,
+});
+
+/** Ends the sync. The folder here and the copy there both stay as they are. */
+const WsAgentdFolderSyncForgetRpc = Rpc.make(WS_METHODS.agentdFolderSyncForget, {
+  payload: AgentdFolderSyncFolderInput,
+  success: Schema.Struct({}),
+  error: AgentdFolderSyncRpcError,
+});
+
 /** Only a SKILL.md the provider's skill list named can be read. */
 const WsAgentdCustomizeSkillReadRpc = Rpc.make(WS_METHODS.agentdCustomizeSkillRead, {
   payload: AgentdSkillRef,
@@ -4404,6 +4476,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdHostedKnowledgePreviewRpc,
   WsAgentdHostedKnowledgeConnectRpc,
   WsAgentdHostedKnowledgeDisconnectRpc,
+  WsAgentdFolderSyncCheckRpc,
+  WsAgentdFolderSyncStartRpc,
+  WsAgentdFolderSyncBringUpToDateRpc,
+  WsAgentdSubscribeFolderSyncRpc,
+  WsAgentdFolderSyncUndoRpc,
+  WsAgentdFolderSyncAnswerDeletionRpc,
+  WsAgentdFolderSyncForgetRpc,
   WsAgentdPluginsAddSourceRpc,
   WsAgentdPluginsRemoveSourceRpc,
   WsAgentdPluginsSetDeveloperModeRpc,

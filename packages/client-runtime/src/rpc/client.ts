@@ -89,6 +89,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.agentdSubscribeTaskProgress
   | typeof WS_METHODS.agentdSubscribeTeamNode
   | typeof WS_METHODS.agentdSubscribeSetup
+  | typeof WS_METHODS.agentdSubscribeFolderSync
   | typeof WS_METHODS.pullRequestsSubscribeRefreshes
   | typeof WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes
   | typeof WS_METHODS.subscribeVcsStatus

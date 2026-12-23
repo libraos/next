@@ -261,6 +261,7 @@ import * as AgentdConnectors from "./agentd/AgentdConnectors.ts";
 import * as HostedKnowledge from "./agentd/HostedKnowledge.ts";
 import * as GatewayMcp from "./agentd/GatewayMcp.ts";
 import * as AgentdCustomizeSkills from "./agentd/AgentdCustomizeSkills.ts";
+import * as FolderSync from "./agentd/folderSync/FolderSync.ts";
 import * as PlaceholderCleanup from "./agentd/placeholderCleanup.ts";
 import * as LibraosGateway from "./gateway/LibraosGateway.ts";
 import * as LibraosModelRelay from "./gateway/libraosModelRelay.ts";
@@ -449,6 +450,7 @@ const layerAgentd = Layer.mergeAll(
     Layer.provide(Layer.mergeAll(AgentdPlugins.layerLive, ProjectStore.layer, layerGatewayMcp)),
   ),
   HostedKnowledge.layer,
+  FolderSync.layer,
   layerLibraosGateway,
   CustomGateway.layer.pipe(
     Layer.provide(layerServerSettings),

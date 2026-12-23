@@ -324,6 +324,7 @@ import * as AgentdPlugins from "./agentd/AgentdPlugins.ts";
 import * as AgentdConnectors from "./agentd/AgentdConnectors.ts";
 import * as HostedKnowledge from "./agentd/HostedKnowledge.ts";
 import * as AgentdCustomizeSkills from "./agentd/AgentdCustomizeSkills.ts";
+import * as FolderSync from "./agentd/folderSync/FolderSync.ts";
 import { sendConfirmed } from "./agentd/beforeSendConfirm.ts";
 import { enteredKeyFiles, startErrorFor } from "./agentd/cloudFailure.ts";
 import * as LibraosGateway from "./gateway/LibraosGateway.ts";
@@ -3446,6 +3447,7 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
       const agentdConnectors = yield* AgentdConnectors.AgentdConnectorsService;
       const agentdCustomizeSkills = yield* AgentdCustomizeSkills.AgentdCustomizeSkillsService;
       const hostedKnowledge = yield* HostedKnowledge.HostedKnowledgeService;
+      const folderSync = yield* FolderSync.FolderSync;
       const libraosGateway = yield* LibraosGateway.LibraosGateway;
       const customGateway = yield* CustomGateway.CustomGateway;
       const relaySecrets = yield* ServerSecretStore.ServerSecretStore;
@@ -3639,6 +3641,18 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
         [WS_METHODS.agentdHostedKnowledgePreview]: (input) => hostedKnowledge.preview(input),
         [WS_METHODS.agentdHostedKnowledgeConnect]: (input) => hostedKnowledge.connect(input),
         [WS_METHODS.agentdHostedKnowledgeDisconnect]: (input) => hostedKnowledge.disconnect(input),
+        [WS_METHODS.agentdFolderSyncCheck]: (input) => folderSync.check(input),
+        [WS_METHODS.agentdFolderSyncStart]: (input) =>
+          folderSync.start(
+            input,
+            currentSession.subject === "desktop-bootstrap" ? currentSession.sessionId : null,
+          ),
+        [WS_METHODS.agentdFolderSyncBringUpToDate]: (input) => folderSync.bringUpToDate(input),
+        [WS_METHODS.agentdSubscribeFolderSync]: (_input) => folderSync.subscribe,
+        [WS_METHODS.agentdFolderSyncUndo]: (input) => folderSync.undo(input),
+        [WS_METHODS.agentdFolderSyncAnswerDeletion]: (input) => folderSync.answerDeletion(input),
+        [WS_METHODS.agentdFolderSyncForget]: (input) =>
+          folderSync.forget(input).pipe(Effect.as({})),
         [WS_METHODS.agentdPluginsInstall]: (input) => agentdPlugins.install(input),
         [WS_METHODS.agentdPluginsRemove]: (input) => agentdPlugins.remove(input),
         [WS_METHODS.agentdPluginsSetEnabled]: (input) => agentdPlugins.setEnabled(input),
