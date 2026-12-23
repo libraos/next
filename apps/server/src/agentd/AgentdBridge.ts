@@ -113,7 +113,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { makeAgentdCloud, UPGRADE_ROUTING } from "./agentdCloud.ts";
 import { makeWorkspaceCredentials } from "./agentdWorkspaceCredentials.ts";
 import { makeSchedules } from "./agentdSchedules.ts";
-import { makeWorkspaces } from "./agentdWorkspaces.ts";
+import { type HeldGatewayKey, makeWorkspaces } from "./agentdWorkspaces.ts";
 import { makeCloudReview } from "./agentdCloudReview.ts";
 import {
   type AgentdCloudEndpoint,
@@ -224,14 +224,16 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceTask: (
       input: AgentdWorkspaceTaskInput,
     ) => Effect.Effect<AgentdWorkspaceTask, AgentdError>;
-    /** `patient` waits out a gateway that doesn't answer. */
-    readonly workspaceDefaults: (
-      patient?: boolean,
-    ) => Effect.Effect<AgentdWorkspaceDefaults, AgentdError>;
+    readonly workspaceDefaults: () => Effect.Effect<AgentdWorkspaceDefaults, AgentdError>;
     /** `workspace credential set` / `clear`; the key goes to Engine on stdin. */
     readonly workspaceGatewayKey: (
       input: AgentdWorkspaceGatewayKeyInput,
+      account?: boolean,
     ) => Effect.Effect<AgentdWorkspaceGatewayKey, AgentdError>;
+    /** The gateway key Engine holds and whether it is the account's; null when it doesn't answer. */
+    readonly workspaceGatewayHeld: Effect.Effect<HeldGatewayKey | null, AgentdError>;
+    /** The id Engine's settings history gives the gateway's last change; null when it shows none. */
+    readonly workspaceGatewayChange: Effect.Effect<string | null, AgentdError>;
     /** `workspace ports`: what listens inside a workspace. */
     readonly workspaceListening: (name: string) => Effect.Effect<AgentdWorkspacePorts, AgentdError>;
     readonly workspaceAction: (
@@ -1559,9 +1561,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaces: workspaces.list,
     workspaceTasks: workspaces.tasks,
     workspaceTask: workspaces.task,
-    workspaceDefaults: Effect.fn("AgentdBridge.workspaceDefaults")(function* (patient) {
+    workspaceDefaults: Effect.fn("AgentdBridge.workspaceDefaults")(function* () {
       const [defaults, here] = yield* Effect.all(
-        [workspaces.defaults(patient), workspaceCredentials.here()],
+        [workspaces.defaults(), workspaceCredentials.here()],
         { concurrency: "unbounded" },
       );
       return defaults.state === "read" ? { ...defaults, here } : defaults;
@@ -1581,6 +1583,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaceAgentAccessDisclosure: workspaces.agentAccessDisclosure,
     workspaceListening: workspaces.ports,
     workspaceGatewayKey: workspaces.gatewayKey,
+    workspaceGatewayHeld: workspaces.gatewayHeld,
+    workspaceGatewayChange: workspaces.gatewayChange,
     workspaceCredential: workspaceCredentials.credential,
     schedules: schedules.list,
     scheduleAction: schedules.act,

@@ -784,6 +784,16 @@ describe("makeWorkspaces gatewayKey", () => {
     }),
   );
 
+  it.effect("marks a sign-in's key as the account's, and only that one", () =>
+    Effect.gen(function* () {
+      const calls: Array<Call> = [];
+      const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
+      yield* engine(calls).gatewayKey(key, true);
+      yield* engine(calls).gatewayKey(key);
+      expect(calls.map(({ args }) => args.includes("--account"))).toEqual([true, false]);
+    }),
+  );
+
   it.effect("refuses an address that isn't https, or a key of several lines, before Engine", () =>
     Effect.gen(function* () {
       const calls: Array<Call> = [];
@@ -828,6 +838,74 @@ describe("makeWorkspaces gatewayKey", () => {
       expect(calls[0]?.args).toEqual(["workspace", "credential", "clear", "--json"]);
       const old = yield* engine([], "", 2).gatewayKey({ action: "clear" });
       expect(old.kind).toBe("error");
+    }),
+  );
+});
+
+describe("makeWorkspaces gatewayHeld and gatewayChange", () => {
+  /** Engine's answers by command; one it isn't given fails. */
+  const engine = (answers: Readonly<Record<string, unknown>>) =>
+    makeWorkspaces({
+      binary: Effect.succeed("/opt/engine"),
+      runProcess: ({ args }) => {
+        const answer = answers[args.slice(0, 2).join(" ")];
+        return Effect.succeed({
+          // `config` prints its JSON over several lines.
+          stdout:
+            answer === undefined ? "" : JSON.stringify(answer, null, args[0] === "config" ? 1 : 0),
+          stderr: "",
+          code: answer === undefined ? 1 : 0,
+        } as never);
+      },
+    });
+  const GATEWAY = "https://gateway.example.com";
+  const CONFIGURED = { "gateway.url": `${GATEWAY}/v1`, "gateway.key_file": "configured" };
+  const CLOUD = {
+    ...DEFAULTS,
+    provider: "cloud",
+    credential: { state: "account", gateway: "https://console.example.com" },
+  };
+  const held = (state: string, gateway: string | null) => ({
+    ...DEFAULTS,
+    credential: { state, gateway },
+  });
+
+  it.effect("says whose key it is only as far as Engine does", () =>
+    Effect.gen(function* () {
+      for (const [defaults, settings, expected] of [
+        [held("account", GATEWAY), undefined, { origin: GATEWAY, account: true }],
+        [held("key_file", GATEWAY), undefined, { origin: GATEWAY, account: false }],
+        // The gateway refuses the key.
+        [held("none", GATEWAY), undefined, { origin: GATEWAY, account: null }],
+        [held("none", null), CONFIGURED, { origin: GATEWAY, account: null }],
+        [CLOUD, CONFIGURED, { origin: GATEWAY, account: null }],
+        [
+          CLOUD,
+          { ...CONFIGURED, "gateway.key_file": "not configured" },
+          { origin: null, account: null },
+        ],
+        [CLOUD, undefined, null],
+        [undefined, CONFIGURED, null],
+      ] as const)
+        expect(
+          yield* engine({ "workspace defaults": defaults, "config get": settings }).gatewayHeld,
+        ).toEqual(expected);
+    }),
+  );
+
+  it.effect("names the gateway's last change, not one that failed or another setting's", () =>
+    Effect.gen(function* () {
+      const change = (id: string, key: string, state = "applied") => ({ id, key, state });
+      const history = [
+        change("cfg-4", "dispatch.claude_model"),
+        change("cfg-3", "gateway.url", "failed"),
+        change("cfg-2", "gateway.url"),
+        change("cfg-1", "gateway.url"),
+      ];
+      expect(yield* engine({ "config history": history }).gatewayChange).toBe("cfg-2");
+      expect(yield* engine({ "config history": [history[0]] }).gatewayChange).toBeNull();
+      // Shown to the owner only.
+      expect(yield* engine({}).gatewayChange).toBeNull();
     }),
   );
 });

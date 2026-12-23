@@ -258,6 +258,40 @@ export function workspaceDefaultsOf(output: Output): AgentdWorkspaceDefaults {
   };
 }
 
+/** The key Engine holds for a gateway, for workspaces. */
+export interface HeldGatewayKey {
+  /** Null: Engine holds none. */
+  readonly origin: string | null;
+  /** Set as the account's (`--account`); null when Engine doesn't say. */
+  readonly account: boolean | null;
+}
+
+const jsonOf = (output: Output): unknown => {
+  if (output.code !== 0) return null;
+  try {
+    return JSON.parse(output.stdout);
+  } catch {
+    return null;
+  }
+};
+
+/** `config get`: the gateway set with a key, null for none; undefined when Engine doesn't answer. */
+function gatewaySettingOf(output: Output): string | null | undefined {
+  const settings = record(jsonOf(output));
+  if (settings === null) return undefined;
+  return settings["gateway.key_file"] === "configured" ? text(settings["gateway.url"]) : null;
+}
+
+/** `config history`, newest first: the id of the gateway's last change, null when it shows none. */
+function gatewayChangeOf(output: Output): string | null {
+  const history = jsonOf(output);
+  if (!Array.isArray(history)) return null;
+  const last = history
+    .map(record)
+    .find((change) => change?.key === "gateway.url" && change.state !== "failed");
+  return text(last?.id);
+}
+
 /** open's and wake's `to_set`: an item or a place Engine doesn't name is left out; null for none. */
 function toSetOf(value: unknown): Array<AgentdWorkspaceToSet> | null {
   if (!Array.isArray(value)) return null;
@@ -518,6 +552,11 @@ export const makeWorkspaces = ({
       }),
     );
   });
+  const defaults = Effect.fn("AgentdWorkspaces.defaults")(function* (
+    timeout: Duration.Input = "30 seconds",
+  ) {
+    return workspaceDefaultsOf(yield* engine(["workspace", "defaults", "--json"], timeout));
+  });
   return {
     list,
     /** Every workspace this computer holds the key of; a saved one answers from Engine's record. */
@@ -548,14 +587,32 @@ export const makeWorkspaces = ({
     ) {
       return workspaceStartOf(name, yield* engine(args, "20 minutes"));
     }),
-    /** `patient` waits out Engine's own minute for a gateway that doesn't answer. */
-    defaults: Effect.fn("AgentdWorkspaces.defaults")(function* (patient = false) {
-      return workspaceDefaultsOf(
-        yield* engine(["workspace", "defaults", "--json"], patient ? "75 seconds" : "30 seconds"),
-      );
-    }),
+    defaults,
+    /** Null when Engine doesn't answer. */
+    gatewayHeld: Effect.gen(function* () {
+      // Engine itself waits a minute for a gateway that doesn't answer.
+      const read = yield* defaults("75 seconds");
+      if (read.state !== "read") return null;
+      const named = read.provider === "cloud" ? null : read.gateway;
+      // It names no gateway while it opens on LibraOS Cloud, or can't use the key: its settings do.
+      const gateway =
+        named ?? gatewaySettingOf(yield* engine(["config", "get", "--json"], "30 seconds"));
+      if (gateway === undefined) return null;
+      const held: HeldGatewayKey = {
+        origin: gateway === null ? null : (gatewayOriginOf(gateway) ?? gateway),
+        // "none" beside a gateway is a key that gateway refuses, whoever set it.
+        account:
+          named === null || read.credential === "none" ? null : read.credential === "account",
+      };
+      return held;
+    }).pipe(Effect.withSpan("AgentdWorkspaces.gatewayHeld")),
+    gatewayChange: engine(["config", "history", "--json"], "30 seconds").pipe(
+      Effect.map(gatewayChangeOf),
+    ),
+    /** `account`: a sign-in's key, which Engine then tells from one the person set. */
     gatewayKey: Effect.fn("AgentdWorkspaces.gatewayKey")(function* (
       input: AgentdWorkspaceGatewayKeyInput,
+      account = false,
     ) {
       const refused = (message: string): AgentdWorkspaceGatewayKey => ({
         kind: "error",
@@ -575,7 +632,15 @@ export const makeWorkspaces = ({
         return refused("Paste the gateway key on one line.");
       return workspaceGatewayKeyOf(
         yield* engine(
-          ["workspace", "credential", "set", "--url", origin, "--json"],
+          [
+            "workspace",
+            "credential",
+            "set",
+            "--url",
+            origin,
+            ...(account ? ["--account"] : []),
+            "--json",
+          ],
           "1 minute",
           `${secret}\n`,
         ),

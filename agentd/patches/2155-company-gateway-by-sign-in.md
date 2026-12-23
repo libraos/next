@@ -4,7 +4,8 @@ A person whose account is on its company gateway signs in to LibraOS and needs n
 
 What a reader of the code would not guess:
 
-- Engine doesn't say who set the key it holds. `<state>/agentd/company-gateway.json` does: the gateway's origin, the key's id, when it ends and whose it is, never the key. A key in Engine with no such record is the person's and is left alone. `{"state":"left"}` means the person set or cleared the gateway in Settings: none is set until they sign in again.
+- `<state>/agentd/company-gateway.json` records the key set here: the gateway's origin, the key's id, when it ends and whose it is, never the key. A key in Engine with no such record is the person's and is left alone. `{"state":"left"}` means the person set or cleared the gateway in Settings: none is set until they sign in again.
+- The record alone never lets a key be cleared or replaced, nor does the gateway's address: the person may have set their own key for the same gateway in a terminal since, and Engine may hold its only copy. Engine has to confirm it. Our key is set with `credential set --account`, and the id of that change in `config history` is kept in the record. The id is needed as well: `workspace defaults` doesn't say whose a key is once its gateway refuses it, as it does every ended key, or while Engine opens on LibraOS Cloud. When neither tells (a terminal user who isn't Engine's owner sees no history, and it goes back 50 changes), the key stays and the person is told how to clear it.
 - Asking Console for a new key ends the one before it. So Engine is asked first whether it holds a key of the person's, and a key Engine couldn't take yet stays in memory for the next try.
 - The key's end is counted from Console's `Date` header, so a wrong clock here makes no fresh key look ended.
 - At its longest life (30 days) a renewal no longer moves the end: a new key is set while the old one works, so nothing closes.
@@ -18,10 +19,11 @@ Ours (no upstream counterpart):
 - `apps/server/src/gateway/companyGatewayKey.ts` — whose key Engine holds; set, renewed, replaced, removed.
 - `apps/server/src/gateway/gatewayCredits.ts`, `LibraosGateway.ts` (+ test) — Console's answers, and when each is asked for.
 - `apps/server/src/agentd/companyWorkspaces.ts` (+ test) — the closed workspaces opened again.
-- `apps/server/src/agentd/AgentdBridge.ts`, `agentdWorkspaces.ts` — Engine's defaults, waiting out a gateway that doesn't answer.
+- `apps/server/src/agentd/AgentdBridge.ts`, `agentdWorkspaces.ts` (+ test) — the gateway key Engine holds, whether it is the account's, and the gateway's last change.
 - `apps/web/src/components/agentd/companyCloud.logic.ts` (+ test), `companyCloud.ts` — where the company gateway stands, remembered for a start.
 - `apps/web/src/components/agentd/cloudRun.logic.ts`, `cloudRun.ts`, `useRunOnSend.tsx`, `runOnEntries.ts` — the default, the person's own choice for a chat, and the wait.
 - `apps/web/src/components/agentd/AgentdWorkspaceSource.tsx` (+ browser test) — whose gateway it is.
+- `apps/web/src/components/agentd/workspaceSource.logic.ts`, `AgentdWorkspaceGateway.tsx` — an account's key for a gateway is that gateway's, not LibraOS Cloud's.
 - `apps/web/src/lib/libraosGatewayState.ts` — the status and balance reads, for use outside a view.
 - `apps/web/src/components/ChatView.cloudGateway.browser.test.tsx` — the sends, in the app.
 - `docs/user/workspaces.md`.

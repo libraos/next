@@ -141,7 +141,8 @@ it("names the gateway a saved key is for and removes the key", async () => {
 it("says when the gateway comes with the LibraOS account, whose key can still be replaced (core#2155)", async () => {
   const opening = setup({
     ...READ,
-    credential: "key_file",
+    provider: "gateway",
+    credential: "account",
     gateway: "https://gateway.example.com",
   });
   fake.setUp = "here";

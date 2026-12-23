@@ -4,7 +4,6 @@ import { assert, it } from "@effect/vitest";
 import {
   AgentdCommandError,
   type AgentdCloudSetup,
-  type AgentdWorkspaceDefaults,
   ClaudeSettings,
   EnvironmentId,
   libraosOwnerCredits,
@@ -147,10 +146,21 @@ const granted = {
 const COMPANY_KEY = "cg_company_key_never_to_be_seen";
 const COMPANY_GATEWAY = "https://gateway.example.com";
 
-/** LibraOS Engine's `workspace defaults` and `workspace credential`, over the one key it holds. */
+/**
+ * LibraOS Engine's gateway for workspaces, over the one key it holds. A key set through its bridge
+ * without `account` is one the person set.
+ */
 function engineGateway(held: { url: string; key: string } | null = null) {
   const engine = {
     held,
+    account: false,
+    /** It opens on LibraOS Cloud whatever key it holds, and doesn't say whose that one is. */
+    cloudOnly: false,
+    /** Nor does it of a key the gateway refuses. */
+    keyRefused: (_key: string): boolean => false,
+    changes: 0,
+    /** False: its settings history is shown to its owner only, who this isn't. */
+    showsHistory: true,
     /** False: Engine isn't installed yet. */
     installed: true,
     refuses: null as string | null,
@@ -167,22 +177,18 @@ function engineGateway(held: { url: string; key: string } | null = null) {
     Effect.suspend(() => (engine.installed ? Effect.sync(answer) : Effect.fail(missing)));
   return Object.assign(engine, {
     bridge: {
-      workspaceDefaults: () =>
-        ask((): AgentdWorkspaceDefaults => ({
-          state: "read",
-          provider: engine.held === null ? "cloud" : "gateway",
-          credential: engine.held === null ? "account" : "key_file",
-          gateway: engine.held?.url ?? "https://console.libraos.com",
-          agreementAccepted: true,
-          availableUsd: null,
-          pricePerHour: null,
-          limitPerDay: null,
-          limitPerMonth: null,
-          currency: "USD",
-          canOpen: true,
-          reason: null,
-        })),
-      workspaceGatewayKey: (input) =>
+      workspaceGatewayHeld: Effect.suspend(() =>
+        ask(() => {
+          const { held, account, cloudOnly } = engine;
+          if (held === null) return { origin: null, account: null };
+          const unsaid = cloudOnly || engine.keyRefused(held.key);
+          return { origin: held.url, account: unsaid ? null : account };
+        }),
+      ),
+      workspaceGatewayChange: Effect.suspend(() =>
+        ask(() => (engine.showsHistory && engine.changes > 0 ? `cfg-${engine.changes}` : null)),
+      ),
+      workspaceGatewayKey: (input, account = false) =>
         (input.action === "set" ? engine.beforeSet : Effect.void).pipe(
           Effect.andThen(
             ask(() => {
@@ -193,6 +199,8 @@ function engineGateway(held: { url: string; key: string } | null = null) {
                   error: { code: "busy" as const, message: engine.refuses },
                 };
               engine.held = input.action === "set" ? { url: input.url, key: input.key } : null;
+              engine.account = account;
+              engine.changes += 1;
               return { kind: "done" as const };
             }),
           ),
@@ -3718,7 +3726,13 @@ function companyConsole() {
       console.time += hours * HOUR;
       return TestClock.adjust(hours * HOUR);
     });
-  return Object.assign(console, { answer, gateway, pass });
+  /** True of a key it made that has ended. */
+  const ended = (key: string) =>
+    key.startsWith(COMPANY_KEY) &&
+    (console.live === null ||
+      key !== `${COMPANY_KEY}_${console.live.id}` ||
+      console.time >= console.live.ends);
+  return Object.assign(console, { answer, gateway, pass, ended });
 }
 
 const companySetup = (
@@ -3726,6 +3740,7 @@ const companySetup = (
   more: Omit<NonNullable<Parameters<typeof setup>[0]>, "teams" | "engine" | "company"> = {},
 ) => {
   const console = companyConsole();
+  engine.keyRefused = console.ended;
   return {
     engine,
     console,
@@ -3779,6 +3794,7 @@ it.effect(
         keyId: "101",
         account: { email: "jo@example.com", workspace: "Acme", tenantId: "tenant-acme" },
         state: "set",
+        change: "cfg-1",
       });
       const credits = yield* (yield* LibraosGateway.LibraosGateway).credits;
       const kept = [...secrets.values()].map((value) => new TextDecoder().decode(value));
@@ -3816,11 +3832,13 @@ const companyKey = Effect.fn(function* (
 ) {
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const asked: string[] = [];
+  engine.keyRefused = console.ended;
   const company = yield* makeCompanyGatewayKey({
     file: companyKeyFile(yield* Path.Path, stateDir),
     account: Effect.succeed({ email: "jo@example.com", workspace: "Acme", tenantId: "t" }),
     revision: Effect.succeed(1),
-    defaults: engine.bridge.workspaceDefaults(),
+    held: engine.bridge.workspaceGatewayHeld,
+    changed: engine.bridge.workspaceGatewayChange,
     change: engine.bridge.workspaceGatewayKey,
     signIn: Effect.succeed("ready"),
     ask: (renew) =>
@@ -3998,6 +4016,177 @@ it.effect("a gateway key the person set themselves is never replaced or removed"
     assert.deepStrictEqual(keyRequests(cloud), []);
     assert.deepStrictEqual(engine.told, []);
     assert.deepStrictEqual(engine.held, own);
+  }).pipe(Effect.provide(layer));
+});
+
+/** The person's own key for the company gateway's very address, set with Engine in a terminal. */
+const OWN_THERE = { url: COMPANY_GATEWAY, key: "own-key" };
+
+it.effect("signing out leaves a key the person set in Engine for the same gateway", () =>
+  Effect.gen(function* () {
+    for (const change of [
+      () => {},
+      // Engine says nothing of who set a key its gateway refuses, nor of one it doesn't open on.
+      (engine: ReturnType<typeof engineGateway>) => (engine.keyRefused = () => true),
+      (engine: ReturnType<typeof engineGateway>) => (engine.cloudOnly = true),
+      (engine: ReturnType<typeof engineGateway>) => {
+        engine.cloudOnly = true;
+        engine.showsHistory = false;
+      },
+    ]) {
+      const { engine, layer } = companySetup();
+      yield* Effect.gen(function* () {
+        const gateway = yield* LibraosGateway.LibraosGateway;
+        yield* signIn();
+        assert.deepStrictEqual(yield* companyGateway, HERE);
+        yield* engine.bridge.workspaceGatewayKey({ action: "set", ...OWN_THERE });
+        change(engine);
+        yield* gateway.disconnect;
+        yield* TestClock.adjust("2 minutes");
+        assert.deepStrictEqual(engine.held, OWN_THERE);
+      }).pipe(Effect.provide(layer));
+    }
+  }),
+);
+
+it.effect("signing out removes the key set here also while Engine doesn't say whose it is", () =>
+  Effect.gen(function* () {
+    for (const cloudOnly of [true, false]) {
+      const { engine, layer } = companySetup();
+      yield* Effect.gen(function* () {
+        const gateway = yield* LibraosGateway.LibraosGateway;
+        yield* signIn();
+        assert.deepStrictEqual(yield* companyGateway, HERE);
+        engine.cloudOnly = cloudOnly;
+        engine.keyRefused = () => true;
+        yield* gateway.disconnect;
+        assert.isNull(engine.held);
+      }).pipe(Effect.provide(layer));
+    }
+  }),
+);
+
+it.effect("a sign-in leaves the person's gateway key while Engine opens on LibraOS Cloud", () => {
+  const own = { url: "https://own.example.com", key: "own-key" };
+  const { engine, layer } = companySetup(engineGateway(own));
+  engine.cloudOnly = true;
+  return Effect.gen(function* () {
+    yield* signIn();
+    assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+    assert.deepStrictEqual(engine.held, own);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a key that ended is not replaced over one the person set in Engine since", () =>
+  Effect.gen(function* () {
+    const [console, engine] = [companyConsole(), engineGateway()];
+    const company = yield* companyKey(console, engine);
+    yield* company.see;
+    yield* engine.bridge.workspaceGatewayKey({ action: "set", ...OWN_THERE });
+    // Theirs is refused too, as a paused one is.
+    engine.keyRefused = () => true;
+    yield* console.pass(25);
+    yield* company.look;
+    yield* company.see;
+    assert.deepStrictEqual(engine.held, OWN_THERE);
+    assert.isUndefined(yield* company.stands);
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("a refused key nobody can tell the owner of stays, and the person is told", () =>
+  Effect.gen(function* () {
+    const [console, engine] = [companyConsole(), engineGateway()];
+    const company = yield* companyKey(console, engine);
+    engine.showsHistory = false;
+    yield* company.see;
+    const { held } = engine;
+    yield* console.pass(25);
+    yield* company.look;
+    assert.deepStrictEqual(engine.held, held);
+    const stands = yield* company.stands;
+    assert.include(typeof stands === "object" ? stands.problem : stands, "credential clear");
+    // Done as it says, the next look sets the company's.
+    yield* engine.bridge.workspaceGatewayKey({ action: "clear" });
+    yield* company.runs(0.1);
+    assert.strictEqual(engine.held?.key, `${COMPANY_KEY}_102`);
+    assert.strictEqual(yield* company.stands, "here");
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("a key that ended while Engine was busy is replaced once it isn't", () =>
+  Effect.gen(function* () {
+    const [console, engine] = [companyConsole(), engineGateway()];
+    const company = yield* companyKey(console, engine);
+    yield* company.see;
+    yield* console.pass(25);
+    engine.refuses = "A workspace is being opened.";
+    yield* company.runs(0.2);
+    assert.strictEqual(engine.held?.key, `${COMPANY_KEY}_101`);
+    engine.refuses = null;
+    yield* company.look;
+    assert.strictEqual(engine.held?.key, `${COMPANY_KEY}_102`);
+    assert.strictEqual(yield* company.stands, "here");
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("a stop while Engine takes the key leaves one still known as set here", () =>
+  Effect.gen(function* () {
+    const [console, engine] = [companyConsole(), engineGateway()];
+    yield* (yield* companyKey(console, engine)).see;
+    const fs = yield* FileSystem.FileSystem;
+    const file = companyKeyFile(yield* Path.Path, (yield* ServerConfig.ServerConfig).stateDir);
+    const record = JSON.parse(yield* fs.readFileString(file));
+    yield* fs.writeFileString(file, JSON.stringify({ ...record, state: "setting", change: null }));
+    const restarted = yield* companyKey(console, engine);
+    yield* restarted.see;
+    assert.strictEqual(engine.held?.key, `${COMPANY_KEY}_102`);
+    assert.strictEqual(yield* restarted.stands, "here");
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("a gateway change in Settings isn't made while ours can't be forgotten", () =>
+  Effect.gen(function* () {
+    const [console, engine] = [companyConsole(), engineGateway()];
+    const fs = yield* FileSystem.FileSystem;
+    let full = false;
+    const company = yield* companyKey(console, engine).pipe(
+      Effect.provideService(FileSystem.FileSystem, {
+        ...fs,
+        writeFileString: (path, ...rest) =>
+          fs.writeFileString(full ? "/dev/null/full" : path, ...rest),
+      }),
+    );
+    yield* company.see;
+    const { held } = engine;
+    full = true;
+    const refused = yield* company.byPerson({ action: "set", ...OWN_THERE });
+    assert.strictEqual(refused.kind, "error");
+    assert.deepStrictEqual(engine.held, held);
+    full = false;
+    assert.strictEqual((yield* company.byPerson({ action: "set", ...OWN_THERE })).kind, "done");
+    // Nothing of ours is recorded any more, so nothing stands in the way of the next one.
+    full = true;
+    assert.strictEqual((yield* company.byPerson({ action: "clear" })).kind, "done");
+    assert.isNull(engine.held);
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("the person's change in Settings counts also when its record can't be renamed", () => {
+  const { engine, layer } = companySetup();
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const fs = yield* FileSystem.FileSystem;
+    yield* signIn();
+    assert.deepStrictEqual(yield* companyGateway, HERE);
+    const file = companyKeyFile(yield* Path.Path, (yield* ServerConfig.ServerConfig).stateDir);
+    yield* fs.makeDirectory(`${file}.tmp`);
+    assert.strictEqual((yield* gateway.workspaceGatewayKey({ action: "clear" })).kind, "done");
+    assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+    assert.isNull(engine.held);
+    const set = yield* gateway.workspaceGatewayKey({ action: "set", ...OWN_THERE });
+    assert.strictEqual(set.kind, "done");
+    yield* gateway.disconnect;
+    assert.deepStrictEqual(engine.held, OWN_THERE);
   }).pipe(Effect.provide(layer));
 });
 
