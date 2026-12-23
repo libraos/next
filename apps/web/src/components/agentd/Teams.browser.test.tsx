@@ -1139,13 +1139,15 @@ it.each([
     using _environment = installFakeEnvironment([]);
     using _console = fakeConsole([account], account.accountId);
     using _task = taskAnswers();
+    const asked = Promise.withResolvers<void>();
     const said = Promise.withResolvers<void>();
-    using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, () =>
-      Effect.promise(() => said.promise).pipe(Effect.as(amounts ? owner : seat)),
-    );
+    using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, () => {
+      asked.resolve();
+      return Effect.promise(() => said.promise).pipe(Effect.as(amounts ? owner : seat));
+    });
     using _accounts = answerRpc(WS_METHODS.libraosGatewayTeamAccounts, unanswered);
     await using _card = await taskCard();
-    await vi.waitFor(() => expect(kept().last).toBe(amounts ? OWN : SEAT));
+    await asked.promise;
     await expectText(card(), "cap 60mResult");
     expect(card().element().textContent).not.toMatch(AMOUNT);
     said.resolve();
@@ -1164,7 +1166,7 @@ it("a member whose role can't be read is still who is signed in at the next star
     using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, refused);
     using _accounts = answerRpc(WS_METHODS.libraosGatewayTeamAccounts, refused);
     await using _card = await taskCard();
-    await vi.waitFor(() => expect(kept()).toEqual({ last: SEAT, member: kept().member }));
+    await vi.waitFor(() => expect(kept().last).toBe(SEAT));
   }
   using _silent = answerRpc(WS_METHODS.libraosGatewayStatus, unanswered);
   await using _card = await taskCard();

@@ -8,6 +8,7 @@ import type {
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
+import { useReasonText } from "./amounts";
 
 import { agentdEnvironment, useAgentdCommands } from "~/lib/agentdState";
 import { Button } from "../ui/button";
@@ -36,6 +37,7 @@ export function BlockedTaskStart({
   const canStart = useAtomValue(agentdEnvironment.retryStart.permissionAtom(environmentId));
   const { retryStart } = useAgentdCommands();
   const [busy, setBusy] = useState(false);
+  const reasonText = useReasonText();
   const [error, setError] = useState<string | null>(null);
 
   async function retry(action: "release" | "force") {
@@ -66,7 +68,9 @@ export function BlockedTaskStart({
           ? gt`Its worker is still running, so it can’t be released here. Start anyway runs both tasks in this folder.`
           : gt`It has no worker running. Release it to cancel it, or start anyway to run both.`}
       </p>
-      {error !== null ? <p className="wrap-anywhere whitespace-pre-wrap">{error}</p> : null}
+      {error !== null ? (
+        <p className="wrap-anywhere whitespace-pre-wrap">{reasonText(error)}</p>
+      ) : null}
       <div className="flex gap-2">
         {blocking.running ? null : (
           <Button
