@@ -301,8 +301,9 @@ once it is done. Nothing runs in the cloud until you send the next message.
   Commits you have not pushed and uncommitted changes go along. A private GitHub repository needs a
   GitHub sign-in in the workspace: the app offers
   [**Sign in to GitHub**](#sign-a-workspace-in-to-github) when it is missing, then goes on. A chat without a project takes its files with it. A chat
-  in [a folder without Git](#a-folder-without-git) works on the files there, so it stays on this
-  computer.
+  in [a folder without Git](#a-folder-without-git) takes a copy of the folder along, and what the
+  agent changes there is saved back to the folder. If the folder can't be copied, the chat stays on
+  this computer, and the app says why.
 - **Files.** The agent there can open every image and file that came along, also one from an early
   message. A file that stayed here is named in the chat.
 - **An older workspace.** After you update this app, a workspace that is already connected may still

@@ -65,7 +65,7 @@ export const folderWaiting = (
   files: ReadonlyArray<string> = [],
 ): Waiting => ({ state: "waiting", reason, files, since: AT });
 
-export const FOLDER_CHECK: AgentdFolderSyncCheck = {
+const FOLDER_CHECK: AgentdFolderSyncCheck = {
   allowed: true,
   name: "client-docs",
   files: 12,

@@ -13,6 +13,7 @@ import {
 } from "../../composerDraftStore";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
+import { watchComposerSendEdits } from "../chat/preparingComposerImages";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { cloudMachinesAtom } from "./cloudMachines";
@@ -46,6 +47,9 @@ const useFolderSendStore = create<{ readonly held: Readonly<Record<string, HeldS
 const watching = new Map<string, () => QueuedSendEnd>();
 /** How each held Send was made (in the background, to the queue), to go out the same way. */
 const heldArgs = new Map<string, unknown>();
+
+/** The composers on screen: only one of these can send what it holds. */
+const shown = new Map<string, number>();
 
 function setHeld(key: string, send: HeldSend | null) {
   useFolderSendStore.setState(({ held }) => {
@@ -83,12 +87,19 @@ function holdSend(
   selections: ModelSelections,
   sendsTo: SendsTo,
   copy: ScopedProjectRef,
+  /** Sends it as it was made, once the person is in another chat; null when that isn't possible. */
+  sendAway: (() => void) | null,
 ): boolean {
   if (!composerDraftHasUserContent(useComposerDraftStore.getState().getComposerDraft(target)))
     return false;
   const key = composerTargetKey(target);
   dropHeldSend(key);
-  const finish = watchQueuedSend(target, selections, sendsTo, () => dropHeldSend(key));
+  const finishEdits = watchComposerSendEdits(target);
+  const finishWatching = watchQueuedSend(target, selections, sendsTo, () => dropHeldSend(key));
+  const finish = () => {
+    finishEdits();
+    return finishWatching();
+  };
   watching.set(key, finish);
   setHeld(key, { state: "checking", slow: false });
   const slow = window.setTimeout(() => setHeld(key, { state: "checking", slow: true }), SLOW_MS);
@@ -98,7 +109,11 @@ function holdSend(
     stop();
   });
   void bringUpToDate(copy).then((send) => {
-    if (watching.get(key) === finish) setHeld(key, send);
+    if (watching.get(key) !== finish) return;
+    if (send.state !== "ready" || shown.has(key) || sendAway === null) return setHeld(key, send);
+    const unedited = finishEdits() === "ready";
+    dropHeldSend(key);
+    if (unedited) sendAway();
   });
   return true;
 }
@@ -118,12 +133,15 @@ export function useFolderOnSend<Args>(input: {
   readonly working: boolean;
   readonly ready: boolean;
   readonly send: (args: Args | undefined) => void;
+  /** What sends the message as it is now, also after the person left this chat. */
+  readonly captureSend: (args: Args | undefined) => (() => void) | null;
   readonly changed: (end: Exclude<QueuedSendEnd, "ready">) => void;
 }): {
   readonly intercept: (args?: Args) => boolean;
   readonly bannerItem: ComposerBannerStackItem | null;
 } {
   const { project, draftTarget, selections, sendsTo, working, ready, send, changed } = input;
+  const { captureSend } = input;
   const gt = useGT();
   const behindText = useFolderBehindText();
   const key = composerTargetKey(draftTarget);
@@ -142,6 +160,16 @@ export function useFolderOnSend<Args>(input: {
     else changed(end);
   }, [changed, go, key, ready, send]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the held Sends, which outlive this view, whether their composer is on screen
+  useEffect(() => {
+    shown.set(key, (shown.get(key) ?? 0) + 1);
+    return () => {
+      const left = (shown.get(key) ?? 1) - 1;
+      if (left === 0) shown.delete(key);
+      else shown.set(key, left);
+    };
+  }, [key]);
+
   const intercept = (args?: Args) => {
     if (held?.state === "checking" || go) return true;
     if (project === null || working) return false;
@@ -150,7 +178,7 @@ export function useFolderOnSend<Args>(input: {
       (!foldersKnown() && appAtomRegistry.get(cloudMachinesAtom).has(project.environmentId));
     if (!copy) return false;
     heldArgs.set(key, args);
-    return holdSend(draftTarget, selections, sendsTo, project);
+    return holdSend(draftTarget, selections, sendsTo, project, captureSend(args));
   };
   const sendAnyway = (
     <Button
@@ -202,7 +230,9 @@ export function useFolderOnSend<Args>(input: {
             variant="outline"
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => {
-              if (project !== null) holdSend(draftTarget, selections, sendsTo, project);
+              const args = heldArgs.get(key) as Args | undefined;
+              if (project !== null)
+                holdSend(draftTarget, selections, sendsTo, project, captureSend(args));
             }}
           >
             <T>Try again</T>

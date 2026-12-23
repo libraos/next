@@ -162,6 +162,7 @@ async function folderChat(name: string, folder: Parameters<typeof folderState>[2
   return {
     server,
     state,
+    router,
     composer,
     send: async (text: string) => {
       await userEvent.click(composer);
@@ -256,6 +257,12 @@ it("asks before it deletes a file here that was deleted in Cloud, and names a fi
 });
 
 it("takes the folder's changes to its copy before a message goes, and keeps the message when they can't (core#2185)", async () => {
+  const elsewhere = DraftId.make("draft-elsewhere");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), elsewhere, {
+      threadId: ThreadId.make("thread-elsewhere"),
+    });
   await using chat = await folderChat("folder-send");
   const gate = Promise.withResolvers<void>();
   chat.server.control.upToDate = gate.promise;
@@ -278,12 +285,25 @@ it("takes the folder's changes to its copy before a message goes, and keeps the 
   await page.getByRole("button", { name: "Send anyway" }).click();
   await vi.waitFor(() => expect(chat.sent()).toEqual(["Change the price", "Once more"]));
 
+  // Also when the person went on to another chat meanwhile.
+  chat.server.control.ready = true;
+  const away = Promise.withResolvers<void>();
+  chat.server.control.upToDate = away.promise;
+  await chat.send("And the date");
+  await vi.waitFor(() => expect(chat.server.calls).toHaveLength(3));
+  await act(() => chat.router.navigate({ to: "/draft/$draftId", params: { draftId: elsewhere } }));
+  await expect.element(chat.composer).not.toBeInTheDocument();
+  away.resolve();
+  await vi.waitFor(() => expect(chat.sent().at(-1)).toBe("And the date"));
+  await act(() => chat.router.history.back());
+  await expect.element(chat.composer).toBeVisible();
+
   // A computer without the folder: the chat is as any other, with no line and no question.
   await act(() => publishFolderSyncs([]));
   await expect.element(page.getByText(/^LibraOS Next isn’t allowed/)).not.toBeInTheDocument();
   await chat.send("From elsewhere");
-  await vi.waitFor(() => expect(chat.sent()).toHaveLength(3));
-  expect(chat.server.calls).toEqual(["up to date", "up to date"]);
+  await vi.waitFor(() => expect(chat.sent()).toHaveLength(4));
+  expect(chat.server.calls).toHaveLength(3);
 });
 
 const box = (rect: DOMRect) =>

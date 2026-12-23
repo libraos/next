@@ -3415,6 +3415,14 @@ export default function ChatView(props: ChatViewProps) {
       queuedRunEdit.isEditing,
     ready: machineSendReady,
     send: sendNow,
+    captureSend: (args) => {
+      const sendContext = composerRef.current?.getSendContext();
+      if (sendContext === undefined) return null;
+      const prompt = promptRef.current;
+      const detached = captureDetachedSend();
+      return () =>
+        void detached(undefined, args?.[1], args?.[2], undefined, { prompt, sendContext });
+    },
     changed: draftChangedWhilePreparing,
   });
   const sendWithFolder = () => {

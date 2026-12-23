@@ -200,7 +200,7 @@ export function staysByReason(stays: ReadonlyArray<AgentdFolderSyncStays>): Read
 }
 
 /** A file of the folder on this computer, as its own system writes paths. */
-export function pathHere(folder: string, path: string): string {
+function pathHere(folder: string, path: string): string {
   const separator = folder.includes("\\") && !folder.startsWith("/") ? "\\" : "/";
   return `${folder.replace(/[\\/]+$/, "")}${separator}${path.replaceAll("/", separator)}`;
 }

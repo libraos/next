@@ -60,8 +60,6 @@ export const readFolderOfCopy = (project: ScopedProjectRef) =>
 /** The state of a project's own folder on this computer; null when it has no copy. */
 export const useFolderHere = (project: ScopedProjectRef | null) =>
   useAtomValue(project === null ? noFolderAtom : folderHereAtom(copyKey(project)));
-export const readFolderHere = (project: ScopedProjectRef) =>
-  appAtomRegistry.get(folderHereAtom(copyKey(project)));
 
 // Apart from the shell, which changes with every message.
 const projectOfChatAtom = Atom.family((key: string) => {
@@ -178,7 +176,7 @@ export function keepFolderAnswer(folder: AnsweredFolder, answer: FolderAnswer | 
 const isFolderError = Schema.is(AgentdFolderSyncError);
 
 /** The server's own reason, or null for a failure that isn't its answer. */
-export const folderErrorReason = (cause: unknown) => (isFolderError(cause) ? cause.reason : null);
+const folderErrorReason = (cause: unknown) => (isFolderError(cause) ? cause.reason : null);
 
 /** What went wrong, in the person's language where the reason alone says it. */
 export function folderProblem(cause: unknown): string {
