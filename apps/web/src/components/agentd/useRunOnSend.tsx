@@ -110,6 +110,7 @@ export function useRunOnSend(input: {
       },
     };
   const failed = progress.error;
+  const cloud = progress.cloud ?? pending?.kind === "cloud";
   return {
     intercept,
     bannerItem: {
@@ -120,11 +121,11 @@ export function useRunOnSend(input: {
       ) : (
         <Spinner size="xs" aria-hidden="true" />
       ),
-      title: <span aria-live="polite">{stepTitle(progress, pending?.kind === "cloud", gt)}</span>,
+      title: <span aria-live="polite">{stepTitle(progress, cloud, gt)}</span>,
       ...(failed
         ? {
             description: `${failed} ${
-              pending?.kind === "cloud"
+              cloud
                 ? gt`Your message wasn’t sent. Choose Retry, then press Send again once your workspace is ready.`
                 : gt`Your message wasn’t sent. Choose Retry, then press Send again once the project is there.`
             }`,

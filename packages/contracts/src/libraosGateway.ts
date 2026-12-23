@@ -267,7 +267,10 @@ export function libraosModelUseOnGatewayMessage(error: string | null | undefined
  * unless `usageCounted`.
  */
 export const LibraosCompanyGateway = Schema.Struct({
-  /** The company gateway's https address, when Cloud names one. */
+  /**
+   * The company gateway's https address, when Cloud names one; with `setUp: "here"`, that of the
+   * gateway LibraOS Engine here was given the key of.
+   */
   url: Schema.NullOr(Schema.String),
   /** Cloud's one line, shown as it is. */
   message: Schema.String,
@@ -332,6 +335,8 @@ export const LibraosGatewayStatus = Schema.Struct({
    * agent lists only its own family's models, and the plan is named Enterprise.
    */
   enterprise: Schema.optional(Schema.Boolean),
+  /** Console hasn't said it for this key yet, so `enterprise` is false for want of an answer. */
+  enterpriseUnread: Schema.optional(Schema.Boolean),
   /**
    * An Enterprise sign-in's key carries no device proof (libraos/cloud#917), and only a new
    * sign-in gives it one: an older build's sign-in kept nothing to bind a proof key with, or

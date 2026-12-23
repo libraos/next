@@ -16679,6 +16679,8 @@
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "0ac4e99aee334960": "В LibraOS Engine на этом компьютере указан не шлюз вашей компании, а другой. Проверьте Настройки → Рабочие пространства или выберите другое место в меню «Где запустить».",
+  "f1cf3ca1f0da655c": "Пока этот чат ждал вас, изменилось место его запуска или сумма, которую он может потратить.",
   "3f7b6120d6dcbc76": [
     "Облачное рабочее пространство проснулось, но ",
     ["machine"],

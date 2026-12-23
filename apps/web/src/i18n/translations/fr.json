@@ -15673,6 +15673,8 @@
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "0ac4e99aee334960": "LibraOS Engine sur cet ordinateur est réglé sur une autre passerelle que celle de votre entreprise. Vérifiez Paramètres → Espaces de travail, ou choisissez un autre emplacement dans « Exécuter sur ».",
+  "f1cf3ca1f0da655c": "L’endroit où ce chat s’exécuterait, ou ce qu’il peut dépenser, a changé pendant qu’il vous attendait.",
   "3f7b6120d6dcbc76": [
     "Votre espace de travail cloud s’est réveillé, mais ",
     ["machine"],

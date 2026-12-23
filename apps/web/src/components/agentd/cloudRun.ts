@@ -6,7 +6,10 @@ import {
   getCloneDirectoryPath,
 } from "@t3tools/client-runtime/operations/projects";
 import { useAtomValue } from "@effect/atom-react";
-import { inferProjectTitleFromPath } from "@t3tools/client-runtime/state/projects";
+import {
+  inferProjectTitleFromPath,
+  isScratchProject,
+} from "@t3tools/client-runtime/state/projects";
 import {
   executeAtomQuery,
   runAtomCommand,
@@ -57,6 +60,7 @@ import {
   type CloudLimits,
   type CloudRunDeps,
   type CloudRunStep,
+  type CloudTerms,
   DEFAULT_CLOUD_LIMITS,
   type PlacedProject,
   type RunOnChoice,
@@ -66,9 +70,11 @@ import {
   agreementNeeded,
   ensureRunOnTarget,
   githubRepositoryOf,
+  isCompanyPlace,
   lastUsedThere,
   placeProject,
   runOnTargetOf,
+  sameTerms,
   withLastUsed,
   workspacePlace,
 } from "./cloudRun.logic";
@@ -77,6 +83,8 @@ import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
 import {
   companyCloudProblem,
   readCompanyCloud,
+  readCompanyCloudAgain,
+  readSignedIn,
   settleCompanyCloud,
   useCompanyCloud,
 } from "./companyCloud";
@@ -133,6 +141,8 @@ export interface CloudRunProgress {
   readonly userCode?: string;
   /** At `agreement`: the person chose Not now, and one line says what is missing. */
   readonly declined?: true;
+  /** With `error`: it was for Cloud, whatever the draft runs on now. */
+  readonly cloud?: boolean;
   readonly error?: string;
 }
 
@@ -276,11 +286,15 @@ interface PendingSend {
   readonly cloud: boolean;
   /** The steps wait for the person to accept the agreement; this lets them go on. */
   agreed: (() => void) | null;
+  /** Ends the watch, during that wait, for the draft being discarded. */
+  unwatchDraft: (() => void) | null;
 }
 const pendingSends = new Map<DraftId, PendingSend>();
 
 function dropPendingSend(draftId: DraftId) {
-  pendingSends.get(draftId)?.send?.finishWatching();
+  const pending = pendingSends.get(draftId);
+  pending?.send?.finishWatching();
+  pending?.unwatchDraft?.();
   pendingSends.delete(draftId);
   if (useRunOnStore.getState().resend === draftId) useRunOnStore.setState({ resend: null });
 }
@@ -299,6 +313,8 @@ export function chooseCloud(draftId: DraftId, account: string) {
   // The company gateway's limits are the company's: nothing to confirm (core#2155).
   if (company.state === "here" || company.state === "pending")
     setRunOnTarget(draftId, { kind: "cloud", account: company.account, company: true });
+  // Whose limits isn't known yet: the Send waits for that, and asks then if they are the person's.
+  else if (company.state === "unread") setRunOnTarget(draftId, { kind: "cloud", account });
   else if (readCloudAccount(account) === null)
     useRunOnStore.setState({ confirming: { draftId, account } });
   else setRunOnTarget(draftId, { kind: "cloud", account });
@@ -310,6 +326,21 @@ export function confirmCloud(limits: CloudLimits | null) {
   if (confirming === null || limits === null) return;
   writeCloudAccount(confirming.account, { limits });
   setRunOnTarget(confirming.draftId, { kind: "cloud", account: confirming.account });
+}
+
+/** The person's own Cloud has a price and limits, which they confirm; false when signed out. */
+function askOwnTerms(draftId: DraftId): boolean {
+  const account = readSignedIn();
+  if (account !== null) useRunOnStore.setState({ confirming: { draftId, account } });
+  return account !== null;
+}
+
+/** Whose Cloud it is now, and what a workspace may spend there; null when that isn't settled. */
+function termsNow(company: CompanyCloud): Omit<CloudTerms, "place"> | null {
+  if (company.state === "here") return company;
+  const account = company.state === "none" ? readSignedIn() : null;
+  const limits = account === null ? null : readCloudAccount(account);
+  return account === null || limits === null ? null : { account, limits };
 }
 
 function failure(result: Parameters<typeof squashAtomCommandFailure>[0]) {
@@ -419,8 +450,28 @@ async function projectAt(
   return ref;
 }
 
-/** Cloud with no repository: the thread starts in the workspace's home folder. */
-async function homeProjectOn(environmentId: EnvironmentId): Promise<ScopedProjectRef> {
+const scratchRootOf = (environmentId: EnvironmentId) =>
+  readEnvironment(environmentId)?.serverConfig?.scratchWorkspaceRoot;
+
+/**
+ * Cloud with no repository: the thread starts in the workspace's home folder, and a No project chat
+ * stays one there.
+ */
+async function homeProjectOn(
+  environmentId: EnvironmentId,
+  noProject: boolean,
+): Promise<ScopedProjectRef> {
+  // An older LibraOS Next inside has no such folder.
+  if (noProject && scratchRootOf(environmentId) !== undefined) {
+    const opened = await runAtomCommand(
+      appAtomRegistry,
+      projectEnvironment.openScratch,
+      { environmentId, input: {} },
+      { reportFailure: false },
+    );
+    if (opened._tag === "Failure") throw failure(opened);
+    return scopeProjectRef(environmentId, opened.value.id);
+  }
   const root = await homeOf(environmentId);
   return projectAt(environmentId, root, inferProjectTitleFromPath(root));
 }
@@ -507,7 +558,11 @@ async function ensureProjectOn(
     );
   const remoteUrl = remoteUrlOf(source);
   if (remoteUrl === "") {
-    if (options.cloud !== null) return homeProjectOn(environmentId);
+    if (options.cloud !== null)
+      return homeProjectOn(
+        environmentId,
+        isScratchProject(source, scratchRootOf(source.environmentId)),
+      );
     throw new Error(m(msg("This project has no Git remote to clone on another machine.")));
   }
   const key = source.repositoryIdentity?.canonicalKey;
@@ -573,7 +628,7 @@ function cloudRunDeps(
   source: EnvironmentProject,
   limits: CloudLimits,
   branch: string | null,
-): Omit<CloudRunDeps, "askAgreement" | "start"> {
+): Omit<CloudRunDeps, "askAgreement" | "checkTerms" | "start"> {
   const repo = githubRepositoryOf(remoteUrlOf(source));
   return {
     readWorkspaces: async () => {
@@ -711,15 +766,18 @@ export async function startRunOn(input: {
   readonly send: RunOnSent | null;
 }) {
   const { draftId, engine, source } = input;
-  const target = readRunOnTarget(draftId);
-  if (!target) return setKeyed("progress", draftId, null);
+  const chosen = readRunOnTarget(draftId);
+  if (!chosen) return setKeyed("progress", draftId, null);
+  let target: RunOnTarget = chosen;
+  const cloud = chosen.kind === "cloud";
   dropPendingSend(draftId);
   const pending: PendingSend = {
     place: draftPlace(draftId),
     send: input.send === null ? null : watchSend(draftId, input.send),
     projectRef: null,
-    cloud: target.kind === "cloud",
+    cloud,
     agreed: null,
+    unwatchDraft: null,
   };
   pendingSends.set(draftId, pending);
   // The person chose another target meanwhile: this run's steps no longer touch the draft.
@@ -727,23 +785,40 @@ export async function startRunOn(input: {
   const progress = (next: CloudRunProgress) => {
     if (current()) setKeyed("progress", draftId, next);
   };
-  const toCompany = target.kind === "cloud" && target.company === true;
+  /** The company gateway it is for, whose limits a workspace gets. */
+  let gateway: { readonly origin: string | null } | null = null;
   try {
-    if (toCompany) {
+    if (target.kind === "cloud" && target.company) {
       const unread = readCompanyCloud().state === "unread";
       const company = await settleCompanyCloud(
         (now) => progress({ step: now.state === "unread" ? "account" : "company" }),
         current,
       );
       if (!current()) return;
-      // Not on a company gateway after all: it goes out from where Run on shows it.
-      if (unread && company.state === "none") return sendWhereItIs(draftId, pending);
-      if (company.state !== "here") throw new Error(companyCloudProblem(company));
-      writeCloudAccount(target.account, { limits: company.limits });
+      if (unread && company.state === "none") {
+        // Not on a company gateway after all: it goes where Run on shows it, Cloud if picked there.
+        const picked = useRunOnStore.getState().targets[draftId];
+        if (picked === undefined) return sendWhereItIs(draftId, pending);
+        target = picked;
+      } else {
+        if (company.state !== "here") throw new Error(companyCloudProblem(company));
+        gateway = company;
+        writeCloudAccount(target.account, { limits: company.limits });
+      }
     }
+    let sent: Omit<CloudTerms, "place"> | null = null;
     const account = target.kind === "cloud" ? readCloudAccount(target.account) : null;
-    if (target.kind === "cloud" && (engine === null || account === null))
-      throw new Error(m(msg("Sign in to LibraOS on this computer to run threads in the cloud.")));
+    if (target.kind === "cloud") {
+      const signedIn = readSignedIn();
+      const theirs = gateway !== null || signedIn === null || signedIn === target.account;
+      if (engine !== null && !(theirs && account !== null) && askOwnTerms(draftId)) {
+        dropPendingSend(draftId);
+        return setKeyed("progress", draftId, null);
+      }
+      if (engine === null || account === null)
+        throw new Error(m(msg("Sign in to LibraOS on this computer to run threads in the cloud.")));
+      sent = { account: target.account, limits: account };
+    }
     const deps = cloudRunDeps(
       engine ?? source.environmentId,
       source,
@@ -759,14 +834,46 @@ export async function startRunOn(input: {
         readWorkspaces: async () => {
           const there = await deps.readWorkspaces();
           // Elsewhere it would be billed to the person, who confirmed no price there.
-          if (toCompany && there.place.kind !== "gateway")
-            throw new Error(companyCloudProblem({ state: "none", account: target.account }));
-          return there;
+          if (gateway === null || isCompanyPlace(there.place, gateway.origin)) return there;
+          throw new Error(
+            there.place.kind === "cloud"
+              ? companyCloudProblem({ state: "none", account: null })
+              : m(
+                  msg(
+                    "LibraOS Engine on this computer is set to another gateway than your company’s. Check Settings → Workspaces, or choose another place in Run on.",
+                  ),
+                ),
+          );
         },
         askAgreement: () =>
           new Promise((resolve) => {
             pending.agreed = resolve;
+            pending.unwatchDraft = useComposerDraftStore.subscribe((drafts) => {
+              if (drafts.getDraftSession(draftId) !== null) return;
+              dropPendingSend(draftId);
+              setKeyed("progress", draftId, null);
+            });
           }),
+        checkTerms: async (place) => {
+          const company = await readCompanyCloudAgain(gateway !== null);
+          const now = termsNow(company);
+          const there = await deps.readWorkspaces();
+          if (
+            current() &&
+            sent !== null &&
+            now !== null &&
+            sameTerms({ ...sent, place }, { ...now, place: there.place })
+          )
+            return;
+          if (current() && company.state === "none") askOwnTerms(draftId);
+          throw new Error(
+            m(
+              msg(
+                "Where this chat would run, or what it may spend, changed while it waited for you.",
+              ),
+            ),
+          );
+        },
         // A workspace on its own gateway can list that gateway's models after it answers, and a
         // Send with no model picked, or with one of LibraOS's, needs them (core#2138).
         ensureProject: async (environmentId, cloud) => {
@@ -854,6 +961,7 @@ export async function startRunOn(input: {
     const step = useRunOnStore.getState().progress[draftId]?.step ?? "workspace";
     setKeyed("progress", draftId, {
       step,
+      cloud,
       error: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
     });
   }
@@ -889,6 +997,7 @@ export async function acceptAgreement(
   const agreed = pending?.agreed;
   if (!pending || !agreed) return true;
   pending.agreed = null;
+  pending.unwatchDraft?.();
   if (draftPlace(draftId) === pending.place) agreed();
   else {
     // Moved to another project meanwhile: no workspace is opened for the one it was on.

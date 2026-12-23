@@ -15606,6 +15606,8 @@
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "0ac4e99aee334960": "O LibraOS Engine neste computador está configurado com um gateway diferente do da sua empresa. Verifique Configurações → Workspaces ou escolha outro local em “Executar em”.",
+  "f1cf3ca1f0da655c": "O local onde este chat seria executado, ou quanto ele pode gastar, mudou enquanto ele esperava por você.",
   "3f7b6120d6dcbc76": [
     "Seu workspace na nuvem despertou, mas ",
     ["machine"],

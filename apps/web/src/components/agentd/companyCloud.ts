@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg } from "gt-react";
@@ -11,19 +12,22 @@ import { readLocalStorageValue, writeLocalStorageValue } from "../../hooks/useLo
 import { libraosGatewayQueries } from "../../lib/libraosGatewayState";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import {
+  COMPANY_ACCOUNTS_KEY,
   CompanyAccounts,
   type CompanyCloud,
+  companyAccount,
   companyCloudOf,
-  enterpriseAccount,
+  NO_ACCOUNTS,
   rememberedCompany,
   sameCompanyCloud,
 } from "./companyCloud.logic";
 
-const COMPANY_ACCOUNTS_KEY = "libraos:company-gateway:v1";
-const NO_ACCOUNTS: CompanyAccounts = {};
 const NONE: CompanyCloud = { state: "none", account: null };
 
-/** From this computer's sign-in; the balance is read only for an Enterprise account. */
+/**
+ * From this computer's sign-in. The balance is read for every account: it names a company gateway
+ * also when the plans, which say Enterprise, couldn't be read.
+ */
 const companyCloudAtom = Atom.make((get): CompanyCloud => {
   const engine = get(primaryEnvironmentIdAtom);
   if (engine === null) return NONE;
@@ -31,16 +35,20 @@ const companyCloudAtom = Atom.make((get): CompanyCloud => {
   const status = Option.getOrNull(AsyncResult.value(get(libraosGatewayQueries.status(engine))));
   const last = status === null ? rememberedCompany(accounts) : null;
   if (last !== null) return { state: "unread", account: last };
-  const account = enterpriseAccount(status);
-  if (account === null) return NONE;
+  if (status === null || status.account === null) return NONE;
+  const account = companyAccount(status.account);
   const credits = get(libraosGatewayQueries.credits(engine));
   const previous = Option.getOrNull(get.self<CompanyCloud>());
   // While read again after a sign-in or a switch, the last answer can be another account's.
-  const read =
-    AsyncResult.isSuccess(credits) && (!credits.waiting || previous?.account === account)
-      ? credits.value
-      : undefined;
-  const next = companyCloudOf(account, read, accounts[account]);
+  const answered =
+    !AsyncResult.isInitial(credits) && (!credits.waiting || previous?.account === account);
+  const next = companyCloudOf({
+    account,
+    expected: status.enterprise === true || status.enterpriseUnread === true,
+    credits: answered && AsyncResult.isSuccess(credits) ? credits.value : undefined,
+    reading: !answered || (credits.waiting && AsyncResult.isSuccess(credits)),
+    remembered: accounts[account],
+  });
   return previous !== null && sameCompanyCloud(previous, next) ? previous : next;
 }).pipe(Atom.withLabel("agentd-company-cloud"));
 const noCompanyCloudAtom = Atom.make(NONE).pipe(Atom.withLabel("agentd-company-cloud:off"));
@@ -48,16 +56,12 @@ const noCompanyCloudAtom = Atom.make(NONE).pipe(Atom.withLabel("agentd-company-c
 function remember(company: CompanyCloud) {
   const { account } = company;
   if (account === null || company.state === "unread") return;
-  const limits = company.state === "none" ? null : company.limits;
+  const now = company.state === "none" ? null : { ...company.limits, origin: company.origin };
   const known = readLocalStorageValue(COMPANY_ACCOUNTS_KEY, NO_ACCOUNTS, CompanyAccounts)[account];
-  if (
-    known === limits ||
-    (known && limits && known.perDay === limits.perDay && known.perMonth === limits.perMonth)
-  )
-    return;
+  if (Equal.equals(known, now)) return;
   writeLocalStorageValue(
     COMPANY_ACCOUNTS_KEY,
-    (accounts) => ({ ...accounts, [account]: limits }),
+    (accounts) => ({ ...accounts, [account]: now }),
     NO_ACCOUNTS,
     CompanyAccounts,
   );
@@ -76,6 +80,26 @@ export function useCompanyCloud(enabled: boolean): CompanyCloud {
   return company;
 }
 
+/** Asks again who is signed in here and, for a chat on `company`, where its gateway stands. */
+export async function readCompanyCloudAgain(company: boolean): Promise<CompanyCloud> {
+  const engine = appAtomRegistry.get(primaryEnvironmentIdAtom);
+  const options = { reportFailure: false, refresh: true };
+  if (engine !== null) {
+    const { status, credits } = libraosGatewayQueries;
+    await executeAtomQuery(appAtomRegistry, status(engine), options);
+    if (company) await executeAtomQuery(appAtomRegistry, credits(engine), options);
+  }
+  return readCompanyCloud();
+}
+
+/** The LibraOS account signed in here, whose Cloud it is when that isn't the company's. */
+export function readSignedIn(): string | null {
+  const engine = appAtomRegistry.get(primaryEnvironmentIdAtom);
+  if (engine === null) return null;
+  const status = AsyncResult.value(appAtomRegistry.get(libraosGatewayQueries.status(engine)));
+  return Option.getOrNull(status)?.account?.email ?? null;
+}
+
 const POLL_MS = 2_000;
 // LibraOS Engine sets the key in seconds once it can; one it refuses is asked a few times more.
 const WAIT_MS = { pending: 90_000, refused: 15_000, unread: 20_000 };
@@ -86,7 +110,7 @@ export async function settleCompanyCloud(
   stillWanted: () => boolean,
 ): Promise<CompanyCloud> {
   const started = Date.now();
-  for (;;) {
+  for (let asked = false; ; asked = true) {
     const company = readCompanyCloud();
     const engine = appAtomRegistry.get(primaryEnvironmentIdAtom);
     if (company.state === "none" || company.state === "here" || engine === null) return company;
@@ -96,7 +120,7 @@ export async function settleCompanyCloud(
     if (waited > WAIT_MS[kind] || !stillWanted()) return company;
     onWait(company);
     // The server sets the key as it answers.
-    if (waited > POLL_MS / 2) await new Promise((resolve) => window.setTimeout(resolve, POLL_MS));
+    if (asked) await new Promise((resolve) => window.setTimeout(resolve, POLL_MS));
     await executeAtomQuery(appAtomRegistry, libraosGatewayQueries.credits(engine), {
       reportFailure: false,
       refresh: true,

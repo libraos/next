@@ -29,7 +29,8 @@ export function CloudAgreement({
   const allowed = useAtomValue(agentdEnvironment.acceptEula.permissionAtom(engine));
   const [accepting, setAccepting] = useState<"no" | "running" | "failed">("no");
   const running = accepting === "running";
-  const sha256 = agreement.data?.sha256;
+  // An empty text is no agreement anyone read, though it comes with a digest.
+  const sha256 = agreement.data?.text.trim() ? agreement.data.sha256 : undefined;
   const unread = agreement.error !== null || (agreement.data !== null && sha256 === undefined);
 
   const accept = async (shown: string) => {

@@ -20,10 +20,12 @@ import {
   agreementNeeded,
   ensureRunOnTarget,
   githubRepositoryOf,
+  isCompanyPlace,
   lastUsedThere,
   offersCloud,
   pickCloudWorkspace,
   placeProject,
+  sameTerms,
   withLastUsed,
   workspacePlace,
 } from "./cloudRun.logic";
@@ -86,6 +88,7 @@ function setup(
       await accepted.promise;
       missing = false;
     },
+    checkTerms: () => run("checkTerms", undefined)(),
     wakeWorkspace: (name) => run("wakeWorkspace", workspace(name))(name),
     connectMachine: async (name, onApprove) => {
       onApprove("BCDF-GHJK");
@@ -161,6 +164,33 @@ describe("where new workspaces open", () => {
   });
 });
 
+describe("the terms of a Send (core#2165)", () => {
+  const terms = { account: "me", place: GATEWAY, limits: { perDay: 50, perMonth: 400 } };
+
+  it("are another account's, another place's or another amount's once any of them changed", () => {
+    expect(sameTerms(terms, { ...terms, place: { ...GATEWAY }, limits: { ...terms.limits } })).toBe(
+      true,
+    );
+    const other: WorkspacePlace = { kind: "gateway", origin: "https://other.example.com" };
+    for (const changed of [
+      { account: "them" },
+      { place: LIBRAOS },
+      { place: other },
+      { limits: { perDay: 50, perMonth: 300 } },
+      { limits: { perDay: 40, perMonth: 400 } },
+    ])
+      expect(sameTerms(terms, { ...terms, ...changed })).toBe(false);
+  });
+
+  it("are the company's only on its own gateway, and not on one nobody names", () => {
+    expect(isCompanyPlace(GATEWAY, "https://gateway.example.com")).toBe(true);
+    expect(isCompanyPlace(GATEWAY, "https://other.example.com")).toBe(false);
+    expect(isCompanyPlace(LIBRAOS, "https://gateway.example.com")).toBe(false);
+    expect(isCompanyPlace({ kind: "gateway", origin: null }, null)).toBe(false);
+    expect(isCompanyPlace(LIBRAOS, null)).toBe(false);
+  });
+});
+
 describe("LibraOS Engine's agreement", () => {
   type ReadDefaults = Extract<AgentdWorkspaceDefaults, { state: "read" }>;
   const defaults = (agreementAccepted: boolean, reason: ReadDefaults["reason"]): ReadDefaults => ({
@@ -213,6 +243,7 @@ describe("LibraOS Engine's agreement", () => {
     expect(run.calls).toEqual([
       "readWorkspaces",
       "askAgreement",
+      "checkTerms",
       "openWorkspace cloud",
       "connectMachine cloud",
       `ensureProject ${MACHINE} cloud`,
@@ -227,8 +258,18 @@ describe("LibraOS Engine's agreement", () => {
     expect(run.calls).toEqual(["readWorkspaces", "openWorkspace cloud", "askAgreement"]);
     run.accept();
     await going;
-    expect(run.steps.slice(0, 5)).toEqual(["workspace", "open", "agreement", "open", "connect"]);
+    expect(run.steps.slice(0, 5)).toEqual(["workspace", "open", "agreement", "workspace", "open"]);
     expect(run.calls.filter((call) => call === "start cloud")).toHaveLength(1);
+  });
+
+  it("opens nothing when the Send's terms changed while it was open (core#2165)", async () => {
+    const run = setup([], "checkTerms", null, GATEWAY, "asked-first");
+    const going = run.go(CLOUD);
+    await run.asked;
+    run.accept();
+    await expect(going).rejects.toThrow("checkTerms failed");
+    expect(run.calls).toEqual(["readWorkspaces", "askAgreement", "checkTerms"]);
+    expect(run.draft.projectRef).toBeNull();
   });
 
   it("isn't asked for by a workspace that is there already, nor by another machine", async () => {

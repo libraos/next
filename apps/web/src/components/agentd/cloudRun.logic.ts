@@ -61,10 +61,8 @@ export function runOnTargetOf(input: {
 }): RunOnTarget | undefined {
   const { target, choice, company, placed } = input;
   if (company.state === "none" || target?.kind === "machine") return target;
-  if (target !== undefined) {
-    // Cloud, picked before LibraOS named a company gateway: it stays Cloud either way.
-    if (company.state === "unread") return target;
-  } else {
+  // Cloud, picked before LibraOS named a company gateway, waits for the same answer: whose limits.
+  if (target === undefined) {
     if (choice !== undefined) return choice.kind === "machine" ? choice : undefined;
     if (placed) return undefined;
   }
@@ -120,7 +118,7 @@ export class AgreementNeededError extends Schema.TaggedError<AgreementNeededErro
 ) {}
 const isAgreementNeeded = Schema.is(AgreementNeededError);
 
-const originOf = (address: string) => {
+export const originOf = (address: string) => {
   try {
     return new URL(address).origin;
   } catch {
@@ -161,6 +159,26 @@ function isAt(place: WorkspacePlace, { ownGateway }: Pick<CloudWorkspace, "ownGa
  */
 export const isThere = ({ workspaces, place }: CloudWorkspaces, name: string) =>
   isAt(place, workspaces.find((each) => each.localKey && each.name === name) ?? {});
+
+/** What the person saw as they sent a chat to Cloud: whose it is, where, and what it may spend. */
+export interface CloudTerms {
+  readonly account: string;
+  readonly place: WorkspacePlace;
+  readonly limits: CloudLimits;
+}
+
+const originAt = (place: WorkspacePlace) => (place.kind === "cloud" ? null : place.origin);
+
+export const sameTerms = (a: CloudTerms, b: CloudTerms) =>
+  a.account === b.account &&
+  a.place.kind === b.place.kind &&
+  originAt(a.place) === originAt(b.place) &&
+  a.limits.perDay === b.limits.perDay &&
+  a.limits.perMonth === b.limits.perMonth;
+
+/** Whether new workspaces open on that company gateway. One nobody names may be any other. */
+export const isCompanyPlace = (place: WorkspacePlace, origin: string | null) =>
+  origin !== null && originAt(place) === origin;
 
 /** The workspace the account last used where new ones open now. */
 export function lastUsedThere(account: CloudAccount, there: CloudWorkspaces): string | null {
@@ -250,6 +268,8 @@ export interface CloudRunDeps {
   readonly openWorkspace: (name: string) => Promise<OpenedWorkspace>;
   /** Done once the person accepted the agreement, and never while they don't. */
   readonly askAgreement: () => Promise<void>;
+  /** After that wait: throws when the terms are no longer those of the Send, at `place`. */
+  readonly checkTerms: (place: WorkspacePlace) => Promise<void>;
   readonly wakeWorkspace: (name: string) => Promise<CloudWorkspace>;
   /** Connects it as a machine; `onApprove` names the code a browser approval shows. */
   readonly connectMachine: (
@@ -293,6 +313,8 @@ export async function ensureRunOnTarget(
       const askThenOpen = async () => {
         onStep("agreement");
         await deps.askAgreement();
+        onStep("workspace");
+        await deps.checkTerms(there.place);
         return open();
       };
       ({ workspace: picked, checkout } = there.agreementNeeded
