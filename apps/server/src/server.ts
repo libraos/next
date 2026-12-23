@@ -268,6 +268,7 @@ import { applyDevLibraosOrigins } from "./gateway/consoleOrigin.ts";
 import * as GatewayKeyRestart from "./gateway/gatewayKeyRestart.ts";
 import * as GatewayCodexDefault from "./gateway/gatewayCodexDefault.ts";
 import * as AgentdWorkspaceModelGateway from "./agentd/WorkspaceModelGateway.ts";
+import * as CompanyWorkspaces from "./agentd/companyWorkspaces.ts";
 import * as CustomGateway from "./gateway/CustomGateway.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as HistoryReads from "./diagnostics/HistoryReads.ts";
@@ -946,6 +947,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   GatewayKeyRestart.layer,
   // agentd: inside a cloud workspace on its own gateway, the models come from that gateway.
   AgentdWorkspaceModelGateway.layer.pipe(Layer.provide(ProcessRunner.layer)),
+  // agentd: a company gateway's workspaces open again once its new key is set (core#2155).
+  CompanyWorkspaces.layer,
   GatewayCodexDefault.layer,
   ProviderInstallation.layer,
   ReplayMarkers.layer,

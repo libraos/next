@@ -251,8 +251,8 @@ export const LibraosCompanyGateway = Schema.Struct({
   message: Schema.String,
   /**
    * The person's key for the gateway in LibraOS Engine here, which this server sets from their
-   * sign-in (core#2155): there, on its way, or refused by Engine, which is asked again on later
-   * reads. Absent when Console keeps no key for them, or they set or cleared the gateway themselves.
+   * sign-in and renews (core#2155): there, on its way, or refused by Engine, which is asked again.
+   * Absent when Console can get no key for them, or they set or cleared the gateway themselves.
    */
   setUp: Schema.optionalKey(
     Schema.Union([Schema.Literals(["here", "pending"]), Schema.Struct({ problem: Schema.String })]),
