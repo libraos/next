@@ -30,6 +30,11 @@ import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 export interface EnvironmentProject extends OrchestrationProjectShell {
   readonly environmentId: EnvironmentId;
   readonly isScratch?: true;
+  /** agentd: the folder on this computer it is a copy of; the two are one project (core#2185). */
+  readonly copyOf?: Pick<
+    EnvironmentProject,
+    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity"
+  >;
 }
 
 /**

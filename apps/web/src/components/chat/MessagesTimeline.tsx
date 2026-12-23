@@ -116,6 +116,7 @@ import {
   liveAnswerPreview,
   type MessagesTimelineRow,
   type TimelineLatestRun,
+  rowsWithFolderSaves,
 } from "./MessagesTimeline.logic";
 import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
@@ -160,6 +161,8 @@ import {
 } from "./TimelineAssistantRows";
 import { ThreadTaskTimelineRow } from "../agentd/ThreadTaskCard";
 import { ScheduleDraftTimelineRow } from "../agentd/ScheduleDraftCard";
+import { useTurnsWithSaves } from "../agentd/folderSync";
+import { FolderSavedTimelineRow } from "../agentd/FolderSyncLines";
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
 import {
   lastUserMessageRowIndex,
@@ -795,7 +798,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     toolCallVisibility,
     revealedMessageId,
   });
-  const rows = useStableRows(rawRows, listIdentityKey);
+  const turnsWithSaves = useTurnsWithSaves(citationThreadRef);
+  const rows = useStableRows(rowsWithFolderSaves(rawRows, turnsWithSaves), listIdentityKey);
   // A long turn can page its user message out; that thread opens at the end like any other.
   const anchorLastUserMessage =
     openAtLastUserMessage &&
@@ -2239,6 +2243,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "agentd-task" ? <ThreadTaskTimelineRow row={row} /> : null}
       {row.kind === "agentd-schedule" ? <ScheduleDraftTimelineRow row={row} /> : null}
+      {row.kind === "folder-saved" ? <FolderSavedTimelineRow runId={row.runId} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}

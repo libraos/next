@@ -113,6 +113,8 @@ import {
   useListedModelSettings,
 } from "./agentd/useCompanyModels";
 import { useWakeOnSend } from "./agentd/useWakeOnSend";
+import { useFolderOnSend } from "./agentd/useFolderOnSend";
+import { useFolderChatEnd } from "./agentd/FolderSyncLines";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -3386,6 +3388,26 @@ export default function ChatView(props: ChatViewProps) {
       ? []
       : (context.multipleModelSelections ?? [context.selectedModelSelection]);
   };
+  // agentd: a chat in a folder's copy first gets what changed on this computer (core#2185).
+  const folderOnSend = useFolderOnSend({
+    engine: primaryEnvironment?.environmentId ?? null,
+    project: activeProject ? scopeProjectRef(activeProject.environmentId, activeProject.id) : null,
+    draftTarget: composerDraftTarget,
+    selections: fanoutSelectionsAtom,
+    sendsTo: composerSendsTo,
+    working:
+      isWorking ||
+      activeRuntime?.activeRunId != null ||
+      activePendingUserInput !== null ||
+      pendingApprovals.length > 0 ||
+      queuedRunEdit.isEditing,
+    ready: machineSendReady,
+    send: sendNow,
+    changed: draftChangedWhilePreparing,
+  });
+  const sendWithFolder = () => {
+    if (!folderOnSend.intercept()) sendNow();
+  };
   const gatewayOnSend = useGatewayOnSend({
     environmentId: providerEnvironmentId ?? null,
     label:
@@ -3400,7 +3422,7 @@ export default function ChatView(props: ChatViewProps) {
     selections: fanoutSelectionsAtom,
     sendsTo: composerSendsTo,
     ready: machineSendReady,
-    send: sendNow,
+    send: sendWithFolder,
     changed: draftChangedWhilePreparing,
   });
   // A send a target got ready for still gets a Cloud workspace its LibraOS models first. A host's
@@ -3408,7 +3430,7 @@ export default function ChatView(props: ChatViewProps) {
   const sendThroughGateway = () => {
     if (operateScopeDenied) return;
     const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
-    if (!gatewayOnSend.intercept(sentWith)) sendNow();
+    if (!gatewayOnSend.intercept(sentWith)) sendWithFolder();
   };
   const runOnSend = useRunOnSend({
     draftId,
@@ -3507,6 +3529,7 @@ export default function ChatView(props: ChatViewProps) {
       gatewayOnSend.explained ? null : missingProviderBanner,
       gatewayOnSend.bannerItem,
       wakeOnSend.bannerItem,
+      folderOnSend.bannerItem,
     ].filter((item) => item !== null);
     const heldSendItems = composerSendHeld
       ? [
@@ -3995,7 +4018,11 @@ export default function ChatView(props: ChatViewProps) {
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
   const onComposerSendStable = useStableCallback((...args: Parameters<typeof onSend>) => {
     const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
-    if (prepareCloudTargetForSend(sentWith) || gatewayOnSend.intercept(sentWith))
+    if (
+      prepareCloudTargetForSend(sentWith) ||
+      gatewayOnSend.intercept(sentWith) ||
+      folderOnSend.intercept()
+    )
       return args[0]?.preventDefault();
     noteThreadSend(activeThreadRef, isWorking);
     noteModelSent();
@@ -4210,7 +4237,9 @@ export default function ChatView(props: ChatViewProps) {
       .join(" · ") || null;
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
+  const folderChatEnd = useFolderChatEnd(isServerThread ? activeThreadRef : null);
   const timelineFooter =
+    folderChatEnd === null &&
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
@@ -4219,6 +4248,7 @@ export default function ChatView(props: ChatViewProps) {
       pendingHandoff
     ) : (
       <>
+        {folderChatEnd}
         {pendingHandoff}
         <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
         {threadStatusLine}

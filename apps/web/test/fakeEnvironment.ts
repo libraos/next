@@ -17,6 +17,8 @@ import {
   TurnItemId,
   WS_METHODS,
   WsRpcGroup,
+  type AgentdFolderSync,
+  type AgentdFolderSyncEvent,
   type VcsStatusStreamEvent,
   type ModelSelection,
   type OrchestrationProjectShell,
@@ -492,7 +494,23 @@ const subscribe = <A>(first: ReadonlyArray<A>, register?: (queue: Queue.Queue<A>
     }),
   );
 
+let folderSyncs: ReadonlyArray<AgentdFolderSync> = [];
+const folderSyncSubscribers = new Set<Queue.Queue<AgentdFolderSyncEvent>>();
+/** The folders outside Git that have a copy, told to every client; see `fakeFolderSync.ts`. */
+export function publishFolderSyncs(next: ReadonlyArray<AgentdFolderSync>) {
+  folderSyncs = next;
+  for (const subscriber of folderSyncSubscribers)
+    Effect.runSync(Queue.offer(subscriber, { kind: "folders", folders: next }));
+}
+
 const handlers: Record<string, (input: never) => unknown> = {
+  [WS_METHODS.agentdSubscribeFolderSync]: () =>
+    subscribe<AgentdFolderSyncEvent>([{ kind: "folders", folders: folderSyncs }], (queue) => {
+      folderSyncSubscribers.add(queue);
+      return () => {
+        folderSyncSubscribers.delete(queue);
+      };
+    }),
   // Recorded, and accepted only when the scenario asks, since a pending command holds every
   // later command on its thread. Accepted commands' events never arrive.
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>

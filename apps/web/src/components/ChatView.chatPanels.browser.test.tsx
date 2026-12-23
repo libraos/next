@@ -1,11 +1,11 @@
 import "~/index.css";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { ProjectId, ThreadId } from "@t3tools/contracts";
+import { ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent, type Locator } from "vite-plus/test/browser";
+import { cdp, page, userEvent, type Locator } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
@@ -18,10 +18,12 @@ import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
   PROJECT_ID,
+  dispatchedCommands,
   installFakeEnvironment,
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
+import { fakeFolderSync, folderSave, folderState, folderWaiting } from "../../test/fakeFolderSync";
 import { act, render } from "../../test/render";
 
 // The socket is the only fake layer; see test/appScenarios.renders.tsx.
@@ -110,6 +112,143 @@ it("a chat shows the conversation only, a project session shows its panels", asy
   await userEvent.click(page.getByRole("textbox", { name: `Message ${codeThread.title}` }));
   await userEvent.keyboard("{ControlOrMeta>}j{/ControlOrMeta}");
   await expect.element(terminal).toBeVisible();
+});
+
+const CLIENT_DOCS = ProjectId.make("project-client-docs");
+const DOCS_COPY = { environmentId: ENVIRONMENT_ID, projectId: ProjectId.make("project-copy") };
+
+/** A chat of two turns in the copy of a folder outside Git, on this computer's own fake server. */
+async function folderChat(name: string, folder: Parameters<typeof folderState>[2] = {}) {
+  await page.viewport(1280, 900);
+  const chat = { ...threadWithHistory(name, 2), projectId: DOCS_COPY.projectId };
+  await using stack = new AsyncDisposableStack();
+  stack.use(
+    installFakeEnvironment([chat], {
+      acceptCommands: true,
+      extraProjects: [
+        { id: CLIENT_DOCS, title: "client-docs" },
+        { id: DOCS_COPY.projectId, title: "client-docs" },
+      ],
+    }),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const state = folderState(CLIENT_DOCS, DOCS_COPY, folder);
+  const server = stack.use(fakeFolderSync([state]));
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${chat.id}`] }),
+  );
+  await router.load();
+  // AppRoot brings its own router.
+  stack.use(await render(<AppRoot router={router} />, { router: false }));
+  const composer = page.getByRole("textbox", { name: `Message ${chat.title}` });
+  await expect.element(composer).toBeVisible();
+  const mounted = stack.move();
+  return {
+    server,
+    state,
+    composer,
+    send: async (text: string) => {
+      await userEvent.click(composer);
+      await cdp().send("Input.insertText", { text });
+      await expect.element(composer).toHaveTextContent(text);
+      await userEvent.keyboard("{Enter}");
+    },
+    sent: () =>
+      dispatchedCommands().flatMap((command) =>
+        command.type === "message.dispatch" ? [command.text] : [],
+      ),
+    turn: (index: number) => ({
+      threadId: chat.id,
+      runId: RunId.make(`${name}-run-${index}`),
+    }),
+    [Symbol.asyncDispose]: () => mounted.disposeAsync(),
+  };
+}
+
+it("says under a reply what it saved into the folder, and Undo asks before it takes back an edited file (core#2185)", async () => {
+  await using chat = await folderChat("folder-saved");
+  await act(() =>
+    chat.server.set({
+      ...chat.state,
+      saves: [
+        folderSave("first", {
+          turns: [chat.turn(0)],
+          files: [
+            { path: "quote.txt", change: "changed" },
+            { path: "offer/new.docx", change: "new" },
+            { path: "stock (from Cloud).csv", change: "beside", of: "stock.csv" },
+          ],
+          filesTotal: 3,
+        }),
+      ],
+    }),
+  );
+  const line = page.getByText("Saved 2 files to client-docs");
+  await expect.element(line).toBeVisible();
+  // Under the first reply, before the second question.
+  const question = page.getByText("folder-saved: question 1").first().element();
+  expect(line.element().compareDocumentPosition(question)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  await expect
+    .element(page.getByText(/stock\.csv was changed here and in Cloud, so yours is untouched/))
+    .toBeVisible();
+
+  chat.server.control.undone = (input) =>
+    input.edited === "ask"
+      ? { kind: "asks", edited: ["quote.txt"] }
+      : { kind: "undone", files: ["offer/new.docx"], left: ["quote.txt"], waiting: [] };
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.element(page.getByText(/You changed quote\.txt since/)).toBeVisible();
+  await page.getByRole("button", { name: "Undo only the others" }).click();
+  await expect.element(page.getByText("Left as you edited it: quote.txt.")).toBeVisible();
+  expect(chat.server.undos.map((input) => input.edited)).toEqual(["ask", "leave"]);
+});
+
+it("asks before it deletes a file here that was deleted in Cloud, and names a file that is open elsewhere (core#2185)", async () => {
+  await using chat = await folderChat("folder-deleted");
+  await act(() =>
+    chat.server.set({
+      ...chat.state,
+      deletions: [{ path: "old.txt", turns: [chat.turn(1)] }],
+      status: folderWaiting("file_open", ["quote.docx"]),
+    }),
+  );
+  await expect
+    .element(page.getByText(/^old\.txt was deleted in Cloud and is still in client-docs/))
+    .toBeVisible();
+  await expect.element(page.getByText(/^quote\.docx is open in another program/)).toBeVisible();
+  await page.getByRole("button", { name: "Delete here too" }).click();
+  await vi.waitFor(() =>
+    expect(chat.server.deletions).toEqual([
+      { folderId: chat.state.folderId, paths: ["old.txt"], answer: "delete" },
+    ]),
+  );
+});
+
+it("takes the folder's changes to its copy before a message goes, and keeps the message when they can't (core#2185)", async () => {
+  await using chat = await folderChat("folder-send");
+  const gate = Promise.withResolvers<void>();
+  chat.server.control.upToDate = gate.promise;
+  await chat.send("Change the price");
+  await expect.element(page.getByText("Taking your latest files to Cloud…")).toBeVisible();
+  expect(chat.sent()).toEqual([]);
+  gate.resolve();
+  await vi.waitFor(() => expect(chat.sent()).toEqual(["Change the price"]));
+
+  chat.server.control.ready = false;
+  await act(() =>
+    chat.server.set({ ...chat.state, status: folderWaiting("file_denied", ["quote.txt"]) }),
+  );
+  await chat.send("Once more");
+  await expect
+    .element(page.getByText("Not sent yet: Cloud may have older files than client-docs"))
+    .toBeVisible();
+  await expect.element(chat.composer).toHaveTextContent("Once more");
+  expect(chat.sent()).toEqual(["Change the price"]);
+  await page.getByRole("button", { name: "Send anyway" }).click();
+  await vi.waitFor(() => expect(chat.sent()).toEqual(["Change the price", "Once more"]));
 });
 
 const box = (rect: DOMRect) =>
