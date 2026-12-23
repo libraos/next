@@ -2402,10 +2402,19 @@ const FOLLOW_UPS: typeof FLOWS = {
   },
 };
 
+// Many flows in one test: each step keeps its own limit, a busy runner needs more for them all.
+const FLOWS_TIMEOUT = 60_000;
+
 // Before the next one: this page draws no app after one with a started chat.
-it("Continue in Cloud checks accounts, models and a lost reply (core#2174)", () =>
-  runFlows(FOLLOW_UPS));
+it(
+  "Continue in Cloud checks accounts, models and a lost reply (core#2174)",
+  () => runFlows(FOLLOW_UPS),
+  FLOWS_TIMEOUT,
+);
 
 // One mounted app for them all: this page doesn't draw it again after one with a started chat.
-it("Continue in Cloud moves a chat of this computer to the workspace (core#2172)", () =>
-  runFlows(FLOWS));
+it(
+  "Continue in Cloud moves a chat of this computer to the workspace (core#2172)",
+  () => runFlows(FLOWS),
+  FLOWS_TIMEOUT,
+);
