@@ -790,7 +790,46 @@ describe("makeWorkspaces gatewayKey", () => {
       const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
       yield* engine(calls).gatewayKey(key, true);
       yield* engine(calls).gatewayKey(key);
-      expect(calls.map(({ args }) => args.includes("--account"))).toEqual([true, false]);
+      const sets = calls.filter(({ args }) => args[1] === "credential");
+      expect(sets.map(({ args }) => args.includes("--account"))).toEqual([true, false]);
+    }),
+  );
+
+  it.effect("names the change of a sign-in's key only when no other can be meant", () =>
+    Effect.gen(function* () {
+      const change = (id: string, state = "applied", key = "gateway.url") => ({ id, key, state });
+      const other = (id: string) => change(id, "applied", "dispatch.claude_model");
+      const [ours, theirs, older] = [change("cfg-2"), change("cfg-3"), change("cfg-1")];
+      const others = Array.from({ length: 50 }, (_, index) => other(`cfg-o${index}`));
+      for (const [before, after, expected] of [
+        [[], [ours], "cfg-2"],
+        [[older], [other("cfg-4"), ours, older], "cfg-2"],
+        // Its history is full, and shows no change of the gateway from before.
+        [others, [ours, ...others.slice(0, 49)], "cfg-2"],
+        [[older], [change("cfg-3", "failed"), ours, older], "cfg-2"],
+        // Someone else's just after or before, saved or still on its way.
+        [[older], [theirs, ours, older], null],
+        [[older], [change("cfg-3", "pending"), ours, older], null],
+        [others, [theirs, ours, ...others.slice(0, 48)], null],
+        // Ours can be out of sight.
+        [[older], [theirs, ...others.slice(0, 49)], null],
+        [null, [ours], null],
+        [[older], null, null],
+      ] as const) {
+        const reads = [before, after];
+        const { gatewayKey } = makeWorkspaces({
+          binary: Effect.succeed("/opt/engine"),
+          runProcess: ({ args }) =>
+            Effect.sync(() => {
+              const shown = args[1] === "history" ? reads.shift() : {};
+              const code = shown === null ? 1 : 0;
+              return { stdout: JSON.stringify(shown), stderr: "", code } as never;
+            }),
+        });
+        const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
+        expect(yield* gatewayKey(key, true)).toEqual({ kind: "done", change: expected });
+        expect(reads).toEqual([]);
+      }
     }),
   );
 

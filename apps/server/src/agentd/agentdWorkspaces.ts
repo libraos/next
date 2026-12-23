@@ -218,6 +218,9 @@ export function savedGatewayKeyInput(
   return { action: "set", url: saved.base, key: saved.key };
 }
 
+/** `change`: the id of an account key's own change in Engine's history, null when it can't be told. */
+export type GatewayKeyChanged = AgentdWorkspaceGatewayKey & { readonly change?: string | null };
+
 /** `workspace credential set|clear --json`: exit 0 is done; else Engine's reason, never the key. */
 function workspaceGatewayKeyOf(output: Output, secret: string): AgentdWorkspaceGatewayKey {
   const refusal = lines(output.stdout)
@@ -295,22 +298,40 @@ export interface GatewayChange {
 // Engine shows its newest 50 changes.
 const HISTORY_SHOWN = 50;
 
-/** `config history`, newest first: the gateway's last change, null when Engine doesn't say. */
-function gatewayChangeOf(output: Output): GatewayChange | null {
+/** `config history`, newest first; null when Engine doesn't say. */
+function settingsHistoryOf(output: Output) {
   const history = jsonOf(output);
-  if (!Array.isArray(history)) return null;
-  const last = history
-    .map(record)
-    .find(
-      (change) =>
-        (change?.key === "gateway.url" || change?.key === "gateway+dispatch") &&
-        change.state !== "failed",
-    );
+  return Array.isArray(history) ? history.map(record) : null;
+}
+type SettingsHistory = ReturnType<typeof settingsHistoryOf>;
+
+const changedGateway = (change: Record<string, unknown> | null) =>
+  (change?.key === "gateway.url" || change?.key === "gateway+dispatch") &&
+  change.state !== "failed";
+
+/** The gateway's last change, null when Engine doesn't say. */
+function gatewayChangeOf(history: SettingsHistory): GatewayChange | null {
+  if (history === null) return null;
+  const last = history.find(changedGateway);
   if (last === undefined) return history.length < HISTORY_SHOWN ? { id: null, origin: null } : null;
   const id = text(last?.id);
   // "https://gateway.example.com/v1 (key changed …)", "(cleared …)" or "init --model-key".
   const [address = ""] = (text(last?.new_value) ?? "").split(" ");
   return id === null ? null : { id, origin: gatewayOriginOf(address) };
+}
+
+/**
+ * The id of a change made between two reads of the history; null when it can't be told from
+ * another made in that time. The history doesn't say which of them put which key there.
+ */
+function onlyGatewayChange(before: SettingsHistory, after: SettingsHistory): string | null {
+  if (before === null || after === null) return null;
+  const known = new Set(before.map((change) => text(change?.id)));
+  const since = after.filter((change) => !known.has(text(change?.id)));
+  // More than Engine shows: another can be out of sight.
+  if (since.length >= HISTORY_SHOWN) return null;
+  const [only, ...others] = since.filter(changedGateway);
+  return others.length === 0 ? text(only?.id) : null;
 }
 
 /** open's and wake's `to_set`: an item or a place Engine doesn't name is left out; null for none. */
@@ -578,6 +599,9 @@ export const makeWorkspaces = ({
   ) {
     return workspaceDefaultsOf(yield* engine(["workspace", "defaults", "--json"], timeout));
   });
+  const history = engine(["config", "history", "--json"], "30 seconds").pipe(
+    Effect.map(settingsHistoryOf),
+  );
   return {
     list,
     /** Every workspace this computer holds the key of; a saved one answers from Engine's record. */
@@ -628,14 +652,12 @@ export const makeWorkspaces = ({
       };
       return held;
     }).pipe(Effect.withSpan("AgentdWorkspaces.gatewayHeld")),
-    gatewayChange: engine(["config", "history", "--json"], "30 seconds").pipe(
-      Effect.map(gatewayChangeOf),
-    ),
+    gatewayChange: history.pipe(Effect.map(gatewayChangeOf)),
     /** `account`: a sign-in's key, which Engine then tells from one the person set. */
     gatewayKey: Effect.fn("AgentdWorkspaces.gatewayKey")(function* (
       input: AgentdWorkspaceGatewayKeyInput,
       account = false,
-    ) {
+    ): Effect.fn.Return<GatewayKeyChanged, AgentdError> {
       const refused = (message: string): AgentdWorkspaceGatewayKey => ({
         kind: "error",
         error: { code: "failed", message },
@@ -652,7 +674,8 @@ export const makeWorkspaces = ({
       const secret = input.key.trim();
       if (secret === "" || /[\r\n\0]/.test(secret))
         return refused("Paste the gateway key on one line.");
-      return workspaceGatewayKeyOf(
+      const before = account ? yield* history : null;
+      const answer = workspaceGatewayKeyOf(
         yield* engine(
           [
             "workspace",
@@ -668,6 +691,8 @@ export const makeWorkspaces = ({
         ),
         secret,
       );
+      if (!account || answer.kind !== "done") return answer;
+      return { ...answer, change: onlyGatewayChange(before, yield* history) };
     }),
     /** One connection to the workspace; called on a person's action only, never on a timer. */
     ports: Effect.fn("AgentdWorkspaces.ports")(function* (name: string) {
