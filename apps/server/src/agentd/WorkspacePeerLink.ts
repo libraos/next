@@ -52,6 +52,18 @@ const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const gateway = yield* LibraosGateway.LibraosGateway;
 
+  /** Revokes this server's keys of the workspace, but for one at `keep`. */
+  const revokeKeys = (environmentId: string, keep: string | null) =>
+    relay.held.pipe(
+      Effect.flatMap((held) =>
+        Effect.forEach(
+          held.filter((key) => key.environmentId === environmentId && key.url !== keep),
+          (key) => relay.revoke(key.url),
+          { discard: true },
+        ),
+      ),
+    );
+
   const drop: WorkspacePeerLink["Service"]["drop"] = (environmentId) =>
     links.unlink(EnvironmentId.make(environmentId)).pipe(
       Effect.asVoid,
@@ -61,6 +73,8 @@ const make = Effect.gen(function* () {
           reason: error.reason,
         }),
       ),
+      // A key can be there without a link, as when the link failed after the workspace took it.
+      Effect.andThen(revokeKeys(environmentId, null)),
     );
 
   /** Drops the links of an account that isn't the one signed in here now. */
@@ -92,6 +106,8 @@ const make = Effect.gen(function* () {
     ensure: Effect.fn("WorkspacePeerLink.ensure")(function* (workspace, pairing) {
       const url = relayBaseUrl({ hostId: workspace.hostId }).replace(/\/$/, "");
       const environmentId = EnvironmentId.make(workspace.environmentId);
+      // One key for each workspace, also when it came back as a new relay host.
+      yield* revokeKeys(environmentId, relayBaseUrl({ hostId: workspace.hostId }));
       const admitted = yield* relay.admitted(url);
       const kept = Option.getOrNull(yield* links.get(environmentId));
       if (

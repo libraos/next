@@ -69,9 +69,13 @@ export class PeerRelayError extends Schema.TaggedError<PeerRelayError>()("PeerRe
 export class PeerRelay extends Context.Service<
   PeerRelay,
   {
-    /** The workspaces this server holds a key in use for. */
+    /** The workspaces this server holds a key in use for, each at its relay address. */
     readonly held: Effect.Effect<
-      ReadonlyArray<{ readonly environmentId: string; readonly account: string }>
+      ReadonlyArray<{
+        readonly environmentId: string;
+        readonly account: string;
+        readonly url: string;
+      }>
     >;
     /** Whether the workspace at this relay address lets this server's key in now. */
     readonly admitted: (url: string) => Effect.Effect<boolean, PeerRelayError>;
@@ -246,8 +250,8 @@ const make = Effect.gen(function* () {
   return PeerRelay.of({
     held: Ref.get(keys).pipe(
       Effect.map((all) =>
-        all.flatMap(({ revoke, environmentId, account }) =>
-          revoke === true ? [] : [{ environmentId, account }],
+        all.flatMap(({ revoke, environmentId, account, route }) =>
+          revoke === true ? [] : [{ environmentId, account, url: relayBaseUrl(route) }],
         ),
       ),
     ),

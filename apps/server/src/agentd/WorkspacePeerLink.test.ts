@@ -16,6 +16,7 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { Tool, Toolkit } from "effect/ai";
@@ -307,6 +308,30 @@ it.live.each(["signs out", "changes accounts"])("ends the link when the person %
       expect(yield* there.devices).toEqual([]);
       expect(yield* here.links.list).toEqual([]);
       expect(yield* there.peer.linkedSessions).toEqual([]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.live("revokes a key the workspace took though the link then failed", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const there = yield* serveWorkspace;
+      yield* there.wake;
+      const secrets = signedIn(ACCOUNT);
+      const here = yield* makeLaptop(secrets);
+      // The workspace's server says it can't hold a linked computer to its limits.
+      yield* Ref.set(
+        there.peer.descriptor,
+        descriptorOf("environment-workspace", "Workspace", { linkFence: false }),
+      );
+      const failed = yield* here.ensure(there.pairing).pipe(Effect.flip);
+      expect(failed).toMatchObject({ _tag: "PeerLinkError", reason: "incompatible" });
+      expect(yield* there.devices).toHaveLength(1);
+      expect(yield* here.links.list).toEqual([]);
+
+      yield* here.drop;
+      yield* here.revoked;
+      expect(yield* there.devices).toEqual([]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
