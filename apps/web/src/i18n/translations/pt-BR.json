@@ -6842,6 +6842,7 @@
   "5fe8a6634a3529f6": "Enviando feedback",
   "67a503b54c93e830": "Carregando mensagens",
   "1d71de619ed453a1": "Preparando o worktree",
+  "52f5ed5ec694cc56": ["O gateway da sua empresa não tem ", ["models"], ". Escolha outro modelo."],
   "9c56cbf99bb32118": "Os modelos da LibraOS não rodam neste workspace. Escolha outro modelo.",
   "14e47f82040ceff1": "A API da área de transferência não está disponível ao copiar o comando.",
   "fe23c9028563a843": "Falha ao copiar o comando para a área de transferência.",
@@ -25279,12 +25280,15 @@
   "94c83d48eec2526e": "Falha no pagamento",
   "a945a6b908426a80": "Limite atingido",
   "e1bcdbdf8a2b48ae": "Excedente ativado",
+  "9ac2e6108b1e077c": "Escolha outro modelo.",
   "a2ba193e74ee5e1b": "esta máquina",
   "b10f221842c07d3e": ["Os modelos da LibraOS não rodam em ", ["machine"]],
   "bc8113185141f629": [
     ["machine"],
     " usa seu próprio gateway, então sua mensagem não foi enviada. Escolha um dos modelos desse gateway e envie de novo."
   ],
+  "bff35081c32cf0c8": ["O gateway da sua empresa não tem ", ["models"]],
+  "2339b3e7deca3f3d": "Sua mensagem não foi enviada. Escolha outro modelo e envie de novo.",
   "c879ae46294a7c76": "o modelo escolhido",
   "26957a438aefdd24": ["Os modelos LibraOS ainda não estão em ", ["machine"]],
   "b7c7a16518210dbc": [["provider"], " não está em ", ["machine"]],

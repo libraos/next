@@ -31,6 +31,7 @@ import {
   waitForEnvironment,
   wakeCloudWorkspace,
 } from "./cloudRun";
+import { readModelsThere, waitForModelsThere } from "./companyModel";
 import {
   listsOwnGateway,
   ownDefaultLoads,
@@ -211,10 +212,16 @@ export type SendsTo = () => ReadonlyArray<ModelSelection>;
 
 /**
  * How a queued Send ends: it goes out; it was edited, rechosen or moved meanwhile; its machine came
- * back without one of its models ready, and the composer now resolves another one; or its machine is
- * a workspace on its own gateway, which has none to send it to (core#2138).
+ * back without one of its models ready, and the composer now resolves another one; its machine is
+ * a workspace on its own gateway, which has none to send it to (core#2138); or the company gateway
+ * lacks the model `missing` names (core#2179).
  */
-export type QueuedSendEnd = "ready" | "edited" | "unavailable" | "own-gateway";
+export type QueuedSendEnd =
+  | "ready"
+  | "edited"
+  | "unavailable"
+  | "own-gateway"
+  | { readonly missing: string };
 
 /**
  * The project of a new thread's draft with no model picked: on a workspace on its own gateway its
@@ -228,6 +235,23 @@ export function unpickedDraftProject(
     return null;
   const draft = useComposerDraftStore.getState().getDraftSession(target);
   return draft === null ? null : scopeProjectRef(draft.environmentId, draft.projectId);
+}
+
+/** What a queued Send of a new thread goes out with, and how it was picked; null for a thread's. */
+export function queuedDraftSend(
+  target: ComposerThreadTarget,
+  selections: ModelSelections,
+  sendsTo: SendsTo,
+) {
+  if (typeof target !== "string") return null;
+  const draft = useComposerDraftStore.getState().getDraftSession(target);
+  return draft === null
+    ? null
+    : {
+        models: sendsTo(),
+        picked: pickedModel(target, appAtomRegistry.get(selections)),
+        from: draft.environmentId,
+      };
 }
 
 /**
@@ -244,6 +268,7 @@ export function watchQueuedSend(
 ): () => QueuedSendEnd {
   const place = placeOf(target);
   const models = modelsKey(sendsTo());
+  const sent = queuedDraftSend(target, selections, sendsTo);
   const unpicked = unpickedDraftProject(target, selections);
   const finishEdits = watchComposerSendEdits(target);
   let chosen = appAtomRegistry.get(selections);
@@ -268,7 +293,10 @@ export function watchQueuedSend(
     stopWatchingChoice();
     if (finishEdits() !== "ready" || rechosen || placeOf(target) !== place) return "edited";
     const now = modelsKey(sendsTo());
-    if (now === models) return "ready";
+    // Back on a gateway, the composer shows the same models as that gateway has them.
+    const there = sent === null ? null : readModelsThere(sent.from, sent);
+    if (there !== null && "missing" in there) return there;
+    if (now === models || (there !== null && now === modelsKey(there.models))) return "ready";
     if (unpicked === null || !listsOwnGateway(unpicked.environmentId)) return "unavailable";
     const own = ownGatewayDefault(unpicked);
     return own !== null && now === modelsKey([own]) ? "ready" : "own-gateway";
@@ -297,10 +325,13 @@ export function queueSendOnWake(
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId: machine.environmentId, back: false });
   const unpicked = unpickedDraftProject(target, selections);
+  const sent = queuedDraftSend(target, selections, sendsTo);
   void wakeCloudMachine(machine).then(async (error) => {
     // Its server lists the default's agent as unavailable while it loads it on startup.
     if (error === null && unpicked !== null && ownDefaultLoads(unpicked))
       await waitForOwnGateway(unpicked);
+    if (error === null && sent !== null && listsOwnGateway(sent.from))
+      await waitForModelsThere(sent.from, sent);
     if (watching.get(key) !== finishWatching) return;
     if (error === null)
       setKeyed("queued", key, { environmentId: machine.environmentId, back: true });

@@ -6913,6 +6913,7 @@
   "5fe8a6634a3529f6": "Feedback wird gesendet",
   "67a503b54c93e830": "Nachrichten werden geladen",
   "1d71de619ed453a1": "Worktree wird vorbereitet",
+  "52f5ed5ec694cc56": ["Dein Firmen-Gateway hat ", ["models"], " nicht. Wähle ein anderes Modell."],
   "9c56cbf99bb32118": "LibraOS-Modelle laufen in diesem Workspace nicht. Wähle ein anderes Modell.",
   "14e47f82040ceff1": "Die Zwischenablage-API ist beim Kopieren des Befehls nicht verfügbar.",
   "fe23c9028563a843": "Der Befehl konnte nicht in die Zwischenablage kopiert werden.",
@@ -25341,12 +25342,15 @@
   "94c83d48eec2526e": "Zahlung fehlgeschlagen",
   "a945a6b908426a80": "Limit erreicht",
   "e1bcdbdf8a2b48ae": "Mehrverbrauch aktiv",
+  "9ac2e6108b1e077c": "Wähle ein anderes Modell.",
   "a2ba193e74ee5e1b": "diesem Rechner",
   "b10f221842c07d3e": ["LibraOS-Modelle laufen nicht auf ", ["machine"]],
   "bc8113185141f629": [
     ["machine"],
     " nutzt dein eigenes Gateway, daher wurde deine Nachricht nicht gesendet. Wähle eines der Modelle dieses Gateways und sende sie dann erneut."
   ],
+  "bff35081c32cf0c8": ["Dein Firmen-Gateway hat ", ["models"], " nicht"],
+  "2339b3e7deca3f3d": "Deine Nachricht wurde nicht gesendet. Wähle ein anderes Modell und sende sie dann erneut.",
   "c879ae46294a7c76": "das gewählte Modell",
   "26957a438aefdd24": ["LibraOS-Modelle sind noch nicht auf ", ["machine"]],
   "b7c7a16518210dbc": [["provider"], " ist nicht auf ", ["machine"]],

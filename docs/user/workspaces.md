@@ -151,8 +151,9 @@ it again.
 A workspace opened on your own gateway gets no LibraOS key: its models come from that gateway, with
 the key the workspace already has for it, and appear in the model picker under the gateway's name;
 new threads there start on one of them. If you chose no model, a thread you send to such a workspace
-uses its default model. If you chose a LibraOS model, your message stays in the box until you choose
-one of that gateway's models and send again. That key is renewed when the workspace wakes, and the
+uses its default model. A LibraOS model you chose goes out as the same model on that gateway. If the
+gateway doesn't have it, your message stays in the box until you choose one of that gateway's models
+and send again. That key is renewed when the workspace wakes, and the
 models follow it with no step of yours. If they haven't appeared yet, the message box says so;
 waking the workspace gives it its key. A workspace connected to your own gateway by an older Next
 moves over the next time it connects or wakes, and the LibraOS key it was given is revoked.
@@ -172,6 +173,15 @@ company sets the spending limits, so there is no price or limit to confirm. If y
 gateway is ready, the line above the message box says it is being set up, and your message goes once
 it is. If LibraOS Engine is set to another gateway, nothing is opened there and your message stays in
 the box.
+
+The message box shows the model such a thread runs on. Once your workspace has been connected, the
+model picker lists the models of your company's gateway. If you haven't picked one, a new thread
+starts with the default model set for its project, else with the model you last used on **Cloud**,
+else with LibraOS's default model, or with the gateway's first model if it doesn't have that one.
+Before there is a workspace, the picker lists the LibraOS models of this computer, and your message
+goes out with the same model from your company's gateway, at the same effort. If the gateway doesn't
+have that model, your message stays in the box, and the app says which model is missing so you can
+choose another.
 
 If your workspaces aren't on a company gateway, you set the limits yourself: the first time you pick
 **Cloud**, Next shows what the workspace costs an hour while it runs, that models are billed

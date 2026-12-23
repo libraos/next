@@ -6779,6 +6779,7 @@
   "5fe8a6634a3529f6": "Skickar feedback",
   "67a503b54c93e830": "Meddelanden läses in",
   "1d71de619ed453a1": "Förbereder worktree",
+  "52f5ed5ec694cc56": ["Ditt företags gateway har inte ", ["models"], ". Välj en annan modell."],
   "9c56cbf99bb32118": "LibraOS-modeller körs inte i den här arbetsytan. Välj en annan modell.",
   "14e47f82040ceff1": "Urklipps-API:t är inte tillgängligt vid kopiering av kommandot.",
   "fe23c9028563a843": "Kunde inte kopiera kommandot till urklipp.",
@@ -25141,12 +25142,15 @@
   "94c83d48eec2526e": "Betalningen misslyckades",
   "a945a6b908426a80": "Gränsen nådd",
   "e1bcdbdf8a2b48ae": "Överförbrukning på",
+  "9ac2e6108b1e077c": "Välj en annan modell.",
   "a2ba193e74ee5e1b": "den här datorn",
   "b10f221842c07d3e": ["LibraOS-modeller körs inte på ", ["machine"]],
   "bc8113185141f629": [
     ["machine"],
     " använder din egen gateway, så ditt meddelande skickades inte. Välj en av den gatewayens modeller och skicka sedan igen."
   ],
+  "bff35081c32cf0c8": ["Ditt företags gateway har inte ", ["models"]],
+  "2339b3e7deca3f3d": "Ditt meddelande skickades inte. Välj en annan modell och skicka sedan igen.",
   "c879ae46294a7c76": "den valda modellen",
   "26957a438aefdd24": ["LibraOS-modellerna finns inte på ", ["machine"], " än"],
   "b7c7a16518210dbc": [["provider"], " finns inte på ", ["machine"]],
