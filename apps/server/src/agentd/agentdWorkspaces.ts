@@ -264,6 +264,8 @@ export interface HeldGatewayKey {
   readonly origin: string | null;
   /** Set as the account's (`--account`); null when Engine doesn't say. */
   readonly account: boolean | null;
+  /** New workspaces open on LibraOS Cloud, not on this gateway. */
+  readonly opensCloud: boolean;
 }
 
 const jsonOf = (output: Output): unknown => {
@@ -282,14 +284,33 @@ function gatewaySettingOf(output: Output): string | null | undefined {
   return settings["gateway.key_file"] === "configured" ? text(settings["gateway.url"]) : null;
 }
 
-/** `config history`, newest first: the id of the gateway's last change, null when it shows none. */
-function gatewayChangeOf(output: Output): string | null {
+/** The last change of Engine's gateway. */
+export interface GatewayChange {
+  /** Null: it never changed. */
+  readonly id: string | null;
+  /** The gateway a person or this app saved; null for a clear, and for `init --model-key`. */
+  readonly origin: string | null;
+}
+
+// Engine shows its newest 50 changes.
+const HISTORY_SHOWN = 50;
+
+/** `config history`, newest first: the gateway's last change, null when Engine doesn't say. */
+function gatewayChangeOf(output: Output): GatewayChange | null {
   const history = jsonOf(output);
   if (!Array.isArray(history)) return null;
   const last = history
     .map(record)
-    .find((change) => change?.key === "gateway.url" && change.state !== "failed");
-  return text(last?.id);
+    .find(
+      (change) =>
+        (change?.key === "gateway.url" || change?.key === "gateway+dispatch") &&
+        change.state !== "failed",
+    );
+  if (last === undefined) return history.length < HISTORY_SHOWN ? { id: null, origin: null } : null;
+  const id = text(last?.id);
+  // "https://gateway.example.com/v1 (key changed …)", "(cleared …)" or "init --model-key".
+  const [address = ""] = (text(last?.new_value) ?? "").split(" ");
+  return id === null ? null : { id, origin: gatewayOriginOf(address) };
 }
 
 /** open's and wake's `to_set`: an item or a place Engine doesn't name is left out; null for none. */
@@ -603,6 +624,7 @@ export const makeWorkspaces = ({
         // "none" beside a gateway is a key that gateway refuses, whoever set it.
         account:
           named === null || read.credential === "none" ? null : read.credential === "account",
+        opensCloud: read.provider === "cloud",
       };
       return held;
     }).pipe(Effect.withSpan("AgentdWorkspaces.gatewayHeld")),

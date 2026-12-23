@@ -159,6 +159,7 @@ function engineGateway(held: { url: string; key: string } | null = null) {
     /** Nor does it of a key the gateway refuses. */
     keyRefused: (_key: string): boolean => false,
     changes: 0,
+    changedTo: null as string | null,
     /** False: its settings history is shown to its owner only, who this isn't. */
     showsHistory: true,
     /** False: Engine isn't installed yet. */
@@ -166,6 +167,8 @@ function engineGateway(held: { url: string; key: string } | null = null) {
     refuses: null as string | null,
     /** What it was told, in order; never the key. */
     told: [] as string[],
+    /** Runs once it has read which key it holds, before that answer is out. */
+    whileAnswering: Effect.void as Effect.Effect<unknown>,
     beforeSet: Effect.void as Effect.Effect<unknown>,
     afterClear: Effect.void as Effect.Effect<unknown>,
   };
@@ -180,13 +183,20 @@ function engineGateway(held: { url: string; key: string } | null = null) {
       workspaceGatewayHeld: Effect.suspend(() =>
         ask(() => {
           const { held, account, cloudOnly } = engine;
-          if (held === null) return { origin: null, account: null };
+          if (held === null) return { origin: null, account: null, opensCloud: cloudOnly };
           const unsaid = cloudOnly || engine.keyRefused(held.key);
-          return { origin: held.url, account: unsaid ? null : account };
-        }),
+          return { origin: held.url, account: unsaid ? null : account, opensCloud: cloudOnly };
+        }).pipe(Effect.tap(() => engine.whileAnswering)),
       ),
       workspaceGatewayChange: Effect.suspend(() =>
-        ask(() => (engine.showsHistory && engine.changes > 0 ? `cfg-${engine.changes}` : null)),
+        ask(() =>
+          engine.showsHistory
+            ? {
+                id: engine.changes > 0 ? `cfg-${engine.changes}` : null,
+                origin: engine.changedTo,
+              }
+            : null,
+        ),
       ),
       workspaceGatewayKey: (input, account = false) =>
         (input.action === "set" ? engine.beforeSet : Effect.void).pipe(
@@ -201,6 +211,7 @@ function engineGateway(held: { url: string; key: string } | null = null) {
               engine.held = input.action === "set" ? { url: input.url, key: input.key } : null;
               engine.account = account;
               engine.changes += 1;
+              engine.changedTo = engine.held?.url ?? null;
               return { kind: "done" as const };
             }),
           ),
@@ -3633,6 +3644,8 @@ function companyConsole() {
     refuses: null as { readonly status: number; readonly error: string } | null,
     retryAfter: "" as string,
     creditsFail: false,
+    /** Runs once a new key is made, before the answer with it is out. */
+    whileAnswering: Effect.void as Effect.Effect<unknown>,
     /** The gateway's list of the person's workspaces. */
     workspaces: [] as Array<{ name: string; state: string; saved_reason: string }>,
   };
@@ -3850,6 +3863,7 @@ const companyKey = Effect.fn(function* (
           JSON.stringify(renew === null ? {} : { key_id: renew }),
         );
         if (response === undefined) return yield* Effect.die("not a key route");
+        if (renew === null) yield* console.whileAnswering;
         return readCompanyKeyAnswer(
           {
             status: response.status,
@@ -4093,6 +4107,81 @@ it.effect("a key that ended is not replaced over one the person set in Engine si
   }).pipe(Effect.provide(companyKeyLayer)),
 );
 
+it.effect("a key the person sets in Engine while the company's is on its way is kept", () =>
+  Effect.gen(function* () {
+    const elsewhere = { url: "https://own.example.com", key: "own-key" };
+    const file = companyKeyFile(yield* Path.Path, (yield* ServerConfig.ServerConfig).stateDir);
+    for (const [own, { replaces, showsHistory, during }] of [
+      [elsewhere, { replaces: false, showsHistory: true, during: "console" }],
+      [elsewhere, { replaces: true, showsHistory: true, during: "console" }],
+      [OWN_THERE, { replaces: true, showsHistory: true, during: "console" }],
+      [OWN_THERE, { replaces: false, showsHistory: false, during: "console" }],
+      // Engine answers with what it held before theirs.
+      [elsewhere, { replaces: false, showsHistory: true, during: "engine" }],
+    ] as const) {
+      yield* (yield* FileSystem.FileSystem).remove(file, { force: true });
+      const [console, engine] = [companyConsole(), engineGateway()];
+      const company = yield* companyKey(console, engine);
+      engine.showsHistory = showsHistory;
+      if (replaces) {
+        yield* company.see;
+        yield* console.pass(25);
+      }
+      const { made } = console;
+      const theirs = Effect.suspend(() => {
+        console.whileAnswering = engine.whileAnswering = Effect.void;
+        return engine.bridge.workspaceGatewayKey({ action: "set", ...own });
+      }).pipe(Effect.orDie);
+      console.whileAnswering =
+        during === "console" ? theirs : Effect.sync(() => void (engine.whileAnswering = theirs));
+      yield* company.see;
+      assert.strictEqual(console.made, made + 1);
+      assert.deepStrictEqual(engine.held, own);
+      yield* company.look;
+      assert.deepStrictEqual(engine.held, own);
+      assert.isUndefined(yield* company.stands);
+      assert.strictEqual(console.made, made + 1);
+    }
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("a gateway written into Engine's own file while Console answers is kept", () =>
+  Effect.gen(function* () {
+    const [console, engine] = [companyConsole(), engineGateway()];
+    const company = yield* companyKey(console, engine);
+    const own = { url: "https://own.example.com", key: "own-key" };
+    // The file edited by hand: no change in Engine's history.
+    console.whileAnswering = Effect.sync(() => void (engine.held = own));
+    yield* company.see;
+    assert.deepStrictEqual(engine.held, own);
+    assert.isUndefined(yield* company.stands);
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("a key for LibraOS's address goes only when Engine can say it isn't the person's", () =>
+  Effect.gen(function* () {
+    const { stateDir } = yield* ServerConfig.ServerConfig;
+    const file = companyKeyFile(yield* Path.Path, stateDir);
+    const there = { url: "https://api.libraos.com", key: "a-key" };
+    for (const [cloudOnly, replaced] of [
+      // Engine opens on LibraOS Cloud over its own model key, and on the gateway over a saved one.
+      [true, true],
+      [false, false],
+    ] as const) {
+      yield* (yield* FileSystem.FileSystem).remove(file, { force: true });
+      const [console, engine] = [companyConsole(), engineGateway(there)];
+      engine.cloudOnly = cloudOnly;
+      engine.showsHistory = false;
+      const company = yield* companyKey(console, engine);
+      yield* company.see;
+      assert.strictEqual(engine.held?.url, replaced ? COMPANY_GATEWAY : there.url);
+      const stands = yield* company.stands;
+      if (replaced) assert.strictEqual(stands, "here");
+      else assert.include(typeof stands === "object" ? stands.problem : stands, "doesn’t say who");
+    }
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
 it.effect("a refused key nobody can tell the owner of stays, and the person is told", () =>
   Effect.gen(function* () {
     const [console, engine] = [companyConsole(), engineGateway()];
@@ -4198,6 +4287,26 @@ it.effect("LibraOS's own model key in Engine, which a sign-in writes, is not the
     yield* signIn();
     assert.deepStrictEqual(yield* companyGateway, HERE);
     assert.strictEqual(engine.held?.url, COMPANY_GATEWAY);
+    // Written again by the next sign-in, after ours was cleared.
+    yield* (yield* LibraosGateway.LibraosGateway).disconnect;
+    engine.held = { url: "https://api.libraos.com", key: SIGNED_IN_KEY };
+    yield* signIn();
+    assert.deepStrictEqual(yield* companyGateway, HERE);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a key the person saved for LibraOS's own address is theirs, as for any other", () => {
+  const own = { url: "https://api.libraos.com", key: "own-key" };
+  const { engine, layer } = companySetup();
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    yield* gateway.workspaceGatewayKey({ action: "set", ...own });
+    yield* signIn();
+    assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+    yield* gateway.disconnect;
+    yield* signIn();
+    assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+    assert.deepStrictEqual(engine.held, own);
   }).pipe(Effect.provide(layer));
 });
 

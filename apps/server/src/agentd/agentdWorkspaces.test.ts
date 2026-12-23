@@ -865,6 +865,7 @@ describe("makeWorkspaces gatewayHeld and gatewayChange", () => {
     provider: "cloud",
     credential: { state: "account", gateway: "https://console.example.com" },
   };
+  const ONTO_IT = { opensCloud: false };
   const held = (state: string, gateway: string | null) => ({
     ...DEFAULTS,
     credential: { state, gateway },
@@ -873,16 +874,16 @@ describe("makeWorkspaces gatewayHeld and gatewayChange", () => {
   it.effect("says whose key it is only as far as Engine does", () =>
     Effect.gen(function* () {
       for (const [defaults, settings, expected] of [
-        [held("account", GATEWAY), undefined, { origin: GATEWAY, account: true }],
-        [held("key_file", GATEWAY), undefined, { origin: GATEWAY, account: false }],
+        [held("account", GATEWAY), undefined, { origin: GATEWAY, account: true, ...ONTO_IT }],
+        [held("key_file", GATEWAY), undefined, { origin: GATEWAY, account: false, ...ONTO_IT }],
         // The gateway refuses the key.
-        [held("none", GATEWAY), undefined, { origin: GATEWAY, account: null }],
-        [held("none", null), CONFIGURED, { origin: GATEWAY, account: null }],
-        [CLOUD, CONFIGURED, { origin: GATEWAY, account: null }],
+        [held("none", GATEWAY), undefined, { origin: GATEWAY, account: null, ...ONTO_IT }],
+        [held("none", null), CONFIGURED, { origin: GATEWAY, account: null, ...ONTO_IT }],
+        [CLOUD, CONFIGURED, { origin: GATEWAY, account: null, opensCloud: true }],
         [
           CLOUD,
           { ...CONFIGURED, "gateway.key_file": "not configured" },
-          { origin: null, account: null },
+          { origin: null, account: null, opensCloud: true },
         ],
         [CLOUD, undefined, null],
         [undefined, CONFIGURED, null],
@@ -895,15 +896,27 @@ describe("makeWorkspaces gatewayHeld and gatewayChange", () => {
 
   it.effect("names the gateway's last change, not one that failed or another setting's", () =>
     Effect.gen(function* () {
-      const change = (id: string, key: string, state = "applied") => ({ id, key, state });
+      const change = (id: string, key: string, new_value: string, state = "applied") => ({
+        id,
+        key,
+        new_value,
+        state,
+      });
       const history = [
-        change("cfg-4", "dispatch.claude_model"),
-        change("cfg-3", "gateway.url", "failed"),
-        change("cfg-2", "gateway.url"),
-        change("cfg-1", "gateway.url"),
+        change("cfg-5", "gateway+dispatch", "init --model-key"),
+        change("cfg-4", "gateway.url", `${GATEWAY}:8443/v1`, "failed"),
+        change("cfg-3", "gateway.url", "(cleared by workspace credential clear, key removed)"),
+        change("cfg-2", "gateway.url", `${GATEWAY}/v1 (key changed by workspace credential set)`),
       ];
-      expect(yield* engine({ "config history": history }).gatewayChange).toBe("cfg-2");
-      expect(yield* engine({ "config history": [history[0]] }).gatewayChange).toBeNull();
+      const last = (shown: ReadonlyArray<unknown>) =>
+        engine({ "config history": shown }).gatewayChange;
+      expect(yield* last(history)).toEqual({ id: "cfg-5", origin: null });
+      expect(yield* last(history.slice(1))).toEqual({ id: "cfg-3", origin: null });
+      expect(yield* last(history.slice(3))).toEqual({ id: "cfg-2", origin: GATEWAY });
+      const other = change("cfg-6", "dispatch.claude_model", "opus");
+      expect(yield* last([other])).toEqual({ id: null, origin: null });
+      // It goes back 50 changes: the gateway's may be older.
+      expect(yield* last(Array.from({ length: 50 }, () => other))).toBeNull();
       // Shown to the owner only.
       expect(yield* engine({}).gatewayChange).toBeNull();
     }),

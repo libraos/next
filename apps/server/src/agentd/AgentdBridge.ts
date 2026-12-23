@@ -113,7 +113,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { makeAgentdCloud, UPGRADE_ROUTING } from "./agentdCloud.ts";
 import { makeWorkspaceCredentials } from "./agentdWorkspaceCredentials.ts";
 import { makeSchedules } from "./agentdSchedules.ts";
-import { type HeldGatewayKey, makeWorkspaces } from "./agentdWorkspaces.ts";
+import { type GatewayChange, type HeldGatewayKey, makeWorkspaces } from "./agentdWorkspaces.ts";
 import { makeCloudReview } from "./agentdCloudReview.ts";
 import {
   type AgentdCloudEndpoint,
@@ -232,8 +232,8 @@ export class AgentdBridge extends Context.Service<
     ) => Effect.Effect<AgentdWorkspaceGatewayKey, AgentdError>;
     /** The gateway key Engine holds and whether it is the account's; null when it doesn't answer. */
     readonly workspaceGatewayHeld: Effect.Effect<HeldGatewayKey | null, AgentdError>;
-    /** The id Engine's settings history gives the gateway's last change; null when it shows none. */
-    readonly workspaceGatewayChange: Effect.Effect<string | null, AgentdError>;
+    /** The gateway's last change in Engine's settings history; null when Engine doesn't say. */
+    readonly workspaceGatewayChange: Effect.Effect<GatewayChange | null, AgentdError>;
     /** `workspace ports`: what listens inside a workspace. */
     readonly workspaceListening: (name: string) => Effect.Effect<AgentdWorkspacePorts, AgentdError>;
     readonly workspaceAction: (

@@ -14,7 +14,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import type { HeldGatewayKey } from "../agentd/agentdWorkspaces.ts";
+import type { GatewayChange, HeldGatewayKey } from "../agentd/agentdWorkspaces.ts";
 import type { DeviceAccount } from "./deviceSignIn.ts";
 import type { CompanyKeyAnswer, CompanyKeySaid, CompanyWorkspaceLimits } from "./gatewayCredits.ts";
 
@@ -79,7 +79,7 @@ const SLEPT = Duration.toMillis("5 minutes");
 
 // Follows "LibraOS Engine couldn’t take your company gateway:".
 const UNSAID =
-  "it already holds a key for that gateway and doesn’t say who set it, so that key was kept. If it isn’t yours, run libraos-engine workspace credential clear in a terminal.";
+  "it already holds a gateway key and doesn’t say who set it, so that key was kept. If it isn’t yours, run libraos-engine workspace credential clear in a terminal.";
 const NOT_SAVED =
   "Your choice couldn’t be saved on this computer, so nothing was changed. Check that its disk isn’t full, then try again.";
 
@@ -121,8 +121,8 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
   readonly account: Effect.Effect<DeviceAccount | null, E>;
   readonly revision: Effect.Effect<number>;
   readonly held: Effect.Effect<HeldGatewayKey | null, AgentdError>;
-  /** The id of Engine's last change of its gateway; null when it doesn't show one. */
-  readonly changed: Effect.Effect<string | null, AgentdError>;
+  /** The last change of Engine's gateway; null when it doesn't say. */
+  readonly changed: Effect.Effect<GatewayChange | null, AgentdError>;
   /** `account` marks the key as the sign-in's. */
   readonly change: (
     input: AgentdWorkspaceGatewayKeyInput,
@@ -160,27 +160,27 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     return fs.remove(deps.file, { force: true });
   });
 
-  /**
-   * The gateway key Engine holds, null while it doesn't answer. LibraOS's own is no such gateway:
-   * signing in here gave Engine that key for models (`init --model-key`).
-   */
-  const held = deps.held.pipe(
-    Effect.map((key) =>
-      key?.origin === libraosGatewayOrigin() ? { origin: null, account: null } : key,
-    ),
-    Effect.orElseSucceed(() => null),
-  );
-  const changed = deps.changed.pipe(Effect.orElseSucceed(() => null));
+  const lastChange = deps.changed.pipe(Effect.orElseSucceed(() => null));
+  const changed = lastChange.pipe(Effect.map((change) => change?.id ?? null));
 
   /**
-   * Whose key Engine holds, by what Engine says. The change's id also tells for an ended key, or
-   * while Engine opens on LibraOS Cloud: whether the key is the account's isn't said then.
+   * Whose key Engine holds, by what Engine says; null while it doesn't answer. The change's id also
+   * tells for an ended key, or while Engine opens on LibraOS Cloud: whether the key is the account's
+   * isn't said then.
    */
-  const ownerOf = Effect.fn("CompanyGatewayKey.ownerOf")(function* (
-    record: OurKey,
-    key: HeldGatewayKey,
-  ) {
-    if (key.origin !== record.origin || key.account === false) return "person";
+  const holder = Effect.fn("CompanyGatewayKey.holder")(function* (record: OurKey | null) {
+    const key = yield* deps.held.pipe(Effect.orElseSucceed(() => null));
+    if (key === null) return null;
+    if (key.origin === null) return "nobody";
+    if (key.origin === libraosGatewayOrigin()) {
+      // A sign-in gives Engine LibraOS's key for models (`init --model-key`), which is no gateway
+      // for workspaces: they open on LibraOS Cloud over it. One saved for that address is the
+      // person's own, and workspaces open there.
+      const last = yield* lastChange;
+      if (last === null ? key.opensCloud : last.origin !== key.origin) return "nobody";
+      if (last === null && record === null) return "unsaid";
+    }
+    if (record === null || key.origin !== record.origin || key.account === false) return "person";
     const last = yield* changed;
     if (last !== null && record.change !== null) {
       if (last === record.change) return "ours";
@@ -205,18 +205,32 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
 
   /** Takes the recorded key out of Engine, if it is still there; false when that has to wait. */
   const remove = Effect.fn("CompanyGatewayKey.remove")(function* (record: OurKey) {
-    const holds = yield* held;
-    if (holds === null) return false;
-    if (holds.origin !== null) {
-      const owner = yield* ownerOf(record, holds);
-      if (owner === "unsaid") {
-        known.problem = UNSAID;
-        return false;
-      }
-      if (owner === "ours" && (yield* change({ action: "clear" })) !== null) return false;
+    const owner = yield* holder(record);
+    if (owner === null) return false;
+    if (owner === "unsaid") {
+      known.problem = UNSAID;
+      return false;
     }
+    if (owner === "ours" && (yield* change({ action: "clear" })) !== null) return false;
     yield* forget;
     return true;
+  });
+
+  /** Whether the company's key may take the place of what Engine holds; if not, why is noted. */
+  const free = Effect.fn("CompanyGatewayKey.free")(function* (
+    owner: Effect.Success<ReturnType<typeof holder>>,
+    record: OurKey | null,
+  ) {
+    if (owner === "person") {
+      known.personal = true;
+      known.issued = null;
+      if (record !== null) yield* forget;
+    } else if (owner === "unsaid") {
+      known.problem = UNSAID;
+      // So the next look sees that they cleared it.
+      known.askAt = 0;
+    }
+    return owner === "nobody" || owner === "ours";
   });
 
   const ask = Effect.fn("CompanyGatewayKey.ask")(function* (renew: string | null) {
@@ -277,26 +291,13 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     }
 
     if (wanted ? known.issued === null && !mayAsk : known.confirmed) return;
-    const holds = yield* held;
-    if (holds === null) return;
-    if (holds.origin !== null) {
-      const owner = ours === null ? "person" : yield* ownerOf(ours, holds);
-      if (owner === "person") {
-        known.personal = true;
-        if (ours !== null) yield* forget;
-        return;
-      }
-      if (!wanted) {
-        known.confirmed = true;
-        return;
-      }
-      if (owner === "unsaid") {
-        known.problem = UNSAID;
-        // So the next look sees that they cleared it.
-        known.askAt = 0;
-        return;
-      }
+    let since = yield* changed;
+    const owner = yield* holder(ours);
+    if (!wanted && (owner === "ours" || owner === "unsaid")) {
+      known.confirmed = true;
+      return;
     }
+    if (!(yield* free(owner, ours))) return;
 
     if (known.issued === null || now >= known.issued.endsAt - RENEW_BEFORE) {
       known.issued = null;
@@ -307,7 +308,19 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
       known.issued = answer;
     }
     const { keyId, origin, key, endsAt } = known.issued;
-    if (ours !== null && ours.origin !== origin && !(yield* remove(ours))) return;
+    if (ours !== null && ours.origin !== origin) {
+      if (!(yield* remove(ours))) return;
+      ours = null;
+      since = yield* changed;
+    }
+    // Asked again: the person can have set their own in Engine while Console answered. A change while
+    // Engine answers shows in its history, read last; the next look then starts over.
+    const after = yield* holder(ours);
+    const same = (yield* changed) === since;
+    // Console's new key ended ours, and whose an ended one is Engine no longer says.
+    const stillOurs = after === "unsaid" && owner === "ours" && same && since !== null;
+    if (!stillOurs && !(yield* free(after, ours))) return;
+    if (!same) return;
     const next = { origin, keyId, endsAt, account: accountOf(account) };
     // Before Engine has it: a stop in between must not leave a key that reads as the person's.
     yield* write({ ...next, state: "setting", change: ours?.change ?? null });
