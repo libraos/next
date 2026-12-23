@@ -40,6 +40,7 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
+import * as PeerRelay from "../agentd/relay/peerRelay.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -252,6 +253,7 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const isOwnLoopback = yield* LoopbackHost;
+  const relay = yield* Effect.serviceOption(PeerRelay.PeerRelay);
   const disabled = managedCapabilityDenial(serverSettings.managedPolicy, "linkedEnvironments");
 
   /** A fresh name for one link's token; the row records it. */
@@ -758,6 +760,10 @@ const make = Effect.gen(function* () {
             row.urls_json,
             new TextDecoder().decode(token.value),
           );
+        }
+        if (Option.isSome(relay)) {
+          const urls = yield* decodeUrls(row.urls_json).pipe(Effect.orElseSucceed(() => []));
+          yield* Effect.forEach(urls, relay.value.revoke, { discard: true });
         }
       }
       return { removed: deleted.length > 0, endedThere };

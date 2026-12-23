@@ -321,6 +321,7 @@ import {
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2RpcSchemas,
   OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2QuietMove,
   OrchestrationV2ThreadHandoff,
   OrchestrationV2ThreadLaunchError,
 } from "./orchestrationV2.ts";
@@ -1436,6 +1437,8 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
     projectId: Schema.optional(ProjectId),
     /** The agent's request this accepts, when the move answers one. */
     turnItemId: Schema.optional(TurnItemId),
+    /** Starts no turn there, and waits for one running here to end instead of refusing. */
+    quiet: Schema.optionalKey(OrchestrationV2QuietMove),
   }),
   success: OrchestrationV2ThreadHandoff,
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),

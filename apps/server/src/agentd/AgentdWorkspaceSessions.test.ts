@@ -56,6 +56,8 @@ import {
 import { DEVICE_SESSION_SECRET_NAME } from "../gateway/deviceSession.ts";
 import { ACCOUNT_SECRET_NAME } from "../gateway/deviceSignIn.ts";
 import * as LibraosGateway from "../gateway/LibraosGateway.ts";
+import { PeerRelayError } from "./relay/peerRelay.ts";
+import { WorkspacePeerLink } from "./WorkspacePeerLink.ts";
 import {
   AgentdWorkspaceSessions,
   dashLineOf,
@@ -561,6 +563,21 @@ describe("AgentdWorkspaceSessions machine", () => {
                 ],
               }),
       };
+      // This computer's link to the workspace: what it was made with, and each end of it.
+      const linked: Array<unknown> = [];
+      const dropped: Array<string> = [];
+      let linkFailure: PeerRelayError | null = null;
+      const peerLink = WorkspacePeerLink.of({
+        ensure: (workspace, pairing) =>
+          pairing.pipe(
+            Effect.flatMap(({ route, pairingCode }) =>
+              linkFailure === null
+                ? Effect.sync(() => void linked.push({ workspace, route, pairingCode }))
+                : Effect.fail(linkFailure),
+            ),
+          ),
+        drop: (environmentId) => Effect.sync(() => void dropped.push(environmentId)),
+      });
       const secrets = new Map<string, Uint8Array>();
       // While recording, the store as it is after each write: where a crash could leave it.
       let snapshots: Array<Map<string, Uint8Array>> | null = null;
@@ -627,6 +644,7 @@ describe("AgentdWorkspaceSessions machine", () => {
             LIBRAOS_DEV_CONSOLE_ORIGIN: consoleRelay.url,
           }),
           Effect.provideService(ServerSecretStore.ServerSecretStore, secretStore),
+          Effect.provideService(WorkspacePeerLink, peerLink),
           Effect.provide(Layer.mergeAll(FetchHttpClient.layer, NodeServices.layer)),
         );
         return Context.get(context, AgentdWorkspaceSessions);
@@ -659,6 +677,9 @@ describe("AgentdWorkspaceSessions machine", () => {
             local ? "desktop" : null,
           ),
         actions,
+        linked,
+        dropped,
+        failLinks: (error: PeerRelayError) => void (linkFailure = error),
         engineRefusesRemove: () => void (removes = false),
         /** Engine's list says the workspace is on the person's own gateway from now on. */
         onOwnGateway: (origin: string | null) => void (ownGateway = origin),
@@ -2361,6 +2382,60 @@ describe("AgentdWorkspaceSessions machine", () => {
       .map((call) => call.launchedHostId);
 
   // Finding 4: nothing inside starts the server at boot, so a wake through Next does.
+  it.effect(
+    "links this computer to a workspace it connected, naming no credential in its answer",
+    () =>
+      Effect.gen(function* () {
+        const m = yield* machines({});
+        expect(yield* m.run("link")).toMatchObject({ kind: "error", error: { code: "not_found" } });
+        yield* connectApproved(m.run);
+        const answer = yield* m.run("link");
+        expect(answer).toEqual({ kind: "linked", name: "dev", environmentId: "env-ws" });
+        expect(m.linked).toEqual([
+          {
+            workspace: {
+              name: "dev",
+              environmentId: "env-ws",
+              hostId: TEST_HOST_ID,
+              account: `${TEST_ACCOUNT_TENANT_ID}:${TEST_ACCOUNT_EMAIL}`,
+            },
+            route: expect.objectContaining({ hostId: TEST_HOST_ID, hostKey: "HOSTKEY" }),
+            pairingCode: "ABCD2345EFGH",
+          },
+        ]);
+        // Only for the desktop app here, as Connect is.
+        expect(yield* m.run("link", false)).toMatchObject({ kind: "error" });
+
+        m.failLinks(new PeerRelayError({ reason: "device-limit" }));
+        const full = yield* m.run("link");
+        expect(full).toMatchObject({ kind: "error", error: { code: "too_many_devices" } });
+        expect(JSON.stringify([answer, full])).not.toMatch(/lrd_|ABCD2345EFGH/);
+
+        m.secrets.set(
+          ACCOUNT_SECRET_NAME,
+          new TextEncoder().encode(
+            JSON.stringify({
+              keyId: "k",
+              email: "other@example.test",
+              workspace: "",
+              tenantId: "t",
+            }),
+          ),
+        );
+        expect(yield* m.run("link")).toMatchObject({ kind: "error", error: { code: "not_found" } });
+        expect(m.linked).toHaveLength(1);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(["disconnect", "remove"] as const)("%s ends this computer's link first", (how) =>
+    Effect.gen(function* () {
+      const m = yield* machines({});
+      yield* connectApproved(m.run);
+      yield* how === "remove" ? m.remove() : m.run("disconnect");
+      expect(m.dropped).toEqual(["env-ws"]);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("a wake starts the registered server again, with its relay host, and no sign-in", () =>
     Effect.gen(function* () {
       const { run, wake, calls, consoleRelay } = yield* machines({});

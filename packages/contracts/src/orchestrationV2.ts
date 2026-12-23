@@ -189,6 +189,13 @@ const OrchestrationV2ThreadHandoffBundle = Schema.Struct({
 });
 
 /**
+ * A move the thread's user made to go on there themselves (Switch to Cloud): it takes this model
+ * and starts no turn, which their next message does.
+ */
+export const OrchestrationV2QuietMove = Schema.Struct({ modelSelection: ModelSelection });
+export type OrchestrationV2QuietMove = typeof OrchestrationV2QuietMove.Type;
+
+/**
  * A thread moving to a linked environment. `pending` waits for the thread's turn to end;
  * `departing` takes no new runs; `departed` continues there as `threadId` and only reads here.
  */
@@ -200,6 +207,7 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     label: Schema.String,
     projectId: Schema.optional(ProjectId),
     continuationPrompt: Schema.optional(Schema.String),
+    quiet: Schema.optionalKey(OrchestrationV2QuietMove),
     /** When the user accepted, as ISO text; a message after it keeps the thread here. */
     acceptedAt: Schema.optional(Schema.String),
   }),
@@ -210,6 +218,7 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     label: Schema.String,
     projectId: Schema.optional(ProjectId),
     continuationPrompt: Schema.optional(Schema.String),
+    quiet: Schema.optionalKey(OrchestrationV2QuietMove),
     confirmingImport: Schema.optionalKey(Schema.Literal(true)),
     sentBundle: Schema.optionalKey(OrchestrationV2ThreadHandoffBundle),
     sentScratch: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),

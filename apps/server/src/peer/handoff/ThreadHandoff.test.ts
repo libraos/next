@@ -874,6 +874,76 @@ it.live("moves only this No project folder and resumes once after a lost reply",
   ).pipe(Effect.provide(layerTestHost)),
 );
 
+it.live(
+  "a quiet move waits for the running turn, brings the files and the chosen model, and starts no turn there",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-quiet-handoff-" });
+        const scratch = path.join(root, "laptop-state", "scratch");
+        const folder = path.join(scratch, "login");
+        yield* fs.makeDirectory(folder, { recursive: true });
+        yield* fs.writeFileString(path.join(folder, "notes.md"), "# findings");
+        const here = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const there = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        yield* fs.makeDirectory(path.join(root, "laptop"));
+        const b = yield* serveBox(root, path.join(root, "box-state"), there, []);
+        const release = yield* Deferred.make<void>();
+        const a = yield* makeLaptop(
+          path.join(root, "laptop"),
+          here,
+          Deferred.await(release),
+          undefined,
+          undefined,
+          [projectAt("project:laptop", scratch)],
+        );
+        yield* linkTo(a.links, b, "full-access");
+        yield* a.handoff.start_();
+        yield* createThread(a, folder);
+        yield* a.orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("command:send:quiet"),
+          threadId,
+          messageId: MessageId.make("message:quiet:1"),
+          text: "LAPTOP_QUESTION: why does the login test flake?",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+        yield* until(a.orchestrator, threadId, (projection) =>
+          projection.runs.some((run) => run.status === "running"),
+        );
+        const chosen = { ...modelSelection, model: "gpt-5.4-mini" };
+        const waiting = yield* a.handoff.start({
+          threadId,
+          environmentId: box.environmentId,
+          quiet: { modelSelection: chosen },
+        });
+        expect(waiting.state).toBe("pending");
+        yield* Deferred.succeed(release, undefined);
+        const moved = (yield* until(a.orchestrator, threadId, (projection) =>
+          ["departed", "failed"].includes(projection.thread.handoff?.state ?? ""),
+        )).thread.handoff;
+        expect(moved).toMatchObject({ state: "departed" });
+        if (moved?.state !== "departed") return;
+        const arrived = yield* b.orchestrator.getThreadProjection(moved.threadId);
+        expect(arrived.runs).toEqual([]);
+        expect(yield* Ref.get(there)).toEqual([]);
+        expect(arrived.thread.modelSelection).toEqual(chosen);
+        expect(arrived.thread.runtimeMode).toBe("full-access");
+        expect(arrived.messages.map((message) => message.text)).toContain(
+          "LAPTOP_QUESTION: why does the login test flake?",
+        );
+        expect(yield* fs.readFileString(path.join(arrived.thread.worktreePath!, "notes.md"))).toBe(
+          "# findings",
+        );
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
 it.live("a thread outside git does not arrive without its files", () =>
   Effect.scoped(
     Effect.gen(function* () {

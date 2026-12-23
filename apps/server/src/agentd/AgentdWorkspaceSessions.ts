@@ -86,6 +86,7 @@ import {
   setRelayRouteOnUrl,
 } from "@t3tools/relay-session/route";
 import { readHostPublicKey } from "./relay/relayStore.ts";
+import * as WorkspacePeerLink from "./WorkspacePeerLink.ts";
 import {
   accountComputers,
   awaitWorkspaceSignIn,
@@ -360,6 +361,10 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     }
   >();
   const secrets = yield* ServerSecretStore.ServerSecretStore;
+  // Optional so the sessions run in tests without it; the server always provides it.
+  const peerLink = Option.getOrNull(
+    yield* Effect.serviceOption(WorkspacePeerLink.WorkspacePeerLink),
+  );
   const http = yield* HttpClient.HttpClient;
   const resolvedConsole = resolveConsoleOrigin(yield* HostProcess.Environment);
   const consoleUrl = "origin" in resolvedConsole ? resolvedConsole.origin : null;
@@ -564,8 +569,8 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
       : null;
   });
 
-  /** A pairing link through the workspace's relay; the environment it adds is the workspace. */
-  const pair = Effect.fn("AgentdWorkspaceSessions.pair")(function* (
+  /** The route and one-time code of the workspace's own pairing link, checked to be the host's. */
+  const pairing = Effect.fn("AgentdWorkspaceSessions.pairing")(function* (
     name: string,
     host: {
       readonly environmentId: string;
@@ -575,10 +580,11 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     },
   ) {
     const paired = yield* exec(pairingCommand(name), "2 minutes");
-    if (paired === null) return machineError(engineMissing());
+    if (paired === null) return yield* Effect.fail(machineError(engineMissing()));
     const pairingUrl = pairingUrlOf(paired);
     // The output carries a one-time pairing code and a relay device token: never quoted.
-    if (pairingUrl === null) return machineError(execFailureOf(name, "pairing", paired));
+    if (pairingUrl === null)
+      return yield* Effect.fail(machineError(execFailureOf(name, "pairing", paired)));
     // The link must lead to the host this computer registered, through the Console's relay, and
     // nowhere else the workspace might name.
     const route = readRelayRouteFromUrl(pairingUrl);
@@ -594,17 +600,30 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
       new URL(route.relayUrl).href !== new URL(host.consoleUrl).href ||
       url.href !== `${new URL("pair", relayBaseUrl(route)).href}${url.hash}`
     )
-      return machineError({
-        code: "failed",
-        message: `The LibraOS Next server in workspace ${name} gave a pairing link for another computer, so it wasn’t used. Disconnect, then connect again.`,
-      });
+      return yield* Effect.fail(
+        machineError({
+          code: "failed",
+          message: `The LibraOS Next server in workspace ${name} gave a pairing link for another computer, so it wasn’t used. Disconnect, then connect again.`,
+        }),
+      );
+    return { url, route, pairingCode: credential };
+  });
+
+  /** A pairing link through the workspace's relay; the environment it adds is the workspace. */
+  const pair = Effect.fn("AgentdWorkspaceSessions.pair")(function* (
+    name: string,
+    host: Parameters<typeof pairing>[1],
+  ) {
+    const result = yield* pairing(name, host).pipe(Effect.result);
+    if (result._tag === "Failure") return result.failure;
+    const paired = result.success;
     // Rebuild the link from the verified route and its two credentials. Onboarding also
     // accepts hosted pairing links, whose query can name a different backend.
-    url.hash = new URLSearchParams({ token: credential }).toString();
+    paired.url.hash = new URLSearchParams({ token: paired.pairingCode }).toString();
     return {
       kind: "connected",
       name,
-      pairingUrl: setRelayRouteOnUrl(url.href, route),
+      pairingUrl: setRelayRouteOnUrl(paired.url.href, paired.route),
       environmentId: host.environmentId,
     } satisfies AgentdWorkspaceMachine;
   });
@@ -1025,6 +1044,69 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
       ...(workers === undefined ? {} : { workers }),
       ...(restarted === undefined ? {} : { restarted }),
     } satisfies AgentdWorkspaceMachine;
+  });
+
+  /**
+   * Links this computer's server to a workspace it connected, for a chat that moves there. Only
+   * one of the account signed in here, and the answer names nothing it was linked with.
+   */
+  const link = Effect.fn("AgentdWorkspaceSessions.link")(function* (name: string) {
+    const read = yield* withRelay(readWorkspaceHost(name)).pipe(Effect.result);
+    if (read._tag === "Failure") return relayFailure(read.failure);
+    const account = yield* signedInAccount;
+    if (account === null) return notSignedIn;
+    const kept = read.success;
+    if (
+      peerLink === null ||
+      kept?.revoke !== "none" ||
+      kept.hostKey === undefined ||
+      kept.accountEmail !== account.email.toLowerCase() ||
+      kept.tenantId !== account.tenantId
+    )
+      return machineError({
+        code: "not_found",
+        message: `Workspace ${name} isn’t connected on this computer. Connect it, then try again.`,
+      });
+    const { environmentId, hostId, hostKey, consoleUrl } = kept;
+    const linked = yield* peerLink
+      .ensure(
+        { name, environmentId, hostId, account: WorkspacePeerLink.accountIdOf(account) },
+        pairing(name, { environmentId, hostId, hostKey, consoleUrl }),
+      )
+      .pipe(Effect.result);
+    if (linked._tag === "Success")
+      return { kind: "linked", name, environmentId } satisfies AgentdWorkspaceMachine;
+    const failure = linked.failure;
+    if ("kind" in failure) return failure;
+    if (failure._tag === "PeerLinkError")
+      return machineError({
+        code: "failed",
+        message: `This computer couldn’t be linked to workspace ${name}: ${failure.message}`,
+      });
+    switch (failure.reason) {
+      case "device-limit":
+        return machineError({
+          code: "too_many_devices",
+          message: `Workspace ${name} already has as many devices as your LibraOS plan allows, so nothing was moved. Remove a device you no longer use, then try again.`,
+        });
+      case "not-allowed":
+        return machineError({
+          code: "failed",
+          message:
+            "Remote access isn’t included in your LibraOS plan, so this chat can’t move to a workspace. Ask your admin to turn it on.",
+        });
+      case "storage":
+        return machineError({
+          code: "failed",
+          message: "This computer couldn’t save what it needs to reach the workspace. Try again.",
+        });
+      case "refused":
+      case "unreachable":
+        return machineError({
+          code: "unreachable",
+          message: `Workspace ${name} didn’t answer this computer. Try again in a moment.`,
+        });
+    }
   });
 
   const connect = Effect.fn("AgentdWorkspaceSessions.connect")(function* (
@@ -1591,8 +1673,20 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     return { kind: kind === "retry" ? "retrying" : kind, record } as const;
   });
 
+  /** Before the workspace's host goes, while it can still be asked to drop this server's key. */
+  const dropLink = (name: string) =>
+    withRelay(readWorkspaceHost(name)).pipe(
+      Effect.flatMap((record) =>
+        peerLink === null || !record?.environmentId
+          ? Effect.void
+          : peerLink.drop(record.environmentId),
+      ),
+      Effect.ignore,
+    );
+
   const disconnect = Effect.fn("AgentdWorkspaceSessions.disconnect")(function* (name: string) {
     signIns.delete(name);
+    yield* dropLink(name);
     const revoked = yield* revokeNow(name);
     if (revoked.kind === "unreadable")
       return machineError({
@@ -1662,6 +1756,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     if (read._tag === "Failure") return removeFailed(name);
     const record = read.success;
     if (record === null) return yield* bridge.workspaceAction(input);
+    yield* dropLink(name);
 
     const key = retiredKey(name, NodeCrypto.randomUUID());
     const retired = { ...record, revoke: record.revoke === "stuck" ? "stuck" : "pending" } as const;
@@ -1910,6 +2005,14 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
             message: `Give workspace ${name} its LibraOS key from the LibraOS Next app on the computer that runs LibraOS Engine.`,
           });
         return yield* lockOf(name)(gateway(name));
+      }
+      if (action === "link") {
+        if (sessionId === null)
+          return machineError({
+            code: "failed",
+            message: `Move a chat to workspace ${name} from the LibraOS Next app on the computer that runs LibraOS Engine.`,
+          });
+        return yield* lockOf(name)(link(name));
       }
       // Under the lock: a revocation in progress answers once its try is done.
       const kept = yield* lockOf(name)(withRelay(readWorkspaceHost(name))).pipe(Effect.result);

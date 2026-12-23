@@ -80,6 +80,12 @@ export const RELAY_CLOSE_DEVICE_LIMIT = 4406;
  */
 export const RELAY_ACCOUNT_SESSION_PATH = "/.relay/v1/account-session";
 
+/**
+ * The host answers a DELETE here itself: the device that asks, over its own session, is removed
+ * from the host and at the relay.
+ */
+export const RELAY_OWN_DEVICE_PATH = "/.relay/v1/device";
+
 /** The route in a pairing link's fragment, or null when the link carries none or only part of it. */
 export const readRelayRouteFromUrl = (pairingUrl: string): RelayRoute | null => {
   let fragment: URLSearchParams;

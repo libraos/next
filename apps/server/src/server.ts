@@ -152,6 +152,8 @@ import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
+import * as PeerRelay from "./agentd/relay/peerRelay.ts";
+import * as WorkspacePeerLink from "./agentd/WorkspacePeerLink.ts";
 import * as RelayHostLayer from "./agentd/relay/relayHostLayer.ts";
 import { hasCloudPublicConfig } from "./cloud/publicConfig.ts";
 import * as ServerSettings from "./serverSettings.ts";
@@ -422,11 +424,26 @@ const layerLibraosGateway = LibraosGateway.layer.pipe(
   Layer.provide(Layer.suspend(() => layerAuth)),
 );
 
+// Calls to linked peers, which also reach a cloud workspace at its relay address.
+const layerPeerHttpClient = PeerRelay.layerHttpClient.pipe(Layer.provideMerge(PeerRelay.layer));
+// Links to other environments: one instance, for clients, agents and moves to a workspace.
+const layerPeerLinks = PeerLinks.layer.pipe(Layer.provideMerge(layerPeerHttpClient));
+
 const layerAgentd = Layer.mergeAll(
   AgentdTeamNode.layer,
   AgentdSelfcheckReports.layer.pipe(Layer.provide(layerServerSettings)),
   // The secret store keeps each workspace's own LibraOS sign-in, so Disconnect can revoke its host.
   AgentdWorkspaceSessions.layer.pipe(
+    Layer.provide(
+      WorkspacePeerLink.layer.pipe(
+        Layer.provide(
+          layerPeerLinks.pipe(
+            Layer.provide(layerServerSettings),
+            Layer.provide(Layer.suspend(() => layerServerEnvironment)),
+          ),
+        ),
+      ),
+    ),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(layerLibraosGateway),
   ),
@@ -1189,7 +1206,10 @@ const layerMakeRoutes = Layer.mergeAll(
   // and applying one moved here (thread_import).
   Layer.provide(
     Layer.merge(
-      ThreadHandoff.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+      ThreadHandoff.layer.pipe(
+        Layer.provide(ProjectionStoreV2.layer),
+        Layer.provide(layerPeerHttpClient),
+      ),
       HandoffImport.layer,
     ).pipe(Layer.provideMerge(HandoffGit.layer)),
   ),
@@ -1208,7 +1228,7 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(
     Layer.mergeAll(PeerForwarding.layer, PeerThreadRelay.layer, PeerClientPairing.layer).pipe(
       Layer.provideMerge(PeerMcpClient.layer),
-      Layer.provideMerge(PeerLinks.layer),
+      Layer.provideMerge(layerPeerLinks),
     ),
   ),
   // Grouped because `.pipe` is only typed up to 20 steps.
