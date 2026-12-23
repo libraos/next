@@ -1589,12 +1589,14 @@ it("asks LibraOS again only after a wait while the gateway is being set up (core
   await using _draft = await enterpriseDraft("company-polled", { setUp: "pending" });
   await vi.waitFor(() => expect(readCompanyCloud().state).toBe("pending"));
   using timeouts = vi.spyOn(window, "setTimeout");
-  let asks = 0;
+  // The page behind it sets timers of its own, so only the one set right after an ask counts.
+  const timersAtAsk: number[] = [];
   await settleCompanyCloud(
-    () => (asks += 1),
-    () => asks < 2,
+    () => timersAtAsk.push(timeouts.mock.calls.length),
+    () => timersAtAsk.length < 2,
   );
-  expect(timeouts.mock.calls.filter(([, wait]) => wait === 2_000)).toHaveLength(asks - 1);
+  expect(timersAtAsk).toHaveLength(2);
+  expect(timeouts.mock.calls[timersAtAsk[1]!]?.[1]).toBe(2_000);
 });
 
 it("a Send that waited at the agreement asks for new terms once the company gateway is gone (core#2165)", async () => {
