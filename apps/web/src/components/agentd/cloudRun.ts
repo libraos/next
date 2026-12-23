@@ -61,6 +61,7 @@ import {
   type CloudRunDeps,
   type CloudRunStep,
   type CloudTerms,
+  type CloudWorkspaces,
   DEFAULT_CLOUD_LIMITS,
   type PlacedProject,
   type RunOnChoice,
@@ -114,7 +115,7 @@ export function readCloudAccount(account: string) {
   return getLocalStorageItem(CLOUD_ACCOUNTS_KEY, CloudAccounts)?.[account] ?? null;
 }
 
-function writeCloudAccount(
+export function writeCloudAccount(
   account: string,
   update: { limits?: CloudLimits; used?: UsedWorkspace },
 ) {
@@ -387,7 +388,7 @@ export function waitForEnvironment(
   });
 }
 
-function remoteUrlOf(project: EnvironmentProject) {
+export function remoteUrlOf(project: EnvironmentProject) {
   return withoutRemoteUrlCredentials(
     project.repositoryIdentity?.origin?.remoteUrl ??
       project.repositoryIdentity?.locator.remoteUrl ??
@@ -623,7 +624,7 @@ export async function wakeCloudWorkspace(engine: EnvironmentId, name: string) {
 }
 
 /** The steps, through LibraOS Engine on `engine` (the primary environment) and this app. */
-function cloudRunDeps(
+export function cloudRunDeps(
   engine: EnvironmentId,
   source: EnvironmentProject,
   limits: CloudLimits,
@@ -724,6 +725,46 @@ function cloudRunDeps(
     ensureProject: (environmentId, cloud) =>
       ensureProjectOn(source, environmentId, engine, { cloud, branch }),
   };
+}
+
+/** The workspace the account last ran on there, else the one that already reads Cloud here. */
+export function workspaceLastUsed(account: string, there: CloudWorkspaces): string | null {
+  const known = readCloudAccount(account);
+  return (known === null ? null : lastUsedThere(known, there)) ?? cloudWorkspace();
+}
+
+/**
+ * Engine's workspaces while new ones open on the company gateway: elsewhere one would be billed to
+ * the person, who confirmed no price there.
+ */
+export const companyWorkspaces =
+  (
+    deps: Pick<CloudRunDeps, "readWorkspaces">,
+    gateway: { readonly origin: string | null },
+  ): CloudRunDeps["readWorkspaces"] =>
+  async () => {
+    const there = await deps.readWorkspaces();
+    if (isCompanyPlace(there.place, gateway.origin)) return there;
+    throw new Error(
+      there.place.kind === "cloud"
+        ? companyCloudProblem({ state: "none", account: null })
+        : m(
+            msg(
+              "LibraOS Engine on this computer is set to another gateway than your company’s. Check Settings → Workspaces, or choose another place in Run on.",
+            ),
+          ),
+    );
+  };
+
+/** After a wait: whose Cloud it is, where, and what it may spend are still as they were. */
+export async function termsStand(
+  sent: CloudTerms,
+  readWorkspaces: CloudRunDeps["readWorkspaces"],
+  company: boolean,
+): Promise<boolean> {
+  const now = termsNow(await readCompanyCloudAgain(company));
+  const there = await readWorkspaces();
+  return now !== null && sameTerms(sent, { ...now, place: there.place });
 }
 
 /** The Send's watch, from now: what it goes to is checked again before it goes out. */
@@ -827,24 +868,10 @@ export async function startRunOn(input: {
     );
     await ensureRunOnTarget(
       target,
-      // Never used there yet: the workspace already shown as Cloud, so Cloud is the machine it names.
-      (there) => (account === null ? null : lastUsedThere(account, there)) ?? cloudWorkspace(),
+      (there) => (target.kind === "cloud" ? workspaceLastUsed(target.account, there) : null),
       {
         ...deps,
-        readWorkspaces: async () => {
-          const there = await deps.readWorkspaces();
-          // Elsewhere it would be billed to the person, who confirmed no price there.
-          if (gateway === null || isCompanyPlace(there.place, gateway.origin)) return there;
-          throw new Error(
-            there.place.kind === "cloud"
-              ? companyCloudProblem({ state: "none", account: null })
-              : m(
-                  msg(
-                    "LibraOS Engine on this computer is set to another gateway than your company’s. Check Settings → Workspaces, or choose another place in Run on.",
-                  ),
-                ),
-          );
-        },
+        ...(gateway === null ? {} : { readWorkspaces: companyWorkspaces(deps, gateway) }),
         askAgreement: () =>
           new Promise((resolve) => {
             pending.agreed = resolve;
@@ -855,17 +882,11 @@ export async function startRunOn(input: {
             });
           }),
         checkTerms: async (place) => {
-          const company = await readCompanyCloudAgain(gateway !== null);
-          const now = termsNow(company);
-          const there = await deps.readWorkspaces();
-          if (
-            current() &&
+          const stands =
             sent !== null &&
-            now !== null &&
-            sameTerms({ ...sent, place }, { ...now, place: there.place })
-          )
-            return;
-          if (current() && company.state === "none") askOwnTerms(draftId);
+            (await termsStand({ ...sent, place }, deps.readWorkspaces, gateway !== null));
+          if (current() && stands) return;
+          if (current() && readCompanyCloud().state === "none") askOwnTerms(draftId);
           throw new Error(
             m(
               msg(
@@ -973,15 +994,8 @@ export function showAgreement(draftId: DraftId, shown: boolean) {
     setKeyed("progress", draftId, { step: "agreement", ...(shown ? {} : { declined: true }) });
 }
 
-/**
- * The person's click on the agreement they were shown: Engine records it, then the steps waiting
- * for it go on, once. False when it wasn't recorded, and nothing goes on.
- */
-export async function acceptAgreement(
-  draftId: DraftId,
-  engine: EnvironmentId,
-  sha256: string,
-): Promise<boolean> {
+/** Engine records the acceptance of the agreement the person was shown; false when it didn't. */
+export async function recordAgreement(engine: EnvironmentId, sha256: string): Promise<boolean> {
   const accepted = await runAtomCommand(
     appAtomRegistry,
     agentdEnvironment.acceptEula,
@@ -993,6 +1007,19 @@ export async function acceptAgreement(
   const read = { environmentId: engine, input: {} };
   appAtomRegistry.refresh(agentdEnvironment.status(read));
   appAtomRegistry.refresh(agentdEnvironment.workspaceDefaults(read));
+  return true;
+}
+
+/**
+ * The person's click on the agreement they were shown: Engine records it, then the steps waiting
+ * for it go on, once. False when it wasn't recorded, and nothing goes on.
+ */
+export async function acceptAgreement(
+  draftId: DraftId,
+  engine: EnvironmentId,
+  sha256: string,
+): Promise<boolean> {
+  if (!(await recordAgreement(engine, sha256))) return false;
   const pending = pendingSends.get(draftId);
   const agreed = pending?.agreed;
   if (!pending || !agreed) return true;

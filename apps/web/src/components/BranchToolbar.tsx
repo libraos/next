@@ -10,6 +10,7 @@ import { Atom } from "effect/reactivity";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { readLocalApi } from "../localApi";
 import { stackedThreadToast, toastManager } from "./ui/toast";
+import { ContinueInCloudButton } from "./agentd/ContinueInCloud";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -947,6 +948,9 @@ export const BranchToolbar = memo(function BranchToolbar({
             badgeWorkspaceMode={badgeWorkspaceMode && showGitControls}
           />
         ) : null}
+        {showMachineRow && isServerThread ? (
+          <ContinueInCloudButton threadRef={threadRef} layout="panel" />
+        ) : null}
         {showWorkspaceRow ? <RunContextSelector {...runContextProps} mode="workspace" /> : null}
         {showBranchRow ? (
           <BranchToolbarBranchSelector
@@ -1028,6 +1032,7 @@ export const BranchToolbar = memo(function BranchToolbar({
         </div>
       ) : null}
 
+      {isServerThread ? <ContinueInCloudButton threadRef={threadRef} layout="composer" /> : null}
       {offersRepositoryChoice ? (
         <WorktreeRepositoriesControl
           project={activeProject}

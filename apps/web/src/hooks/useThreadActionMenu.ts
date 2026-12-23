@@ -42,6 +42,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
+import { openCloudSwitch, readCanContinueInCloud } from "../components/agentd/cloudSwitch";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -172,6 +173,7 @@ export function useThreadActionMenu(input: {
         snoozePresets,
         canShareWithGuest,
         canMoveWorkspace: canMoveThreadWorkspace(thread),
+        canContinueInCloud: readCanContinueInCloud(threadRef),
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
@@ -335,6 +337,9 @@ export function useThreadActionMenu(input: {
           return;
         case "move-workspace":
           openThreadWorkspaceDialog(threadRef, "project");
+          return;
+        case "continue-in-cloud":
+          openCloudSwitch(threadRef);
           return;
         case "continue-elsewhere":
           openThreadHandoffDialog(threadRef);

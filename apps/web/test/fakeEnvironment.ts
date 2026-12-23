@@ -626,6 +626,8 @@ export function installFakeEnvironment(
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    /** More of what the server says it can do. */
+    readonly capabilities?: Partial<ServerConfig["environment"]["capabilities"]>;
   },
 ): Disposable {
   threads = fixtures;
@@ -637,6 +639,14 @@ export function installFakeEnvironment(
       options?.scratchWorkspaceRoot,
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
+    environment: {
+      ...baseServerConfig.environment,
+      capabilities: {
+        ...baseServerConfig.environment.capabilities,
+        issues: fixtures.some((thread) => (thread.issues?.length ?? 0) > 0),
+        ...options?.capabilities,
+      },
+    },
     ...(options?.scratchWorkspaceRoot
       ? { scratchWorkspaceRoot: options.scratchWorkspaceRoot }
       : {}),

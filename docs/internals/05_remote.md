@@ -39,6 +39,11 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   layout command still runs only with a person's approval of its text, and for an agent only from
   a thread in Full access, both checked in
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) at every run.
+- **A link can go through the relay.** A cloud workspace has only a relay address, which resolves
+  nowhere, so the server holds a relay device key of its own for each workspace it links to
+  ([`peerRelay`](../../apps/server/src/agentd/relay/peerRelay.ts)). Calls to peers must use the
+  HTTP client that layer provides, or such a peer reads as unreachable. The relay answers a request
+  only once its response is complete, so a linked thread's live stream does not work there.
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.
 - **Clients read linked threads as standard thread streams.**
