@@ -2,6 +2,7 @@ import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  type ChatAttachment,
   ChatAttachmentId,
   CommandId,
   EnvironmentId,
@@ -1008,22 +1009,34 @@ it.live.each(["the same version", "an older one"])(
         );
         yield* linkTo(a.links, b, "full-access");
         yield* createThread(a, folder);
-        const stored = (name: string) => ({
+        const stored = (name: string, mimeType = "image/png") => ({
           type: "image" as const,
           id: ChatAttachmentId.make(createAttachmentId(threadId)!),
           name,
-          mimeType: "image/png",
+          mimeType,
           sizeBytes: PNG.length,
         });
-        const [screen, only, gone] = [stored("screen.png"), stored("only.png"), stored("gone.png")];
+        const [screen, only, gone] = [
+          stored("screen.png", "image/PNG"),
+          stored("only.png"),
+          stored("gone.png"),
+        ];
+        const table = {
+          type: "file" as const,
+          id: ChatAttachmentId.make(createAttachmentId(threadId, ".csv")!),
+          name: "table.csv",
+          mimeType: "text/csv",
+          sizeBytes: PNG.length,
+        };
+        const fileOf = ({ id, type }: ChatAttachment) => `${id}.${type === "file" ? "csv" : "png"}`;
         yield* fs.makeDirectory(a.attachmentsDir, { recursive: true });
-        for (const { id } of [screen, only])
-          yield* fs.writeFile(path.join(a.attachmentsDir, `${id}.png`), PNG);
+        for (const each of [screen, only, table])
+          yield* fs.writeFile(path.join(a.attachmentsDir, fileOf(each)), PNG);
         const send = (
           environment: { readonly orchestrator: Orchestrator.OrchestratorV2["Service"] },
           id: ThreadId,
           text: string,
-          attachments: ReadonlyArray<ReturnType<typeof stored>> = [],
+          attachments: ReadonlyArray<ChatAttachment> = [],
         ) =>
           environment.orchestrator
             .dispatch({
@@ -1038,7 +1051,7 @@ it.live.each(["the same version", "an older one"])(
               dispatchMode: { type: "start_immediately" },
             })
             .pipe(Effect.andThen(idle(environment.orchestrator, id)));
-        yield* send(a, threadId, "LAPTOP_QUESTION: what is on it?", [screen, gone]);
+        yield* send(a, threadId, "LAPTOP_QUESTION: what is on it?", [screen, table, gone]);
         yield* send(a, threadId, "", [only]);
 
         expect(yield* a.handoff.stays(threadId)).toEqual({
@@ -1058,7 +1071,7 @@ it.live.each(["the same version", "an older one"])(
         expect(asked.map(({ text }) => text)).toEqual(
           older
             ? [
-                `LAPTOP_QUESTION: what is on it?\n\n${staysHere("gone.png")}\n\n${staysHere("screen.png")}`,
+                `LAPTOP_QUESTION: what is on it?\n\n${staysHere("gone.png")}\n\n${staysHere("screen.png")}\nFile: table.csv, on your computer`,
                 staysHere("only.png"),
               ]
             : [`LAPTOP_QUESTION: what is on it?\n\n${staysHere("gone.png")}`, ""],
@@ -1068,18 +1081,20 @@ it.live.each(["the same version", "an older one"])(
           /These files stayed on your computer.*: \.env\./,
         );
         const taken = asked.flatMap(({ attachments }) => attachments);
-        expect(taken.map(({ name }) => name)).toEqual(older ? [] : ["screen.png", "only.png"]);
-        for (const { id } of taken)
-          expect(PNG.equals(yield* fs.readFile(path.join(b.attachmentsDir, `${id}.png`)))).toBe(
+        expect(taken.map(({ name }) => name)).toEqual(
+          older ? [] : ["screen.png", "table.csv", "only.png"],
+        );
+        for (const each of taken)
+          expect(PNG.equals(yield* fs.readFile(path.join(b.attachmentsDir, fileOf(each))))).toBe(
             true,
           );
         // Its uploads are spent, or swept later by an older one, and this computer keeps its own.
         expect(yield* fs.readDirectory(b.attachmentsDir)).toEqual(
-          expect.arrayContaining(taken.map(({ id }) => `${id}.png`)),
+          expect.arrayContaining(taken.map(fileOf)),
         );
-        expect(yield* fs.readDirectory(b.attachmentsDir)).toHaveLength(older ? 2 : taken.length);
+        expect(yield* fs.readDirectory(b.attachmentsDir)).toHaveLength(older ? 3 : taken.length);
         expect((yield* fs.readDirectory(a.attachmentsDir)).toSorted()).toEqual(
-          [`${screen.id}.png`, `${only.id}.png`].toSorted(),
+          [screen, table, only].map(fileOf).toSorted(),
         );
 
         expect(yield* Ref.get(there)).toEqual([]);

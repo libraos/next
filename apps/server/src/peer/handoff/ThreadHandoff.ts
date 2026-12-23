@@ -7,12 +7,10 @@ import {
   CommandId,
   type EnvironmentId,
   isMovedThreadId,
-  isProviderSendTurnSupportedImageMimeType,
   linkOriginIsFenced,
   MessageId,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   type OrchestratorMcpFailure,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   ThreadHandoffError,
   type OrchestrationV2AppThread,
   type OrchestrationV2QuietMove,
@@ -163,13 +161,13 @@ const MAX_MESSAGES_CARRIED = 2_000;
 /** The messages' files go along up to this much, the newest first. */
 const MAX_FILES_CARRIED_BYTES = 200 * 1024 * 1024;
 
+const decodeUpload = Schema.decodeUnknownOption(AgentAttachmentCreateUploadUrlInput);
+/** The file as an upload there takes it, or none when it can't go along. */
+const uploadOf = ({ type, name, mimeType, sizeBytes }: ChatAttachment) =>
+  decodeUpload({ type, name, mimeType: mimeType.toLowerCase(), sizeBytes });
 const canTravel = (
   attachment: ChatAttachment,
-): attachment is ChatImageAttachment | ChatFileAttachment =>
-  attachment.sizeBytes > 0 &&
-  (attachment.type === "image"
-    ? isProviderSendTurnSupportedImageMimeType(attachment.mimeType)
-    : attachment.type === "file" && attachment.sizeBytes <= PROVIDER_SEND_TURN_MAX_FILE_BYTES);
+): attachment is ChatImageAttachment | ChatFileAttachment => Option.isSome(uploadOf(attachment));
 
 /** Says in the conversation which files of the folder no move takes. */
 const leftOutNotice = (names: ReadonlyArray<string>) =>
@@ -195,8 +193,6 @@ const withNames = (
 };
 
 const jsonBytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value)) + 1;
-
-const decodeUpload = Schema.decodeUnknownEffect(AgentAttachmentCreateUploadUrlInput);
 
 const MAX_SUBAGENTS_CARRIED = 500;
 const MAX_SUBAGENT_REPORT_CHARS = 8_000;
@@ -616,7 +612,6 @@ const make = Effect.gen(function* () {
     let filesStay = false;
     let fileBytes = 0;
     for (const message of records.messages.toReversed()) {
-      if (carried.length + chunks.length === MAX_MESSAGES_CARRIED) break;
       if (
         message.streaming ||
         message.notification !== undefined ||
@@ -624,6 +619,10 @@ const make = Effect.gen(function* () {
         (message.text.trim() === "" && message.attachments.length === 0)
       )
         continue;
+      if (carried.length + chunks.length === MAX_MESSAGES_CARRIED) {
+        olderMessages = true;
+        break;
+      }
       const attachments: Array<ChatImageAttachment | ChatFileAttachment> = [];
       const staying: Array<ChatAttachment> = [];
       for (const attachment of message.attachments) {
@@ -757,12 +756,11 @@ const make = Effect.gen(function* () {
     const send = Effect.fnUntraced(function* (
       attachment: ChatImageAttachment | ChatFileAttachment,
     ) {
-      const { id, name, mimeType, sizeBytes } = attachment;
+      const { id } = attachment;
       const known = sent.get(id);
       if (known !== undefined) return { ...attachment, id: known };
-      const upload = yield* decodeUpload({ type: attachment.type, name, mimeType, sizeBytes }).pipe(
-        Effect.orDie,
-      );
+      // Only what `canTravel` let through is carried.
+      const upload = Option.getOrThrow(uploadOf(attachment));
       const there = ChatAttachmentId.make(
         yield* uploadFile(scope, handoff.environmentId, fileOf(attachment) ?? "", upload),
       );

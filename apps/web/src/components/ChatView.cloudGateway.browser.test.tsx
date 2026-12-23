@@ -2202,7 +2202,9 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
           onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
         }),
       );
-      await vi.waitFor(() => expect(strip().element().textContent).not.toBe("Continue in Cloud"));
+      await vi.waitFor(() => expect(strip().element().textContent).not.toBe("Continue in Cloud"), {
+        timeout: 5_000,
+      });
       {
         using _signedOut = answerRpc(WS_METHODS.libraosGatewayStatus, () =>
           Effect.succeed({

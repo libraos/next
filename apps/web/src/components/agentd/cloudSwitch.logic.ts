@@ -263,8 +263,9 @@ export function ownAccountThere(
   there: Auth,
 ): "signedOut" | "same" | "other" | "unclear" {
   if (there.status !== "authenticated") return "signedOut";
-  // Neither names its account: there is nothing to tell the person.
-  if (here?.email === undefined && there.email === undefined) return "same";
+  // Neither names its account: only another kind of sign-in is something to tell the person.
+  if (here !== undefined && here.email === undefined && there.email === undefined)
+    return here.type === there.type && here.label === there.label ? "same" : "unclear";
   const same = here === undefined ? null : sameAccount(here, there);
   return same === null ? "unclear" : same ? "same" : "other";
 }

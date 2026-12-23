@@ -245,6 +245,7 @@ it("tells which account a workspace is signed in to, and doesn't take an endpoin
   expect(ownAccountThere(here, account(undefined, { type: "apiKey" }))).toBe("unclear");
   expect(ownAccountThere(undefined, account("other@example.test"))).toBe("unclear");
   expect(ownAccountThere(account(), account())).toBe("same");
+  expect(ownAccountThere(account(undefined, { type: "max" }), account())).toBe("unclear");
   expect(ownAccountThere(here, { status: "unauthenticated" })).toBe("signedOut");
   // One email, a plan of its own and a team's.
   const plus = account("me@example.test", { workspaceId: "plus", label: "ChatGPT Plus" });

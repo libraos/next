@@ -249,10 +249,11 @@ const UNMOVED_WAIT_MS = 10_000;
 /**
  * How a move whose answer was lost ended, as the chat itself comes to say: its server keeps asking
  * the workspace, also after a restart. Null when no move started, or the person closed the dialog.
+ * `started`: that server said it had.
  */
 function moveOutcome(
   threadRef: ScopedThreadRef,
-  earlier: string | undefined,
+  { earlier, started }: { readonly earlier: string | undefined; readonly started: boolean },
   wanted: () => boolean,
 ): Promise<Handoff | null> {
   return new Promise((resolve) => {
@@ -269,6 +270,7 @@ function moveOutcome(
       else if (known && handoff.state !== "departing") settle(handoff);
       else if (
         known ||
+        started ||
         readEnvironment(threadRef.environmentId)?.connection.phase !== "connected"
       ) {
         window.clearTimeout(unmoved);
@@ -552,7 +554,7 @@ export async function continueInCloud(
       // Anything but the server's own "it didn't move" leaves open whether the chat is there.
       if (!isMoveError(error) || error.confirming === true) {
         progress("confirm");
-        handoff = await moveOutcome(threadRef, earlier, wanted);
+        handoff = await moveOutcome(threadRef, { earlier, started: isMoveError(error) }, wanted);
         if (!wanted()) return;
       }
       if (handoff === null || handoff.state === "failed")
