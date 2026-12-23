@@ -83,6 +83,7 @@ import {
 } from "./cloudRun.logic";
 import { hasLibraosGateway } from "./cloudGateway.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
+import { updateCloudServer } from "./cloudServer";
 import {
   companyCloudProblem,
   readCompanyCloud,
@@ -358,10 +359,14 @@ const ENVIRONMENT_WAIT_MS = 90_000;
 const HELD_WAIT_MS = 30_000;
 const PROJECT_WAIT_MS = 30_000;
 
-/** Resolves once the machine is connected and its projects are loaded, false when it never is. */
+/**
+ * Resolves once the machine is connected and its projects are loaded, and `also` holds; false when
+ * it never is.
+ */
 export function waitForEnvironment(
   environmentId: EnvironmentId,
   timeoutMs = ENVIRONMENT_WAIT_MS,
+  also: () => boolean = () => true,
 ): Promise<boolean> {
   const ready = () => {
     const shell = appAtomRegistry.get(environmentShell.stateValueAtom(environmentId));
@@ -370,7 +375,8 @@ export function waitForEnvironment(
       environment?.connection.phase === "connected" &&
       environment.serverConfig !== null &&
       shell.status === "live" &&
-      Option.isSome(shell.snapshot)
+      Option.isSome(shell.snapshot) &&
+      also()
     );
   };
   if (ready()) return Promise.resolve(true);
@@ -716,8 +722,13 @@ export function cloudRunDeps(
         held !== null &&
         readEnvironment(EnvironmentId.make(held)) !== null &&
         (await waitForEnvironment(EnvironmentId.make(held), HELD_WAIT_MS))
-      )
-        return EnvironmentId.make(held);
+      ) {
+        const there = EnvironmentId.make(held);
+        await updateCloudServer(engine, name, there, (current) =>
+          waitForEnvironment(there, undefined, current),
+        );
+        return there;
+      }
       const answer = await connectWorkspaceMachine({
         name,
         commands,

@@ -55,6 +55,7 @@ import {
   PROJECT_ID,
   answerRpc,
   installFakeEnvironment,
+  setThreadBusy,
   setThreadHandoff,
   threadWithHistory,
   type FakeDriver,
@@ -89,6 +90,8 @@ const subscriptions = vi.hoisted(() => new Map<string, string>());
 
 // Provider instances a machine lists as unavailable, as while it loads them on startup.
 const loadingProviders = vi.hoisted(() => new Map<string, ReadonlyArray<string>>());
+// The server version a machine runs, when it is one from before files went along (core#2177).
+const olderServers = vi.hoisted(() => new Map<string, string>());
 // The model a machine's new threads start with, by environment id; else the fake server's own.
 const defaultModels = vi.hoisted(() => new Map<string, ModelSelection | null>());
 
@@ -115,7 +118,19 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
               const hidden = hiddenProviders.get(environmentId) ?? [];
               const own = (config: ServerConfig) => ({
                 ...config,
-                environment: { ...config.environment, environmentId, label },
+                environment: {
+                  ...config.environment,
+                  environmentId,
+                  label,
+                  ...(olderServers.has(environmentId)
+                    ? { serverVersion: olderServers.get(environmentId)! }
+                    : {
+                        capabilities: {
+                          ...config.environment.capabilities,
+                          threadImportFiles: true,
+                        },
+                      }),
+                },
                 settings: {
                   ...config.settings,
                   defaultModelSelection: defaultModels.has(environmentId)
@@ -1811,6 +1826,7 @@ async function companyChats() {
     signedOutProviders.clear();
     loadingProviders.clear();
     subscriptions.clear();
+    olderServers.clear();
     environment[Symbol.dispose]();
   });
   const cloud = stack.use(cloudWorkspace(Promise.resolve(), CLOUD));
@@ -1826,15 +1842,16 @@ async function companyChats() {
       environmentId: CLOUD,
       label: "Cloud",
     });
-  const answers = { link: linked, start: waits };
+  const unanswered: Answer = () => Effect.die("no update was expected");
+  const answers = { link: linked, start: waits, update: unanswered };
   const steps: string[] = [];
   const moves: unknown[] = [];
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { readonly action: string }) =>
       Effect.suspend(() => {
         steps.push(input.action);
-        return input.action === "link"
-          ? answers.link()
+        return input.action === "link" || input.action === "update"
+          ? answers[input.action]()
           : Effect.succeed({ kind: "status", name: "cloud", environmentId: CLOUD });
       }),
     ),
@@ -1910,7 +1927,7 @@ async function companyChats() {
     },
     reset: async () => {
       await act(() => cancelCloudSwitch());
-      Object.assign(answers, { link: linked, start: waits });
+      Object.assign(answers, { link: linked, start: waits, update: unanswered });
       Object.assign(cloud.control, {
         listFails: false,
         none: false,
@@ -2370,6 +2387,47 @@ const FOLLOW_UPS: typeof FLOWS = {
     await expect
       .element(dialog().getByText(/Some images or files of this chat can’t go along/))
       .toBeVisible();
+  },
+
+  "updates an older workspace first, once, and goes on with it when that fails (core#2177)": async (
+    chats,
+  ) => {
+    using _stays = answerRpc(WS_METHODS.threadHandoffStays, () =>
+      Effect.succeed({ olderMessages: false, attachments: false, files: true }),
+    );
+    olderServers.set(CLOUD, "0.0.1");
+    await readMachineAgain(CLOUD);
+    chats.answers.update = () =>
+      Effect.succeed({ kind: "error", error: { code: "failed", message: "No room." } });
+    await chats.open("no-project");
+    // No chat runs there, so it is updated and the files are expected to go along.
+    await expect.element(dialog()).toBeVisible();
+    const stay = () =>
+      dialog().getByText(/^The images and files of this chat stay on this computer/);
+    await expect.element(stay()).not.toBeInTheDocument();
+    const other = ThreadId.make("plain");
+    act(() => setThreadBusy(other, true));
+    await expect.element(stay()).toBeVisible();
+    act(() => setThreadBusy(other, false));
+    await expect.element(stay()).not.toBeInTheDocument();
+    await confirm();
+    await moved(chats, HAIKU_THERE);
+
+    await chats.reset();
+    chats.answers.update = () =>
+      Effect.promise(async () => {
+        olderServers.delete(CLOUD);
+        void readMachineAgain(CLOUD);
+        return { kind: "update", name: "cloud", server: "updated" };
+      });
+    await chats.open("no-project");
+    await confirm();
+    await moved(chats, HAIKU_THERE);
+    // The move waits for the new server, and nothing asks it to update again.
+    expect(chats.steps.filter((step) => step !== "status")).toEqual(["update", "link", "move"]);
+    expect(readEnvironment(CLOUD)?.serverConfig?.environment.capabilities.threadImportFiles).toBe(
+      true,
+    );
   },
 
   "names no amount to a team member whose workspace may not wake": async (chats) => {

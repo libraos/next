@@ -727,6 +727,7 @@ const OPENCODE_RESTRICTED_PERMISSIONS = [
 export function openCodePermissionRules(
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
   disabledSkills: ReadonlyArray<string> = [],
+  attachmentsDir?: string,
 ): PermissionRuleset {
   // Skills the user switched off; the last matching rule wins, so
   // these follow every allow below.
@@ -735,11 +736,12 @@ export function openCodePermissionRules(
     pattern: name,
     action: "deny" as const,
   }));
-  return [...openCodeRuntimePermissionRules(runtimePolicy), ...skillRules];
+  return [...openCodeRuntimePermissionRules(runtimePolicy, attachmentsDir), ...skillRules];
 }
 
 function openCodeRuntimePermissionRules(
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+  attachmentsDir: string | undefined,
 ): PermissionRuleset {
   const sandboxPolicy = recordValue(runtimePolicy, "sandboxPolicy");
   const sandboxType = recordString(sandboxPolicy, "type");
@@ -829,8 +831,12 @@ function openCodeRuntimePermissionRules(
     }
   }
 
-  // The thread's other folders count as workspace; `edit` still decides whether writes ask.
-  for (const root of runtimePolicy.workspace?.extraRoots ?? []) {
+  // The thread's other folders and the files sent to it count as workspace; `edit` still decides
+  // whether writes ask.
+  for (const root of [
+    ...(runtimePolicy.workspace?.extraRoots ?? []),
+    ...(attachmentsDir === undefined ? [] : [attachmentsDir]),
+  ]) {
     // A glob character in the path would allow sibling folders, so such a root keeps asking.
     if (/[*?]/.test(root)) continue;
     rules.push({
@@ -1177,7 +1183,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
     while (root.parentSubagent !== null) root = root.parentSubagent.parentState;
     const appThreadId = root.providerThread.appThreadId;
     const tools = appThreadId === null ? undefined : (yield* mcpSessions.read(appThreadId))?.tools;
-    return openCodePermissionRules(policy, tools?.disabledSkills);
+    return openCodePermissionRules(policy, tools?.disabledSkills, host.paths.attachmentsDir);
   });
 
   return ProviderAdapter.ProviderAdapter.of({
@@ -4518,7 +4524,11 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
               }
               const disabledSkills =
                 (yield* mcpSessions.read(threadInput.threadId))?.tools?.disabledSkills ?? [];
-              const permission = openCodePermissionRules(threadInput.runtimePolicy, disabledSkills);
+              const permission = openCodePermissionRules(
+                threadInput.runtimePolicy,
+                disabledSkills,
+                host.paths.attachmentsDir,
+              );
               // OpenCode generates a title only when session.create leaves it unset.
               const response = yield* sdkCall("session.create", { permission }, () =>
                 client.session.create({ permission }),
@@ -5263,7 +5273,11 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                 yield* sdkCall("session.update", { sessionID: fork.id }, () =>
                   client.session.update({
                     sessionID: fork.id,
-                    permission: openCodePermissionRules(input.runtimePolicy, disabledSkills),
+                    permission: openCodePermissionRules(
+                      input.runtimePolicy,
+                      disabledSkills,
+                      host.paths.attachmentsDir,
+                    ),
                   }),
                 );
                 retainedThread = {

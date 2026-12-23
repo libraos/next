@@ -217,6 +217,13 @@ once it is done. Nothing runs in the cloud until you send the next message.
   Commits you have not pushed and uncommitted changes go along. A private GitHub repository needs a
   GitHub sign-in in the workspace: add it in **Settings → Workspaces**, under the workspace's
   **Credentials**. A chat without a project takes its files with it.
+- **Files.** The agent there can open every image and file that came along, also one from an early
+  message. A file that stayed here is named in the chat.
+- **An older workspace.** After you update this app, a workspace that is already connected may still
+  run the version from before. The app updates it when you continue a chat there, or send one to
+  **Cloud**, as long as no chat is running in it. While one is running, the workspace stays as it is,
+  and the app says before the move that the images and files stay here. If the update fails, the chat
+  goes on with the version that is there.
 - **What stays here.** Files Git ignores, changes to `.env` files, and `node_modules` stay on this
   computer, and the chat names those Git doesn't ignore. A very long chat takes its newest messages,
   and very large attachments stay; the app says so before the chat moves.

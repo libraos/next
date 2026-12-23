@@ -9572,6 +9572,7 @@
   "4552217de7cf1f5d": "Uses less of your plan than on this computer.",
   "34a8f3048017313c": "From then on it uses company models and your team’s plan.",
   "b184d18b761defda": "This chat is long, so only its newest messages go along. The older ones stay on this computer.",
+  "a77b4921114808fe": "The images and files of this chat stay on this computer, because your cloud workspace still runs an older LibraOS Next. It’s updated once no chat is running there. To take them along, wait for that, then continue.",
   "2f9ffd29d196dc28": "Some images or files of this chat can’t go along. They stay on this computer, and the chat names them there.",
   "a6d1477540368780": "It moves once the reply it is writing is done.",
   "d0f400f4d167ad0c": "Your message is queued and sends with your gateway’s default model once it is there.",
