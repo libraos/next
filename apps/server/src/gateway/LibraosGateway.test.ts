@@ -29,12 +29,14 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
+import { ExitCode } from "effect/process/ChildProcessSpawner";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 
+import { makeWorkspaces } from "../agentd/agentdWorkspaces.ts";
 import { AgentdBridge } from "../agentd/AgentdBridge.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -4059,6 +4061,131 @@ it.effect("signing out leaves a key the person set in Engine for the same gatewa
         yield* TestClock.adjust("2 minutes");
         assert.deepStrictEqual(engine.held, OWN_THERE);
       }).pipe(Effect.provide(layer));
+    }
+  }),
+);
+
+it.effect("a key the person saves in Engine while the company's is being removed is kept", () =>
+  Effect.gen(function* () {
+    const elsewhere = { url: "https://own.example.com", key: "own-key" };
+    // Whether Engine shows its settings history when it takes the company's key, and at the removal.
+    for (const [atSetUp, atRemoval] of [
+      [true, true],
+      [false, true],
+      [true, false],
+      [false, false],
+    ] as const)
+      for (const by of ["sign-out", "credits"])
+        for (const own of [elsewhere, OWN_THERE, null]) {
+          const { engine, console, layer } = companySetup();
+          engine.showsHistory = atSetUp;
+          yield* Effect.gen(function* () {
+            const gateway = yield* LibraosGateway.LibraosGateway;
+            yield* signIn();
+            assert.deepStrictEqual(yield* companyGateway, HERE);
+            engine.showsHistory = atRemoval;
+            // Engine answers with what it held before theirs.
+            if (own !== null)
+              engine.whileAnswering = Effect.suspend(() => {
+                engine.whileAnswering = Effect.void;
+                return engine.bridge.workspaceGatewayKey({ action: "set", ...own });
+              }).pipe(Effect.orDie);
+            console.onGateway = false;
+            yield* by === "sign-out" ? gateway.disconnect : companyGateway;
+            yield* TestClock.adjust("2 minutes");
+            const seen = JSON.stringify({ atSetUp, atRemoval, by });
+            assert.deepStrictEqual(engine.held, own, seen);
+            assert.strictEqual(engine.told.includes("clear"), own === null, seen);
+          }).pipe(Effect.provide(layer));
+        }
+  }),
+);
+
+it.effect("signing out leaves a key Engine is saving, which its history names first", () => {
+  const { engine, layer } = companySetup();
+  engine.showsHistory = false;
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    yield* signIn();
+    assert.deepStrictEqual(yield* companyGateway, HERE);
+    engine.showsHistory = true;
+    engine.changes += 1;
+    engine.changedTo = "https://own.example.com";
+    yield* gateway.disconnect;
+    assert.deepStrictEqual(engine.told, [`set ${COMPANY_GATEWAY}`]);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("signing out keeps a newer personal key when Engine's history failed once before", () =>
+  Effect.gen(function* () {
+    const own = "https://own.example.com";
+    for (const failsOnce of [true, false]) {
+      // Engine's own commands, over the settings file and history it would keep.
+      let [url, account, fails] = [null as string | null, false, failsOnce];
+      let whileAnswering: Effect.Effect<unknown> = Effect.void;
+      const history: Array<{ id: string; key: string; new_value: string; state: string }> = [];
+      const run = (args: ReadonlyArray<string>) => {
+        const command = args.slice(0, 2).join(" ");
+        if (command === "config history") {
+          if (history.length === 0 || !fails) return history;
+          fails = false;
+          return null;
+        }
+        if (command === "config get")
+          return { "gateway.url": url, "gateway.key_file": url === null ? "" : "configured" };
+        if (command === "workspace defaults")
+          return {
+            credential: {
+              state: url === null ? "none" : account ? "account" : "key_file",
+              gateway: url,
+            },
+          };
+        assert.strictEqual(command, "workspace credential");
+        url = args[2] === "set" ? args[args.indexOf("--url") + 1]! : null;
+        account = args.includes("--account");
+        history.unshift({
+          id: `cfg-${history.length + 1}`,
+          key: "gateway.url",
+          new_value: url === null ? "(cleared)" : `${url}/v1 (key changed)`,
+          state: "applied",
+        });
+        return {};
+      };
+      const commands = makeWorkspaces({
+        binary: Effect.succeed("engine"),
+        runProcess: ({ args }) =>
+          Effect.sync(() => run(args)).pipe(
+            Effect.tap(() => (args[1] === "defaults" ? whileAnswering : Effect.void)),
+            Effect.map((answer) => ({
+              code: ExitCode(answer === null ? 1 : 0),
+              stdout: answer === null ? "" : JSON.stringify(answer),
+              stderr: "",
+              timedOut: false,
+              stdoutTruncated: false,
+              stderrTruncated: false,
+              stdoutInvalidUtf8: false,
+              stderrInvalidUtf8: false,
+            })),
+          ),
+      });
+      const engine = engineGateway();
+      Object.assign(engine.bridge, {
+        workspaceGatewayHeld: commands.gatewayHeld,
+        workspaceGatewayChange: commands.gatewayChange,
+        workspaceGatewayKey: commands.gatewayKey,
+      });
+      yield* Effect.gen(function* () {
+        yield* signIn();
+        assert.deepStrictEqual(yield* companyGateway, HERE);
+        assert.isFalse(fails);
+        whileAnswering = Effect.suspend(() => {
+          whileAnswering = Effect.void;
+          return commands.gatewayKey({ action: "set", url: own, key: "own-key" });
+        }).pipe(Effect.orDie);
+        yield* (yield* LibraosGateway.LibraosGateway).disconnect;
+        assert.strictEqual(url, own);
+        assert.lengthOf(history, 2);
+      }).pipe(Effect.provide(companySetup(engine).layer));
     }
   }),
 );

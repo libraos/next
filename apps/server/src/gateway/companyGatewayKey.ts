@@ -164,27 +164,51 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
   const changed = lastChange.pipe(Effect.map((change) => change?.id ?? null));
 
   /**
+   * The key Engine holds and its gateway's last change, each as of the other; null while Engine
+   * doesn't say. Engine can wait a minute for a gateway and then answer with the key it held
+   * before: a change since shows in its history. Without that, it has to say the same key twice.
+   */
+  const heldNow = Effect.fn("CompanyGatewayKey.heldNow")(function* () {
+    let before = yield* lastChange;
+    let told: HeldGatewayKey | null = null;
+    for (let asked = 0; asked < 2; asked += 1) {
+      const key: HeldGatewayKey | null = yield* deps.held.pipe(Effect.orElseSucceed(() => null));
+      if (key === null) return null;
+      const last = yield* lastChange;
+      const stands =
+        last === null
+          ? before === null && told?.origin === key.origin && told.account === key.account
+          : last.id === before?.id;
+      if (stands) return { key, last };
+      before = last ?? before;
+      told = key;
+    }
+    return null;
+  });
+
+  /**
    * Whose key Engine holds, by what Engine says; null while it doesn't answer. The change's id also
    * tells for an ended key, or while Engine opens on LibraOS Cloud: whether the key is the account's
    * isn't said then.
    */
   const holder = Effect.fn("CompanyGatewayKey.holder")(function* (record: OurKey | null) {
-    const key = yield* deps.held.pipe(Effect.orElseSucceed(() => null));
-    if (key === null) return null;
+    const now = yield* heldNow();
+    if (now === null) return null;
+    const { key, last } = now;
     if (key.origin === null) return "nobody";
     if (key.origin === libraosGatewayOrigin()) {
       // A sign-in gives Engine LibraOS's key for models (`init --model-key`), which is no gateway
       // for workspaces: they open on LibraOS Cloud over it. One saved for that address is the
       // person's own, and workspaces open there.
-      const last = yield* lastChange;
       if (last === null ? key.opensCloud : last.origin !== key.origin) return "nobody";
       if (last === null && record === null) return "unsaid";
     }
     if (record === null || key.origin !== record.origin || key.account === false) return "person";
-    const last = yield* changed;
-    if (last !== null && record.change !== null) {
-      if (last === record.change) return "ours";
-      if (record.state !== "setting") return "person";
+    if (last !== null && last.id !== null) {
+      if (last.id === record.change) return "ours";
+      // Engine names a change in its history before it makes it, so theirs can be on its way.
+      if (last.origin !== record.origin) return "person";
+      if (record.change !== null && record.state !== "setting") return "person";
     }
     return key.account === true ? "ours" : "unsaid";
   });
