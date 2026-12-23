@@ -18,6 +18,7 @@ import {
   type RunOnSent,
   startRunOn,
   useRunOnStore,
+  useRunOnTarget,
 } from "./cloudRun";
 import type { ModelSelections, SendsTo } from "./cloudWake";
 
@@ -45,7 +46,7 @@ export function useRunOnSend(input: {
   const { draftId, project, selections, sendsTo, ready, send, changed } = input;
   const gt = useGT();
   const engine = usePrimaryEnvironmentId();
-  const pending = useRunOnStore((state) => (draftId === null ? NONE : state.targets[draftId]));
+  const pending = useRunOnTarget(draftId).sendsTo;
   const progress = useRunOnStore((state) => (draftId === null ? NONE : state.progress[draftId]));
   const resend = useRunOnStore((state) => state.resend);
   const sending = draftId !== null && resend === draftId;
@@ -143,6 +144,10 @@ function stepTitle(
       ? gt`Couldn’t start the thread in your cloud workspace`
       : gt`Couldn’t add the project to that machine`;
   switch (progress.step) {
+    case "account":
+      return gt`Asking LibraOS where your chats run…`;
+    case "company":
+      return gt`Setting up your company gateway on this computer…`;
     case "workspace":
       return gt`Starting your cloud workspace…`;
     case "open":

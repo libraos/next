@@ -15510,6 +15510,9 @@
   "3fd866cfc5bf5e05": "Din molnarbetsyta kör en LibraOS Next som är för gammal för att ta emot en LibraOS-nyckel. Anslut den igen från Maskiner för att uppdatera den.",
   "9f3003b6e419db64": "Workers i din molnarbetsyta fick inte LibraOS-nyckeln. Försök igen om en minut.",
   "14a4081f7a59632d": "LibraOS Engine kunde inte avgöra om workers i din molnarbetsyta har en modell. Försök igen om en minut.",
+  "270a6f0b7b5dd1a1": "LibraOS har inte sagt ännu var dina chattar körs. Du kan också välja en plats under ”Kör på”.",
+  "90a21f9e097805ab": ["LibraOS Engine kunde inte använda ditt företags gateway: ", ["reason"]],
+  "7877cccef034ca1e": "Ditt företags gateway är inte konfigurerad på den här datorn ännu. Du kan också välja en annan plats under ”Kör på”.",
   "cbec718baa50ee24": [
     [
       "count",
@@ -25076,6 +25079,8 @@
   "78c8d375ef65b5fe": "Ditt meddelande skickades inte. Välj Försök igen och tryck sedan på Skicka igen när projektet finns där.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
+  "6a805b23ce4dbf06": "Frågar LibraOS var dina chattar körs…",
+  "6ae49431e6bfea96": "Konfigurerar ditt företags gateway på den här datorn…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
@@ -26327,6 +26332,11 @@
   "ddbdb9e78b326745": "Ställ in det i Inställningar",
   "c0bd4d18962c45cb": "LibraOS Cloud, debiteras ditt LibraOS-konto.",
   "065606ccfdfe779a": "Din egen gateway, debiteras av den som driver den.",
+  "4f38fad06fd5a28e": [
+    "Ditt företags gateway på ",
+    { "i": 1, "v": "v" },
+    ", inställd av ditt LibraOS-konto."
+  ],
   "ea0e30feac12517d": [
     "Din gateway på ",
     {

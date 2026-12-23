@@ -18,10 +18,9 @@ interface Props {
   tabId?: string | null;
   configuredUrls?: ReadonlyArray<string> | undefined;
   visible: boolean;
-  onSendAnnotation?: (
-    annotation: PreviewAnnotationPayload,
-    image: ComposerImageAttachment | null,
-  ) => void;
+  onSendAnnotation?:
+    | ((annotation: PreviewAnnotationPayload, image: ComposerImageAttachment | null) => void)
+    | undefined;
 }
 
 export function PreviewPanel({

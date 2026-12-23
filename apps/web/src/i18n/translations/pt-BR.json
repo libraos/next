@@ -15610,6 +15610,12 @@
   "3fd866cfc5bf5e05": "Seu workspace na nuvem roda um LibraOS Next antigo demais para receber uma chave do LibraOS. Conecte-o de novo em Máquinas para atualizá-lo.",
   "9f3003b6e419db64": "Os workers do seu workspace na nuvem não receberam a chave do LibraOS. Tente de novo em um minuto.",
   "14a4081f7a59632d": "O LibraOS Engine não conseguiu saber se os workers do seu workspace na nuvem têm um modelo. Tente de novo em um minuto.",
+  "270a6f0b7b5dd1a1": "O LibraOS ainda não informou onde seus chats são executados. Você também pode escolher um local em “Executar em”.",
+  "90a21f9e097805ab": [
+    "O LibraOS Engine não conseguiu usar o gateway da sua empresa: ",
+    ["reason"]
+  ],
+  "7877cccef034ca1e": "O gateway da sua empresa ainda não está configurado neste computador. Você também pode escolher outro local em “Executar em”.",
   "cbec718baa50ee24": [
     [
       "count",
@@ -25211,6 +25217,8 @@
   "78c8d375ef65b5fe": "Sua mensagem não foi enviada. Escolha Tentar novamente e pressione Enviar de novo quando o projeto estiver lá.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
+  "6a805b23ce4dbf06": "Perguntando ao LibraOS onde seus chats são executados…",
+  "6ae49431e6bfea96": "Configurando o gateway da sua empresa neste computador…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
@@ -26506,6 +26514,11 @@
   "ddbdb9e78b326745": "Definir nas Configurações",
   "c0bd4d18962c45cb": "LibraOS Cloud, cobrado na sua conta LibraOS.",
   "065606ccfdfe779a": "Seu próprio gateway, cobrado por quem o opera.",
+  "4f38fad06fd5a28e": [
+    "O gateway da sua empresa em ",
+    { "i": 1, "v": "v" },
+    ", configurado pela sua conta LibraOS."
+  ],
   "ea0e30feac12517d": [
     "Seu gateway em ",
     {

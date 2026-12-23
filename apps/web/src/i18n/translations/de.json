@@ -15707,6 +15707,9 @@
   "3fd866cfc5bf5e05": "In deinem Cloud-Workspace läuft ein LibraOS Next, das zu alt für einen LibraOS-Schlüssel ist. Verbinde ihn unter Maschinen erneut, um es zu aktualisieren.",
   "9f3003b6e419db64": "Die Worker deines Cloud-Workspaces haben den LibraOS-Schlüssel nicht bekommen. Versuche es in einer Minute erneut.",
   "14a4081f7a59632d": "LibraOS Engine konnte nicht feststellen, ob die Worker deines Cloud-Workspaces ein Modell haben. Versuche es in einer Minute erneut.",
+  "270a6f0b7b5dd1a1": "LibraOS hat noch nicht mitgeteilt, wo deine Chats laufen. Du kannst auch unter „Ausführen auf“ einen Ort wählen.",
+  "90a21f9e097805ab": ["LibraOS Engine konnte dein Firmen-Gateway nicht übernehmen: ", ["reason"]],
+  "7877cccef034ca1e": "Dein Firmen-Gateway ist auf diesem Computer noch nicht eingerichtet. Du kannst auch unter „Ausführen auf“ einen anderen Ort wählen.",
   "cbec718baa50ee24": [
     [
       "count",
@@ -25276,6 +25279,8 @@
   "78c8d375ef65b5fe": "Deine Nachricht wurde nicht gesendet. Wähle Wiederholen und drücke dann erneut auf Senden, sobald das Projekt dort ist.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
+  "6a805b23ce4dbf06": "LibraOS wird gefragt, wo deine Chats laufen…",
+  "6ae49431e6bfea96": "Dein Firmen-Gateway wird auf diesem Computer eingerichtet…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
@@ -26572,6 +26577,11 @@
   "ddbdb9e78b326745": "In den Einstellungen festlegen",
   "c0bd4d18962c45cb": "LibraOS Cloud, abgerechnet über dein LibraOS-Konto.",
   "065606ccfdfe779a": "Dein eigenes Gateway, abgerechnet von dessen Betreiber.",
+  "4f38fad06fd5a28e": [
+    "Dein Firmen-Gateway unter ",
+    { "i": 1, "v": "v" },
+    ", von deinem LibraOS-Konto eingerichtet."
+  ],
   "ea0e30feac12517d": [
     "Dein Gateway unter ",
     {

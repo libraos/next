@@ -551,6 +551,8 @@ export interface ChatComposerProps {
    * before its host has said what this connection may do: a host's refusal is `sendDisabledReason`.
    */
   sendWakesEnvironment?: boolean;
+  /** Send takes the draft to a machine with models of its own: none of these here stops it. */
+  runsElsewhere?: boolean;
 
   activePendingApproval: PendingApproval | null;
   pendingApprovals: PendingApproval[];
@@ -766,6 +768,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canSteer,
     environmentUnavailable,
     sendWakesEnvironment = false,
+    runsElsewhere = false,
     activePendingApproval: incomingPendingApproval,
     pendingApprovals,
     onHeldRequestIdsChange,
@@ -1266,7 +1269,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       activeThreadModelSelection?.instanceId ?? activeThread?.runtime?.providerInstanceId,
   });
   const noProviderAvailable =
-    selectedProviderEntry === undefined && multipleModelSelections === null;
+    !runsElsewhere && selectedProviderEntry === undefined && multipleModelSelections === null;
   const providerCatalogPending = noProviderAvailable && !providerCatalogKnown;
   // A chosen model this machine lacks stays in the picker, so another can be chosen there.
   const showProviderUnavailable =
@@ -1335,7 +1338,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? attachmentBlockReason
       : (attachmentBlockReason ??
         runtimeModeCeilingDenial ??
-        (multipleModelSelections === null
+        (multipleModelSelections === null && !runsElsewhere
           ? (providerSendBlockReason ??
             (missingInstanceId === undefined
               ? null

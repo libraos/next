@@ -4,7 +4,7 @@ import { T, useGT, Var } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { useAgentdCloudAccount, useAgentdWorkspaceDefaults } from "../../lib/agentdState";
-import { useLibraosGateway } from "../../lib/libraosGatewayState";
+import { useLibraosCredits, useLibraosGateway } from "../../lib/libraosGatewayState";
 import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
 import { WorkspacesOffText } from "./AgentdWorkspaceAccess";
@@ -131,11 +131,15 @@ export function WorkspaceSourceSettings({
   const defaults = defaultsQuery.data?.state === "read" ? defaultsQuery.data : null;
   const { source, refreshAccount } = useWorkspaceSource(environmentId, defaults);
   const [ownGateway, setOwnGateway] = useState(false);
+  const credits = useLibraosCredits(environmentId);
+  const fromAccount = credits.data?.gateway?.setUp === "here";
   if (defaults === null || source === null) return null;
   const refresh = () => {
     setOwnGateway(false);
     refreshAccount();
     defaultsQuery.refresh();
+    // A gateway set or removed here is no longer the account's.
+    credits.refresh();
   };
   const off = defaults.reason === "workspaces_unavailable";
   // With nothing else to open with, the gateway form is the way forward and needs no button.
@@ -149,6 +153,11 @@ export function WorkspaceSourceSettings({
       description =
         source.origin === null ? (
           <T>Your own gateway, billed by whoever runs it.</T>
+        ) : fromAccount ? (
+          <T>
+            Your company gateway at <Var>{gatewayHost(source.origin)}</Var>, set by your LibraOS
+            account.
+          </T>
         ) : (
           <T>
             Your gateway at <Var>{gatewayHost(source.origin)}</Var>, billed by whoever runs it.

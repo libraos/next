@@ -117,6 +117,12 @@ const team = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   staleTimeMs: 60_000,
 });
 
+/** For the company gateway's default place of a new chat, which also reads outside a view. */
+export const libraosGatewayQueries = {
+  status: liveStatus,
+  credits: (environmentId: EnvironmentId) => credits({ environmentId, input: {} }),
+};
+
 /** @public for libraosTeamsState, which reads the team atoms. */
 export const libraosTeamQueries = { teamAccounts, teamsSummary, team };
 
