@@ -41,6 +41,12 @@ export function useAgentdState(environmentId: EnvironmentId | null) {
 export function useWorkerReadinessText(readiness: WorkerReadiness, cloud = false) {
   const gt = useGT();
   const none = { reason: null, fix: null, command: null };
+  if (readiness.kind === "setup-required" && readiness.missing === "git-identity")
+    return {
+      label: gt`Background workers: Optional`,
+      ...none,
+      reason: gt`Background workers in your cloud workspace need a Git name and email; chats don’t.`,
+    };
   if (cloud && readiness.kind !== "unknown") {
     switch (readiness.kind) {
       case "ready":
@@ -259,7 +265,11 @@ export function WorkerReadinessNotice({
     enginePage &&
     ((readiness.kind === "setup-required" && readiness.missing === "engine") ||
       readiness.kind === "setup-failed");
-  const setUp = readiness.kind === "setup-required" && readiness.engine === "not-set-up" && onSetUp;
+  const setUp =
+    readiness.kind === "setup-required" &&
+    readiness.missing === "engine" &&
+    readiness.engine === "not-set-up" &&
+    onSetUp;
   const skills = readiness.kind === "ready";
   const workers =
     cloud !== null && readiness.kind === "setup-required" && readiness.missing === "sign-in"

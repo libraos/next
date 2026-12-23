@@ -139,7 +139,9 @@ The thread runs with the model you chose in the message box. Connecting gives th
 LibraOS key, so LibraOS models work there with no step of yours. Background workers in the
 workspace run on the same key, unless they already have a key or a Claude or ChatGPT sign-in of
 yours there; if they still can't run, the **Background workers** line in the sidebar says so and
-offers **Set up workers with your LibraOS key**. A workspace that has no key (one
+offers **Set up workers with your LibraOS key**. They also need a Git name and email, which you set
+under the workspace's **Credentials**; until then the line reads **Optional**, because chats don't
+need them. A workspace that has no key (one
 connected with an older Next, or whose key was revoked) gets one when Next reaches it again: on
 **Wake**, or when it comes back after the connection dropped. On a Cloud workspace the model picker
 always lists the LibraOS models this computer has; if the workspace doesn't have them yet, sending

@@ -30,6 +30,7 @@ import {
 import {
   machineFailingCheck,
   offerAccountLink,
+  onlyGitIdentityMissing,
   workerReadiness,
   type AgentdIndicatorState,
   type WorkerReadiness,
@@ -60,7 +61,11 @@ function useAgentdIndicatorTarget() {
 }
 
 /** Whether background workers can start from the open project, judged as Hand to a worker would. */
-function useIndicatorReadiness(environmentId: EnvironmentId | null, cwd: string | null) {
+function useIndicatorReadiness(
+  environmentId: EnvironmentId | null,
+  cwd: string | null,
+  onCloud: boolean,
+) {
   const { state, status, refresh } = useAgentdState(environmentId);
   const git = useEnvironmentQuery(
     environmentId === null || cwd === null
@@ -71,7 +76,7 @@ function useIndicatorReadiness(environmentId: EnvironmentId | null, cwd: string 
   return {
     state,
     status,
-    readiness: workerReadiness({ engine: state, status, isRepo }),
+    readiness: workerReadiness({ engine: state, status, isRepo, onCloud }),
     refresh: () => {
       refresh();
       git.refresh();
@@ -132,18 +137,20 @@ export function AgentdStatusLines({
   const worker = status?.defaultWorker ? TASK_WORKERS[status.defaultWorker] : null;
   // A Cloud workspace has no terminal of the person's: its check is named, never Engine's detail.
   const onCloud = useCloudWorkspaceMachine(environmentId) !== null;
+  // Said by the panel above these lines, as optional.
+  const gitIdentityOnly = onCloud && status !== null && onlyGitIdentityMissing(status.checks);
   const machine =
     state === "not-installed"
       ? gt`LibraOS Engine is not installed`
       : state === "not-set-up"
         ? gt`not set up`
-        : state === "attention"
+        : state === "attention" && !gitIdentityOnly
           ? failing === null
             ? gt`LibraOS Engine did not answer`
             : failing.needed
               ? gt`check failing: ${{ check: (onCloud ? null : failing.check.detail) ?? failing.check.id }}`
               : gt`set up; ${{ check: failing.check.id }} is failing, which the default worker does not need`
-          : state === "on"
+          : state === "on" || gitIdentityOnly
             ? worker
               ? gt`set up, default worker ${{ worker }}`
               : gt`set up`
@@ -200,14 +207,17 @@ export function useCloudWorkersLinked(environmentId: EnvironmentId | null): bool
 export function AgentdIndicator() {
   const gt = useGT();
   const { environmentId, cwd } = useAgentdIndicatorTarget();
-  const { state, status, readiness, refresh } = useIndicatorReadiness(environmentId, cwd);
   const onCloud = useCloudWorkspaceMachine(environmentId) !== null;
+  const { state, status, readiness, refresh } = useIndicatorReadiness(environmentId, cwd, onCloud);
   const text = useWorkerReadinessText(readiness, onCloud);
   const [role] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
+  const gitIdentity = readiness.kind === "setup-required" && readiness.missing === "git-identity";
   // Setup never offered workers to this field, so their absence is not a warning; a failure is.
-  const optional = readiness.kind === "setup-required" && developerToolsOptional(role);
-  const label = optional ? gt`Background workers: Optional` : text.label;
-  const reason = optional
+  const notOffered =
+    readiness.kind === "setup-required" && !gitIdentity && developerToolsOptional(role);
+  const optional = gitIdentity || notOffered;
+  const label = notOffered ? gt`Background workers: Optional` : text.label;
+  const reason = notOffered
     ? gt`Workers run coding tasks in the background. Set them up only if you want them.`
     : text.reason;
   const { environments } = useEnvironments();
