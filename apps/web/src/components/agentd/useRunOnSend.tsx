@@ -1,12 +1,12 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ModelSelection } from "@t3tools/contracts";
-import { CircleAlertIcon, FileTextIcon } from "lucide-react";
+import { CircleAlertIcon, FileTextIcon, FolderIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { useEffect } from "react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import type { DraftId } from "../../composerDraftStore";
-import { usePrimaryEnvironmentId } from "../../state/environments";
+import { useEnvironmentLabel, usePrimaryEnvironmentId } from "../../state/environments";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { GitHubIcon } from "../Icons";
 import { Button } from "../ui/button";
@@ -19,8 +19,11 @@ import {
   finishRunOn,
   goOn,
   holdRunOnSend,
+  lacksAgentHere,
+  leaveFilesHere,
   type RunOnEnd,
   type RunOnSent,
+  setRunOnTarget,
   showAgreement,
   startRunOn,
   useRunOnStore,
@@ -34,6 +37,8 @@ import {
 } from "./WorkspaceGitHubSignIn";
 
 const NONE = undefined;
+/** Goes out with the model the composer shows once the chat is back on its machine. */
+const AS_SHOWN: RunOnSent = { selection: null, sentTo: { choice: null, models: [] } };
 
 /**
  * Sending a draft whose Run on is Cloud, or a machine without the project, first gets that ready,
@@ -58,14 +63,18 @@ export function useRunOnSend(input: {
   const gt = useGT();
   const reasonText = useReasonText();
   const engine = usePrimaryEnvironmentId();
-  const pending = useRunOnTarget(draftId).sendsTo;
+  const { sendsTo: pending, files, filesStay } = useRunOnTarget(draftId);
   const progress = useRunOnStore((state) => (draftId === null ? NONE : state.progress[draftId]));
   const resend = useRunOnStore((state) => state.resend);
   const sending = draftId !== null && resend === draftId;
+  const projectMachine = project?.environmentId ?? null;
+  const otherMachine = useEnvironmentLabel(projectMachine === engine ? null : projectMachine);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends the held draft once it points at the machine that now has the project and the composer can send
   useEffect(() => {
-    if (draftId === null || !sending || !ready) return;
+    if (draftId === null || !sending) return;
+    // The composer is never ready with a model its machine lacks, so nothing waits for that.
+    if (!ready && !lacksAgentHere(draftId, sendsTo())) return;
     const end = finishRunOn(draftId, {
       choice: appAtomRegistry.get(selections),
       models: sendsTo(),
@@ -79,14 +88,13 @@ export function useRunOnSend(input: {
     if (draftId !== null && project !== null)
       void startRunOn({ draftId, engine, source: project, send });
   };
+  const sentNow = () => ({ choice: appAtomRegistry.get(selections), models: sendsTo() });
   const intercept = (selection: ModelSelection | null) => {
     if (draftId === null || project === null) return false;
-    const send = {
-      selection,
-      sentTo: { choice: appAtomRegistry.get(selections), models: sendsTo() },
-    };
+    const send = { selection, sentTo: sentNow() };
     // A new Send replaces the one that waits for the person, who may have done it by now.
-    const waits = progress?.step === "agreement" || progress?.step === "github";
+    const waits =
+      progress?.step === "agreement" || progress?.step === "github" || progress?.step === "files";
     if (progress !== undefined && progress.error === undefined && !waits) {
       holdRunOnSend(draftId, send);
       return true;
@@ -96,7 +104,71 @@ export function useRunOnSend(input: {
     return true;
   };
 
-  if (draftId === null || progress === undefined) return { intercept, bannerItem: null };
+  if (draftId === null) return { intercept, bannerItem: null };
+  if (progress === undefined)
+    return {
+      intercept,
+      bannerItem: filesStay
+        ? {
+            id: "run-on-files-stay",
+            variant: "info",
+            icon: <FolderIcon className="size-4" aria-hidden="true" />,
+            title:
+              otherMachine === null
+                ? gt`Runs on this computer, because Cloud can’t open the files in this folder.`
+                : gt`Runs on ${{ machine: otherMachine }}, because Cloud can’t open the files in this folder.`,
+          }
+        : null,
+    };
+  if (progress.step === "files") {
+    // Moved to a project Cloud can open, or published meanwhile: there is nothing to ask any more.
+    if (files !== "stay") return { intercept, bannerItem: null };
+    return {
+      intercept,
+      bannerItem: {
+        id: "run-on-files",
+        variant: "info",
+        icon: <FolderIcon className="size-4" aria-hidden="true" />,
+        title: (
+          <span aria-live="polite">
+            {otherMachine === null
+              ? gt`Not sent yet: this folder’s files stay on this computer`
+              : gt`Not sent yet: this folder’s files stay on ${{ machine: otherMachine }}`}
+          </span>
+        ),
+        description: gt`Cloud can’t open them.`,
+        actions: (
+          <>
+            <Button
+              size="xs"
+              variant="outline"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setRunOnTarget(draftId, null);
+                start(AS_SHOWN);
+              }}
+            >
+              {otherMachine === null
+                ? gt`Run on this computer`
+                : gt`Run on ${{ machine: otherMachine }}`}
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => {
+                leaveFilesHere(draftId);
+                const sentTo = sentNow();
+                start({ selection: sentTo.models[0] ?? null, sentTo });
+              }}
+            >
+              <T>Send without the files</T>
+            </Button>
+          </>
+        ),
+      },
+    };
+  }
   if (progress.step === "agreement" && engine !== null)
     return {
       intercept,
@@ -220,17 +292,20 @@ function stepTitle(
       : gt`Couldn’t add the project to that machine`;
   if (progress.step === "agreement")
     return gt`Not sent: Cloud needs you to accept the LibraOS Engine agreement`;
-  // Its own notice says the first.
-  if (progress.step === "github" || progress.step === "send") return gt`Sending…`;
+  // The first two have notices of their own.
+  if (progress.step === "files" || progress.step === "github" || progress.step === "send")
+    return gt`Sending…`;
   return cloudStepTitle(progress.step, gt);
 }
 
 /** One of the steps that get a cloud workspace ready, in words. */
 export function cloudStepTitle(
-  step: Exclude<CloudRunProgress["step"], "agreement" | "github" | "send">,
+  step: Exclude<CloudRunProgress["step"], "agreement" | "files" | "github" | "send">,
   gt: ReturnType<typeof useGT>,
 ): string {
   switch (step) {
+    case "folder":
+      return gt`Checking whether Cloud can open the files in this folder…`;
     case "account":
       return gt`Asking LibraOS where your chats run…`;
     case "company":

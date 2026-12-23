@@ -2,7 +2,7 @@ import type { LibraosCompanyGateway, LibraosGatewayCredits } from "@t3tools/cont
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { runOnTargetOf } from "./cloudRun.logic";
+import { choiceFor, type CloudFiles, type RunOnChoice, runOnTargetOf } from "./cloudRun.logic";
 import {
   type CompanyCloud,
   companyAccount,
@@ -130,6 +130,18 @@ describe("what a new chat runs on", () => {
 
   it("is its own machine when it is on Cloud already, or in a worktree there", () => {
     expect(target({ placed: true })).toBeUndefined();
+  });
+
+  it("is where its files are when Cloud can't open them, unless the person picked Cloud (core#2183)", () => {
+    const inFolder = (files: CloudFiles, chosen?: RunOnChoice, company: CompanyCloud = HERE) =>
+      target({ choice: choiceFor(chosen, files), company });
+    for (const company of [HERE, PENDING, UNREAD])
+      expect(inFolder("stay", undefined, company)).toBeUndefined();
+    for (const files of ["go", "unread"] as const) expect(inFolder(files)).toEqual(COMPANY);
+    expect(inFolder("stay", { kind: "cloud" })).toEqual(COMPANY);
+    expect(inFolder("stay", machine)).toEqual(machine);
+    expect(inFolder("go", { kind: "here" })).toBeUndefined();
+    expect(inFolder("stay", { kind: "cloud" }, NONE)).toBeUndefined();
   });
 
   it("waits, for Cloud chosen before the gateway was known, to hear whose limits it gets (core#2165)", () => {

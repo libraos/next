@@ -133,7 +133,8 @@ In the LibraOS Next app, a new thread's **Run on** menu has **Cloud**, **Local**
 and **Other machines**. Pick **Cloud**, type, and
 send: Next opens your cloud workspace (or wakes it if it is saved) where
 [new workspaces open now](#where-workspaces-run), connects it as a machine, puts
-the project there at the branch you chose, and starts the thread in it. A line above the message
+the project there at the branch you chose, and starts the thread in it. (For a folder that isn't in
+Git, see [A folder without Git](#a-folder-without-git).) A line above the message
 box says what it is doing, and if a step fails it says why with **Retry**; your message stays in
 the box, unsent. **Retry** only gets the workspace ready again: once it is, press **Send** again, and
 the message goes as the box shows it then, with the model chosen then. If you edit the message,
@@ -191,7 +192,8 @@ waiting. A Claude or ChatGPT subscription signs in on each machine, so the model
 the cloud workspace needs that sign-in and opens it there.
 
 With your company gateway set up by your LibraOS account, new threads in the LibraOS Next app run on
-**Cloud** unless you choose another place in **Run on**, which Next then keeps for that thread. Your
+**Cloud** unless you choose another place in **Run on**, which Next then keeps for that thread, or the
+thread is in [a folder without Git](#a-folder-without-git). Your
 company sets the spending limits, so there is no price or limit to confirm. If you send before the
 gateway is ready, the line above the message box says it is being set up, and your message goes once
 it is. If LibraOS Engine is set to another gateway, nothing is opened there and your message stays in
@@ -213,8 +215,25 @@ your own, it adds that model use counts towards those limits. If you send on **C
 has said whether you are on a company gateway, Next waits for that, and shows you the price and
 limits then if they are yours.
 
-A thread with no repository starts in the workspace's home folder. A **No project** chat stays one
-there.
+### A folder without Git
+
+**Cloud** gets the files of a project through Git. It can't open the files of a folder that isn't in
+Git, such as a folder of documents, or of a Git folder that was never published, for example to
+GitHub (one without a Git remote).
+
+- A new thread in such a folder runs on the computer its files are on, also when your company's new
+  threads run on **Cloud**. A line by the message box says so, and the message box shows the model
+  the thread runs on there.
+- If you pick **Cloud** for it yourself, your message isn't sent right away. Next says that the files
+  stay on this computer and lets you choose. **Run on this computer** sends your message from here.
+  **Send without the files** sends it to **Cloud**, where the thread starts in the workspace's home
+  folder: it can't read or change the files in your folder, and what it makes stays in the workspace.
+  Next keeps your choice for that thread.
+- If you send before Next knows whether the folder has a Git remote, your message waits until it
+  does.
+
+A **No project** chat has no folder of yours, so it runs on **Cloud** as any other thread and stays a
+**No project** chat there.
 
 A GitHub repository is checked out in the workspace as [above](#open-a-workspace), so it needs a
 GitHub sign-in there if it is private. Without one, your message waits, with
@@ -247,10 +266,12 @@ once it is done. Nothing runs in the cloud until you send the next message.
   models**, which use your team's plan, or with **My own account**. The first time, you sign in to
   that account in the workspace, in your browser. The sign-in on this computer is never copied. If
   the workspace is signed in to another account, the app names both and you choose.
-- **Projects.** The cloud gets a project's code through Git, so the project needs a Git remote.
+- **Projects.** The cloud gets a project's files through Git, so the project needs a Git remote.
   Commits you have not pushed and uncommitted changes go along. A private GitHub repository needs a
   GitHub sign-in in the workspace: the app offers
-  [**Sign in to GitHub**](#sign-a-workspace-in-to-github) when it is missing, then goes on. A chat without a project takes its files with it.
+  [**Sign in to GitHub**](#sign-a-workspace-in-to-github) when it is missing, then goes on. A chat without a project takes its files with it. A chat
+  in [a folder without Git](#a-folder-without-git) works on the files there, so it stays on this
+  computer.
 - **Files.** The agent there can open every image and file that came along, also one from an early
   message. A file that stayed here is named in the chat.
 - **An older workspace.** After you update this app, a workspace that is already connected may still
