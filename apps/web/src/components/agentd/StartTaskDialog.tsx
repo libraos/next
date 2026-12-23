@@ -39,6 +39,7 @@ import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
+import { useReasonText } from "./amounts";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { WorkerCapabilityNote } from "./WorkerCapabilityNote";
 import { GitIdentitySetup } from "./GitIdentitySetup";
@@ -226,6 +227,7 @@ function StartTaskDialog({
 }) {
   const gt = useGT();
   const resolve = useMessages();
+  const reasonText = useReasonText();
   const id = useId();
   const { environmentId, threadId } = threadRef;
   const { thread, cwd } = useTaskDirectory(threadRef);
@@ -799,7 +801,9 @@ function StartTaskDialog({
                     </details>
                   </>
                 ) : (
-                  <p className="wrap-anywhere whitespace-pre-wrap">{shownError}</p>
+                  <p className="wrap-anywhere whitespace-pre-wrap">
+                    {shownError && reasonText(shownError)}
+                  </p>
                 )}
                 {cloud.enabled && replaceSubmission !== null ? (
                   <div className="flex gap-2">

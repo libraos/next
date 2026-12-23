@@ -26,7 +26,7 @@ import { formatEnvironmentQueryError } from "../../state/query";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { useAmountsHidden } from "./amounts";
+import { useAmountsHidden, useReasonText } from "./amounts";
 import { AgentdApprovalAnswer } from "./AgentdApprovalAnswer";
 import { AgentdTaskOutput } from "./AgentdTaskOutput";
 import { TaskWaiting } from "./WorkerPermissionMode";
@@ -314,7 +314,8 @@ function FinishedTaskDetails({ task }: { readonly task: AgentdTask }) {
 }
 
 function StuckTaskDetails({ task }: { readonly task: AgentdTask }) {
-  const report = task.report ?? task.note;
+  const reasonText = useReasonText();
+  const report = task.report ?? (task.note === null ? null : reasonText(task.note));
   return (
     <dl className="space-y-2 wrap-anywhere select-text">
       <div>
@@ -345,6 +346,7 @@ function ContinueLocallyButton(props: {
   const { environmentId, id } = props;
   const gt = useGT();
   const resolve = useMessages();
+  const reasonText = useReasonText();
   const canContinue = useAtomValue(agentdEnvironment.continueTask.permissionAtom(environmentId));
   const { continueTask } = useAgentdCommands();
   const [pending, setPending] = useState(false);
@@ -377,7 +379,7 @@ function ContinueLocallyButton(props: {
           role="alert"
         >
           <T>
-            Continue on this machine: <Var>{error}</Var>
+            Continue on this machine: <Var>{reasonText(error)}</Var>
           </T>
         </p>
       ) : null}
@@ -692,6 +694,7 @@ export function AgentdBackgroundTaskRow(props: {
   const live = section === "running";
   const gt = useGT();
   const resolve = useMessages();
+  const reasonText = useReasonText();
   const { task, error } = useAgentdTaskDetails(row, environmentId, queued);
   const pending = useAgentdApprovals(environmentId).data;
   const approvals = finished || !pending ? [] : agentdTaskApprovals(pending, row.id);
@@ -741,7 +744,7 @@ export function AgentdBackgroundTaskRow(props: {
           ) : !finished && (!cloud || worker !== null) ? (
             <span>{worker ?? <T>Agent unknown</T>}</span>
           ) : null}
-          {parked ? <span className="wrap-anywhere">{parked}</span> : null}
+          {parked ? <span className="wrap-anywhere">{reasonText(parked)}</span> : null}
           {parkAction === "unpark" ? (
             <span className="wrap-anywhere">
               <span>
@@ -778,7 +781,9 @@ export function AgentdBackgroundTaskRow(props: {
             />
           ) : null}
           {cloud && task?.note && githubRefusal === undefined ? (
-            <span className="basis-full wrap-anywhere text-destructive">{task.note}</span>
+            <span className="basis-full wrap-anywhere text-destructive">
+              {reasonText(task.note)}
+            </span>
           ) : null}
           {showBudget ? (
             <TaskBudgetBar task={task} finished={finished} elapsedMs={elapsedMs} />

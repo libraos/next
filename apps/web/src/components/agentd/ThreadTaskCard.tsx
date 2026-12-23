@@ -36,7 +36,7 @@ import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { TimelineRowCtx, type TimelineRow } from "../chat/timelineRowContext";
 import { openBackgroundTasks } from "../chat/useRightPanelActions";
 import { Button } from "../ui/button";
-import { useAmountsHidden } from "./amounts";
+import { useAmountsHidden, useReasonText } from "./amounts";
 import { RecheckTaskButton, StopTaskButton } from "./AgentdBackgroundTaskRow";
 import {
   agentdTaskLink,
@@ -183,6 +183,7 @@ export function ThreadTaskCard({
   // Engine may still hold an ended task open (a worker that exited): Stop closes it.
   const finished = status !== null && isFinishedAgentdTask(status.state);
   const amountsHidden = useAmountsHidden();
+  const reasonText = useReasonText();
   const costUsd = amountsHidden
     ? null
     : (task?.cloud?.totalUsd ?? task?.costUsd ?? status?.cloudUsd ?? null);
@@ -304,11 +305,11 @@ export function ThreadTaskCard({
         ) : null}
 
         {phase === "not-started" && startProblem ? (
-          <p className="wrap-anywhere text-warning-foreground">{startProblem}</p>
+          <p className="wrap-anywhere text-warning-foreground">{reasonText(startProblem)}</p>
         ) : null}
         {stopped && (failedCheck ?? startProblem) ? (
           <p className="wrap-anywhere text-warning-foreground" data-testid="thread-task-check">
-            {failedCheck ?? startProblem}
+            {failedCheck ?? reasonText(startProblem ?? "")}
           </p>
         ) : null}
         {phase === "waiting" && task?.waitingFor ? (
@@ -560,6 +561,7 @@ function RetryStartButton({
   const task = useAgentdTask(id, environmentId).data;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reasonText = useReasonText();
   const [folder, setFolder] = useState<string | null>(null);
   if (!canStart) return null;
   const chosen: AgentdWorkerTool = isWorker(worker) ? worker : (defaultWorker ?? "claude");
@@ -607,7 +609,7 @@ function RetryStartButton({
       </Button>
       {error ? (
         <span role="alert" className="wrap-anywhere text-destructive">
-          {error}
+          {reasonText(error)}
         </span>
       ) : null}
       <ClaudeTrustDialog

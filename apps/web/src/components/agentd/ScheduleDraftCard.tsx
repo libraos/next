@@ -20,6 +20,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import { useAmountsHidden, useReasonText } from "./amounts";
 import {
   AutomationDefinition,
   AutomationWhen,
@@ -28,6 +29,7 @@ import {
   NewerEngineNeeded,
   useScheduleAction,
 } from "./AutomationParts";
+import { budgetWithoutDollars } from "./startTask.logic";
 
 export function ScheduleDraftTimelineRow({
   row,
@@ -103,6 +105,12 @@ export function ScheduleDraftCard({
   const unpinned = draft.digest === undefined;
   const busy = action.pending !== null;
   const canAct = canOperate && action.allowed;
+  // Once it is on there is nothing left to approve, and a team member reads it without its dollars.
+  const on = current?.enabled === true;
+  const reasonText = useReasonText();
+  const amountsHidden = useAmountsHidden() && on;
+  const budget = amountsHidden ? budgetWithoutDollars(draft.budget) : draft.budget;
+  const maxSpend = amountsHidden ? undefined : draft.maxSpend;
 
   const discard = async () => {
     setConfirmingDiscard(false);
@@ -372,18 +380,18 @@ export function ScheduleDraftCard({
         next={draft.next ?? (shown?.nextDue ? [shown.nextDue] : [])}
       />
       <AutomationWhere where={draft.where} clock={clock} />
-      <AutomationDefinition fields={draft.more} />
-      {draft.budget || draft.maxSpend ? (
+      <AutomationDefinition fields={draft.more} whole={!on} />
+      {budget || maxSpend ? (
         <p>
-          {draft.budget ? gt`Each run: up to ${{ budget: draft.budget }}` : null}
-          {draft.budget && draft.maxSpend ? " · " : null}
-          {draft.maxSpend ? gt`Spending cap: ${{ cap: draft.maxSpend }}` : null}
+          {budget ? gt`Each run: up to ${{ budget }}` : null}
+          {budget && maxSpend ? " · " : null}
+          {maxSpend ? gt`Spending cap: ${{ cap: maxSpend }}` : null}
         </p>
       ) : null}
       {footer}
       {action.error !== null ? (
         <p role="alert" className="wrap-anywhere text-destructive-foreground">
-          {action.error}
+          {reasonText(action.error)}
         </p>
       ) : null}
     </section>
