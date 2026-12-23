@@ -198,6 +198,31 @@ and the project is cloned there when you send. A machine that can't take the pro
 such as **Not connected**. **Cloud workspaces…** at its end opens **Machines**, where you manage
 workspaces.
 
+## Continue a chat in the cloud
+
+If your company runs your models on its own gateway, a chat you already have on this computer can
+go on in your cloud workspace. Choose **Continue in Cloud** in the composer's bottom row, in the
+thread details, or from the thread's menu. The app opens or wakes your workspace, moves the chat
+there with its messages and files, and shows it there. If a reply is still being written, the chat
+moves once it is done. Nothing runs in the cloud until you send the next message.
+
+- **Models.** The chat keeps its model, from your company's gateway. If your company runs that
+  model in another agent, the chat goes on in that agent, and the app says so first. If the gateway
+  doesn't have the model, you choose one it has.
+- **Your own Claude or ChatGPT account.** A chat that uses it asks how to go on: with **Company
+  models**, which use your team's plan, or with **My own account**. The first time, you sign in to
+  that account in the workspace, in your browser. The sign-in on this computer is never copied.
+- **Projects.** The cloud gets a project's code through Git, so the project needs a Git remote.
+  Commits you have not pushed and uncommitted changes go along. Ignored files such as `.env` stay on
+  this computer. A chat without a project takes its files with it.
+
+You can cancel until the chat itself starts to move. If a step fails, the chat stays here as it was,
+and **Retry** goes on from there. A chat can't move back to this computer yet.
+
+To reach your workspace, this computer becomes one of its devices, which counts toward your plan's
+devices. It stops being one when you remove or disconnect the workspace, sign out of LibraOS, or
+sign in with another account.
+
 ## Start a task in a workspace
 
 Once this computer has opened a workspace, **Run on** in

@@ -8,6 +8,7 @@ import {
   type OrchestratorMcpFailure,
   ThreadHandoffError,
   type OrchestrationV2AppThread,
+  type OrchestrationV2QuietMove,
   type OrchestrationV2ThreadHandoff,
   type OrchestratorMcpImportedMessage,
   type ProjectId,
@@ -93,14 +94,15 @@ export class ThreadHandoff extends Context.Service<
     >;
     /**
      * Moves `threadId` to `environmentId`, for its user. With `turnItemId` it accepts that
-     * request, and while the asking turn still runs the thread moves once it ends. Returns the
-     * state the move is in.
+     * request, and while the asking turn still runs the thread moves once it ends, as a `quiet`
+     * one does. Returns the state the move is in.
      */
     readonly start: (input: {
       readonly threadId: ThreadId;
       readonly environmentId: EnvironmentId;
       readonly projectId?: ProjectId | undefined;
       readonly turnItemId?: TurnItemId | undefined;
+      readonly quiet?: OrchestrationV2QuietMove | undefined;
     }) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
     /**
      * Declines the request `turnItemId`, cancels a move still waiting for its turn to end, or
@@ -776,11 +778,16 @@ const make = Effect.gen(function* () {
         },
         ...(scratch === undefined ? { projectId } : { scratch }),
         title: thread.title,
-        modelSelection: thread.modelSelection,
+        modelSelection: handoff.quiet?.modelSelection ?? thread.modelSelection,
         runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
         interactionMode: thread.interactionMode,
-        messages: yield* conversation(threadId, subagentReports(subagents, extras)),
-        continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice,
+        messages: yield* conversation(threadId, [
+          ...subagentReports(subagents, extras),
+          ...(handoff.quiet !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
+        ]),
+        ...(handoff.quiet === undefined
+          ? { continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice }
+          : {}),
         ...(subagentBranches.length === 0 ? {} : { subagentBranches }),
         ...(bundle === undefined ? {} : { bundle }),
       };
@@ -1157,12 +1164,14 @@ const make = Effect.gen(function* () {
         ...(request?.continuationPrompt === undefined
           ? {}
           : { continuationPrompt: request.continuationPrompt }),
+        ...(input.quiet === undefined ? {} : { quiet: input.quiet }),
       };
       // Once the move starts, the server owns it even if the client stops waiting.
       return yield* Effect.gen(function* () {
         if (busy) {
-          // The agent that asked is still in its turn; anything else the user stops first.
-          if (request === undefined) {
+          // The agent that asked is still in its turn; anything else the user stops first,
+          // unless they chose to go on there after it.
+          if (request === undefined && input.quiet === undefined) {
             return yield* new ThreadHandoffError({
               reason: "refused",
               message: "The thread is running a turn. Stop it, then move it.",
@@ -1173,7 +1182,7 @@ const make = Effect.gen(function* () {
             ...base,
             acceptedAt: DateTime.formatIso(yield* DateTime.now),
           };
-          yield* setHandoff(input.threadId, current, pending, "pending", undefined, request.id);
+          yield* setHandoff(input.threadId, current, pending, "pending", undefined, request?.id);
           // The turn may have ended while the other machine was asked about its projects.
           yield* settle(input.threadId);
           const settled = yield* threads
@@ -1302,7 +1311,13 @@ const make = Effect.gen(function* () {
           return;
         }
         if (yield* subagentsStillWork(threadId)) {
-          const { acceptedAt: _a, projectId: _p, continuationPrompt: _c, ...failed } = handoff;
+          const {
+            acceptedAt: _a,
+            projectId: _p,
+            continuationPrompt: _c,
+            quiet: _q,
+            ...failed
+          } = handoff;
           yield* failMove(threadId, "pending", {
             ...failed,
             state: "failed",

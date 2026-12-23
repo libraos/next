@@ -12,6 +12,7 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { CloudAgreement } from "./CloudAgreement";
 import {
+  acceptAgreement,
   type CloudRunProgress,
   finishRunOn,
   holdRunOnSend,
@@ -104,7 +105,13 @@ export function useRunOnSend(input: {
             >
               <T>Read the agreement</T>
             </Button>
-            {progress.declined ? null : <CloudAgreement draftId={draftId} engine={engine} />}
+            {progress.declined ? null : (
+              <CloudAgreement
+                engine={engine}
+                onAccept={(sha256) => acceptAgreement(draftId, engine, sha256)}
+                onClose={() => showAgreement(draftId, false)}
+              />
+            )}
           </>
         ),
       },
@@ -132,15 +139,7 @@ export function useRunOnSend(input: {
           }
         : progress.userCode
           ? {
-              description: (
-                <T>
-                  Approve the workspace’s sign-in in your browser. Check that it shows{" "}
-                  <span className="font-mono">
-                    <Var>{progress.userCode}</Var>
-                  </span>
-                  .
-                </T>
-              ),
+              description: <ApproveWorkspaceSignIn userCode={progress.userCode} />,
             }
           : {}),
       ...(failed
@@ -161,6 +160,18 @@ export function useRunOnSend(input: {
   };
 }
 
+export function ApproveWorkspaceSignIn({ userCode }: { readonly userCode: string }) {
+  return (
+    <T>
+      Approve the workspace’s sign-in in your browser. Check that it shows{" "}
+      <span className="font-mono">
+        <Var>{userCode}</Var>
+      </span>
+      .
+    </T>
+  );
+}
+
 function stepTitle(
   progress: CloudRunProgress,
   cloud: boolean,
@@ -170,15 +181,24 @@ function stepTitle(
     return cloud
       ? gt`Couldn’t start the thread in your cloud workspace`
       : gt`Couldn’t add the project to that machine`;
-  switch (progress.step) {
+  if (progress.step === "agreement")
+    return gt`Not sent: Cloud needs you to accept the LibraOS Engine agreement`;
+  if (progress.step === "send") return gt`Sending…`;
+  return cloudStepTitle(progress.step, gt);
+}
+
+/** One of the steps that get a cloud workspace ready, in words. */
+export function cloudStepTitle(
+  step: Exclude<CloudRunProgress["step"], "agreement" | "send">,
+  gt: ReturnType<typeof useGT>,
+): string {
+  switch (step) {
     case "account":
       return gt`Asking LibraOS where your chats run…`;
     case "company":
       return gt`Setting up your company gateway on this computer…`;
     case "workspace":
       return gt`Starting your cloud workspace…`;
-    case "agreement":
-      return gt`Not sent: Cloud needs you to accept the LibraOS Engine agreement`;
     case "open":
       return gt`Opening a cloud workspace for you…`;
     case "wake":
@@ -191,7 +211,5 @@ function stepTitle(
       return gt`Getting the project ready there…`;
     case "models":
       return gt`Waiting for your own gateway’s models…`;
-    case "send":
-      return gt`Sending…`;
   }
 }

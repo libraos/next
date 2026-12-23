@@ -28,6 +28,7 @@ export type ThreadActionMenuId =
   | "hand-off"
   | "share-guest"
   | "move-workspace"
+  | "continue-in-cloud"
   | "continue-elsewhere"
   | "copy"
   | "copy-path"
@@ -136,6 +137,8 @@ export interface ThreadActionMenuState {
   /** Guest links need their own grant, so the caller checks it instead of `canOperate`. */
   readonly canShareWithGuest?: boolean;
   /** The thread's machine offers links, this client may move threads, and no move is under way. */
+  /** The chat can go on in the person's cloud workspace (core#2172). */
+  readonly canContinueInCloud?: boolean;
   readonly canContinueElsewhere?: boolean;
   readonly canMoveWorkspace?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
@@ -448,6 +451,9 @@ export function buildSidebarThreadMenuItems(
       : []),
   ];
   const handOff: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...(state.canContinueInCloud
+      ? [{ id: "continue-in-cloud" as const, label: resolve(msg("Continue in Cloud…")) }]
+      : []),
     ...(state.canContinueElsewhere
       ? [
           {
@@ -635,6 +641,15 @@ export function buildThreadActionMenuItems(
             label: resolve(msg("Move to project…")),
             icon: "folder",
             disabled: state.isRunning,
+          },
+        ]
+      : []),
+    ...(state.canContinueInCloud
+      ? [
+          {
+            id: "continue-in-cloud" as const,
+            label: resolve(msg("Continue in Cloud…")),
+            icon: "cloud",
           },
         ]
       : []),

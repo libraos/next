@@ -1151,6 +1151,8 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "archive_mismatch",
   /** LibraOS refused another computer: the plan's computers are in use. */
   "too_many_computers",
+  /** The workspace has as many relay devices as the plan allows. */
+  "too_many_devices",
   /** This computer isn't signed in to LibraOS, or the browser approved another account. */
   "sign_in_needed",
   /** The workspace's sign-in ran out before LibraOS confirmed its removal: My computers can. */
@@ -1473,9 +1475,11 @@ export const AgentdWorkspaceMachineInput = Schema.Union([
     name: AgentdWorkspaceName,
     /**
      * `await` finishes a connect that answered `signIn`, once the code is approved. `gateway` gives
-     * a connected workspace's server its LibraOS Gateway key when it has none (core#2078).
+     * a connected workspace's server its LibraOS Gateway key when it has none (core#2078). `link`
+     * links this computer's server to a connected workspace, for a chat that moves there
+     * (core#2172); no answer names what it links with.
      */
-    action: Schema.Literals(["connect", "await", "disconnect", "status", "gateway"]),
+    action: Schema.Literals(["connect", "await", "disconnect", "status", "gateway", "link"]),
   }),
   /**
    * The relay routes of removed or disconnected workspaces whose removal LibraOS confirmed, kept
@@ -1558,6 +1562,11 @@ export const AgentdWorkspaceMachine = Schema.Union([
     gateway: Schema.Literals(["present", "given", "refused", "old_server", "workspace"]),
     workers: Schema.optionalKey(Schema.Literals(["ready", "set", "failed", "unknown"])),
     restarted: Schema.optionalKey(Schema.Boolean),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("linked"),
+    name: AgentdWorkspaceName,
+    environmentId: Schema.String,
   }),
   /** `pending`: a revocation is still waiting for LibraOS, so more routes may follow. */
   Schema.Struct({

@@ -261,6 +261,8 @@ export class LibraosGateway extends Context.Service<
     readonly newTeam: (name: string) => Effect.Effect<LibraosNewTeam, LibraosGatewayError>;
     /** Signals each time a connect replaces the stored key with a different one. */
     readonly subscribeKeyChanges: Effect.Effect<PubSub.Subscription<void>, never, Scope.Scope>;
+    /** One item each time an account signs in or out here. */
+    readonly subscribeAccountChanges: Effect.Effect<PubSub.Subscription<void>, never, Scope.Scope>;
     /**
      * A key a connecting computer handed this workspace's server goes, with its agents, once the
      * workspace's own gateway gives its models (core#2138); true when one went. The person's stays.
@@ -442,6 +444,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const refusal = yield* Ref.make<string | null>(null);
   const keyChanges = yield* PubSub.unbounded<void>();
   yield* Effect.addFinalizer(() => PubSub.shutdown(keyChanges));
+  const accountChanges = yield* PubSub.unbounded<void>();
+  yield* Effect.addFinalizer(() => PubSub.shutdown(accountChanges));
   const keyRevision = yield* Ref.make(0);
   const gatewayMcp = yield* Effect.serviceOption(GatewayMcpService);
   const probeMcp = (key: string) =>
@@ -1107,6 +1111,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     yield* secrets
       .remove(ACCOUNT_SECRET_NAME)
       .pipe(Effect.catch(storageFailure("remove the LibraOS account")));
+    yield* PubSub.publish(accountChanges, undefined);
     yield* withSecrets(forgetDeviceSession()).pipe(
       Effect.catch(storageFailure("remove the LibraOS sign-in")),
     );
@@ -1321,6 +1326,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
                   textEncoder.encode(serializeStoredAccount(account)),
                 )
           ).pipe(Effect.catch(storageFailure("store the LibraOS account")));
+          yield* PubSub.publish(accountChanges, undefined);
           yield* Ref.set(notice, null);
           if (answer.kind === "unavailable" && rekeyFrom === null) {
             yield* retryFillIn(revision);
@@ -2239,6 +2245,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     switchTeam,
     newTeam,
     subscribeKeyChanges: PubSub.subscribe(keyChanges),
+    subscribeAccountChanges: PubSub.subscribe(accountChanges),
     dropHandedKey,
   });
 });

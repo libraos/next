@@ -30,6 +30,8 @@ import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { cloudMachinesAtom } from "../agentd/cloudMachines";
+import { openCloudSwitch, readCanContinueInCloud } from "../agentd/cloudSwitch";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
 type HandoffShell = Pick<EnvironmentThreadShell, "environmentId" | "id" | "handoff"> & {
@@ -230,9 +232,15 @@ export function useThreadHandoffBannerItem(
                 <Button
                   size="xs"
                   variant="ghost"
-                  onClick={() =>
-                    openThreadHandoffDialog(scopeThreadRef(shell.environmentId, shell.id))
-                  }
+                  onClick={() => {
+                    const threadRef = scopeThreadRef(shell.environmentId, shell.id);
+                    if (
+                      appAtomRegistry.get(cloudMachinesAtom).has(handoff.environmentId) &&
+                      readCanContinueInCloud(threadRef)
+                    )
+                      openCloudSwitch(threadRef);
+                    else openThreadHandoffDialog(threadRef);
+                  }}
                 >
                   {gt`Try again`}
                 </Button>

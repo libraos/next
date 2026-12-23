@@ -3,7 +3,6 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { T } from "gt-react";
 import { useState } from "react";
 
-import type { DraftId } from "../../composerDraftStore";
 import { agentdEnvironment, useAgentdEula } from "../../lib/agentdState";
 import { Button } from "../ui/button";
 import {
@@ -15,15 +14,17 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { AgreementView } from "./AgreementView";
-import { acceptAgreement, showAgreement } from "./cloudRun";
 
-/** The agreement a Send to Cloud waits for; only the click here accepts it. */
+/** The agreement Cloud's steps wait for; only the click here accepts it. */
 export function CloudAgreement({
-  draftId,
   engine,
+  onAccept,
+  onClose,
 }: {
-  readonly draftId: DraftId;
   readonly engine: EnvironmentId;
+  /** False when the acceptance of this text wasn't recorded. */
+  readonly onAccept: (sha256: string) => Promise<boolean>;
+  readonly onClose: () => void;
 }) {
   const agreement = useAgentdEula(engine);
   const allowed = useAtomValue(agentdEnvironment.acceptEula.permissionAtom(engine));
@@ -35,7 +36,7 @@ export function CloudAgreement({
 
   const accept = async (shown: string) => {
     setAccepting("running");
-    if (await acceptAgreement(draftId, engine, shown)) return;
+    if (await onAccept(shown)) return;
     // An Engine updated meanwhile refuses the older text: its new one is what to read then.
     agreement.refresh();
     setAccepting("failed");
@@ -45,7 +46,7 @@ export function CloudAgreement({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !running) showAgreement(draftId, false);
+        if (!open && !running) onClose();
       }}
     >
       <DialogPopup showCloseButton={!running} className="sm:max-w-2xl">
@@ -71,12 +72,7 @@ export function CloudAgreement({
           </div>
         </DialogPanel>
         <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={running}
-            onClick={() => showAgreement(draftId, false)}
-          >
+          <Button type="button" variant="outline" disabled={running} onClick={onClose}>
             <T>Not now</T>
           </Button>
           {unread ? (

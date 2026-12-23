@@ -25,6 +25,7 @@ import { AgentdWorkspaceRoutesCleanup } from "../components/agentd/AgentdWorkspa
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { AmountsKeeper } from "../components/agentd/amounts";
 import { CloudRunConfirmHost } from "../components/agentd/CloudRunConfirm";
+import { ContinueInCloudHost } from "../components/agentd/ContinueInCloud";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
@@ -231,6 +232,7 @@ function RootRouteBranch() {
       <AccountSessionCoordinator />
       <AddProjectToMachineDialogHost />
       <CloudRunConfirmHost />
+      <ContinueInCloudHost />
       <AmountsKeeper />
       <UseInAnotherAppDialogHost />
       {primaryEnvironmentAuthenticated ? <AgentdSetupDialogHost /> : null}

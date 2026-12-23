@@ -176,31 +176,42 @@ export const listRelayDevices = async (stateDir: string): Promise<ReadonlyArray<
 const writeRelayDevices = (stateDir: string, devices: ReadonlyArray<RelayDevice>) =>
   writePrivateFile(devicesPath(stateDir), `${JSON.stringify(devices, null, 2)}\n`);
 
-export const addRelayDevice = async (stateDir: string, device: RelayDevice) => {
-  const devices = await listRelayDevices(stateDir);
-  await writeRelayDevices(stateDir, [
-    ...devices.filter(
-      (entry) => entry.deviceId !== device.deviceId && entry.publicKey !== device.publicKey,
-    ),
-    device,
-  ]);
+// Each change reads the list and writes it whole, so they go one after the other: two at once, as
+// when a computer drops two keys, would lose one.
+let devicesChanged: Promise<unknown> = Promise.resolve();
+const changeDevices = <A>(change: () => Promise<A>): Promise<A> => {
+  const next = devicesChanged.then(change);
+  devicesChanged = next.catch(() => {});
+  return next;
 };
 
+export const addRelayDevice = (stateDir: string, device: RelayDevice) =>
+  changeDevices(async () => {
+    const devices = await listRelayDevices(stateDir);
+    await writeRelayDevices(stateDir, [
+      ...devices.filter(
+        (entry) => entry.deviceId !== device.deviceId && entry.publicKey !== device.publicKey,
+      ),
+      device,
+    ]);
+  });
+
 /** Deletes the device's key; returns the removed entry, if there was one. */
-export const removeRelayDevice = async (
+export const removeRelayDevice = (
   stateDir: string,
   deviceId: string,
-): Promise<RelayDevice | undefined> => {
-  const devices = await listRelayDevices(stateDir);
-  const removed = devices.find((entry) => entry.deviceId === deviceId);
-  if (removed !== undefined) {
-    await writeRelayDevices(
-      stateDir,
-      devices.filter((entry) => entry !== removed),
-    );
-  }
-  return removed;
-};
+): Promise<RelayDevice | undefined> =>
+  changeDevices(async () => {
+    const devices = await listRelayDevices(stateDir);
+    const removed = devices.find((entry) => entry.deviceId === deviceId);
+    if (removed !== undefined) {
+      await writeRelayDevices(
+        stateDir,
+        devices.filter((entry) => entry !== removed),
+      );
+    }
+    return removed;
+  });
 
 /** Deletes the keys of every account device; returns the removed entries. */
 export const removeAccountRelayDevices = async (

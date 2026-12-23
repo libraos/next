@@ -3,7 +3,7 @@ import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";
 
 import { Multiplexer } from "@t3tools/relay-session/mux";
-import { RELAY_CLOSE_NOT_ALLOWED } from "@t3tools/relay-session/route";
+import { RELAY_CLOSE_DEVICE_LIMIT, RELAY_CLOSE_NOT_ALLOWED } from "@t3tools/relay-session/route";
 import type { KeyPair } from "@t3tools/relay-session/noise";
 import { RELAY_SUBPROTOCOL, relayTokenProtocol } from "@t3tools/relay-session/route";
 import { SecureSession } from "@t3tools/relay-session/session";
@@ -195,6 +195,9 @@ export const startTestRelay = async () => {
   let environmentsAnswer: Record<string, unknown> | undefined;
   // The person's plans don't include remote access: every socket closes with 4405.
   let notAllowed = false;
+  // The plan's devices of one computer; null is no limit. Each counts from its first connection.
+  let deviceLimit: number | null = null;
+  const seenDevices = new Set<string>();
   // Gateway keys made with a device sign-in, as POST /v1/gateway-keys does; null, as a Console
   // that makes none for it, leaves the route unanswered.
   type GatewayKey = {
@@ -562,6 +565,7 @@ export const startTestRelay = async () => {
     if (request.method === "DELETE" && revoke !== null) {
       const deviceId = decodeURIComponent(revoke[1]!);
       for (const [token, owner] of devices) if (owner === deviceId) devices.delete(token);
+      seenDevices.delete(deviceId);
       revoked.push(deviceId);
       return response.writeHead(204).end();
     }
@@ -580,6 +584,9 @@ export const startTestRelay = async () => {
         if (host === undefined) return ws.close(4401, "bad token");
         control?.close(1000, "replaced");
         control = ws;
+        ws.on("close", () => {
+          if (control === ws) control = undefined;
+        });
         ws.send(JSON.stringify({ type: "hello", hostId: host.id }));
         controlWaiters.splice(0).forEach((resolve) => resolve(ws));
         return;
@@ -588,6 +595,9 @@ export const startTestRelay = async () => {
         const deviceId = devices.get(bearer(request));
         if (deviceId === undefined) return ws.close(4401, "bad token");
         if (control === undefined) return ws.close(4404, "host offline");
+        if (!seenDevices.has(deviceId) && deviceLimit !== null && seenDevices.size >= deviceLimit)
+          return ws.close(RELAY_CLOSE_DEVICE_LIMIT, "device limit");
+        seenDevices.add(deviceId);
         const sessionId = id();
         const entry = { device: ws, queued: [] as Array<Buffer> };
         pending.set(sessionId, entry);
@@ -696,6 +706,8 @@ export const startTestRelay = async () => {
     refuseEnvironmentInUse: (value: boolean) => void (refuseInUse = value),
     /** The plan's computers; null is no limit. */
     limitComputers: (value: number | null) => void (computerLimit = value),
+    /** The plan's devices of one computer; null is no limit. */
+    limitDevices: (value: number | null) => void (deviceLimit = value),
     /** Runs `check` as each registration is accepted, before its answer goes out. */
     onRegistration: (check: () => void) => void (onRegistration = check),
     /** Answers the next registrations with this body. */
