@@ -12,6 +12,9 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
+  type AgentdWorkspaceCredential,
+  type AgentdWorkspaceCredentialInput,
+  type AgentdWorkspaceError,
   AuthOrchestrationOperateScope,
   EnvironmentId,
   type OrchestrationProjectShell,
@@ -69,6 +72,7 @@ import {
 import { useCloudGatewayStore } from "./agentd/cloudGateway";
 import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
 import { useCloudWakeStore } from "./agentd/cloudWake";
+import { setGitHubSignIn } from "./agentd/workspaceGitHub";
 
 // Machines a test took offline, as a saved workspace's is: its session ends and connecting fails.
 const machines = vi.hoisted(() => ({
@@ -260,8 +264,8 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
   const launches: unknown[] = [];
   const control = {
     listFails: false,
-    /** The workspace has a GitHub sign-in, or the repository needs none. */
-    github: true,
+    /** What GitHub refuses the workspace; null when it has the sign-in the repository needs. */
+    github: null as "github_sign_in_needed" | "github_no_access" | null,
     /** Engine's answer to the app's ask for the workspace's LibraOS key waits for this. */
     keyAsked: Promise.resolve(),
     /** What giving the key does to the machine, as its server starting again with the agents. */
@@ -300,9 +304,9 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
       Effect.succeed(
         input.action !== "checkout"
           ? { kind: "workspace", workspace }
-          : control.github
+          : control.github === null
             ? { kind: "checked_out", name: input.name, repo: input.repo }
-            : { kind: "error", error: { code: "github_sign_in_needed", message: "gh auth login" } },
+            : { kind: "error", error: { code: control.github, message: "gh auth login" } },
       ),
     ),
   );
@@ -773,29 +777,137 @@ it.each([
   },
 );
 
-it("says where a workspace gets the GitHub sign-in a private repository needs, and Retry goes on", async () => {
-  using _environment = installFakeEnvironment([], {
-    extraProjects: [{ id: HOME, title: "home" }, widget],
-  });
-  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
-  cloud.control.github = false;
-  const draftId = newDraft("run-on-private-repository", WIDGET);
-  await using _app = await mount(draftId);
-  await using machine = await freshCloudMachine(true);
+/** GitHub's sign-in inside the workspace: each try shows its code, then ends as the test says. */
+function gitHubSignIns() {
+  const asked: string[] = [];
+  let ended = Promise.withResolvers<AgentdWorkspaceCredential>();
+  const refused = (code: AgentdWorkspaceError["code"]) =>
+    ({ kind: "error", error: { code, message: "Engine's words" } }) as const;
+  const answer = answerRpc(
+    WS_METHODS.agentdWorkspaceCredential,
+    ({ item, action, attempt }: AgentdWorkspaceCredentialInput) => {
+      if (!action.startsWith("signIn"))
+        return Effect.succeed({ kind: "state", state: "not_set", reason: null, here: null });
+      asked.push([item, action, attempt].filter(Boolean).join(" "));
+      if (action === "signIn") {
+        ended = Promise.withResolvers();
+        return Effect.succeed({ kind: "gitHubCode", attempt: ATTEMPT, userCode: "ABCD-1234" });
+      }
+      if (action === "signInCancel") ended.resolve(refused("github_cancelled"));
+      return Effect.promise(() => ended.promise);
+    },
+  );
+  return {
+    asked,
+    end: (how: AgentdWorkspaceCredential | AgentdWorkspaceError["code"]) =>
+      act(async () => {
+        ended.resolve(typeof how === "string" ? refused(how) : how);
+        await ended.promise;
+      }),
+    [Symbol.dispose]: () => {
+      answer[Symbol.dispose]();
+      setGitHubSignIn(ENVIRONMENT_ID, "cloud", null);
+    },
+  };
+}
+const ATTEMPT = "7b0f3f0e-5d4c-4a55-8f43-0d2f0c5a9b11";
+const SIGNED_IN = { kind: "gitHubSignedIn", login: "ana-example" } as const;
+const button = (name: string) => page.getByRole("button", { name, exact: true });
 
+/** A message sent to Cloud for a private repository, which the workspace can't read yet. */
+async function sentForPrivateRepository(name: string, stack: AsyncDisposableStack) {
+  stack.use(installFakeEnvironment([], { extraProjects: [{ id: HOME, title: "home" }, widget] }));
+  const cloud = stack.use(cloudWorkspace(Promise.resolve(), CLOUD));
+  cloud.control.github = "github_sign_in_needed";
+  const gitHub = stack.use(gitHubSignIns());
+  const draftId = newDraft(name, WIDGET);
+  stack.use(await mount(draftId));
+  const machine = stack.use(await freshCloudMachine(true));
   await pickCloud(draftId);
   await type("First message");
   await userEvent.keyboard("{Enter}");
-  await expect
-    .element(page.getByText(/Your cloud workspace isn’t signed in to GitHub/))
-    .toBeVisible();
+  await expect.element(page.getByText("Not sent yet: Cloud needs a GitHub sign-in")).toBeVisible();
+  return { cloud, gitHub, machine, draftId };
+}
+
+it("signs the workspace in to GitHub from the chat, and the held message then goes out once (core#2180)", async () => {
+  await using stack = new AsyncDisposableStack();
+  const { cloud, gitHub, machine } = await sentForPrivateRepository("run-on-private", stack);
   await expect.element(page.getByText(/gh auth/)).not.toBeInTheDocument();
+
+  await button("Sign in to GitHub").click();
   await expect
-    .element(page.getByRole("link", { name: "Open Workspaces" }))
-    .toHaveAttribute("href", "/settings/workspaces");
-  cloud.control.github = true;
-  await page.getByRole("button", { name: "Retry" }).click();
+    .element(page.getByText("Enter this one-time code on GitHub: ABCD-1234"))
+    .toBeVisible();
+  await expect.element(button("Copy code")).toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Open GitHub" }))
+    .toHaveAttribute("href", "https://github.com/login/device");
+
+  // Each way it ends without a sign-in says so, and leaves the button to try again.
+  await button("Cancel sign-in").click();
+  await expect.element(page.getByText(/The GitHub sign-in was cancelled/)).toBeVisible();
+  for (const [code, words] of [
+    ["github_declined", /declined on GitHub/],
+    ["github_code_expired", /code ran out/],
+    ["not_running", /Workspace cloud isn’t running/],
+  ] as const) {
+    await button("Sign in to GitHub").click();
+    await expect.element(button("Copy code")).toBeVisible();
+    await gitHub.end(code);
+    await expect.element(page.getByText(words)).toBeVisible();
+  }
+  expect(cloud.launches).toHaveLength(0);
+
+  // Signed in, to an account that can't open it: the repository is named, and another can sign in.
+  cloud.control.github = "github_no_access";
+  await button("Sign in to GitHub").click();
+  await expect.element(button("Copy code")).toBeVisible();
+  await gitHub.end(SIGNED_IN);
+  await expect.element(page.getByText("Not sent yet: Cloud can’t open alice/widget")).toBeVisible();
+  expect(cloud.launches).toHaveLength(0);
+
+  cloud.control.github = null;
+  await button("Sign in as another account").click();
+  await expect.element(button("Copy code")).toBeVisible();
+  await gitHub.end(SIGNED_IN);
   expect((await machine.created).workspaceRoot).toBe("/workspace/home/src/widget");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ initialMessage: { text: "First message" } });
+  expect(gitHub.asked.filter((each) => each === "github-token signIn")).toHaveLength(6);
+  expect(gitHub.asked).toContain(`github-token signInCancel ${ATTEMPT}`);
+});
+
+it("opens Machines at the workspace's GitHub sign-in, and the held message goes on from there (core#2180)", async () => {
+  await using stack = new AsyncDisposableStack();
+  stack.use(
+    answerRpc(WS_METHODS.agentdStatus, () =>
+      Effect.succeed({ version: "9.9.9", ok: true, setUp: true, teamServer: null, checks: [] }),
+    ),
+  );
+  const { cloud, gitHub } = await sentForPrivateRepository("run-on-private-machines", stack);
+  // An earlier test's app asked before anything answered it.
+  await act(() =>
+    appAtomRegistry.refresh(agentdEnvironment.status({ environmentId: ENVIRONMENT_ID, input: {} })),
+  );
+  await page.getByRole("link", { name: "Open Machines" }).click();
+  const machines = page.getByRole("dialog", { name: "Machines" });
+  await expect.element(machines.getByText("Git identity")).toBeVisible();
+  await expect.element(machines.getByRole("heading", { name: "GitHub" })).toBeInViewport();
+  await machines.getByRole("button", { name: "Sign in to GitHub" }).click();
+  await expect.element(machines.getByText("ABCD-1234")).toBeVisible();
+  cloud.control.github = null;
+  await gitHub.end(SIGNED_IN);
+  await expect.element(machines.getByText("Signed in to GitHub as ana-example")).toBeVisible();
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+});
+
+it("Retry looks again after a sign-in made some other way (core#2180)", async () => {
+  await using stack = new AsyncDisposableStack();
+  const { cloud } = await sentForPrivateRepository("run-on-private-retry", stack);
+  cloud.control.github = null;
+  await button("Retry").click();
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
 });
 
 it("keeps the model sent with when the workspace lacks its provider, says so, and sends nothing else", async () => {

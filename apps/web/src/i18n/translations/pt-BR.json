@@ -11317,8 +11317,20 @@
   ],
   "db046871e24073f1": "Hoje",
   "9f47b4e24a3e8dd0": "Este mês",
-  "4a268d9f3276f701": [{ "i": 1, "v": "v" }, " do limite diário usado"],
-  "b366be5cb7d01587": [{ "i": 1, "v": "v" }, " do limite mensal usado"],
+  "4a268d9f3276f701": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " do limite diário usado"
+  ],
+  "b366be5cb7d01587": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " do limite mensal usado"
+  ],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -11470,7 +11482,7 @@
     },
     " está pronto."
   ],
-  "985b6148683a2e32": [
+  "2c767b7d6497232d": [
     "O checkout de ",
     {
       "i": 1,
@@ -11481,7 +11493,7 @@
       "i": 2,
       "v": "v"
     },
-    " ainda não foi feito: o GitHub não está conectado lá dentro. Configure o GitHub em Credenciais e o checkout será feito logo em seguida. Se você entrar com gh auth login no Terminal, escolha Fazer checkout."
+    " ainda não foi feito: o GitHub não está conectado lá dentro. Entre no GitHub em Credenciais e o checkout será feito logo em seguida. Se você entrou de outra forma, escolha Fazer checkout."
   ],
   "221f3e47244b9200": "Fazer checkout",
   "d949ed6cb56b5a0f": [
@@ -12936,6 +12948,24 @@
   "b848773fd942cc02": "Instalar",
   "275a97b4af3c6482": "Copiar comando para um terminal",
   "e7588632064e0364": "Copiado",
+  "be77eeb30301c795": "Copiar código",
+  "9f5e0ad2d121bf3b": "Abrir o GitHub",
+  "ba58f96850068f18": "Cancelar login",
+  "d3da9fa09dc0adbc": "Obtendo um código…",
+  "4bdf6711a823d57f": "Entrar com outra conta",
+  "8ad4873cc6f8c1bd": "Entrar no GitHub",
+  "c0bfbe52931806cf": [
+    "Digite este código de uso único no GitHub: ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". O login fica no seu espaço de trabalho."
+  ],
   "b5d49146d29126c6": [
     "ou execute",
     {
@@ -12963,7 +12993,6 @@
   "ed41217140d59b44": "Adiar até a renovação",
   "114274f13a0c0d40": "Este contexto não está mais disponível.",
   "d709f5b9ca38b7d9": "Enviando…",
-  "5ee0617eb18809e6": "Abrir Workspaces",
   "0a839ec20c1432b9": "Despertando…",
   "99f5ea777019f38e": "Sua mensagem está na fila e será enviada assim que seu workspace voltar.",
   "cfe2de7c7895b250": "Seus arquivos são mantidos.",
@@ -14944,14 +14973,13 @@
     ")"
   ],
   "1d0265141e7d0c7c": "Necessário para repositórios privados, pushes e pull requests.",
-  "fd347d76d87b2be3": "Entre lá dentro: abra o terminal e execute gh auth login.",
-  "6bae8175c978fdc4": [
-    "Isso copia para o workspace o token do GitHub que este computador usa para ",
+  "8ce9bbc2cd4a2c08": [
+    "Ou use o login do GitHub deste computador: isso copia para o workspace o token do GitHub que ele usa para ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Ou entre lá dentro: abra o terminal e execute gh auth login."
+    "."
   ],
   "82b53d699f86a160": "Qual app?",
   "9df5ffc1581d2291": "Outro…",
@@ -15666,7 +15694,6 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "O contrato do LibraOS Engine ainda precisa ser aceito neste computador.",
-  "8547e2a7d175c957": "Seu espaço de trabalho na nuvem não está conectado ao GitHub, então não consegue obter o código deste projeto. Dê a ele um login do GitHub em Configurações → Workspaces, em Credenciais.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "O LibraOS Engine neste computador não conseguiu informar onde os novos workspaces na nuvem abrem, então nenhum foi aberto nem reativado. Verifique Configurações → Workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -22808,6 +22835,41 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "17ec333ff038ec95": ["Digite este código de uso único no GitHub: ", ["code"]],
+  "44e557786802d12d": ["Conectado ao GitHub como ", ["account"]],
+  "4cad23c716443776": "O código de uso único expirou antes de ser usado. Entre novamente para receber outro.",
+  "ccc451580b94e7c5": "O login foi recusado no GitHub. Você pode tentar novamente.",
+  "ea2529a68932922c": "O login no GitHub foi cancelado. Você pode tentar novamente.",
+  "f502527e40e42fdf": [
+    "O espaço de trabalho ",
+    ["name"],
+    " não existe mais. Verifique em Máquinas e tente novamente."
+  ],
+  "bbee601a84ec6e92": [
+    "O espaço de trabalho ",
+    ["name"],
+    " não está em execução. Ative-o em Máquinas e tente novamente."
+  ],
+  "b3bc3559525c2600": [
+    "A conexão com o espaço de trabalho ",
+    ["name"],
+    " terminou antes de o login ser concluído. Tente novamente em instantes."
+  ],
+  "8481b1508b8076f6": [
+    "A conta do GitHub em que seu espaço de trabalho na nuvem está conectado não consegue abrir ",
+    ["repo"],
+    ". Entre com outra conta ou obtenha acesso no GitHub e escolha Tentar novamente."
+  ],
+  "f8fc93c78337699f": [
+    "Seu espaço de trabalho na nuvem não está conectado ao GitHub, então não consegue obter ",
+    ["repo"],
+    ". Você também pode conectá-lo em Máquinas → ",
+    ["workspace"],
+    " → Credenciais."
+  ],
+  "560e0cbb750cfb7b": "Sua mensagem será enviada assim que o espaço de trabalho estiver conectado.",
+  "3646f5426099c08d": ["Ainda não enviada: o Cloud não consegue abrir ", ["repo"]],
+  "9d4433da0b85dcd4": "Ainda não enviada: o Cloud precisa de um login no GitHub",
   "c4ed0a68ee621b46": ["cerca de ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "No workspace ",
@@ -26606,7 +26668,10 @@
   "065606ccfdfe779a": "Seu próprio gateway, cobrado por quem o opera.",
   "4f38fad06fd5a28e": [
     "O gateway da sua empresa em ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ", configurado pela sua conta LibraOS."
   ],
   "ea0e30feac12517d": [

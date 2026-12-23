@@ -1,6 +1,5 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ModelSelection } from "@t3tools/contracts";
-import { Link } from "@tanstack/react-router";
 import { CircleAlertIcon, FileTextIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { useEffect } from "react";
@@ -9,6 +8,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import type { DraftId } from "../../composerDraftStore";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
+import { GitHubIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { useReasonText } from "./amounts";
@@ -17,6 +17,7 @@ import {
   acceptAgreement,
   type CloudRunProgress,
   finishRunOn,
+  goOn,
   holdRunOnSend,
   type RunOnEnd,
   type RunOnSent,
@@ -26,6 +27,11 @@ import {
   useRunOnTarget,
 } from "./cloudRun";
 import type { ModelSelections, SendsTo } from "./cloudWake";
+import {
+  GitHubNeededNotice,
+  GitHubSignInButtons,
+  GitHubSignInOtherWays,
+} from "./WorkspaceGitHubSignIn";
 
 const NONE = undefined;
 
@@ -79,8 +85,9 @@ export function useRunOnSend(input: {
       selection,
       sentTo: { choice: appAtomRegistry.get(selections), models: sendsTo() },
     };
-    // A new Send replaces the one that waits for the agreement, which may be accepted by now.
-    if (progress !== undefined && progress.error === undefined && progress.step !== "agreement") {
+    // A new Send replaces the one that waits for the person, who may have done it by now.
+    const waits = progress?.step === "agreement" || progress?.step === "github";
+    if (progress !== undefined && progress.error === undefined && !waits) {
       holdRunOnSend(draftId, send);
       return true;
     }
@@ -119,6 +126,33 @@ export function useRunOnSend(input: {
         ),
       },
     };
+  const { needed } = progress;
+  if (progress.step === "github" && needed !== undefined && engine !== null)
+    return {
+      intercept,
+      bannerItem: {
+        id: "run-on-github",
+        variant: "info",
+        icon: <GitHubIcon className="size-4" aria-hidden="true" />,
+        title: <GitHubNeededNotice engine={engine} needed={needed} part="title" />,
+        description: <GitHubNeededNotice engine={engine} needed={needed} part="description" />,
+        actions: (
+          <>
+            <GitHubSignInButtons
+              engine={engine}
+              name={needed.workspace}
+              another={needed.noAccess}
+            />
+            <GitHubSignInOtherWays
+              engine={engine}
+              name={needed.workspace}
+              size="xs"
+              onRetry={() => goOn(draftId)}
+            />
+          </>
+        ),
+      },
+    };
   const failed = progress.error;
   const cloud = progress.cloud ?? pending?.kind === "cloud";
   return {
@@ -148,31 +182,19 @@ export function useRunOnSend(input: {
       ...(failed
         ? {
             actions: (
-              <>
-                {progress.github ? <OpenWorkspaceSettings size="xs" /> : null}
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => start(null)}
-                >
-                  <T>Retry</T>
-                </Button>
-              </>
+              <Button
+                size="xs"
+                variant="outline"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => start(null)}
+              >
+                <T>Retry</T>
+              </Button>
             ),
           }
         : {}),
     },
   };
-}
-
-/** Where a workspace gets its GitHub sign-in. */
-export function OpenWorkspaceSettings({ size }: { readonly size: "xs" | "sm" }) {
-  return (
-    <Button size={size} variant="outline" render={<Link to="/settings/workspaces" />}>
-      <T>Open Workspaces</T>
-    </Button>
-  );
 }
 
 export function ApproveWorkspaceSignIn({ userCode }: { readonly userCode: string }) {
@@ -198,13 +220,14 @@ function stepTitle(
       : gt`Couldn’t add the project to that machine`;
   if (progress.step === "agreement")
     return gt`Not sent: Cloud needs you to accept the LibraOS Engine agreement`;
-  if (progress.step === "send") return gt`Sending…`;
+  // Its own notice says the first.
+  if (progress.step === "github" || progress.step === "send") return gt`Sending…`;
   return cloudStepTitle(progress.step, gt);
 }
 
 /** One of the steps that get a cloud workspace ready, in words. */
 export function cloudStepTitle(
-  step: Exclude<CloudRunProgress["step"], "agreement" | "send">,
+  step: Exclude<CloudRunProgress["step"], "agreement" | "github" | "send">,
   gt: ReturnType<typeof useGT>,
 ): string {
   switch (step) {

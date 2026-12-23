@@ -118,12 +118,19 @@ export class AgreementNeededError extends Schema.TaggedError<AgreementNeededErro
 ) {}
 const isAgreementNeeded = Schema.is(AgreementNeededError);
 
-/** The workspace can't get the project's code until it has a GitHub sign-in of its own. */
+/** The workspace can't get the project's code until it has a GitHub sign-in that can open it. */
 export class GitHubSignInNeededError extends Schema.TaggedError<GitHubSignInNeededError>()(
   "GitHubSignInNeededError",
-  { message: Schema.String },
+  {
+    message: Schema.String,
+    workspace: Schema.String,
+    /** OWNER/REPO. */
+    repo: Schema.String,
+    /** It is signed in, to an account that can't. */
+    noAccess: Schema.Boolean,
+  },
 ) {}
-export const isGitHubSignInNeeded = Schema.is(GitHubSignInNeededError);
+const isGitHubSignInNeeded = Schema.is(GitHubSignInNeededError);
 
 export const originOf = (address: string) => {
   try {
@@ -275,7 +282,9 @@ export interface CloudRunDeps {
   readonly openWorkspace: (name: string) => Promise<OpenedWorkspace>;
   /** Done once the person accepted the agreement, and never while they don't. */
   readonly askAgreement: () => Promise<void>;
-  /** After that wait: throws when the terms are no longer those of the Send, at `place`. */
+  /** Done once the workspace is signed in to GitHub, or the person asks to try again. */
+  readonly askGitHub: (needed: GitHubSignInNeededError) => Promise<void>;
+  /** After such a wait: throws when the terms are no longer those of the Send, at `place`. */
   readonly checkTerms: (place: WorkspacePlace) => Promise<void>;
   readonly wakeWorkspace: (name: string) => Promise<CloudWorkspace>;
   /** Connects it as a machine; `onApprove` names the code a browser approval shows. */
@@ -346,7 +355,18 @@ export async function ensureRunOnTarget(
   if (checkout?.error != null) throw new Error(checkout.error);
   const cloud =
     used === null ? null : { workspace: used.name, checkedOut: checkout !== null, ownGateway };
-  deps.start(await deps.ensureProject(environmentId, cloud), used);
+  let projectRef: ScopedProjectRef;
+  try {
+    projectRef = await deps.ensureProject(environmentId, cloud);
+  } catch (cause) {
+    if (used === null || !isGitHubSignInNeeded(cause)) throw cause;
+    await deps.askGitHub(cause);
+    onStep("workspace");
+    await deps.checkTerms(used.place);
+    // From the top: the workspace may have been saved during the wait.
+    return ensureRunOnTarget(target, lastUsed, deps, onStep);
+  }
+  deps.start(projectRef, used);
 }
 
 /** A project now on the machine, and its folder there when known. */
