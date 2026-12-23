@@ -1,6 +1,5 @@
 import {
   type AgentdError,
-  type AgentdWorkspaceGatewayKey,
   type AgentdWorkspaceGatewayKeyInput,
   libraosGatewayOrigin,
 } from "@t3tools/contracts";
@@ -14,7 +13,11 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import type { GatewayChange, HeldGatewayKey } from "../agentd/agentdWorkspaces.ts";
+import type {
+  GatewayChange,
+  GatewayKeyChanged,
+  HeldGatewayKey,
+} from "../agentd/agentdWorkspaces.ts";
 import type { DeviceAccount } from "./deviceSignIn.ts";
 import type {
   CompanyKeyAnswer,
@@ -39,7 +42,10 @@ const OurKey = Schema.Struct({
    * took it, and a new one is wanted.
    */
   state: Schema.Literals(["setting", "set", "ended"]),
-  /** The id Engine's settings history gave the last time it took a key here; null when it didn't. */
+  /**
+   * The id in Engine's settings history of the change that set the last key here; null when it
+   * couldn't be told from another's.
+   */
   change: Schema.NullOr(Schema.String),
   origin: Schema.String,
   keyId: Schema.String,
@@ -135,7 +141,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
   readonly change: (
     input: AgentdWorkspaceGatewayKeyInput,
     account?: boolean,
-  ) => Effect.Effect<AgentdWorkspaceGatewayKey, AgentdError>;
+  ) => Effect.Effect<GatewayKeyChanged, AgentdError>;
   readonly signIn: Effect.Effect<CompanySignIn>;
   /** A key id renews that key; null asks for a new one, which ends the one before it. */
   readonly ask: (renew: string | null) => Effect.Effect<CompanyKeyAnswer>;
@@ -232,9 +238,13 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
 
   const change = (input: AgentdWorkspaceGatewayKeyInput, account?: boolean) =>
     deps.change(input, account).pipe(
-      Effect.map((result) => (result.kind === "done" ? null : result.error.message)),
-      Effect.orElseSucceed(() => "LibraOS Engine didn’t answer."),
-      Effect.tap((reason) => {
+      Effect.map((result) =>
+        result.kind === "done"
+          ? { reason: null, id: result.change ?? null }
+          : { reason: result.error.message, id: null },
+      ),
+      Effect.orElseSucceed(() => ({ reason: "LibraOS Engine didn’t answer.", id: null })),
+      Effect.tap(({ reason }) => {
         if (reason === null) return Effect.void;
         busy = true;
         return Effect.logInfo("LibraOS Gateway: LibraOS Engine didn't take the company gateway", {
@@ -252,7 +262,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
       known.problem = UNSAID;
       return false;
     }
-    if (owner === "ours" && (yield* change({ action: "clear" })) !== null) return false;
+    if (owner === "ours" && (yield* change({ action: "clear" })).reason !== null) return false;
     yield* forget;
     return true;
   });
@@ -383,9 +393,10 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     const next = { origin, keyId, endsAt, account: accountOf(account) };
     // Before Engine has it: a stop in between must not leave a key that reads as the person's.
     yield* write({ ...next, state: "setting", change: ours?.change ?? null });
-    known.problem = yield* change({ action: "set", url: origin, key }, true);
-    if (known.problem !== null) return;
-    yield* write({ ...next, state: "set", change: yield* changed });
+    const { reason, id } = yield* change({ action: "set", url: origin, key }, true);
+    known.problem = reason;
+    if (reason !== null) return;
+    yield* write({ ...next, state: "set", change: id });
     known.issued = null;
     known.confirmed = known.checked = true;
     yield* deps.given(origin, key);

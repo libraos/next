@@ -214,7 +214,10 @@ function engineGateway(held: { url: string; key: string } | null = null) {
               engine.account = account;
               engine.changes += 1;
               engine.changedTo = engine.held?.url ?? null;
-              return { kind: "done" as const };
+              return {
+                kind: "done" as const,
+                change: engine.showsHistory ? `cfg-${engine.changes}` : null,
+              };
             }),
           ),
           Effect.tap(() => (input.action === "clear" ? engine.afterClear : Effect.void)),
@@ -4116,77 +4119,128 @@ it.effect("signing out leaves a key Engine is saving, which its history names fi
   }).pipe(Effect.provide(layer));
 });
 
+/** Engine's own commands, over the settings file and history it would keep. */
+function engineCommands() {
+  const settings = {
+    url: null as string | null,
+    account: false,
+    /** Its gateway refuses the key, so Engine doesn't say whose it is. */
+    refused: false,
+    history: [] as Array<{ id: string; key: string; new_value: string; state: string }>,
+    /** Runs before each command, by its name; one it answers with false fails. */
+    before: (_command: string): Effect.Effect<unknown> => Effect.void,
+    /** Runs once Engine has read which key it holds, before that answer is out. */
+    whileAnswering: Effect.void as Effect.Effect<unknown>,
+  };
+  const run = (command: string, args: ReadonlyArray<string>) => {
+    const { url, account, refused, history } = settings;
+    if (command === "config history") return history;
+    if (command === "config get")
+      return { "gateway.url": url, "gateway.key_file": url === null ? "" : "configured" };
+    if (command === "workspace defaults") {
+      const state = url === null || refused ? "none" : account ? "account" : "key_file";
+      return { credential: { state, gateway: url } };
+    }
+    assert.strictEqual(command, "workspace credential");
+    settings.url = args[2] === "set" ? args[args.indexOf("--url") + 1]! : null;
+    settings.account = args.includes("--account");
+    history.unshift({
+      id: `cfg-${history.length + 1}`,
+      key: "gateway.url",
+      new_value: settings.url === null ? "(cleared)" : `${settings.url}/v1 (key changed)`,
+      state: "applied",
+    });
+    return {};
+  };
+  const commands = makeWorkspaces({
+    binary: Effect.succeed("engine"),
+    runProcess: ({ args }) => {
+      const command = args.slice(0, 2).join(" ");
+      return Effect.suspend(() => settings.before(command)).pipe(
+        Effect.map((goes) => (goes === false ? null : run(command, args))),
+        Effect.tap(() => (args[1] === "defaults" ? settings.whileAnswering : Effect.void)),
+        Effect.map((answer) => ({
+          code: ExitCode(answer === null ? 1 : 0),
+          stdout: answer === null ? "" : JSON.stringify(answer),
+          stderr: "",
+          timedOut: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+          stdoutInvalidUtf8: false,
+          stderrInvalidUtf8: false,
+        })),
+      );
+    },
+  });
+  const engine = engineGateway();
+  Object.assign(engine.bridge, {
+    workspaceGatewayHeld: commands.gatewayHeld,
+    workspaceGatewayChange: commands.gatewayChange,
+    workspaceGatewayKey: commands.gatewayKey,
+  });
+  return Object.assign(settings, {
+    layer: companySetup(engine).layer,
+    /** The person's own key, saved in a terminal. */
+    save: (url: string) =>
+      commands.gatewayKey({ action: "set", url, key: "own-key" }).pipe(Effect.orDie),
+  });
+}
+
 it.effect("signing out keeps a newer personal key when Engine's history failed once before", () =>
   Effect.gen(function* () {
     const own = "https://own.example.com";
     for (const failsOnce of [true, false]) {
-      // Engine's own commands, over the settings file and history it would keep.
-      let [url, account, fails] = [null as string | null, false, failsOnce];
-      let whileAnswering: Effect.Effect<unknown> = Effect.void;
-      const history: Array<{ id: string; key: string; new_value: string; state: string }> = [];
-      const run = (args: ReadonlyArray<string>) => {
-        const command = args.slice(0, 2).join(" ");
-        if (command === "config history") {
-          if (history.length === 0 || !fails) return history;
-          fails = false;
-          return null;
-        }
-        if (command === "config get")
-          return { "gateway.url": url, "gateway.key_file": url === null ? "" : "configured" };
-        if (command === "workspace defaults")
-          return {
-            credential: {
-              state: url === null ? "none" : account ? "account" : "key_file",
-              gateway: url,
-            },
-          };
-        assert.strictEqual(command, "workspace credential");
-        url = args[2] === "set" ? args[args.indexOf("--url") + 1]! : null;
-        account = args.includes("--account");
-        history.unshift({
-          id: `cfg-${history.length + 1}`,
-          key: "gateway.url",
-          new_value: url === null ? "(cleared)" : `${url}/v1 (key changed)`,
-          state: "applied",
+      const engine = engineCommands();
+      let fails = failsOnce;
+      engine.before = (command) =>
+        Effect.sync(() => {
+          if (command !== "config history" || engine.history.length === 0 || !fails) return true;
+          return (fails = false);
         });
-        return {};
-      };
-      const commands = makeWorkspaces({
-        binary: Effect.succeed("engine"),
-        runProcess: ({ args }) =>
-          Effect.sync(() => run(args)).pipe(
-            Effect.tap(() => (args[1] === "defaults" ? whileAnswering : Effect.void)),
-            Effect.map((answer) => ({
-              code: ExitCode(answer === null ? 1 : 0),
-              stdout: answer === null ? "" : JSON.stringify(answer),
-              stderr: "",
-              timedOut: false,
-              stdoutTruncated: false,
-              stderrTruncated: false,
-              stdoutInvalidUtf8: false,
-              stderrInvalidUtf8: false,
-            })),
-          ),
-      });
-      const engine = engineGateway();
-      Object.assign(engine.bridge, {
-        workspaceGatewayHeld: commands.gatewayHeld,
-        workspaceGatewayChange: commands.gatewayChange,
-        workspaceGatewayKey: commands.gatewayKey,
-      });
       yield* Effect.gen(function* () {
         yield* signIn();
         assert.deepStrictEqual(yield* companyGateway, HERE);
         assert.isFalse(fails);
-        whileAnswering = Effect.suspend(() => {
-          whileAnswering = Effect.void;
-          return commands.gatewayKey({ action: "set", url: own, key: "own-key" });
-        }).pipe(Effect.orDie);
+        engine.whileAnswering = Effect.suspend(() => {
+          engine.whileAnswering = Effect.void;
+          return engine.save(own);
+        });
         yield* (yield* LibraosGateway.LibraosGateway).disconnect;
-        assert.strictEqual(url, own);
-        assert.lengthOf(history, 2);
-      }).pipe(Effect.provide(companySetup(engine).layer));
+        assert.strictEqual(engine.url, own);
+        assert.lengthOf(engine.history, 2);
+      }).pipe(Effect.provide(engine.layer));
     }
+  }),
+);
+
+it.effect("signing out keeps a personal key saved right after the company's was set", () =>
+  Effect.gen(function* () {
+    // The company gateway's own address, another one, and no such save.
+    for (const own of [COMPANY_GATEWAY, "https://own.example.com", null])
+      for (const refused of [true, false]) {
+        const engine = engineCommands();
+        let saved = own === null;
+        // Engine has taken the company's key; its history is read after theirs.
+        engine.before = (command) =>
+          Effect.suspend(() => {
+            if (command !== "config history" || engine.history.length === 0 || saved)
+              return Effect.void;
+            saved = true;
+            return engine.save(own!);
+          });
+        yield* Effect.gen(function* () {
+          yield* signIn();
+          yield* companyGateway;
+          assert.isTrue(saved);
+          yield* TestClock.adjust("5 minutes");
+          engine.refused = refused;
+          yield* (yield* LibraosGateway.LibraosGateway).disconnect;
+          yield* TestClock.adjust("2 minutes");
+          assert.strictEqual(engine.url, own, JSON.stringify({ own, refused }));
+          assert.isFalse(engine.account);
+          assert.lengthOf(engine.history, 2);
+        }).pipe(Effect.provide(engine.layer));
+      }
   }),
 );
 
