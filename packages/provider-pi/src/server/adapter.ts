@@ -551,7 +551,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             command: scopedLaunch.command,
             args: scopedLaunch.args,
             cwd,
-            env: launch.env,
+            env: line.env,
             hold: (pid) =>
               scopeUnit === undefined
                 ? trackAgentProcess(agentScope, connectionScope, pid, "pi", input.threadId)
@@ -3365,17 +3365,19 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               }),
         });
         const copy = yield* makePiRpcConnection({
-          command: options.settings.binaryPath || "pi",
-          args: [
-            ...launch.args,
-            ...copyInput.extensionArgs,
-            "--session-dir",
-            copyInput.dir,
-            "--fork",
-            copyInput.snapshot,
-          ],
+          ...(yield* piCommandLine(
+            options.settings.binaryPath,
+            [
+              ...launch.args,
+              ...copyInput.extensionArgs,
+              "--session-dir",
+              copyInput.dir,
+              "--fork",
+              copyInput.snapshot,
+            ],
+            launch.env,
+          )),
           cwd,
-          env: launch.env,
         });
         // Read from spawn on: extension hooks can open a dialog before any request returns.
         const reply = yield* Deferred.make<string | undefined>();
