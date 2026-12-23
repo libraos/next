@@ -14,4 +14,8 @@ What to know before changing it:
 - **An outage changes nothing.** `unsaid` neither connects nor disconnects, and Cloud opens no second workspace while it can't tell.
 - **Not the switch in Environments.** Turning a machine off there hides its chats. The app ends its own connection instead (the supervisor's `disconnect`), which keeps them listed, tells the workspace nothing and stops nothing in it.
 - **A Send can be faster than Engine's list.** It is asked again before anything goes to a machine another account connected.
-- **Engine can hold a company key for a while after sign-out**, when it was busy. `companyKeyLeaving` says so, and the list then counts that key as gone.
+- **Engine can hold a company key for a while after sign-out**, when it was busy. `companyKeyLeaving` says so: the list then counts that key as gone, and no workspace is opened with it.
+- **The last answer about the company gateway outlives a switch.** While it is read again it is still the other account's, and what is remembered of the new one doesn't say that Engine has its key. `companyCloud.ts` says `unread` until LibraOS answered for this account.
+- **Steps end on a switch** (`endIfSwitched`). They can wait for minutes, for a workspace, a server update, the agreement or a GitHub sign-in. The server too updates only a workspace that the account signed in now connected.
+- **A chat that stands on another account's workspace shows this computer's models** (`leavesFor` in `useCompanyModels.ts`), until the new account's workspace lists its own. That one's default, and a default set for the project there, are the other account's.
+- **A held Send keeps the model it showed** (`useHeldModel`). What a default goes by, as the model last used on Cloud, is read again after a switch, so it can change while Engine is asked.
