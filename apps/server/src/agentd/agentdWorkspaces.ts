@@ -548,8 +548,11 @@ export const makeWorkspaces = ({
     ) {
       return workspaceStartOf(name, yield* engine(args, "20 minutes"));
     }),
-    defaults: Effect.fn("AgentdWorkspaces.defaults")(function* () {
-      return workspaceDefaultsOf(yield* engine(["workspace", "defaults", "--json"], "30 seconds"));
+    /** `patient` waits out Engine's own minute for a gateway that doesn't answer. */
+    defaults: Effect.fn("AgentdWorkspaces.defaults")(function* (patient = false) {
+      return workspaceDefaultsOf(
+        yield* engine(["workspace", "defaults", "--json"], patient ? "75 seconds" : "30 seconds"),
+      );
     }),
     gatewayKey: Effect.fn("AgentdWorkspaces.gatewayKey")(function* (
       input: AgentdWorkspaceGatewayKeyInput,

@@ -1,4 +1,7 @@
 import {
+  type AgentdError,
+  type AgentdWorkspaceGatewayKey,
+  type AgentdWorkspaceGatewayKeyInput,
   AuthSessionId,
   LIBRAOS_DEVICE_CLIENT_ID,
   LIBRAOS_JOB_API_URL,
@@ -48,6 +51,7 @@ import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Signature from "effect/crypto/Signature";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -55,7 +59,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { AgentdBridge } from "../agentd/AgentdBridge.ts";
 import { retryConsoleRateLimit } from "../agentd/consoleRateLimit.ts";
-import { ownSignInToken } from "../agentd/workspaceRelay.ts";
+import { type OwnSignIn, ownSignInToken } from "../agentd/workspaceRelay.ts";
 import {
   GatewayMcpService,
   LIBRAOS_GATEWAY_MCP_ID,
@@ -78,16 +82,25 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { applyDevLibraosOrigins } from "./consoleOrigin.ts";
+import {
+  companyKeyFile,
+  type CompanyKeyFetched,
+  type CompanyKeySeen,
+  makeCompanyGatewayKey,
+} from "./companyGatewayKey.ts";
 import { type ConsoleSend, consoleTeamsClient } from "./consoleTeams.ts";
 import {
+  companyKeyOf,
   readCheckoutAnswer,
   readCloudRouteAnswer,
+  readCompanyKeyAnswer,
   readCreditsAnswer,
   readPlanOverageAnswer,
   readPlanResetUseAnswer,
   readPlanResetsAnswer,
   readTeamUsageAnswer,
   readPlansAnswer,
+  withCompanySetUp,
   withEnterpriseAccount,
   withEnterpriseCredits,
   withEnterprisePlans,
@@ -170,6 +183,13 @@ export class LibraosGateway extends Context.Service<
     readonly signInCancel: Effect.Effect<LibraosGatewayStatus, LibraosGatewayError>;
     /** The connected key's balance from Console; null when none is connected or Console has none. */
     readonly credits: Effect.Effect<LibraosGatewayCredits | null, LibraosGatewayError>;
+    /**
+     * The person's own gateway for workspaces, set or cleared in Settings: one their LibraOS
+     * account had set here is theirs to replace, and isn't set again (core#2155).
+     */
+    readonly workspaceGatewayKey: (
+      input: AgentdWorkspaceGatewayKeyInput,
+    ) => Effect.Effect<AgentdWorkspaceGatewayKey, AgentdError>;
     /** Asks Console for a Stripe Checkout of `usd`; the person pays in their browser. */
     readonly checkout: (usd: number) => Effect.Effect<LibraosGatewayCheckout, LibraosGatewayError>;
     /** Console's plans for the connected key's account; null when none is connected or none sold. */
@@ -248,6 +268,10 @@ const REVOKE_IN_CONSOLE = "revoke it on Console's API keys page.";
 const STILL_ACTIVE = `The key is still active in LibraOS: ${REVOKE_IN_CONSOLE}`;
 const INIT_TIMEOUT = Duration.minutes(3);
 const MODELS_RETRY = Duration.seconds(30);
+// A credits read waits this long for the company gateway's key, and a sign-out for its removal.
+const COMPANY_KEY_WAIT = Duration.seconds(3);
+const COMPANY_KEY_REMOVAL_WAIT = Duration.seconds(10);
+const COMPANY_KEY_RETRY = Schedule.max([Schedule.spaced("30 seconds"), Schedule.recurs(10)]);
 const OUTPUT_LIMIT = 8 * 1024;
 
 /** The Gateway answered that the key may not list models (revoked, deleted, not allowed). */
@@ -521,6 +545,56 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     yield* Ref.set(enterpriseKept, kept);
     return changed;
   });
+
+  // With this computer's own sign-in, whose token stays its sign-in's account through a team
+  // switch: for another account, only the key that account's credits read named counts.
+  const fetchCompanyKey = Effect.fn("LibraosGateway.fetchCompanyKey")(
+    function* (wanted: string | null) {
+      const session = yield* readDeviceSession();
+      const account = yield* readAccount;
+      if (session === null || session.consoleUrl !== consoleOrigin || account === null)
+        return "unavailable";
+      const own = account.tenantId === session.tenantId;
+      let refused: string | null = null;
+      while (true) {
+        const signIn: OwnSignIn | null = yield* ownSignInToken(consoleOrigin, session, refused);
+        if (signIn === null) return (yield* readDeviceSession()) === null ? "unavailable" : null;
+        const answer = yield* cloudCall(
+          HttpClientRequest.get(`${consoleOrigin}/v1/enterprise-gateway-key`).pipe(
+            HttpClientRequest.acceptJson,
+          ),
+          signIn.token,
+        );
+        // Console can refuse a kept token before its recorded expiry: once more with a fresh one.
+        if (answer.status === 401 && !signIn.traded) {
+          refused = signIn.token;
+          continue;
+        }
+        const read = readCompanyKeyAnswer(answer.status, answer.body);
+        if (own || read === null) return read;
+        return read !== "none" && read.keyId === wanted ? read : "unavailable";
+      }
+    },
+    withSecrets,
+    Effect.provideService(HttpClient.HttpClient, http),
+    Effect.orElseSucceed((): CompanyKeyFetched => null),
+  );
+  const company = yield* makeCompanyGatewayKey({
+    file: companyKeyFile(path, stateDir),
+    account: readAccount,
+    revision: Ref.get(keyRevision),
+    defaults: bridge.workspaceDefaults(true),
+    change: bridge.workspaceGatewayKey,
+    fetch: fetchCompanyKey,
+  });
+  // One at a time, so reads while Engine is slow don't queue up; a later read asks again.
+  const companyRead = yield* FiberHandle.make<boolean, never>();
+  const companySettling = yield* FiberSet.make();
+  const followCompany = (seen: CompanyKeySeen) =>
+    FiberHandle.run(companyRead, company.follow(seen), { onlyIfMissing: true }).pipe(
+      Effect.andThen(FiberHandle.awaitEmpty(companyRead)),
+      Effect.timeoutOption(COMPANY_KEY_WAIT),
+    );
 
   const cloudForm = (route: string, params: Record<string, string>) =>
     HttpClientRequest.post(`${consoleOrigin}${route}`).pipe(
@@ -1223,7 +1297,10 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   });
 
   const connect: LibraosGateway["Service"]["connect"] = (raw) =>
-    connectKey(raw, null).pipe(Effect.withSpan("LibraosGateway.connect"));
+    connectKey(raw, null).pipe(
+      Effect.tap(() => settleCompany),
+      Effect.withSpan("LibraosGateway.connect"),
+    );
 
   /**
    * `planRevision`: the key revision for which the caller just kept a changed plan; the refresh
@@ -1478,6 +1555,49 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     Effect.forkScoped,
   );
 
+  // The balance is read on focus, so a key revoked while the app runs shows as refused then,
+  // not at the next start: the Gateway's answer decides, as at startup.
+  // A key only short of the `budget` scope still serves models: nothing to recheck.
+  const recheckRefusedKey = (status: number, read: object) =>
+    (status === 401 || status === 403) && !("missingScope" in read) ? refreshModels : Effect.void;
+
+  const credits: LibraosGateway["Service"]["credits"] = Effect.gen(function* () {
+    // Before the key: an answer for a key replaced meanwhile says nothing of the new account's.
+    const revision = yield* Ref.get(keyRevision);
+    const key = yield* readKey;
+    if (Option.isNone(key)) return null;
+    const request = HttpClientRequest.get(`${consoleOrigin}/v1/credits`).pipe(
+      HttpClientRequest.acceptJson,
+    );
+    const answer = yield* cloudCall(request, key.value);
+    const read = readCreditsAnswer(answer.status, answer.body, consoleOrigin);
+    yield* recheckRefusedKey(answer.status, read);
+    if ("refusal" in read) return yield* usageFailure(read);
+    const balance = withEnterpriseCredits(read.credits, yield* Ref.get(enterprise));
+    const companyKey = companyKeyOf(answer.status, answer.body);
+    // A pasted key has no sign-in to fetch the company gateway's with.
+    if (companyKey === null || (yield* readAccount) === null) return balance;
+    yield* followCompany({ key: companyKey, revision });
+    return typeof companyKey === "string"
+      ? balance
+      : withCompanySetUp(balance, yield* company.setUp(companyKey));
+  }).pipe(Effect.withSpan("LibraosGateway.credits"));
+
+  // After a start, a sign-in, a sign-out or a switch: a company gateway's key that is no longer
+  // the account's leaves Engine, asked again while Engine is busy, and the account's own is set.
+  const settleCompany = FiberSet.run(
+    companySettling,
+    Effect.gen(function* () {
+      if (yield* company.recorded) {
+        yield* company
+          .follow(null)
+          .pipe(Effect.repeat({ until: (done) => done, schedule: COMPANY_KEY_RETRY }));
+      }
+      if ((yield* Ref.get(enterprise)) || (yield* company.recorded)) yield* credits;
+    }).pipe(Effect.ignore),
+  );
+  yield* settings.ready.pipe(Effect.andThen(settleCompany), Effect.ignore, Effect.forkScoped);
+
   const cancelPending = Effect.gen(function* () {
     const current = yield* Ref.get(pending);
     if (current !== null) yield* Fiber.interrupt(current.fiber);
@@ -1501,6 +1621,12 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       ),
       Effect.catch(storageFailure("remove the relay settings")),
       Effect.andThen(lock.withPermits(1)(removeLocal(lastNotice))),
+      Effect.tap(
+        settleCompany.pipe(
+          Effect.flatMap(Fiber.await),
+          Effect.timeoutOption(COMPANY_KEY_REMOVAL_WAIT),
+        ),
+      ),
     );
 
   const disconnect: LibraosGateway["Service"]["disconnect"] = Effect.gen(function* () {
@@ -1630,6 +1756,9 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         }),
       ),
     );
+    // After Cloud Workers, which also write Engine's settings; a credits read waits for it.
+    yield* company.signedIn;
+    yield* settleCompany;
     // Signing in makes this computer reachable from the person's phones, unless they turned
     // remote access off here; the sign-in stands either way, and Settings shows why it is off.
     if (!(yield* relayTurnedOff(stateDir))) {
@@ -1785,25 +1914,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     signInLock.withPermits(1),
     Effect.withSpan("LibraosGateway.signInCancel"),
   );
-
-  // The balance is read on focus, so a key revoked while the app runs shows as refused then,
-  // not at the next start: the Gateway's answer decides, as at startup.
-  // A key only short of the `budget` scope still serves models: nothing to recheck.
-  const recheckRefusedKey = (status: number, read: object) =>
-    (status === 401 || status === 403) && !("missingScope" in read) ? refreshModels : Effect.void;
-
-  const credits: LibraosGateway["Service"]["credits"] = Effect.gen(function* () {
-    const key = yield* readKey;
-    if (Option.isNone(key)) return null;
-    const request = HttpClientRequest.get(`${consoleOrigin}/v1/credits`).pipe(
-      HttpClientRequest.acceptJson,
-    );
-    const answer = yield* cloudCall(request, key.value);
-    const read = readCreditsAnswer(answer.status, answer.body, consoleOrigin);
-    yield* recheckRefusedKey(answer.status, read);
-    if ("refusal" in read) return yield* usageFailure(read);
-    return withEnterpriseCredits(read.credits, yield* Ref.get(enterprise));
-  }).pipe(Effect.withSpan("LibraosGateway.credits"));
 
   const checkout: LibraosGateway["Service"]["checkout"] = Effect.fn("LibraosGateway.checkout")(
     function* (usd) {
@@ -2001,7 +2111,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       keyId: answer.keyId,
       email: before?.email ?? "",
       workspace: answer.account.name,
-    });
+    }).pipe(Effect.ensuring(settleCompany));
     return { account: answer.account };
   });
 
@@ -2018,6 +2128,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     signInWait,
     signInCancel,
     credits,
+    workspaceGatewayKey: company.byPerson,
     checkout,
     plans,
     planCheckout,

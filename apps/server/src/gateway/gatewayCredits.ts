@@ -105,6 +105,62 @@ function parseCompanyGateway(value: unknown): { gateway?: LibraosCompanyGateway 
   return { gateway: { url, message } };
 }
 
+/** The gateway key Console keeps for the person, named by its id: the secret is never in an answer. */
+export interface CompanyKey {
+  readonly keyId: string;
+  readonly workspaceLimits: NonNullable<LibraosCompanyGateway["workspaceLimits"]>;
+}
+
+const companyKeyId = (value: unknown): string | null =>
+  typeof value === "string" && /^egk_[\w-]{1,128}$/.test(value) ? value : null;
+
+/**
+ * What a credits answer says of that key (core#2155): the key, `none` for an account not on a
+ * company gateway, `unnamed` for one on it with no key named; null when the read says nothing.
+ */
+export function companyKeyOf(
+  status: number,
+  body: unknown,
+): CompanyKey | "none" | "unnamed" | null {
+  if (status < 200 || status >= 300 || parseCredits(body, LIBRAOS_CLOUD_ORIGIN) === null)
+    return null;
+  const value = isRecord(body) ? body.gateway : undefined;
+  if (!isRecord(value) || parseCompanyGateway(value).gateway === undefined) return "none";
+  const keyId = companyKeyId(value.key_id);
+  const limits = isRecord(value.workspace_limits) ? value.workspace_limits : {};
+  const { per_day: perDay, per_month: perMonth } = limits;
+  if (keyId === null || !isAmount(perDay) || !isAmount(perMonth) || perDay <= 0 || perMonth <= 0)
+    return "unnamed";
+  return { keyId, workspaceLimits: { perDay, perMonth } };
+}
+
+/** The balance with where the person's key for its company gateway stands here. */
+export function withCompanySetUp(
+  credits: LibraosGatewayCredits | null,
+  added: Pick<LibraosCompanyGateway, "setUp" | "workspaceLimits">,
+): LibraosGatewayCredits | null {
+  if (credits?.gateway === undefined) return credits;
+  const gateway = { ...credits.gateway, ...added };
+  return "member" in credits ? { ...credits, gateway } : { ...credits, gateway };
+}
+
+/**
+ * GET /v1/enterprise-gateway-key: `none` only for 404 and 409, Console's word that there is no key
+ * now; null for every other failure, which changes nothing here.
+ */
+export function readCompanyKeyAnswer(
+  status: number,
+  body: unknown,
+): { readonly keyId: string; readonly url: string; readonly key: string } | "none" | null {
+  if (status === 404 || status === 409) return "none";
+  if (status < 200 || status >= 300 || !isRecord(body)) return null;
+  const keyId = companyKeyId(body.key_id);
+  const { url, key } = body;
+  if (keyId === null || typeof url !== "string" || typeof key !== "string" || key.trim() === "")
+    return null;
+  return { keyId, url, key: key.trim() };
+}
+
 function parseMemberLimit(value: unknown): LibraosGatewayMemberLimit | null {
   if (!isRecord(value)) return null;
   const { limit_percent: limit, used_percent: used, resets_at: resetsAt } = value;

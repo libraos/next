@@ -249,6 +249,18 @@ export const LibraosCompanyGateway = Schema.Struct({
   url: Schema.NullOr(Schema.String),
   /** Cloud's one line, shown as it is. */
   message: Schema.String,
+  /**
+   * The person's key for the gateway in LibraOS Engine here, which this server sets from their
+   * sign-in (core#2155): there, on its way, or refused by Engine, which is asked again on later
+   * reads. Absent when Console keeps no key for them, or they set or cleared the gateway themselves.
+   */
+  setUp: Schema.optionalKey(
+    Schema.Union([Schema.Literals(["here", "pending"]), Schema.Struct({ problem: Schema.String })]),
+  ),
+  /** What the company lets a cloud workspace of theirs spend, in US dollars; comes with `setUp`. */
+  workspaceLimits: Schema.optionalKey(
+    Schema.Struct({ perDay: Schema.Finite, perMonth: Schema.Finite }),
+  ),
 });
 export type LibraosCompanyGateway = typeof LibraosCompanyGateway.Type;
 

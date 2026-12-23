@@ -224,7 +224,10 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceTask: (
       input: AgentdWorkspaceTaskInput,
     ) => Effect.Effect<AgentdWorkspaceTask, AgentdError>;
-    readonly workspaceDefaults: () => Effect.Effect<AgentdWorkspaceDefaults, AgentdError>;
+    /** `patient` waits out a gateway that doesn't answer. */
+    readonly workspaceDefaults: (
+      patient?: boolean,
+    ) => Effect.Effect<AgentdWorkspaceDefaults, AgentdError>;
     /** `workspace credential set` / `clear`; the key goes to Engine on stdin. */
     readonly workspaceGatewayKey: (
       input: AgentdWorkspaceGatewayKeyInput,
@@ -1556,9 +1559,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaces: workspaces.list,
     workspaceTasks: workspaces.tasks,
     workspaceTask: workspaces.task,
-    workspaceDefaults: Effect.fn("AgentdBridge.workspaceDefaults")(function* () {
+    workspaceDefaults: Effect.fn("AgentdBridge.workspaceDefaults")(function* (patient) {
       const [defaults, here] = yield* Effect.all(
-        [workspaces.defaults(), workspaceCredentials.here()],
+        [workspaces.defaults(patient), workspaceCredentials.here()],
         { concurrency: "unbounded" },
       );
       return defaults.state === "read" ? { ...defaults, here } : defaults;
