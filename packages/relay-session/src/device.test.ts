@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   browserDeviceSocketFactory,
@@ -11,6 +11,8 @@ import { createRelayRouter, RELAY_PENDING_APPROVAL_CODE } from "./deviceRouter.t
 import { generateKeyPair } from "./noise.ts";
 import { RELAY_SUBPROTOCOL, relayBaseUrl, type RelayRoute } from "./route.ts";
 import { SessionCloseCode } from "./session.ts";
+import { makeTestHost } from "./testing.ts";
+import { INITIAL_WINDOW } from "./frames.ts";
 
 const ROUTE: RelayRoute = {
   relayUrl: "https://relay.example.test",
@@ -122,5 +124,65 @@ describe("relay device socket", () => {
     expect(await response.json()).toEqual({ code: RELAY_PENDING_APPROVAL_CODE });
     // Waiting is not a refusal: the saved route stays and the next try opens a new tunnel.
     expect(refused).toEqual([]);
+  });
+});
+
+describe("relay uploads", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const openUpload = async () => {
+    vi.useFakeTimers();
+    const host = makeTestHost();
+    const tunnel = await openRelayTunnel({
+      route: host.route,
+      deviceKeys: generateKeyPair(),
+      connect: host.connect,
+    });
+    const total = INITIAL_WINDOW * 2;
+    const progress: Array<number> = [];
+    const response = tunnel.fetch(`${relayBaseUrl(host.route)}upload`, {
+      method: "POST",
+      body: new Uint8Array(total),
+      onUploadProgress: (sent) => progress.push(sent / total),
+    });
+    // Handled here too, so a tunnel that ends early fails the assertion and not the run.
+    response.catch(() => {});
+    await vi.waitFor(() => expect(host.requests[0]?.received()).toHaveLength(INITIAL_WINDOW));
+    return { host, tunnel, progress, response, request: host.requests[0]!, total };
+  };
+
+  it("reports progress only as the host takes more, and none after its answer", async () => {
+    const { progress, response, request, total } = await openUpload();
+    expect(progress).toEqual([]);
+    request.take();
+    await vi.waitFor(() => expect(request.received()).toHaveLength(total));
+    expect(progress).toEqual([1]);
+    request.respond(204);
+    expect((await response).status).toBe(204);
+    request.take();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(progress).toEqual([1]);
+  });
+
+  it("stops sending once the host refuses the upload before taking all of it", async () => {
+    const { progress, response, request } = await openUpload();
+    request.respond(413);
+    expect((await response).status).toBe(413);
+    await vi.waitFor(() => expect(request.aborted()).toBe(true));
+    expect(progress).toEqual([]);
+  });
+
+  it("keeps a tunnel whose host takes an upload but is slow to answer a ping, and ends a silent one", async () => {
+    const { host, tunnel, request } = await openUpload();
+    host.holdPings();
+    // The ping goes out at 25 s and an answer is due 10 s later.
+    await vi.advanceTimersByTimeAsync(30_000);
+    request.take();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(tunnel.isOpen()).toBe(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(tunnel.isOpen()).toBe(false);
   });
 });

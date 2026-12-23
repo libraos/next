@@ -10391,6 +10391,10 @@
   "023436cd36325d3f": ["Permitir que o Claude Code trabalhe em ", ["folder"], "?"],
   "6c62d552e545baa3": "O Claude Code ainda não trabalhou nesta pasta. Um worker pode ler, alterar e executar arquivos nela. Confie nela somente se você confia no conteúdo dela. Isso é salvo nas configurações do Claude Code apenas para esta pasta.",
   "6bf889f29dcdea14": "Confiar na pasta",
+  "480883911d8d62d8": "Aceite o contrato do LibraOS Engine para usar o Cloud",
+  "65aab85f969457fd": "Não foi possível ler o contrato do LibraOS Engine.",
+  "e8c6135c2ed1c78a": "Não foi possível salvar seu aceite neste computador. Confira o contrato acima e tente novamente.",
+  "f7b6ddf5aed9f129": "Aceitar e continuar",
   "74cc4cc1b3b20bb1": "Verificando o acesso ao GitHub…",
   "3d21b541a544f8cb": "Não foi possível verificar o acesso ao GitHub para o Cloud Workers.",
   "dc1e75d70a14cb52": "Conecte o GitHub para executar tarefas no Cloud Workers.",
@@ -13678,7 +13682,7 @@
   "9722370bdfc4896c": "Hand a task to a worker with a goal, a check and a budget, and keep working while it runs.",
   "e44f7e4ee60c25a9": "Run it on this machine, a team machine or in the cloud.",
   "73216c88ed2576c1": "See results, approvals and cost in one place.",
-  "a11086f3cd7e6d0e": "Chat and Code work without it.",
+  "6b2d13d60f27d2c6": "O Chat e o Code funcionam sem ele neste computador.",
   "ebb83ded9b6211e0": [
     "Read the agreement (version ",
     {
@@ -13687,7 +13691,7 @@
     },
     ")"
   ],
-  "dbea145f2ae126eb": "Read the agreement",
+  "dbea145f2ae126eb": "Ler o contrato",
   "e250c927ebe75adc": [
     "Couldn't read the agreement from LibraOS Engine:",
     " ",
@@ -13697,7 +13701,7 @@
     }
   ],
   "7eaaca79eda9bac7": [
-    "Also at",
+    "Também em",
     " ",
     {
       "t": "a",
@@ -15596,6 +15600,7 @@
   "d15324f768b3e25e": "O clone começou, mas o projeto não apareceu.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
+  "d2a57104a43a4430": "O contrato do LibraOS Engine ainda precisa ser aceito neste computador.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "O LibraOS Engine neste computador não conseguiu informar onde os novos workspaces na nuvem abrem, então nenhum foi aberto nem reativado. Verifique Configurações → Workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -21160,7 +21165,7 @@
     ["code"],
     "). What it said is above."
   ],
-  "d69f55f53b811fd0": "LibraOS Engine End User Agreement",
+  "d69f55f53b811fd0": "Contrato de usuário final do LibraOS Engine",
   "b7820a37d8ff1918": "Os repositórios dentro desta pasta fazem parte do projeto assim que estão lá. Adicione uma pasta para trazer um de outro lugar.",
   "111a44209dc6e701": "Remover",
   "75fb7466423c4cf2": "O manifesto dele foi recusado, então ele não é executado até ser lido novamente:",
@@ -25220,6 +25225,7 @@
   "6a805b23ce4dbf06": "Perguntando ao LibraOS onde seus chats são executados…",
   "6ae49431e6bfea96": "Configurando o gateway da sua empresa neste computador…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
+  "f6818c9f2e44cf0d": "Não enviada: para usar o Cloud, você precisa aceitar o contrato do LibraOS Engine",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
   "001d7b345dcb71fb": "Connecting your cloud workspace…",

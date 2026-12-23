@@ -240,6 +240,28 @@ it("offers Cloud first, confirms its price and limits once, and selects it in pl
   await expect.element(choice("Cloud")).toHaveAttribute("aria-checked", "true");
 });
 
+it("offers Cloud while only the agreement is missing, as the Send asks for it (core#2161)", async () => {
+  using _bridge = stubGlobal("desktopBridge", {});
+  cloudOffered(0.15);
+  mocks.defaults = {
+    ...(mocks.defaults as Extract<AgentdWorkspaceDefaults, { state: "read" }>),
+    agreementAccepted: false,
+    canOpen: false,
+    reason: "eula_not_accepted",
+  };
+  await using _screen = await show();
+  const trigger = runOn();
+
+  await trigger.click();
+  await expect.poll(options).toEqual(["Cloud", "LocalThis laptop", "Other machines"]);
+  await choice("Cloud").click();
+  await expect
+    .element(page.getByText("The workspace costs $0.15 an hour while it runs."))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Use Cloud" }).click();
+  await expect.element(trigger).toHaveTextContent("Cloud");
+});
+
 it("says plainly when the price isn't known, and Cancel leaves the machine chosen", async () => {
   using _bridge = stubGlobal("desktopBridge", {});
   cloudOffered(null);

@@ -584,6 +584,8 @@ export const agentdArgs = {
   ],
   foreground: (minutes: number) => ["worker", "foreground", "on", "--for", `${minutes}m`],
   eula: () => ["eula"],
+  // The record `init --accept-eula` writes, for the text with this digest and with nothing set up.
+  acceptEula: (sha256: string) => ["eula", "--accept", sha256],
   initHelp: () => ["init", "--help"],
   // Run in the home folder, so init registers no repository; each flag once agentd has it.
   init: (acceptFlag: boolean, permissionMode: AgentdPermissionMode | null = null) => [

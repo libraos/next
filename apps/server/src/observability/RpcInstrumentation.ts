@@ -351,6 +351,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdSetTeamNode]: "agentd",
   [WS_METHODS.agentdTeamNodeForeground]: "agentd",
   [WS_METHODS.agentdEula]: "agentd",
+  [WS_METHODS.agentdAcceptEula]: "agentd",
   [WS_METHODS.agentdWorkerGateway]: "agentd",
   [WS_METHODS.agentdSetWorkerGateway]: "agentd",
   [WS_METHODS.agentdWorkerProviders]: "agentd",

@@ -10,6 +10,7 @@ import {
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
+  AgentdCommandError,
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   EnvironmentId,
@@ -183,6 +184,13 @@ machines.unavailable = () =>
 // settle in one page. The one fake machine is also the cloud workspace: Cloud's thread starts in its home folder.
 const HOME = ProjectId.make("project-home");
 const ACCOUNT = "me@example.com";
+const AGREEMENT = {
+  version: "3.5",
+  text: "# End User Agreement\n\nVersion 3.5 of November 13, 2026.\n\nYou may use LibraOS Engine.",
+  sha256: "a".repeat(64),
+};
+const ENGINE_REFUSAL =
+  "accept this release's agreement on this device first (libraos-core eula, then libraos-core eula --accept DIGEST)";
 
 /**
  * LibraOS Engine with one running workspace, held here as `machine` (by default this same
@@ -206,6 +214,9 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     ...(control.state === "saved" ? { environmentId: machine } : {}),
   });
   const launches: unknown[] = [];
+  const accepts: string[] = [];
+  const agreed = () => control.agreement === "3.5";
+  const canOpen = () => agreed() || control.agreementAtOpen;
   const opensOnGateway = () => control.newOnes === "gateway" || control.ownGateway;
   const control = {
     listFails: false,
@@ -214,6 +225,14 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     newOnes: "here" as "here" | "gateway" | "unread",
     /** Engine's other workspaces. */
     others: [] as AgentdWorkspace[],
+    /** The workspace isn't there: Cloud has to open one. */
+    none: false,
+    /** The version of Engine's agreement accepted on this computer; it carries 3.5 (core#2161). */
+    agreement: "3.5" as string | null,
+    /** Engine says it needs the agreement only as it opens a workspace. */
+    agreementAtOpen: false,
+    /** Engine doesn't record an acceptance. */
+    acceptFails: false,
     /** Engine's list says the workspace was opened on the person's own gateway (core#2138). */
     ownGateway: false,
     /** What the app's ask for the workspace's LibraOS key answers: `workspace` on its own gateway. */
@@ -241,7 +260,10 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
       Effect.sync(() =>
         control.listFails
           ? { state: "failed", error: { code: "failed", message: "Temporary outage" } }
-          : { state: "listed", workspaces: [workspace(), ...control.others] },
+          : {
+              state: "listed",
+              workspaces: [...(control.none ? [] : [workspace()]), ...control.others],
+            },
       ),
     ),
   );
@@ -255,16 +277,28 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
               provider: opensOnGateway() ? "gateway" : "cloud",
               credential: opensOnGateway() ? "key_file" : "account",
               gateway: "https://gateway.example.com",
-              agreementAccepted: true,
+              agreementAccepted: agreed(),
               availableUsd: null,
               pricePerHour: 0.15,
               limitPerDay: null,
               limitPerMonth: null,
               currency: "USD",
-              canOpen: true,
-              reason: null,
+              canOpen: canOpen(),
+              reason: canOpen() ? null : "eula_not_accepted",
             },
       ),
+    ),
+  );
+  stack.use(answerRpc(WS_METHODS.agentdEula, () => Effect.succeed(AGREEMENT)));
+  stack.use(
+    answerRpc(WS_METHODS.agentdAcceptEula, ({ sha256 }: { readonly sha256: string }) =>
+      Effect.suspend(() => {
+        accepts.push(sha256);
+        if (control.acceptFails)
+          return Effect.fail(new AgentdCommandError({ message: "refused", notSetUp: false }));
+        control.agreement = "3.5";
+        return Effect.void;
+      }),
     ),
   );
   const machineActions: string[] = [];
@@ -289,6 +323,8 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     answerRpc(WS_METHODS.agentdWorkspaceAction, (input: AgentdWorkspaceActionInput) =>
       Effect.sync(() => {
         actions.push(input.action);
+        if (input.action === "open" && !agreed())
+          return { kind: "error", error: { code: "eula_not_accepted", message: ENGINE_REFUSAL } };
         if (input.action === "open") {
           const opened = { ...workspace(), name: input.name, state: "running" as const };
           control.others.push(
@@ -329,6 +365,7 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
   return {
     control,
     launches,
+    accepts,
     machineActions,
     actions,
     opens,
@@ -1171,4 +1208,155 @@ it("an Enterprise account on no company gateway sends from this computer, as bef
   expect(cloud.launches[0]).toMatchObject({ modelSelection: FABLE });
   expect(JSON.stringify(cloud.launches[0])).toContain(PROJECT_ID);
   expect(cloud.actions).toEqual([]);
+});
+
+/** As a person's first choice of Cloud: from the menu, then its price and limits. */
+async function chooseCloudInRunOn() {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(1400, 900);
+  await page.getByRole("button", { name: "Run on" }).click();
+  await page.getByRole("menuitemradio", { name: "Cloud", exact: true }).click();
+  await expect
+    .element(page.getByText("The workspace costs $0.15 an hour while it runs."))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Use Cloud" }).click();
+  await expect.element(page.getByRole("button", { name: "Run on" })).toHaveTextContent("Cloud");
+  await page.viewport(innerWidth, innerHeight);
+}
+
+/** A new chat on Cloud with no workspace yet, whose Send waits for Engine's agreement. */
+async function sendNeedingAgreement(name: string, on: "company gateway" | "LibraOS Cloud") {
+  await using stack = new AsyncDisposableStack();
+  stack.use(workspaceOnOwnGateway({ listed: true }));
+  const cloud = stack.use(cloudWorkspace(Promise.resolve(), CLOUD));
+  cloud.control.none = true;
+  cloud.control.agreement = null;
+  if (on === "company gateway") {
+    cloud.control.newOnes = "gateway";
+    stack.use(await enterpriseDraft(name, { setUp: "here" }));
+  } else {
+    const router = await openApp(newDraft(`${name}-before`, HOME), stack);
+    stack.use(desktopApp());
+    const draftId = newDraft(name);
+    await act(() => router.navigate({ to: "/draft/$draftId", params: { draftId } }));
+    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+    await chooseCloudInRunOn();
+  }
+  stack.use(await freshCloudMachine(true));
+  const send = async (text: string) => {
+    await type(text);
+    await userEvent.keyboard("{Enter}");
+  };
+  const opened = stack.move();
+  return { cloud, send, [Symbol.asyncDispose]: () => opened.disposeAsync() };
+}
+
+const agreementText = () => page.getByRole("document", { name: /End User Agreement/ });
+const acceptButton = () => page.getByRole("button", { name: "Accept and continue" });
+const expectNoCommands = () =>
+  expect(document.body.textContent).not.toMatch(/libraos-(core|engine)|--accept|[0-9a-f]{64}/i);
+
+it.for(["company gateway", "LibraOS Cloud"] as const)(
+  "a Send to the %s shows the agreement it needs before a workspace is opened, and goes out once after Accept (core#2161)",
+  async (on) => {
+    await using chat = await sendNeedingAgreement(`agreement-${on.replace(" ", "-")}`, on);
+    const { cloud } = chat;
+    await chat.send("First message");
+    await expect.element(agreementText().getByText(/^Version 3\.5 of/)).toBeVisible();
+    expectNoCommands();
+    // The Enter that sent the message, held or pressed again, is no click on Accept.
+    await userEvent.keyboard("{Enter}");
+    await expect.element(agreementText()).toBeVisible();
+    expect(composerText()).toBe("First message");
+    expect(cloud.actions).toEqual([]);
+    expect(cloud.accepts).toEqual([]);
+
+    await userEvent.dblClick(acceptButton());
+    await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+    expect(cloud.launches[0]).toMatchObject({ initialMessage: { text: "First message" } });
+    expect(cloud.accepts).toEqual([AGREEMENT.sha256]);
+    expect(cloud.opens).toHaveLength(1);
+    expect(useRunOnStore.getState()).toMatchObject({ progress: {}, resend: null });
+    expect(cloud.launches).toHaveLength(1);
+  },
+);
+
+it("Not now accepts nothing and keeps the message, with a button that opens a newer agreement again (core#2161)", async () => {
+  await using chat = await sendNeedingAgreement("agreement-declined", "company gateway");
+  const { cloud } = chat;
+  cloud.control.agreement = "3.4";
+  await chat.send("First message");
+  await expect.element(agreementText()).toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect.element(agreementText()).not.toBeInTheDocument();
+  await expect
+    .element(page.getByText("Not sent: Cloud needs you to accept the LibraOS Engine agreement"))
+    .toBeVisible();
+  expectNoCommands();
+  expect(composerText()).toBe("First message");
+  expect(cloud.accepts).toEqual([]);
+  expect(cloud.actions).toEqual([]);
+
+  // An edited message goes out as sent again, not as it was.
+  await chat.send(", edited");
+  await expect.element(agreementText()).toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect.element(agreementText()).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Read the agreement" }).click();
+  await acceptButton().click();
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ initialMessage: { text: "First message, edited" } });
+  expect(cloud.accepts).toEqual([AGREEMENT.sha256]);
+  expect(cloud.opens).toHaveLength(1);
+});
+
+it("an acceptance LibraOS Engine doesn't record opens and sends nothing, and can be tried again (core#2161)", async () => {
+  await using chat = await sendNeedingAgreement("agreement-not-recorded", "company gateway");
+  const { cloud } = chat;
+  cloud.control.acceptFails = true;
+  await chat.send("First message");
+  await acceptButton().click();
+  await expect.element(page.getByText(/^Your acceptance couldn’t be saved/)).toBeVisible();
+  expectNoCommands();
+  expect(cloud.actions).toEqual([]);
+  expect(cloud.launches).toHaveLength(0);
+  cloud.control.acceptFails = false;
+  await acceptButton().click();
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.opens).toHaveLength(1);
+});
+
+it("asks for the agreement too when LibraOS Engine names it only as it opens a workspace (core#2161)", async () => {
+  await using chat = await sendNeedingAgreement("agreement-at-open", "LibraOS Cloud");
+  const { cloud } = chat;
+  cloud.control.agreementAtOpen = true;
+  await chat.send("First message");
+  await expect.element(agreementText()).toBeVisible();
+  expectNoCommands();
+  expect(cloud.opens).toHaveLength(0);
+  await acceptButton().click();
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.opens).toHaveLength(1);
+});
+
+it("a chat moved to another project while the agreement waits opens nothing until it is sent again (core#2161)", async () => {
+  await using chat = await sendNeedingAgreement("agreement-moved", "LibraOS Cloud");
+  const { cloud } = chat;
+  await chat.send("First message");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await act(() =>
+    useComposerDraftStore.getState().setDraftThreadContext(DraftId.make("agreement-moved"), {
+      projectRef: scopeProjectRef(ENVIRONMENT_ID, HOME),
+    }),
+  );
+  await page.getByRole("button", { name: "Read the agreement" }).click();
+  await acceptButton().click();
+  await vi.waitFor(() => expect(useRunOnStore.getState().progress).toEqual({}));
+  expect(cloud.accepts).toHaveLength(1);
+  expect(cloud.actions).toEqual([]);
+  expect(composerText()).toBe("First message");
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.opens).toHaveLength(1);
 });

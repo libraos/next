@@ -1,4 +1,7 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
+import { createRelayRouter } from "@t3tools/relay-session/deviceRouter";
+import { relayBaseUrl } from "@t3tools/relay-session/route";
+import { makeTestHost } from "@t3tools/relay-session/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { Atom, AsyncResult } from "effect/reactivity";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -22,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   readEnvironmentScope: vi.fn(),
   readPreparedConnection: vi.fn(),
   readVoiceRecording: vi.fn(),
+  relayFetch: vi.fn<typeof globalThis.fetch>(),
   // Verification and minting run as Effects; tests steer them with the settled results above.
   settledEffect: (
     Effect: typeof import("effect/Effect"),
@@ -82,6 +86,11 @@ vi.mock("../state/attachments", async () => {
 vi.mock("../state/session", () => ({
   readEnvironmentScope: mocks.readEnvironmentScope,
   readPreparedConnection: mocks.readPreparedConnection,
+}));
+
+// The app's relay transport opens real sockets; relay tests give it a tunnel to a host in memory.
+vi.mock("../components/agentd/relay/browserRelayTransport", () => ({
+  browserRelayTransport: { fetch: () => mocks.relayFetch },
 }));
 
 vi.mock("./voiceRecordingStore", () => ({
@@ -618,5 +627,165 @@ describe("attachmentUploadQueue", () => {
       status: "ready",
       environmentId: firstEnvironment,
     });
+  });
+});
+
+describe("attachmentUploadQueue on a relay address", () => {
+  let host: ReturnType<typeof makeTestHost>;
+  let router: ReturnType<typeof createRelayRouter>;
+
+  beforeEach(() => {
+    host = makeTestHost();
+    router = createRelayRouter({
+      load: async () => ({
+        route: host.route,
+        deviceSecretKey: crypto.getRandomValues(new Uint8Array(32)),
+      }),
+      onPaired: () => {},
+      connect: host.connect,
+      randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
+    });
+    mocks.relayFetch
+      .mockReset()
+      .mockImplementation(router.fetch(() => Promise.reject(new Error("not a relay address"))));
+    mocks.connectionStateAtom.mockImplementation(connectionStates);
+    setConnected(firstEnvironment, true);
+    mocks.readEnvironmentScope.mockReset().mockReturnValue(true);
+    mocks.readPreparedConnection
+      .mockReset()
+      .mockReturnValue({ httpBaseUrl: relayBaseUrl(host.route) });
+    mocks.runAtomCommand
+      .mockReset()
+      .mockImplementation(async (_registry: unknown, command: unknown) => ({
+        _tag: "Success",
+        value:
+          command === mocks.createUploadUrl
+            ? { attachmentId: "pending-relay", relativeUrl: "/api/attachments/upload/relay" }
+            : undefined,
+      }));
+    TestXmlHttpRequest.requests = [];
+    vi.stubGlobal("XMLHttpRequest", TestXmlHttpRequest);
+  });
+
+  afterEach(() => {
+    for (const imageId of Object.keys(useAttachmentUploadStore.getState().uploadsByImageId)) {
+      releaseAttachmentUpload(imageId);
+    }
+    router.closeAll();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const bytesOf = (size: number) => Uint8Array.from({ length: size }, (_, index) => index % 251);
+
+  async function upload(id: string, bytes: Uint8Array<ArrayBuffer>) {
+    const file = new File([bytes], `${id}.csv`, { type: "text/csv" });
+    const image: ComposerFileAttachment = {
+      type: "file",
+      id,
+      name: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      file,
+    };
+    startAttachmentUpload({ environmentId: firstEnvironment, image });
+    const settled = awaitAttachmentUploads([id]);
+    await vi.waitFor(() => expect(host.requests).toHaveLength(1));
+    return { image, settled, request: host.requests[0]! };
+  }
+
+  const originChecks = () =>
+    mocks.runAtomCommand.mock.calls.filter(([, command]) => command === mocks.checkHttpOrigin);
+
+  it("sends the bytes and their type through the tunnel, with progress and no XMLHttpRequest", async () => {
+    const bytes = bytesOf(600 * 1024);
+    const { image, settled, request } = await upload("relay-ok", bytes);
+    expect(request.open).toMatchObject({
+      method: "POST",
+      path: "/api/attachments/upload/relay",
+      headers: { "content-type": "text/csv" },
+    });
+
+    await vi.waitFor(() => expect(request.received()).toHaveLength(256 * 1024));
+    request.take();
+    await vi.waitFor(() =>
+      expect(readAttachmentUpload(image.id)).toMatchObject({
+        status: "uploading",
+        progress: 512 / 600,
+      }),
+    );
+    await vi.waitFor(() => expect(request.received()).toHaveLength(512 * 1024));
+    request.take();
+    await vi.waitFor(() => expect(request.received()).toEqual(bytes));
+    request.respond(204);
+    await settled;
+
+    expect(readAttachmentUpload(image.id)).toEqual({
+      status: "ready",
+      environmentId: firstEnvironment,
+      attachmentId: "pending-relay",
+    });
+    expect(TestXmlHttpRequest.requests).toEqual([]);
+  });
+
+  it("aborts the request when the attachment is removed", async () => {
+    const { image, request } = await upload("relay-cancel", bytesOf(40));
+    releaseAttachmentUpload(image.id);
+    await vi.waitFor(() => expect(request.aborted()).toBe(true));
+    expect(readAttachmentUpload(image.id)).toBeUndefined();
+    expect(originChecks()).toEqual([]);
+  });
+
+  it("shows a refused status without checking the connection", async () => {
+    const { image, settled, request } = await upload("relay-refused", bytesOf(40));
+    request.respond(507);
+    await settled;
+    expect(readAttachmentUpload(image.id)).toMatchObject({
+      status: "failed",
+      reason: "Upload rejected (507)",
+    });
+    expect(originChecks()).toEqual([]);
+  });
+
+  it("checks the connection when the tunnel ends under the upload", async () => {
+    const { image, settled } = await upload("relay-dropped", bytesOf(40));
+    host.disconnect();
+    await settled;
+    expect(readAttachmentUpload(image.id)).toMatchObject({
+      status: "failed",
+      reason: "Upload failed",
+    });
+    expect(originChecks()).toHaveLength(1);
+  });
+
+  it("ends an upload that stops moving, not one that is only slow", async () => {
+    vi.useFakeTimers();
+    const { image, settled, request } = await upload("relay-slow", bytesOf(600 * 1024));
+    const minutes = (count: number) => vi.advanceTimersByTimeAsync(count * 60_000);
+
+    await minutes(4);
+    request.take();
+    await minutes(4);
+    expect(readAttachmentUpload(image.id)).toMatchObject({ status: "uploading" });
+    await minutes(1);
+    await settled;
+    expect(readAttachmentUpload(image.id)).toMatchObject({
+      status: "failed",
+      reason: "Upload timed out",
+    });
+    expect(request.aborted()).toBe(true);
+    expect(originChecks()).toHaveLength(1);
+  });
+
+  it("refuses a file over the relay's limit without sending it", async () => {
+    const image = makeFile("relay-large");
+    Object.defineProperty(image.file, "size", { value: PROVIDER_SEND_TURN_MAX_FILE_BYTES + 1 });
+    startAttachmentUpload({ environmentId: firstEnvironment, image });
+    await awaitAttachmentUploads([image.id]);
+    expect(readAttachmentUpload(image.id)).toMatchObject({
+      status: "failed",
+      reason: "'relay-large.pdf' exceeds the 50 MB attachment limit.",
+    });
+    expect(host.requests).toEqual([]);
   });
 });

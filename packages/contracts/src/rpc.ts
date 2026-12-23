@@ -469,6 +469,7 @@ import {
   AgentdPullTaskBranchResult,
   AgentdCloudModelSourceInput,
   AgentdTaskRow,
+  AgentdAcceptEulaInput,
   AgentdEula,
   AgentdWorkerGateway,
   AgentdWorkerGatewayInput,
@@ -1082,6 +1083,7 @@ export const WS_METHODS = {
   agentdSetTeamNode: "agentd.setTeamNode",
   agentdTeamNodeForeground: "agentd.teamNodeForeground",
   agentdEula: "agentd.eula",
+  agentdAcceptEula: "agentd.acceptEula",
   agentdWorkerGateway: "agentd.workerGateway",
   agentdSetWorkerGateway: "agentd.setWorkerGateway",
   agentdWorkerProviders: "agentd.workerProviders",
@@ -3484,6 +3486,12 @@ const WsAgentdEulaRpc = Rpc.make(WS_METHODS.agentdEula, {
   error: AgentdRpcError,
 });
 
+const WsAgentdAcceptEulaRpc = Rpc.make(WS_METHODS.agentdAcceptEula, {
+  payload: AgentdAcceptEulaInput,
+  success: Schema.Void,
+  error: AgentdRpcError,
+});
+
 const WsAgentdWorkerGatewayRpc = Rpc.make(WS_METHODS.agentdWorkerGateway, {
   payload: Schema.Struct({}),
   success: AgentdWorkerGateway,
@@ -4344,6 +4352,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdSetTeamNodeRpc,
   WsAgentdTeamNodeForegroundRpc,
   WsAgentdEulaRpc,
+  WsAgentdAcceptEulaRpc,
   WsAgentdWorkerGatewayRpc,
   WsAgentdSetWorkerGatewayRpc,
   WsAgentdWorkerProvidersRpc,

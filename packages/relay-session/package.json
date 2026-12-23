@@ -30,6 +30,10 @@
     "./deviceRouter": {
       "types": "./src/deviceRouter.ts",
       "import": "./src/deviceRouter.ts"
+    },
+    "./testing": {
+      "types": "./src/testing.ts",
+      "import": "./src/testing.ts"
     }
   },
   "scripts": {

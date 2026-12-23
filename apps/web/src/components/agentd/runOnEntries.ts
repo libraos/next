@@ -18,6 +18,7 @@ import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environmen
 import { useEnvironmentsDenyingScope } from "../../state/session";
 import { cloudMachinesAtom } from "./cloudMachines";
 import { chooseCloud, setRunOnTarget, useRunOnTarget } from "./cloudRun";
+import { offersCloud } from "./cloudRun.logic";
 
 /**
  * An entry of a new thread's Run on menu. With `target`, it is something the draft runs on (Cloud,
@@ -93,7 +94,7 @@ export function useRunOnEntries(
     company.state === "pending" ||
     (workspaces?.state === "listed" &&
       (workspaces.workspaces.some((workspace) => workspace.localKey) ||
-        (defaults?.state === "read" && defaults.canOpen)));
+        (defaults !== null && offersCloud(defaults))));
   // A chosen target stays listed and shown while its row would otherwise go (a failed workspace
   // list, the project now there): Send goes to it, so the menu must say so.
   const cloudAccount = account ?? (chosen?.kind === "cloud" ? chosen.account : null);

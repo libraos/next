@@ -117,9 +117,15 @@ the message goes as the box shows it then, with the model chosen then. If you ed
 change its models or pick something else in **Run on** while it gets ready, nothing goes to the
 cloud until you send again. The same holds if the model you chose isn't ready on the workspace once
 it is up: your message never goes to another model instead.
-The first connection signs the workspace in to your LibraOS account with no step of yours. When
-LibraOS can't do that (for example, this app's sign-in is from an older version), it asks you to
-approve the workspace's sign-in in your browser, which opens by itself.
+If LibraOS Engine needs its agreement accepted on this computer before it opens a workspace, Next
+shows you the agreement when you send, also when a newer version replaced the one you accepted.
+Choose **Accept and continue** and your message goes on by itself; nothing else has to be set up.
+With **Not now** nothing is opened and your message stays in the box, with **Read the agreement**
+beside it.
+The first connection signs the workspace in to your LibraOS account with no step of yours, on
+LibraOS Cloud and on the company gateway your LibraOS account names. When LibraOS can't do that (for
+example, the workspace is on another gateway, or this app's sign-in is from an older version), it
+asks you to approve the workspace's sign-in in your browser, which opens by itself.
 
 **Cloud** follows **Settings → Workspaces**. With a gateway of your own set there, it uses only
 workspaces on that gateway, and opens one there when there is none. After **Remove key**, it uses only
