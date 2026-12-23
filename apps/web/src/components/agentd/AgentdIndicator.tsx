@@ -22,6 +22,7 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { useAmountsHidden } from "./amounts";
 import {
   openAgentdLinkDialog,
   openAgentdSetupDialog,
@@ -156,8 +157,9 @@ export function AgentdStatusLines({
               : gt`set up`
             : gt`checking…`;
   const linked = account?.supported === true && account.problem !== "setup";
+  const amountsHidden = useAmountsHidden();
   const credit =
-    account?.balanceUsd == null
+    account?.balanceUsd == null || amountsHidden
       ? null
       : new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(
           account.balanceUsd,

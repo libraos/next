@@ -17,6 +17,7 @@ import {
   turnItemOutputImages,
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
+import { withoutThreadTaskCost } from "@t3tools/shared/agentdThreadTask";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ExternalLinkIcon } from "lucide-react";
 import { memo, type ReactNode, Suspense, use } from "react";
@@ -30,6 +31,7 @@ import { cn } from "../../lib/utils";
 import { useDiffThemeName } from "../../lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { useTurnItemDetail } from "../../state/queries";
+import { useAmountsHidden } from "../agentd/amounts";
 import { Button } from "../ui/button";
 import ChatMarkdown from "../ChatMarkdown";
 import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
@@ -387,6 +389,9 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
     filePaths?.filePath != null && labelNamesFile(props.rowLabel ?? "", filePaths.filePath);
   const fileSearchFailure = item.type === "file_search" ? fileSearchFailureText(item) : null;
   const outputState = fetched.output;
+  const amountsHidden = useAmountsHidden();
+  const summary = item.type === "notification" && outputState.empty ? item.summary : null;
+  const note = outputState.output ?? summary;
   return (
     <div
       className={cn("space-y-2 text-xs", item.type === "command_execution" && "pt-1")}
@@ -561,7 +566,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       {item.type === "notification" ? (
         <ToolOutput
           {...outputState}
-          output={outputState.output ?? (outputState.empty ? item.summary : null)}
+          output={note !== null && amountsHidden ? withoutThreadTaskCost(note) : note}
         />
       ) : null}
       {item.type === "system_notice" ? <StructuredValue value={item.message} /> : null}

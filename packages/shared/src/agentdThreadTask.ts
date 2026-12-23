@@ -53,6 +53,10 @@ const WORD = /^[a-z_]{1,40}/i;
 
 const word = (value: string | null) => (value === null ? null : (WORD.exec(value)?.[0] ?? null));
 
+/** The message below without what the task cost, for a team member, who sees no amounts. */
+export const withoutThreadTaskCost = (prompt: string): string =>
+  prompt.replace(/, cost US\$\d+\.\d{2}(?=\))/, "");
+
 /**
  * The turn's message. Only Engine's fixed words, the branch name and numbers go in: free text a
  * worker wrote could carry names from files and would reach the before-send hooks, so the agent

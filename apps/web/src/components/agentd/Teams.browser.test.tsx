@@ -1,5 +1,7 @@
+import { RegistryProvider } from "@effect/atom-react";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
+  type AgentdTask,
   WS_METHODS,
   LibraosGatewayError,
   type LibraosGatewayCredits,
@@ -13,10 +15,16 @@ import {
   type LibraosTeamMemberLimitInput,
   type LibraosTeamsSummary,
   type LibraosTeamSwitchInput,
+  ThreadId,
+  USAGE_CONTRACT_VERSION,
+  type UsageBucket,
+  type UsageSummary,
+  type UsageSummaryInput,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -26,7 +34,7 @@ import { AppRoot } from "~/AppRoot";
 // first test's timeout.
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
-import { libraosTeamQueries } from "~/lib/libraosGatewayState";
+import { libraosGatewayQueries, libraosTeamQueries } from "~/lib/libraosGatewayState";
 import { getRouter } from "~/router";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
@@ -36,7 +44,9 @@ import {
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
 import { render } from "../../../test/render";
+import { AmountsKeeper } from "./amounts";
 import { libraosConsoleUrl } from "./libraosConsole";
+import { ThreadTaskCard } from "./ThreadTaskCard";
 
 // The socket is the only fake layer: the server's answers stand for Console's team API.
 vi.mock(
@@ -58,6 +68,16 @@ const owner: LibraosGatewayCredits = {
   amountsUsd: [],
   creditsUrl: "https://console.libraos.com/credits",
   plan: { name: "Team", overage: false },
+  route: null,
+};
+/** What Console tells a Member's key, and a Viewer's. */
+const seat: LibraosGatewayCredits = {
+  member: true,
+  admin: { name: "Ada", email: "ada@example.com" },
+  plan: {
+    name: "Team",
+    memberLimit: { limitPercent: 25, usedPercent: 40, resetsAt: "2027-01-01T00:00:00Z" },
+  },
   route: null,
 };
 const plans: LibraosGatewayPlans = {
@@ -105,6 +125,7 @@ function fakeConsole(
     canOpenTeam,
     refuseNewTeam = false,
     inviteByLink,
+    signedOut = false,
   }: {
     /** The account in use has only its owner in it. */
     readonly alone?: boolean;
@@ -114,6 +135,8 @@ function fakeConsole(
     readonly refuseNewTeam?: boolean;
     /** The Team's "Generate invite links" (libraos/cloud#886); left out as an older Console does. */
     readonly inviteByLink?: boolean;
+    /** No key is connected. */
+    readonly signedOut?: boolean;
   } = {},
 ) {
   const state = {
@@ -208,15 +231,17 @@ function fakeConsole(
   const answers = [
     answerRpc(WS_METHODS.libraosGatewayStatus, () =>
       Effect.sync(() => ({
-        connected: true,
+        connected: !signedOut,
         models: [],
         agentd: null,
-        account: { email: "inv@example.com", workspace: current().name },
+        account: signedOut ? null : { email: "inv@example.com", workspace: current().name },
         signIn: null,
         notice: null,
       })),
     ),
-    answerRpc(WS_METHODS.libraosGatewayCredits, () => Effect.succeed(owner)),
+    answerRpc(WS_METHODS.libraosGatewayCredits, () =>
+      Effect.sync(() => (current().role === "owner" ? owner : seat)),
+    ),
     answerRpc(WS_METHODS.libraosGatewayPlans, () => Effect.succeed(plans)),
     answerRpc(WS_METHODS.libraosGatewayTeamUsage, () =>
       Effect.succeed({
@@ -332,6 +357,8 @@ function fakeConsole(
 /** The app's reads outlive one test: each test's Console is read afresh. */
 function forgetTeams() {
   const target = { environmentId: ENVIRONMENT_ID, input: {} };
+  appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID));
+  appAtomRegistry.refresh(libraosGatewayQueries.credits(ENVIRONMENT_ID));
   appAtomRegistry.refresh(libraosTeamQueries.teamAccounts(target));
   appAtomRegistry.refresh(libraosTeamQueries.teamsSummary(target));
   appAtomRegistry.refresh(libraosTeamQueries.team(target));
@@ -817,4 +844,271 @@ it("New team opens Stripe's checkout, then switches to the paid team and opens I
   await expect.element(page.getByRole("dialog", { name: "Invite people to Gamma" })).toBeVisible();
   expect(app.router.state.location.pathname).toBe("/settings/team");
   open.mockRestore();
+});
+
+const usageBucket = (day: UsageBucket["day"], extra: Partial<UsageBucket>): UsageBucket => ({
+  day,
+  provider: "claude",
+  model: "claude-opus-5-5",
+  totals: {
+    uncachedInputTokens: 300_000,
+    cachedInputTokens: 600_000,
+    cacheCreationTokens: 50_000,
+    outputTokens: 50_000,
+    reasoningTokens: 0,
+  },
+  costUsd: 12.34,
+  cacheSavingsUsd: 3.21,
+  categoryCostUsd: { input: 5, cacheRead: 2.34, cacheWrite: 1, output: 4 },
+  fastCostUsd: 2,
+  speedPremiumUsd: 1,
+  costSource: "modelPriced",
+  records: 10,
+  unpricedRecords: 1,
+  unpricedTokens: 10_000,
+  sessions: 3,
+  ...extra,
+});
+
+/** Two agents' use on the window's last day, priced on this computer. */
+const usageAnswer = () =>
+  answerRpc(WS_METHODS.serverGetUsageSummary, (input: UsageSummaryInput) =>
+    Effect.succeed({
+      contractVersion: USAGE_CONTRACT_VERSION,
+      readAt: "2026-12-23T12:00:00.000Z",
+      timeZone: input.timeZone,
+      sinceDay: input.sinceDay,
+      untilDay: input.untilDay,
+      buckets: [
+        usageBucket(input.untilDay, {}),
+        usageBucket(input.untilDay, { provider: "codex", model: "gpt-5.5", costUsd: 4.56 }),
+      ],
+      sources: (["claude", "codex"] as const).map((provider) => ({
+        fingerprint: {
+          hostId: "render",
+          provider,
+          resolvedHomePath: `/home/render/.${provider}`,
+          volumeId: provider,
+        },
+        status: "ok" as const,
+        scannedFiles: 1,
+        skippedFiles: 0,
+        malformedRecords: 0,
+        distinctSessions: 3,
+        message: null,
+      })),
+      pricing: { status: "fresh", source: "test", fetchedAt: null, knownModels: 2 },
+      scanDurationMs: 1,
+    } satisfies UsageSummary),
+  );
+
+/** The page opened on Cost the last time it was used here. */
+const costChosenBefore = () =>
+  localStorage.setItem(
+    "t3code:usage-page-preferences:v1",
+    JSON.stringify({ metric: "cost", windowDays: 30 }),
+  );
+
+const AMOUNT = /[$€£]\s?\d|\d\s?[$€£]/;
+const usagePage = () => page.getByRole("dialog", { name: "Usage", exact: true });
+const usageMetric = (name: string) =>
+  usagePage().getByRole("group", { name: "Usage metric" }).getByRole("button", { name });
+
+it.each([
+  ["the owner", account("acc_own", "Lab", "owner", "own"), false],
+  ["a manager", account("acc_0", "Portfolio 01", "owner", "managed"), false],
+  ["a Viewer", account("acc_view", "Viewed 1", "viewer", "viewer"), false],
+  ["someone signed out", account("acc_own", "Lab", "owner", "own"), true],
+])("the Usage page shows %s its costs, as they left it", async (_who, own, signedOut) => {
+  using _environment = installFakeEnvironment([]);
+  using _console = fakeConsole([own], own.accountId, { signedOut });
+  using _usage = usageAnswer();
+  costChosenBefore();
+  await using _app = await openApp("/usage");
+  await expectText(usagePage(), "$16.90");
+  await expect.element(usageMetric("Cost")).toHaveAttribute("aria-pressed", "true");
+  for (const text of ["Cost by type", "Cost by speed", "Cache savings"]) {
+    await expect.element(usagePage().getByText(text, { exact: true })).toBeVisible();
+  }
+  await usageMetric("Tokens").click();
+  await expectText(usagePage(), "50.0% of tokens · $12.34");
+  await usagePage().getByRole("button", { name: "claude-opus-5-5" }).click();
+  const model = page.getByRole("dialog", { name: "claude-opus-5-5" });
+  await expect.element(model.getByText("Per 1M tokens")).toBeVisible();
+  await expect.element(model.getByRole("button", { name: "Set price" })).toBeVisible();
+});
+
+it("the Usage page shows a team member tokens, shares and limits, and no amount anywhere", async () => {
+  using _environment = installFakeEnvironment([]);
+  using _console = fakeConsole([account("acc_seat", "Seat team", "member", "member")], "acc_seat");
+  using _usage = usageAnswer();
+  costChosenBefore();
+  await using _app = await openApp("/usage");
+  await expect.element(usageMetric("Tokens")).toHaveAttribute("aria-pressed", "true");
+  await expect.element(usagePage().getByText("2M", { exact: true }).first()).toBeVisible();
+  await expect
+    .element(usagePage().getByText("50.0% of tokens", { exact: true }).first())
+    .toBeVisible();
+  await expect.element(usagePage().getByText(/6 sessions/)).toBeVisible();
+  const noAmount = (element: Element) => {
+    expect(element.textContent).not.toMatch(AMOUNT);
+    expect(element.textContent).not.toMatch(/cost|price|savings/i);
+  };
+  noAmount(usagePage().element());
+
+  await usagePage().getByRole("button", { name: "Day", exact: true }).click();
+  await expect
+    .element(usagePage().getByRole("region", { name: "Usage breakdown by time" }))
+    .toBeVisible();
+  noAmount(usagePage().element());
+  // The keyboard's way to Cost is closed too.
+  await userEvent.keyboard("c");
+  await expect.element(usageMetric("Tokens")).toHaveAttribute("aria-pressed", "true");
+  noAmount(usagePage().element());
+
+  await usagePage().getByRole("button", { name: "Model", exact: true }).click();
+  await usagePage().getByRole("button", { name: "claude-opus-5-5" }).click();
+  const model = page.getByRole("dialog", { name: "claude-opus-5-5" });
+  await expect.element(model.getByText("Tokens by type")).toBeVisible();
+  noAmount(model.element());
+  await userEvent.keyboard("{Escape}");
+
+  await usagePage().getByRole("button", { name: "All environments" }).click();
+  await expect.element(page.getByRole("menu")).toBeVisible();
+  noAmount(page.getByRole("menu").element());
+  await userEvent.keyboard("{Escape}");
+
+  await usageMetric("Limits").click();
+  await expect.element(usagePage().getByText(/^Your limit: 25%/)).toBeVisible();
+  noAmount(usagePage().element());
+});
+
+const TASK = "hof-c357b80b83";
+
+/** A finished task of LibraOS Engine's: what it cost, and its cap. */
+const taskAnswers = () => {
+  const task: AgentdTask = {
+    id: TASK,
+    title: "Add a line to the README",
+    goal: "Add a line to the README",
+    state: "done",
+    workerState: null,
+    workerTool: "claude",
+    runsOn: "local",
+    accept: [],
+    check: null,
+    verdict: null,
+    costUsd: 0.04,
+    costEstimate: false,
+    budget: "60m,$5",
+    budgetState: null,
+    branch: null,
+    note: null,
+    project: null,
+    hasLog: false,
+    started: null,
+    created: null,
+    queuedSince: null,
+    startFolder: null,
+    updated: null,
+  };
+  const stack = new DisposableStack();
+  stack.use(answerRpc(WS_METHODS.agentdTask, () => Effect.succeed(task)));
+  stack.use(answerRpc(WS_METHODS.agentdSubscribeTasks, () => Stream.succeed([])));
+  return stack;
+};
+
+/** The task's card in an app that has just started: nothing is read yet. */
+const taskCard = () =>
+  render(
+    <RegistryProvider>
+      <AmountsKeeper />
+      <ThreadTaskCard
+        threadRef={{ environmentId: ENVIRONMENT_ID, threadId: ThreadId.make("task-card-thread") }}
+        offer={{ id: TASK, placement: "local" }}
+        canOperate
+      />
+    </RegistryProvider>,
+  );
+const card = () => page.getByRole("region", { name: "Task handed to a worker" });
+
+it.each([
+  ["the owner", account("acc_own", "Lab", "owner", "own"), false, true],
+  ["a Viewer", account("acc_view", "Viewed 1", "viewer", "viewer"), false, true],
+  ["someone signed out", account("acc_own", "Lab", "owner", "own"), true, true],
+  ["a team member", account("acc_seat", "Seat team", "member", "member"), false, false],
+])("a task card and its cost for %s", async (_who, own, signedOut, amounts) => {
+  localStorage.clear();
+  using _environment = installFakeEnvironment([]);
+  using _console = fakeConsole([own], own.accountId, { signedOut });
+  using _task = taskAnswers();
+  await using _card = await taskCard();
+  if (amounts) {
+    await expectText(card(), "cap 60m,$5");
+    await expectText(card(), "US$0.04");
+  } else {
+    await expectText(card(), "cap 60mResult");
+    expect(card().element().textContent).not.toMatch(AMOUNT);
+  }
+});
+
+it("after a start, a member remembered sees no amount until LibraOS answers, and nobody else waits", async () => {
+  localStorage.clear();
+  using _environment = installFakeEnvironment([]);
+  using _task = taskAnswers();
+  {
+    using _console = fakeConsole(
+      [account("acc_seat", "Seat team", "member", "member")],
+      "acc_seat",
+    );
+    await using _card = await taskCard();
+    await expectText(card(), "cap 60mResult");
+  }
+  // The next start: the computer doesn't say who is signed in.
+  using _silent = answerRpc(WS_METHODS.libraosGatewayStatus, () => Effect.never);
+  {
+    await using _card = await taskCard();
+    await expectText(card(), "cap 60mResult");
+    expect(card().element().textContent).not.toMatch(AMOUNT);
+  }
+  // It says who, but LibraOS can't be read: as last known.
+  {
+    using _console = fakeConsole(
+      [account("acc_seat", "Seat team", "member", "member")],
+      "acc_seat",
+    );
+    const failed = () => Effect.fail(new LibraosGatewayError({ message: "Try again later." }));
+    using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, failed);
+    using _accounts = answerRpc(WS_METHODS.libraosGatewayTeamAccounts, failed);
+    await using _card = await taskCard();
+    await expectText(card(), "cap 60mResult");
+    expect(card().element().textContent).not.toMatch(AMOUNT);
+  }
+  // Never signed in here: the same silence hides nothing.
+  localStorage.clear();
+  await using _card = await taskCard();
+  await expectText(card(), "US$0.04");
+});
+
+it("switching from an own account to a team as its member hides the amounts without a restart", async () => {
+  using _environment = installFakeEnvironment([]);
+  using _console = fakeConsole(
+    [
+      account("acc_own", "Lab", "owner", "own"),
+      account("acc_seat", "Seat team", "member", "member"),
+    ],
+    "acc_own",
+  );
+  using _usage = usageAnswer();
+  costChosenBefore();
+  await using app = await openApp("/usage");
+  await expectText(usagePage(), "$16.90");
+  await app.router.navigate({ to: "/" });
+  await button().click();
+  await menuItem("Seat team Member").click();
+  await expect.element(page.getByText("Now using Seat team")).toBeVisible();
+  await app.router.navigate({ to: "/usage" });
+  await expect.element(usageMetric("Tokens")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => usagePage().query()?.textContent ?? "$1").not.toMatch(AMOUNT);
+  expect(usageMetric("Cost").query()).toBeNull();
 });

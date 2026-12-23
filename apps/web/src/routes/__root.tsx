@@ -23,6 +23,7 @@ import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components
 import { AgentdSetupDialogHost } from "../components/agentd/AgentdSetupDialog";
 import { AgentdWorkspaceRoutesCleanup } from "../components/agentd/AgentdWorkspaceRoutesCleanup";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
+import { AmountsKeeper } from "../components/agentd/amounts";
 import { CloudRunConfirmHost } from "../components/agentd/CloudRunConfirm";
 import { ContinueInCloudHost } from "../components/agentd/ContinueInCloud";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
@@ -232,6 +233,7 @@ function RootRouteBranch() {
       <AddProjectToMachineDialogHost />
       <CloudRunConfirmHost />
       <ContinueInCloudHost />
+      <AmountsKeeper />
       <UseInAnotherAppDialogHost />
       {primaryEnvironmentAuthenticated ? <AgentdSetupDialogHost /> : null}
       {primaryEnvironmentAuthenticated ? <AgentdWorkspaceRoutesCleanup /> : null}

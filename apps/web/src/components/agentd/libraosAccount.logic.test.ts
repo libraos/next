@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isLibraosTeamMember,
   libraosBalance,
   libraosConnection,
   libraosMemberLimitReached,
@@ -191,6 +192,21 @@ describe("libraosSignedInAs", () => {
       libraosSignedInAs(account("ada@example.com"), credits(), { ...viewed, role: "owner" }),
     ).toMatchObject({ kind: "owner" });
     expect(libraosSignedInAs(null, memberCredits(), viewed)).toEqual({ kind: "apiKey" });
+  });
+
+  it.each([
+    ["an owner's balance", credits(), undefined, false],
+    ["a member's balance and role", memberCredits(), "member", true],
+    ["a member's balance beside a role read before they joined", memberCredits(), "owner", true],
+    ["a member's balance from a Console without teams", memberCredits(), null, true],
+    ["a Viewer's, which reads as a member's", memberCredits(), "viewer", false],
+    ["a member's balance whose role isn't in", memberCredits(), undefined, undefined],
+    ["a member's role without the balance", undefined, "member", true],
+    ["an owner's role without the balance", undefined, "owner", undefined],
+    ["no balance to give, for an owner", null, "owner", false],
+    ["neither", undefined, undefined, undefined],
+  ] as const)("tells a team member, who sees no amounts, by %s", (_what, balance, role, member) => {
+    expect(isLibraosTeamMember(balance, role)).toBe(member);
   });
 
   it("says nothing for a sign-in that named no email", () => {

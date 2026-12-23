@@ -16,6 +16,7 @@ import { CommandBlock } from "../CommandBlock";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { useAmountsHidden } from "./amounts";
 import { ExternalLinkButton, isLibraosJobApi } from "./GitHubAppInstall";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { LibraosAccountNeeded } from "./LibraosSignIn";
@@ -252,6 +253,7 @@ function CloudWorkersSetupForm({
   const gt = useGT();
   const locale = useLocale();
   const id = useId();
+  const amountsHidden = useAmountsHidden();
   const field = useRef<HTMLInputElement>(null);
   const allowed = useAtomValue(agentdEnvironment.cloudConfigure.permissionAtom(environmentId));
   const configure = useAtomCommand(agentdEnvironment.cloudConfigure, {
@@ -357,7 +359,7 @@ function CloudWorkersSetupForm({
   }
 
   const balance =
-    outcome?.ok === true && outcome.balanceUsd !== null
+    outcome?.ok === true && outcome.balanceUsd !== null && !amountsHidden
       ? new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(
           outcome.balanceUsd,
         )

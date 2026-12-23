@@ -26,6 +26,7 @@ import { formatEnvironmentQueryError } from "../../state/query";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { useAmountsHidden } from "./amounts";
 import { AgentdApprovalAnswer } from "./AgentdApprovalAnswer";
 import { AgentdTaskOutput } from "./AgentdTaskOutput";
 import { TaskWaiting } from "./WorkerPermissionMode";
@@ -149,14 +150,17 @@ function useUsdFormat() {
 
 function FinishedLocalTaskDetails({ task }: { readonly task: AgentdTask }) {
   const usd = useUsdFormat();
+  const amountsHidden = useAmountsHidden();
   return (
     <>
       <TaskDetail label={<T>Branch</T>}>
         {task.branch ? <TaskBranch branch={task.branch} /> : <T>Unavailable</T>}
       </TaskDetail>
-      <TaskDetail label={task.costEstimate ? <T>Estimated cost</T> : <T>Cost</T>}>
-        {task.costUsd === null ? <T>Unavailable</T> : usd.format(task.costUsd)}
-      </TaskDetail>
+      {amountsHidden ? null : (
+        <TaskDetail label={task.costEstimate ? <T>Estimated cost</T> : <T>Cost</T>}>
+          {task.costUsd === null ? <T>Unavailable</T> : usd.format(task.costUsd)}
+        </TaskDetail>
+      )}
     </>
   );
 }
@@ -228,14 +232,16 @@ function TaskBudgetDetails(props: {
   const locale = useLocale();
   const resolve = useMessages();
   const { task, elapsedMs, showReport } = props;
+  const amountsHidden = useAmountsHidden();
   const minutes = budgetMinutes(task.budget);
-  const dollars = budgetDollarLimit(task.budget);
-  if (!minutes && !dollars) return null;
+  const dollarLimit = budgetDollarLimit(task.budget);
+  if (!minutes && !dollarLimit) return null;
+  const dollars = amountsHidden ? null : dollarLimit;
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "USD" });
   const used = formatDuration(elapsedMs, resolve);
   return (
     <dl className="space-y-2 wrap-anywhere select-text">
-      <div>
+      <div hidden={!minutes && !dollars}>
         <dt className="font-medium">
           <T>Budget used</T>
         </dt>
@@ -612,12 +618,13 @@ export function AgentdCloudTaskDetails({
   readonly task: AgentdTask | null;
 }) {
   const usd = useUsdFormat();
+  const amountsHidden = useAmountsHidden();
   const cloud = task?.cloud;
-  const total = row.cloudUsd ?? cloud?.totalUsd;
+  const total = amountsHidden ? null : (row.cloudUsd ?? cloud?.totalUsd);
   const branch = task?.branch ?? row.branch;
   return (
     <>
-      {cloud?.workerUsd != null ? (
+      {cloud?.workerUsd != null && !amountsHidden ? (
         <TaskDetail label={<T>Worker cost</T>}>{usd.format(cloud.workerUsd)}</TaskDetail>
       ) : null}
       {cloud?.modelAccess === "subscription" ? (
@@ -638,7 +645,7 @@ export function AgentdCloudTaskDetails({
             </T>
           )}
         </TaskDetail>
-      ) : cloud?.inferenceUsd != null ? (
+      ) : cloud?.inferenceUsd != null && !amountsHidden ? (
         <TaskDetail label={<T>Inference</T>}>{usd.format(cloud.inferenceUsd)}</TaskDetail>
       ) : null}
       {total != null ? (

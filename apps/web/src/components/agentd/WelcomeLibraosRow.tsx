@@ -14,6 +14,7 @@ import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { T3Wordmark } from "../T3Wordmark";
 import { Button } from "../ui/button";
+import { useAmountsHidden } from "./amounts";
 import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 import { libraosBalance, libraosConnection, libraosReadyAgents } from "./libraosAccount.logic";
@@ -39,6 +40,7 @@ export function WelcomeLibraosRow({
   const locale = useLocale();
   const gateway = useLibraosGateway(environmentId);
   const credits = useLibraosCredits(environmentId);
+  const amountsHidden = useAmountsHidden();
   const signIn = useLibraosSignIn(environmentId);
   const buying = useBuyLibraosCredits(credits.environmentId);
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
@@ -122,7 +124,7 @@ export function WelcomeLibraosRow({
           )
         ) : balance.kind === "usedUp" ? (
           <Line tone="warning">{gt`Credits used up. Buy credits to use LibraOS Gateway.`}</Line>
-        ) : balance.kind === "low" || balance.kind === "ok" ? (
+        ) : (balance.kind === "low" || balance.kind === "ok") && !amountsHidden ? (
           <Line tone={balance.kind === "low" ? "warning" : "muted"}>
             {gt`${{ available: formatCreditsUsd(balance.credits.availableUsd, locale) }} available`}
           </Line>
