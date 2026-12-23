@@ -12,7 +12,7 @@ What a reader of the code would not guess:
 - A key for LibraOS's own address is no gateway key when the sign-in put it there for models (`init --model-key`), and is the person's when they saved it for that address, as Engine itself decides (`workspaceOwnGateway`). `config history` tells the two apart. When it can't, whether Engine opens on LibraOS Cloud over that key does.
 - The key's end is counted from Console's `Date` header, so a wrong clock here makes no fresh key look ended.
 - At its longest life (30 days) a renewal no longer moves the end: a new key is set while the old one works, so nothing closes.
-- Engine doesn't say why a workspace was saved. When a new key is set, the server asks that gateway itself, once, with the key still in memory, which workspaces it saved as `entitlement_closed`, and wakes only those, through Engine. Engine's wake renews the model key inside.
+- Engine doesn't say why a workspace was saved. When a new key is set, the server asks that gateway itself, for five minutes, with the key still in memory, which workspaces it saved as `entitlement_closed`, and wakes only those, through Engine. Engine's wake renews the model key inside.
 - This computer's sign-in stays its own account's through a team switch, so another team gets no key; switching back does.
 - Not on the phone apps or in a browser: only the desktop app connects a workspace, as for Run on → Cloud before.
 

@@ -304,9 +304,10 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     if (account === null) return;
     if (seen?.revision === revision) known.said = seen.said;
     if (typeof known.said === "string" && known.issued !== null) {
-      // Never installed, and not theirs to use any more: a new one is asked for if they get back.
+      // Never installed, and not theirs to use any more.
       known.issued = null;
-      known.askAt = 0;
+      // Its hour doesn't hold up a new one, should they get back.
+      if (known.said === "none") known.askAt = 0;
     }
     if (known.said === "none") {
       if (ours !== null) yield* remove(ours);
