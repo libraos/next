@@ -15716,6 +15716,7 @@
   "7cdac3e6b0a54d93": "Le cloud récupère le code d’un projet via Git, et ce projet n’a pas de dépôt distant Git. Publiez-le, par exemple sur GitHub, puis réessayez.",
   "55791161a3e1851f": "Votre espace de travail n’a pas cet agent pour votre propre compte. Choisissez plutôt les modèles de l’entreprise.",
   "2b1e24b7bb12bf7c": "Votre espace de travail ne propose pas encore de modèles. Réessayez dans un instant.",
+  "65eb3749613f9666": "Votre espace de travail cloud a déjà autant d’appareils que votre forfait le permet : rien n’a été déplacé. Retirez un appareil que vous n’utilisez plus, puis réessayez.",
   "3f7b6120d6dcbc76": [
     "Votre espace de travail cloud s’est réveillé, mais ",
     ["machine"],

@@ -15746,6 +15746,7 @@
   "7cdac3e6b0a54d93": "Die Cloud holt sich den Code eines Projekts über Git, und dieses Projekt hat kein Git-Remote. Veröffentliche es, zum Beispiel auf GitHub, und versuche es dann erneut.",
   "55791161a3e1851f": "Dein Workspace hat diesen Agenten nicht für dein eigenes Konto. Wähle stattdessen Firmenmodelle.",
   "2b1e24b7bb12bf7c": "Dein Workspace bietet noch keine Modelle an. Versuche es gleich noch einmal.",
+  "65eb3749613f9666": "Dein Cloud-Workspace hat bereits so viele Geräte, wie dein Plan erlaubt, daher wurde nichts verschoben. Entferne ein Gerät, das du nicht mehr nutzt, und versuche es dann erneut.",
   "3f7b6120d6dcbc76": [
     "Dein Cloud-Workspace ist aufgewacht, aber ",
     ["machine"],

@@ -15649,6 +15649,7 @@
   "7cdac3e6b0a54d93": "A nuvem obtém o código de um projeto pelo Git, e este projeto não tem um repositório remoto Git. Publique-o, por exemplo no GitHub, e tente de novo.",
   "55791161a3e1851f": "Seu espaço de trabalho não tem este agente para a sua própria conta. Escolha os modelos da empresa.",
   "2b1e24b7bb12bf7c": "Seu espaço de trabalho ainda não oferece modelos. Tente de novo em instantes.",
+  "65eb3749613f9666": "Seu espaço de trabalho na nuvem já tem todos os dispositivos que seu plano permite, então nada foi movido. Remova um dispositivo que você não usa mais e tente de novo.",
   "3f7b6120d6dcbc76": [
     "Seu workspace na nuvem despertou, mas ",
     ["machine"],

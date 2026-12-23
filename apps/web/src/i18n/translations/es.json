@@ -15617,6 +15617,7 @@
   "7cdac3e6b0a54d93": "La nube obtiene el código de un proyecto a través de Git, y este proyecto no tiene un remoto de Git. Publícalo, por ejemplo en GitHub, y vuelve a intentarlo.",
   "55791161a3e1851f": "Tu espacio de trabajo no tiene este agente para tu propia cuenta. Elige los modelos de la empresa.",
   "2b1e24b7bb12bf7c": "Tu espacio de trabajo aún no ofrece modelos. Vuelve a intentarlo en un momento.",
+  "65eb3749613f9666": "Tu espacio de trabajo en la nube ya tiene todos los dispositivos que permite tu plan, así que no se ha movido nada. Quita un dispositivo que ya no uses y vuelve a intentarlo.",
   "3f7b6120d6dcbc76": [
     "Tu espacio de trabajo en la nube se reactivó, pero ",
     ["machine"],

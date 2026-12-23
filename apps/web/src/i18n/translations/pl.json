@@ -16804,6 +16804,7 @@
   "7cdac3e6b0a54d93": "Chmura pobiera kod projektu przez Git, a ten projekt nie ma zdalnego repozytorium Git. Opublikuj go, na przykład na GitHubie, i spróbuj ponownie.",
   "55791161a3e1851f": "Twój obszar roboczy nie ma tego agenta dla Twojego własnego konta. Wybierz modele firmowe.",
   "2b1e24b7bb12bf7c": "Twój obszar roboczy nie oferuje jeszcze modeli. Spróbuj ponownie za chwilę.",
+  "65eb3749613f9666": "Twój obszar roboczy w chmurze ma już tyle urządzeń, na ile pozwala Twój plan, więc nic nie zostało przeniesione. Usuń urządzenie, którego już nie używasz, i spróbuj ponownie.",
   "3f7b6120d6dcbc76": [
     "Obszar roboczy w chmurze się obudził, ale ",
     ["machine"],

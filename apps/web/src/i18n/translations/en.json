@@ -15413,6 +15413,7 @@
   "7cdac3e6b0a54d93": "Cloud gets a project’s code through Git, and this project has no Git remote. Publish it, for example to GitHub, then try again.",
   "55791161a3e1851f": "Your workspace doesn’t have this agent for your own account. Choose company models instead.",
   "2b1e24b7bb12bf7c": "Your workspace offers no models yet. Try again in a moment.",
+  "65eb3749613f9666": "Your cloud workspace already has as many devices as your plan allows, so nothing was moved. Remove a device you no longer use, then try again.",
   "3f7b6120d6dcbc76": [
     "Your cloud workspace woke, but ",
     ["machine"],

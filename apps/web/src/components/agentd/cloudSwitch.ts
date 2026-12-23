@@ -400,7 +400,13 @@ export async function continueInCloud(
     if (linked._tag === "Failure" || linked.value.kind !== "linked")
       throw new Error(
         linked._tag === "Success" && linked.value.kind === "error"
-          ? linked.value.error.message
+          ? linked.value.error.code === "too_many_devices"
+            ? m(
+                msg(
+                  "Your cloud workspace already has as many devices as your plan allows, so nothing was moved. Remove a device you no longer use, then try again.",
+                ),
+              )
+            : linked.value.error.message
           : m(msg("LibraOS Engine didn’t finish the command.")),
       );
 

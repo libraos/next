@@ -16,7 +16,7 @@ import { useState } from "react";
 
 import { useLibraosCredits } from "../../lib/libraosGatewayState";
 import { useProject, useThreadShell } from "../../state/entities";
-import { readEnvironment } from "../../state/environments";
+import { readEnvironment, readEnvironmentProviders } from "../../state/environments";
 import { environmentPresentations } from "../../state/presentation";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -279,6 +279,8 @@ function Confirmation({
     here.find((provider) => provider.instanceId === shell.modelSelection.instanceId)?.driver,
   );
   const libraos = isLibraosGatewayInstanceId(shell.modelSelection.instanceId);
+  // A model still to choose may be one that draws the same in both places.
+  const goesOnWith = plan?.kind === "missing" ? picked : shell.modelSelection;
   const noRemote =
     project !== null &&
     remoteUrlOf(project) === "" &&
@@ -321,7 +323,9 @@ function Confirmation({
               />
             </RadioGroup>
           ) : libraos ? (
-            gateway?.usageCounted === true && drawsLessInCloud(shell.modelSelection) ? (
+            gateway?.usageCounted === true &&
+            goesOnWith !== null &&
+            drawsLessInCloud(goesOnWith) ? (
               <p>
                 <T>Uses less of your plan than on this computer.</T>
               </p>
@@ -399,15 +403,18 @@ function PlanLine({
         {gt`Your company runs ${{ model: plan.choice.name }} in ${{ agent: plan.agent }}, so the chat goes on there.`}
       </p>
     );
+  const { instanceId, model } = shell.modelSelection;
+  const modelName =
+    readEnvironmentProviders(shell.environmentId)
+      ?.find((provider) => provider.instanceId === instanceId)
+      ?.models.find(({ slug }) => slug === model)?.name ?? model;
   const chosen = plan.choices.find(
     ({ selection }) =>
       selection.instanceId === picked?.instanceId && selection.model === picked.model,
   );
   return (
     <div className="space-y-2">
-      <p>
-        {gt`${{ model: shell.modelSelection.model }} isn’t available in Cloud. Choose a model to go on with.`}
-      </p>
+      <p>{gt`${{ model: modelName }} isn’t available in Cloud. Choose a model to go on with.`}</p>
       <Select
         value={chosen === undefined ? "" : choiceKey(chosen)}
         onValueChange={(value) => {

@@ -1858,7 +1858,7 @@ const HAIKU_THERE = OWN_DEFAULT;
 const continueButton = () => page.getByRole("button", { name: "Continue in Cloud" });
 const dialog = () => page.getByRole("dialog", { name: "Continue in Cloud" });
 const confirm = () => userEvent.click(dialog().getByRole("button", { name: "Continue in Cloud" }));
-const LIMIT = "Workspace cloud already has as many devices as your LibraOS plan allows";
+const LIMIT = /Your cloud workspace already has as many devices as your plan allows/;
 
 type CompanyChats = Awaited<ReturnType<typeof companyChats>>;
 const moved = async (chats: CompanyChats, modelSelection: ModelSelection, count = 1) => {
@@ -1873,7 +1873,10 @@ const afterFailure = async (chats: CompanyChats, at: "workspace" | "link" | "mov
   const works = { ...chats.answers };
   if (at === "link")
     chats.answers.link = () =>
-      Effect.succeed({ kind: "error", error: { code: "too_many_devices", message: LIMIT } });
+      Effect.succeed({
+        kind: "error",
+        error: { code: "too_many_devices", message: "Engine's words." },
+      });
   if (at === "move")
     chats.answers.start = () =>
       Effect.fail(new ThreadHandoffError({ reason: "failed", message: "It stopped." }));
@@ -1883,9 +1886,8 @@ const afterFailure = async (chats: CompanyChats, at: "workspace" | "link" | "mov
   await expect
     .element(dialog().getByText("The chat didn’t move. You can go on with it here."))
     .toBeVisible();
-  await expect
-    .element(dialog().getByRole("alert"))
-    .toHaveTextContent({ workspace: "Temporary outage", link: LIMIT, move: "It stopped." }[at]);
+  const why = { workspace: /Temporary outage/, link: LIMIT, move: /It stopped/ }[at];
+  await expect.element(dialog().getByText(why)).toBeVisible();
   expect(chats.moves).toHaveLength(at === "move" ? 1 : 0);
 
   const before = chats.moves.length;
@@ -1921,14 +1923,14 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
 
   "asks for one of the gateway's models when it lacks the chat's": async (chats) => {
     await chats.open("missing");
-    await expect
-      .element(dialog().getByText(/claude-fable-5-2 isn’t available in Cloud/))
-      .toBeVisible();
+    await expect.element(dialog().getByText(/Fable 5\.2 isn’t available in Cloud/)).toBeVisible();
     await expect
       .element(dialog().getByRole("button", { name: "Continue in Cloud" }))
       .toBeDisabled();
+    await expect.element(dialog().getByText(/of your plan/)).not.toBeInTheDocument();
     await userEvent.click(dialog().getByRole("combobox", { name: "Model to go on with" }));
     await userEvent.click(page.getByRole("option", { name: /Haiku 5\.5/ }));
+    await expect.element(dialog().getByText(/Uses less of your plan/)).toBeVisible();
     await confirm();
     await moved(chats, HAIKU_THERE);
   },

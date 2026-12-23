@@ -15549,6 +15549,7 @@
   "7cdac3e6b0a54d93": "Molnet hämtar ett projekts kod via Git, och det här projektet har ingen Git-fjärr. Publicera det, till exempel på GitHub, och försök igen.",
   "55791161a3e1851f": "Din arbetsyta har inte den här agenten för ditt eget konto. Välj företagets modeller i stället.",
   "2b1e24b7bb12bf7c": "Din arbetsyta erbjuder inga modeller ännu. Försök igen om en stund.",
+  "65eb3749613f9666": "Din molnarbetsyta har redan så många enheter som din plan tillåter, så inget flyttades. Ta bort en enhet du inte längre använder och försök igen.",
   "3f7b6120d6dcbc76": [
     "Din molnarbetsyta vaknade, men ",
     ["machine"],
