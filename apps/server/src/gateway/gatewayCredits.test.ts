@@ -302,6 +302,50 @@ describe("an Enterprise team on its company gateway (libraos/cloud#938)", () => 
     });
   });
 
+  it("reads that Console counts its use, with the plan's windows as a Team's, named Enterprise", () => {
+    const gateway = { ...GATEWAY, usage_counted: true };
+    const windows = [
+      { name: "5h", used_percent: 40, resets_at: "2026-12-23T15:00:00Z" },
+      { name: "7d", used_percent: 25, resets_at: "2026-12-28T00:00:00Z" },
+      { name: "month", used_percent: 10, resets_at: "2027-01-01T00:00:00Z" },
+    ];
+    const plan = { name: "Team", windows, used_percent: 10, resets_at: "2027-01-01T00:00:00Z" };
+    const usage = {
+      usedPercent: 10,
+      resetsAt: "2027-01-01T00:00:00Z",
+      windows: windows.map((window) => ({
+        name: window.name,
+        usedPercent: window.used_percent,
+        reservedPercent: null,
+        resetsAt: window.resets_at,
+      })),
+    };
+    const counted = { url: "https://gateway.example.com", message: LINE, usageCounted: true };
+    const read = (body: object) => {
+      const answer = readCreditsAnswer(200, { ...body, gateway }, ORIGIN);
+      // The plans, which say Enterprise too, may not be read yet.
+      return "credits" in answer ? withEnterpriseCredits(answer.credits, false) : null;
+    };
+    expect(read({ ...BALANCE, plan })).toMatchObject({
+      plan: { name: "Enterprise", usage },
+      gateway: counted,
+    });
+    const limit = { limit_percent: 30, used_percent: 50, resets_at: "2027-01-01T00:00:00Z" };
+    expect(read({ member: true, admin: {}, plan: { ...plan, member_limit: limit } })).toMatchObject(
+      {
+        plan: { name: "Enterprise", usage, memberLimit: { limitPercent: 30, usedPercent: 50 } },
+        gateway: counted,
+      },
+    );
+    const plans = readPlansAnswer(200, { current: "team", plans: [], gateway }, ORIGIN);
+    expect(plans).toMatchObject({ plans: { gateway: counted } });
+    for (const usage_counted of [undefined, false, "true"]) {
+      const body = { ...BALANCE, plan, gateway: { ...GATEWAY, usage_counted } };
+      const other = readCreditsAnswer(200, body, ORIGIN);
+      expect("credits" in other && other.credits?.gateway).not.toHaveProperty("usageCounted");
+    }
+  });
+
   it("parses without it, and keeps only a message and an https address of it", () => {
     const without = readCreditsAnswer(200, BALANCE, ORIGIN);
     expect("credits" in without && without.credits).not.toHaveProperty("gateway");

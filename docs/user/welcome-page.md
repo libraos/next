@@ -154,6 +154,13 @@ of plan use and credits. Use the gateway's models (add it in Providers as a
 Custom endpoint); a LibraOS agent's turn, or a task sent to Cloud Workers, stops
 at once with the same message.
 
+When LibraOS counts your company gateway's use against your Enterprise plan,
+Settings and Usage show the plan as they do for a Team instead: the 5-hour,
+weekly and monthly use with their resets, or your own limit if your team's owner
+set one. The model picker marks your workspace's models with **Plan**. At a limit,
+the chat stops and says which limit was reached, when it resets and who can raise
+it; choose **Resume at reset** to go on by itself.
+
 The desktop app also ships Codex, so **Codex · LibraOS** needs no install. The
 first time you connect a gateway, LibraOS Next sets it up, which takes up to a
 minute and no download; your own `codex` is used instead when one is on your

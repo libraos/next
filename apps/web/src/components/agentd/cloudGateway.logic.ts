@@ -1,6 +1,6 @@
 import {
-  customGatewayIdOfInstance,
   isLibraosGatewayInstanceId,
+  isWorkspaceGatewayInstanceId,
   libraosEnterpriseRefuses,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -12,7 +12,7 @@ export const hasLibraosGateway = (providers: ReadonlyArray<ServerProvider>) =>
 
 /** The server's gateway for a workspace on the person's own gateway (`WORKSPACE_GATEWAY_ID`). */
 export const hasWorkspaceGateway = (providers: ReadonlyArray<ServerProvider>) =>
-  providers.some((provider) => customGatewayIdOfInstance(provider.instanceId) === "workspace");
+  providers.some((provider) => isWorkspaceGatewayInstanceId(provider.instanceId));
 
 /**
  * Which of a draft's chosen providers a workspace on its own gateway will never have: `libraos` for

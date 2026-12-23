@@ -6938,6 +6938,37 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("says a company gateway's hold once: the failed turn has its message, no reply", () =>
+    Effect.gen(function* () {
+      const held =
+        "Your team's plan's usage limit is reached until 9 Dec 2026 08:05 UTC. Ask the team's owner if you need to keep going sooner.";
+      const text = `API Error: Request rejected (429) · ${held}`;
+      const h = yield* makeClaudeHarness({
+        instanceId: ProviderInstanceId.make("gw-workspace-claude"),
+      });
+      yield* h.startTurn("Continue.");
+      yield* h.claude.emitAll([
+        F.assistantError("rate_limit", { text }),
+        F.result({
+          result: text,
+          terminalReason: "api_error",
+          isError: true,
+          apiErrorStatus: 429,
+        }),
+      ]);
+      const terminal = yield* h.awaitTerminal(1);
+      assert.equal(terminal.status, "failed");
+      if (terminal.status !== "failed") return;
+      assert.equal(terminal.failure.class, "usage_limit");
+      assert.equal(terminal.failure.message, text);
+      assert.isEmpty(
+        h.harness
+          .eventsOf("turn_item.updated")
+          .filter((event) => event.turnItem.type === "assistant_message"),
+      );
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("keeps an actively retrying turn alive past 10m and fails once retries go silent", () =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness();

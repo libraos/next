@@ -103,7 +103,8 @@ function parseCompanyGateway(value: unknown): { gateway?: LibraosCompanyGateway 
     (url === null
       ? "Model use for your team is on your company gateway."
       : `Model use for your team is on your company gateway: ${url}`);
-  return { gateway: { url, message } };
+  const counted = value.usage_counted === true ? { usageCounted: true as const } : {};
+  return { gateway: { url, message, ...counted } };
 }
 
 export type CompanyWorkspaceLimits = NonNullable<LibraosCompanyGateway["workspaceLimits"]>;
@@ -511,12 +512,16 @@ export function withEnterprisePlans(
   };
 }
 
-/** The balance with its plan named Enterprise, the owner's or a member's, when it is on it. */
+/**
+ * The balance with its plan named Enterprise, the owner's or a member's, when it is on it: the
+ * plans said so, or this answer does, as only Enterprise counts a company gateway's use.
+ */
 export function withEnterpriseCredits(
   credits: LibraosGatewayCredits | null,
   enterprise: boolean,
 ): LibraosGatewayCredits | null {
-  if (credits === null || credits.plan === null || !enterprise) return credits;
+  if (credits === null || credits.plan === null) return credits;
+  if (!enterprise && credits.gateway?.usageCounted !== true) return credits;
   return "member" in credits
     ? { ...credits, plan: { ...credits.plan, name: ENTERPRISE_PLAN_NAME } }
     : { ...credits, plan: { ...credits.plan, name: ENTERPRISE_PLAN_NAME } };

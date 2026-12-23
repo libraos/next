@@ -107,6 +107,46 @@ describe("model_use_on_gateway", () => {
   );
 });
 
+describe("usage_held", () => {
+  const held =
+    "Your team's plan's usage limit is reached until 9 Dec 2026 08:05 UTC. Ask the team's owner if you need to keep going sooner.";
+
+  it.each([
+    ["gw-workspace-claude", `API Error: Request rejected (429) · ${held}`, null],
+    ["gw-workspace-codex", `You’ve hit your usage limit. ${held}, or try again at 9:05 AM.`, null],
+    ["gw-workspace-pi", `429: ${JSON.stringify({ type: "usage_held", message: held })}`, null],
+    ["gw-workspace-opencode", held, "2026-12-09T09:00:00.000Z"],
+  ] as const)(
+    "%s stops at the plan's limit with the gateway's message and the reset it names",
+    (instanceId, raw, resetAt) => {
+      const failure = withAgentNotAllowedFailure(instanceId, {
+        class: "provider_error",
+        message: raw,
+        code: "api_error_429",
+        retryable: true,
+        resetAt,
+      });
+      expect(failure).toEqual({
+        class: "usage_limit",
+        message: held,
+        code: "usage_held",
+        retryable: true,
+        resetAt: "2026-12-09T08:05:00.000Z",
+      });
+      const session = withAgentNotAllowedSession({
+        providerInstanceId: ProviderInstanceId.make(instanceId),
+        lastError: raw,
+      });
+      expect(threadErrorSummary(failure, session.lastError)).toEqual({
+        lastError: held,
+        lastErrorCode: "usage_held",
+        lastErrorClass: "usage_limit",
+        usageLimitResetAt: "2026-12-09T08:05:00.000Z",
+      });
+    },
+  );
+});
+
 describe("withAgentNotAllowedSession", () => {
   const hint = "Start a new thread in the matching agent.";
 
