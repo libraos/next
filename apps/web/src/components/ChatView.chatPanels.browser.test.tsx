@@ -22,6 +22,7 @@ import {
   answerRpc,
   dispatchedCommands,
   installFakeEnvironment,
+  publishFolderSyncs,
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
@@ -276,6 +277,13 @@ it("takes the folder's changes to its copy before a message goes, and keeps the 
   expect(chat.sent()).toEqual(["Change the price"]);
   await page.getByRole("button", { name: "Send anyway" }).click();
   await vi.waitFor(() => expect(chat.sent()).toEqual(["Change the price", "Once more"]));
+
+  // A computer without the folder: the chat is as any other, with no line and no question.
+  await act(() => publishFolderSyncs([]));
+  await expect.element(page.getByText(/^LibraOS Next isn’t allowed/)).not.toBeInTheDocument();
+  await chat.send("From elsewhere");
+  await vi.waitFor(() => expect(chat.sent()).toHaveLength(3));
+  expect(chat.server.calls).toEqual(["up to date", "up to date"]);
 });
 
 const box = (rect: DOMRect) =>

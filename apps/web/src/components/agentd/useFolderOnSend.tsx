@@ -44,6 +44,8 @@ const useFolderSendStore = create<{ readonly held: Readonly<Record<string, HeldS
   held: {},
 }));
 const watching = new Map<string, () => QueuedSendEnd>();
+/** How each held Send was made (in the background, to the queue), to go out the same way. */
+const heldArgs = new Map<string, unknown>();
 
 function setHeld(key: string, send: HeldSend | null) {
   useFolderSendStore.setState(({ held }) => {
@@ -106,7 +108,7 @@ function holdSend(
  * agent never works on an old version. When they can't, the message stays in the box and the
  * person decides. `working`: an agent is at work in this chat, and the turn's end does it.
  */
-export function useFolderOnSend(input: {
+export function useFolderOnSend<Args>(input: {
   /** This computer's server, which keeps the folder. */
   readonly engine: EnvironmentId | null;
   readonly project: ScopedProjectRef | null;
@@ -115,10 +117,10 @@ export function useFolderOnSend(input: {
   readonly sendsTo: SendsTo;
   readonly working: boolean;
   readonly ready: boolean;
-  readonly send: () => void;
+  readonly send: (args: Args | undefined) => void;
   readonly changed: (end: Exclude<QueuedSendEnd, "ready">) => void;
 }): {
-  readonly intercept: () => boolean;
+  readonly intercept: (args?: Args) => boolean;
   readonly bannerItem: ComposerBannerStackItem | null;
 } {
   const { project, draftTarget, selections, sendsTo, working, ready, send, changed } = input;
@@ -135,17 +137,20 @@ export function useFolderOnSend(input: {
     const end = watching.get(key)?.() ?? "edited";
     watching.delete(key);
     setHeld(key, null);
-    if (end === "ready") send();
+    // Only this hook writes it, for the same composer.
+    if (end === "ready") send(heldArgs.get(key) as Args | undefined);
     else changed(end);
   }, [changed, go, key, ready, send]);
 
-  const intercept = () => {
+  const intercept = (args?: Args) => {
     if (held?.state === "checking" || go) return true;
     if (project === null || working) return false;
     const copy =
       readFolderOfCopy(project) !== null ||
       (!foldersKnown() && appAtomRegistry.get(cloudMachinesAtom).has(project.environmentId));
-    return copy && holdSend(draftTarget, selections, sendsTo, project);
+    if (!copy) return false;
+    heldArgs.set(key, args);
+    return holdSend(draftTarget, selections, sendsTo, project);
   };
   const sendAnyway = (
     <Button
@@ -155,7 +160,7 @@ export function useFolderOnSend(input: {
       onPointerDown={(event) => event.preventDefault()}
       onClick={() => {
         dropHeldSend(key);
-        send();
+        send(heldArgs.get(key) as Args | undefined);
       }}
     >
       <T>Send anyway</T>

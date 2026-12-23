@@ -14,6 +14,7 @@ import { useFileContextMenu } from "../../fileContextMenu";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { agentdEnvironment } from "../../lib/agentdEnvironment";
 import { usePrimaryEnvironmentId } from "../../state/environments";
+import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { TimelineRowCtx } from "../chat/timelineRowContext";
 import { Button } from "../ui/button";
 import { updateCloudServer } from "./cloudServer";
@@ -477,6 +478,28 @@ export function FolderNoticeAction({
 }
 
 const NO_STAYS: DismissedStays = {};
+
+/** In a new chat in the folder: what a workspace that is gone may still have had of it. */
+export function useFolderNotBack(folder: AgentdFolderSync | null): ComposerBannerStackItem | null {
+  const gt = useGT();
+  const noticeText = useFolderNoticeText();
+  const [dismissed, setDismissed] = useLocalStorage(DISMISSED_STAYS_KEY, NO_STAYS, DismissedStays);
+  if (folder === null || noticeOf(folder)?.reason !== "workspace_gone") return null;
+  const { files, turnRunning } = folder.notBack;
+  const key = `${folder.folderId}:gone`;
+  const known = dismissed[key];
+  if (files.length === 0 && !turnRunning) return null;
+  if (known !== undefined && files.every((path) => known.includes(path))) return null;
+  return {
+    id: "folder-not-back",
+    variant: "warning",
+    icon: <FolderClockIcon className="size-4" aria-hidden="true" />,
+    title: gt`Some changes from Cloud may be missing`,
+    description: noticeText(folder),
+    dismissLabel: gt`Dismiss`,
+    onDismiss: () => setDismissed((before) => ({ ...before, [key]: [...files] })),
+  };
+}
 
 /**
  * At the end of a chat in a folder's copy: a question about deleted files, a save that no turn

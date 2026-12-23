@@ -114,7 +114,7 @@ import {
 } from "./agentd/useCompanyModels";
 import { useWakeOnSend } from "./agentd/useWakeOnSend";
 import { useFolderOnSend } from "./agentd/useFolderOnSend";
-import { useFolderChatEnd } from "./agentd/FolderSyncLines";
+import { useFolderChatEnd, useFolderNotBack } from "./agentd/FolderSyncLines";
 import { useFolderHere, useFolderOfCopy } from "./agentd/folderSync";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
@@ -1646,7 +1646,8 @@ export default function ChatView(props: ChatViewProps) {
   // agentd: a folder's copy is opened as the folder on this computer (core#2185).
   const folderHere = useFolderOfCopy(activeProjectRef);
   // Where a folder's chats run is what the person said for it, never the machine with less to do.
-  const folderIsCopied = useFolderHere(activeProjectRef) !== null || folderHere !== null;
+  const folderOfProject = useFolderHere(activeProjectRef);
+  const folderIsCopied = folderOfProject !== null || folderHere !== null;
   const canAutoBalanceEnvironments =
     hasMultipleEnvironments && !activeProjectIsScratch && !folderIsCopied;
   const activeEnvironmentOption =
@@ -3373,10 +3374,10 @@ export default function ChatView(props: ChatViewProps) {
           ? (composerRef.current?.getSendContext().selectedModelSelection ?? null)
           : null,
     });
-  const sendNow = () => {
+  const sendNow = (args: Parameters<typeof onSend> = []) => {
     noteThreadSend(activeThreadRef, isWorking);
     noteModelSent();
-    void onSend();
+    void onSend(...args);
   };
   const draftChangedWhilePreparing = (end: Exclude<RunOnEnd, "ready"> = "edited") => {
     const missing = typeof end === "string" ? null : end.missing;
@@ -3399,6 +3400,7 @@ export default function ChatView(props: ChatViewProps) {
       : (context.multipleModelSelections ?? [context.selectedModelSelection]);
   };
   // agentd: a chat in a folder's copy first gets what changed on this computer (core#2185).
+  const folderNotBack = useFolderNotBack(isServerThread ? null : folderOfProject);
   const folderOnSend = useFolderOnSend({
     engine: primaryEnvironment?.environmentId ?? null,
     project: activeProjectRef,
@@ -3540,6 +3542,7 @@ export default function ChatView(props: ChatViewProps) {
       gatewayOnSend.bannerItem,
       wakeOnSend.bannerItem,
       folderOnSend.bannerItem,
+      folderNotBack,
     ].filter((item) => item !== null);
     const heldSendItems = composerSendHeld
       ? [
@@ -4031,7 +4034,7 @@ export default function ChatView(props: ChatViewProps) {
     if (
       prepareCloudTargetForSend(sentWith) ||
       gatewayOnSend.intercept(sentWith) ||
-      folderOnSend.intercept()
+      folderOnSend.intercept(args)
     )
       return args[0]?.preventDefault();
     noteThreadSend(activeThreadRef, isWorking);
