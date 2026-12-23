@@ -26,6 +26,7 @@ import {
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
@@ -397,7 +398,8 @@ const make = Effect.gen(function* () {
         owed: {},
         deletions: {},
         saves: [],
-        waiting: null,
+        // Until the first copy is through: a start that was cut short is tried again by hand.
+        waiting: { reason: "failed", files: [], since: yield* DateTime.now },
         inStepAt: null,
       },
       status: { state: "syncing", step: "checking", files: 0, filesDone: 0 },
@@ -456,22 +458,22 @@ const make = Effect.gen(function* () {
         folders.set(folder.record.folderId, folder);
         // The copy's id is stored before it is asked for, so a lost answer finds the same one.
         yield* storing(run.commit(folder, { projectId, workspace }));
-        const opened = yield* client
-          .open(folder.record, paths.basename(root))
-          .pipe(Effect.mapError(fromStop));
+        const opened = yield* client.open(folder.record, paths.basename(root)).pipe(
+          Effect.tapError(({ reason }) => run.waitFor(folder, reason, [])),
+          Effect.mapError(fromStop),
+        );
         // What was last in step is gone with the copy before it.
         const anew = opened.created
           ? { base: {}, baseFolders: [], ended: [], deletions: {}, owed: {}, whole: false }
           : {};
-        yield* storing(
-          run.commit(folder, { ...anew, copyProjectId: opened.projectId, waiting: null }),
-        );
+        yield* storing(run.commit(folder, { ...anew, copyProjectId: opened.projectId }));
         if (!folder.record.whole) {
           const { through } = yield* run.sync(folder, { quiet: false });
           if (!through) return yield* fault(reasonOf(folder.record.waiting?.reason ?? "failed"));
           yield* storing(run.commit(folder, { whole: true }));
         }
         yield* startWatching(folder);
+        yield* wake(folder);
         return { folderId: folder.record.folderId, environmentId, projectId: opened.projectId };
       }),
     );

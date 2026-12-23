@@ -74,11 +74,10 @@ export const MAX_COMPARED_FILES = 50_000;
 
 export type OverLimit = "too_many_files" | "too_large";
 
-/** A file's content as it was read, and what tells whether it changed since. */
+/** A file's content as it was read. */
 interface Look {
   readonly bytes: Uint8Array;
   readonly hash: string;
-  readonly stamp: string;
   readonly mode: number;
 }
 
@@ -96,6 +95,7 @@ const PARTIAL_NAME = new RegExp(
   `^${PARTIAL_PREFIX.replaceAll(".", "\\.")}[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$`,
 );
 
+/** Tells that a file changed while it was read. Whether it changed at all is told by its content. */
 const stampOf = (info: FileSystem.File.Info) =>
   [
     info.dev,
@@ -199,7 +199,7 @@ export const makeFolderDisk = Effect.gen(function* () {
     const stamp = stampOf(info.value);
     if (Option.isNone(after) || after.value.type !== "File" || stampOf(after.value) !== stamp)
       return yield* failed(path, "changed");
-    return { bytes, hash: yield* hashOf(bytes), stamp, mode: info.value.mode } satisfies Look;
+    return { bytes, hash: yield* hashOf(bytes), mode: info.value.mode } satisfies Look;
   });
 
   /** Fails unless the place still holds what `before` saw. */
@@ -209,12 +209,8 @@ export const makeFolderDisk = Effect.gen(function* () {
     before: Look | null,
   ) {
     yield* enter(root, foldersAbove(path), false);
-    const info = yield* lookAt(at(root, path), path);
-    const same =
-      before === null
-        ? Option.isNone(info)
-        : Option.isSome(info) && info.value.type === "File" && stampOf(info.value) === before.stamp;
-    if (!same) return yield* failed(path, "changed");
+    const now = yield* look(root, path);
+    if ((now?.hash ?? null) !== (before?.hash ?? null)) return yield* failed(path, "changed");
   });
 
   const mindOpenDocument = Effect.fn("FolderDisk.mindOpenDocument")(function* (

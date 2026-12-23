@@ -514,6 +514,8 @@ it.live("says when a workspace can't hold a copy, is older, or is gone", () =>
       capabilities: { ...descriptor.capabilities, folderCopies: false },
     }));
     expect((yield* Effect.flip(start)).reason).toBe("workspace_older");
+    const tried = yield* until(({ status }) => status.state === "waiting");
+    expect(tried).toMatchObject({ copy: null, status: { reason: "workspace_older" } });
     yield* Ref.update(workspace.descriptor, (descriptor) => ({
       ...descriptor,
       capabilities: { ...descriptor.capabilities, folderCopies: true },
@@ -523,6 +525,11 @@ it.live("says when a workspace can't hold a copy, is older, or is gone", () =>
     workspace.faults.fail = () => null;
     const { folderId } = yield* start;
     expect(yield* workspace.copies).toHaveLength(1);
+
+    // What an agent makes beside the copy is none of it.
+    yield* there.put("../Aside/b.txt", "2");
+    expect((yield* bring(folderId)).ready).toBe(true);
+    expect(yield* here.tree).toEqual({ "a.txt": "1" });
 
     // An agent deleted the copy itself: that isn't every file deleted one by one.
     yield* workspace.removeCopies;

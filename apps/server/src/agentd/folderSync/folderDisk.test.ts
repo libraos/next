@@ -181,7 +181,7 @@ it.layer(layerNode)("folderDisk", (it) => {
       const swap = fs
         .rename(at("plan.txt"), at("was.txt"))
         .pipe(Effect.andThen(fs.symlink(at("was.txt"), at("plan.txt"))));
-      expect(yield* replace("plan.txt", "new version", "edited again", kept, swap)).toBe("changed");
+      expect(yield* replace("plan.txt", "new version", "edited again", kept, swap)).toBe("refused");
       expect(yield* contentOf("was.txt")).toBe("edited again");
       yield* fs.remove(at("plan.txt"));
       yield* fs.rename(at("was.txt"), at("plan.txt"));

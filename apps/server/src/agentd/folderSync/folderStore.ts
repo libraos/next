@@ -147,7 +147,8 @@ export function boundSaves(
   return bounded.filter((save) => save.undoes !== undefined || ++listed <= MAX_SAVES).toReversed();
 }
 
-const isFull = (error: PlatformError.PlatformError) => {
+/** The disk has no room left, or the person's share of it. */
+export const isDiskFull = (error: PlatformError.PlatformError) => {
   const { code } = (error.reason.cause ?? {}) as NodeJS.ErrnoException;
   return code === "ENOSPC" || code === "EDQUOT";
 };
@@ -158,7 +159,7 @@ export class FolderStoreError extends Schema.TaggedError<FolderStoreError>()("Fo
 }) {}
 const storeError = (cause: PlatformError.PlatformError | Schema.SchemaError) =>
   new FolderStoreError({
-    reason: cause._tag === "PlatformError" && isFull(cause) ? "disk_full" : "failed",
+    reason: cause._tag === "PlatformError" && isDiskFull(cause) ? "disk_full" : "failed",
     cause,
   });
 

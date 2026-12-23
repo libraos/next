@@ -71,7 +71,8 @@ export const layerTestHost = Layer.mergeAll(NodeHttpServer.layerTest, VcsProcess
 
 const computer = descriptorOf("environment-computer", "Computer");
 export const workspaceId = EnvironmentId.make("environment-workspace");
-export const localSession = "session-desktop";
+const FOLDER_NAME = "Client docs";
+const localSession = "session-desktop";
 
 /** Every file under a folder with its content, by path. */
 const treeOf = Effect.fn("treeOf")(function* (root: string) {
@@ -201,8 +202,7 @@ const serveWorkspace = Effect.fn("serveWorkspace")(function* (
   const copiesDir = paths.join(baseDir, "folders");
   const root = Effect.gen(function* () {
     const [copy] = yield* fs.readDirectory(copiesDir);
-    const [name] = yield* fs.readDirectory(paths.join(copiesDir, copy!));
-    return paths.join(copiesDir, copy!, name!);
+    return paths.join(copiesDir, copy!, FOLDER_NAME);
   }).pipe(Effect.orDie);
 
   const sink = Context.get(core, EventSink.EventSinkV2);
@@ -313,7 +313,7 @@ export const makeWorld = Effect.fn("makeWorld")(function* (options: WorldOptions
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const top = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "folder-sync-" }));
-  const root = paths.join(top, "Client docs");
+  const root = paths.join(top, FOLDER_NAME);
   yield* fs.makeDirectory(root);
   const there = yield* serveWorkspace(paths.join(top, "workspace-state"), options);
   const linking = yield* layerLinkingEnvironment(computer).pipe(Layer.build);

@@ -814,5 +814,5 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     return { deleted, kept, waiting: asked.filter((path) => !gone.has(path)) };
   });
 
-  return { sync, noteRunning, undo, answerDeletion, commit, rootIdOf };
+  return { sync, noteRunning, waitFor, undo, answerDeletion, commit, rootIdOf };
 });

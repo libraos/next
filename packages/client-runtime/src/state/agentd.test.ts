@@ -1,8 +1,11 @@
 import { expect, it } from "@effect/vitest";
+import { type AgentdFolderSync, AgentdFolderSyncEvent } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Schema from "effect/Schema";
 
 import {
+  applyFolderSyncEvent,
   applyTaskProgressFrame,
   EMPTY_TASK_PROGRESS,
   TASK_PROGRESS_LIMIT,
@@ -45,4 +48,53 @@ it("adds each frame's new steps to those held, and keeps only the last ones", ()
   const capped = applyTaskProgressFrame(ended, { state: "running", events: many });
   expect(capped.events).toHaveLength(TASK_PROGRESS_LIMIT);
   expect(capped.events.at(-1)?.seq).toBe(TASK_PROGRESS_LIMIT + 8);
+});
+
+it("follows copied folders through changes, progress and forgetting", () => {
+  const decode = Schema.decodeUnknownSync(AgentdFolderSyncEvent);
+  const folder = (folderId: string, name: string) => ({
+    folderId,
+    projectId: "project",
+    name,
+    folder: `/work/${name}`,
+    workspace: "work",
+    copy: null,
+    status: { state: "in_step" },
+    inStepAt: null,
+    saves: [],
+    deletions: [],
+    stays: [],
+    staysTotal: 0,
+    staysThere: [],
+    staysThereTotal: 0,
+    notBack: { files: [], turnRunning: false },
+  });
+  const seen: Array<ReadonlyArray<string>> = [];
+  let held: ReadonlyArray<AgentdFolderSync> = [];
+  for (const event of [
+    { kind: "folders", folders: [folder("1", "a"), folder("2", "b")] },
+    { kind: "folder", folder: folder("2", "c") },
+    { kind: "folder", folder: folder("3", "d") },
+    {
+      kind: "status",
+      folderId: "1",
+      status: { state: "syncing", step: "to_cloud", files: 2, filesDone: 1 },
+    },
+    { kind: "forgotten", folderId: "2" },
+    { kind: "status", folderId: "2", status: { state: "in_step" } },
+    // Another account signed in.
+    { kind: "folders", folders: [] },
+  ]) {
+    held = applyFolderSyncEvent(held, decode(event));
+    seen.push(held.map(({ name, status }) => `${name} ${status.state}`));
+  }
+  expect(seen).toEqual([
+    ["a in_step", "b in_step"],
+    ["a in_step", "c in_step"],
+    ["a in_step", "c in_step", "d in_step"],
+    ["a syncing", "c in_step", "d in_step"],
+    ["a syncing", "d in_step"],
+    ["a syncing", "d in_step"],
+    [],
+  ]);
 });
