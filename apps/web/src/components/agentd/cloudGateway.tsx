@@ -41,6 +41,7 @@ import { cloudMachinesAtom } from "./cloudMachines";
 import { modelsKey } from "./cloudRun";
 import {
   type ModelSelections,
+  queuedDraftSend,
   type QueuedSendEnd,
   reconnect,
   type SendsTo,
@@ -48,6 +49,7 @@ import {
   watchQueuedSend,
 } from "./cloudWake";
 import { type CloudWorkspaceMachine, useCloudWorkspaceMachine } from "./cloudWorkers";
+import { isCompanyWorkspace, readModelsThere, waitForModelsThere } from "./companyModel";
 import { listsOwnGateway, ownGatewayModelsLate, waitForOwnGateway } from "./ownGatewayDefault";
 import { workspaceConnectCommands } from "./workspaceConnect";
 
@@ -60,7 +62,15 @@ interface CloudGatewayState {
   >;
   /** By composer target: a Send waiting for its machine's LibraOS models; `ready` once there. */
   readonly queued: Readonly<
-    Record<string, { readonly environmentId: EnvironmentId; readonly ready: boolean }>
+    Record<
+      string,
+      {
+        readonly environmentId: EnvironmentId;
+        readonly ready: boolean;
+        /** The workspace turned out to be on a gateway of its own, which may have the same models. */
+        readonly same?: true;
+      }
+    >
   >;
   /**
    * By composer target: a Send that went back to the message box because its workspace is on its
@@ -72,6 +82,8 @@ interface CloudGatewayState {
       {
         readonly environmentId: EnvironmentId;
         readonly picked: string;
+        /** Names the models that the company gateway doesn't have (core#2179). */
+        readonly missing: string | null;
         readonly dismissed: boolean;
       }
     >
@@ -114,6 +126,7 @@ export function returnSend(
   target: ComposerThreadTarget,
   environmentId: EnvironmentId,
   selections: ModelSelections,
+  missing: string | null = null,
 ) {
   setKeyed("returned", composerTargetKey(target), {
     environmentId,
@@ -121,6 +134,7 @@ export function returnSend(
       useComposerDraftStore.getState().getComposerDraft(target),
       appAtomRegistry.get(selections),
     ),
+    missing,
     dismissed: false,
   });
 }
@@ -295,19 +309,32 @@ function queueSendForGateway(
   const { environmentId } = machine;
   setKeyed("queued", key, { environmentId, ready: false });
   const unpicked = unpickedDraftProject(target, selections);
+  const sent = queuedDraftSend(target, selections, sendsTo);
   void provisionGateway(machine).then(async (refusal) => {
     const waits = () => watching.get(key) === finishWatching;
     if (!waits()) return;
     if (refusal === null) return setKeyed("queued", key, { environmentId, ready: true });
+    let missing: string | null = null;
+    // The workspace's own gateway can have the same models (core#2179).
+    if (sent !== null && listsOwnGateway(environmentId)) {
+      if (sent.picked || isCompanyWorkspace(environmentId))
+        setKeyed("queued", key, { environmentId, ready: false, same: true });
+      await waitForModelsThere(environmentId, sent);
+      if (!waits()) return;
+      const there = readModelsThere(environmentId, sent);
+      if (there !== null && "models" in there)
+        return setKeyed("queued", key, { environmentId, ready: true });
+      missing = there?.missing ?? null;
+    }
     // With no model picked, the workspace's own gateway has its default for the Send (core#2138).
-    if (unpicked !== null && listsOwnGateway(environmentId)) {
+    if (unpicked !== null && missing === null && listsOwnGateway(environmentId)) {
       const ready = await waitForOwnGateway(unpicked);
       if (!waits()) return;
       if (ready) return setKeyed("queued", key, { environmentId, ready: true });
     }
     dropQueuedSend(key);
     if (refusal.ownGateway === true || listsOwnGateway(environmentId))
-      returnSend(target, environmentId, selections);
+      returnSend(target, environmentId, selections, missing);
   });
   return true;
 }
@@ -324,6 +351,8 @@ export function useGatewayOnSend(input: {
   readonly borrowed: ReadonlySet<string>;
   readonly selectedInstanceId: string | null;
   readonly lacking: "libraos" | "other" | null;
+  /** Names the chosen models that the company gateway doesn't have. */
+  readonly missing: string | null;
   readonly draftTarget: ComposerThreadTarget;
   readonly selections: ModelSelections;
   readonly sendsTo: SendsTo;
@@ -336,7 +365,8 @@ export function useGatewayOnSend(input: {
   /** The person was told why the chosen model can't run there, so no other banner says it again. */
   readonly explained: boolean;
 } {
-  const { borrowed, lacking, draftTarget, selections, sendsTo, ready, send, changed } = input;
+  const { borrowed, lacking, missing, draftTarget, selections, sendsTo, ready, send, changed } =
+    input;
   const gt = useGT();
   const navigate = useNavigate();
   const machine = useCloudWorkspaceMachine(input.environmentId);
@@ -368,8 +398,10 @@ export function useGatewayOnSend(input: {
   const intercept = (selection: ModelSelection | null) => {
     if (queued !== undefined) return true;
     if (lastReturned !== undefined) setKeyed("returned", key, null);
-    if (lacking !== null) {
-      changed(lacking === "libraos" ? "own-gateway" : "unavailable");
+    if (lacking !== null || missing !== null) {
+      changed(
+        missing !== null ? { missing } : lacking === "libraos" ? "own-gateway" : "unavailable",
+      );
       return true;
     }
     if (machine === null || selection === null || !borrowed.has(selection.instanceId)) return false;
@@ -388,8 +420,15 @@ export function useGatewayOnSend(input: {
             id: "own-gateway-returned",
             variant: "warning",
             icon: <CircleAlertIcon className="size-4" aria-hidden="true" />,
-            title: gt`LibraOS models don’t run on ${{ machine: machineName }}`,
-            description: gt`${{ machine: machineName }} uses your own gateway, so your message wasn’t sent. Choose one of that gateway’s models, then send again.`,
+            ...(returned.missing === null
+              ? {
+                  title: gt`LibraOS models don’t run on ${{ machine: machineName }}`,
+                  description: gt`${{ machine: machineName }} uses your own gateway, so your message wasn’t sent. Choose one of that gateway’s models, then send again.`,
+                }
+              : {
+                  title: gt`Your company gateway doesn’t have ${{ models: returned.missing }}`,
+                  description: gt`Your message wasn’t sent. Choose another model, then send again.`,
+                }),
             dismissLabel: gt`Dismiss`,
             onDismiss: () => setKeyed("returned", key, { ...returned, dismissed: true }),
           },
@@ -415,7 +454,7 @@ export function useGatewayOnSend(input: {
           </span>
         ),
         description:
-          provision.error !== null
+          provision.error !== null && queued?.same !== true
             ? gt`Your message is queued and sends with your gateway’s default model once it is there.`
             : queued !== undefined
               ? gt`Your message is queued and sends with the model you chose once they are there.`

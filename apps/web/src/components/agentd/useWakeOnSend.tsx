@@ -18,8 +18,7 @@ import {
   isSavedMachine,
   type ModelSelections,
   type QueuedSendEnd,
-  queueSendOnCheck,
-  queueSendOnWake,
+  queueSend,
   replacesUnavailableBanner,
   type SendsTo,
   useCloudWakeStore,
@@ -74,9 +73,8 @@ export function useWakeOnSend(input: {
   const saved = isSavedMachine(machine);
   const intercept = () => {
     if (queued !== undefined) return true;
-    if (environmentId !== null && isInDoubt(environmentId))
-      return queueSendOnCheck(draftTarget, selections, sendsTo, environmentId);
-    return saved && queueSendOnWake(draftTarget, selections, sendsTo, machine);
+    if (environmentId === null || !(saved || isInDoubt(environmentId))) return false;
+    return queueSend(draftTarget, selections, sendsTo, environmentId, saved ? machine : null);
   };
   if (keptApart !== null)
     return {

@@ -10,7 +10,6 @@ import {
   NodeId,
   linkOriginIsFenced,
   MessageId,
-  type ModelSelection,
   OrchestratorMcpFailure,
   OrchestrationV2TurnItem,
   type OrchestrationV2ThreadProjection,
@@ -189,7 +188,11 @@ const layerOrchestration = (
   workspace: string,
   captured: Ref.Ref<ReadonlyArray<CapturedTurn>>,
   holdTurn?: Effect.Effect<void>,
-  agent: { readonly driver?: string; readonly modelSelection: ModelSelection } = { modelSelection },
+  agent: Pick<
+    Parameters<typeof makeCapturingCodexAdapter>[1],
+    "driver" | "injectsHistory" | "modelSelection"
+  > = { modelSelection },
+  attachmentsDir?: string,
 ) => {
   const layerDatabase = SqlitePersistence.layerMemory;
   const layerStores = Layer.mergeAll(
@@ -213,7 +216,10 @@ const layerOrchestration = (
         ...(holdTurn === undefined ? {} : { holdTurn }),
       }),
     ),
-    { databaseLayer: layerDatabase },
+    {
+      databaseLayer: layerDatabase,
+      ...(attachmentsDir === undefined ? {} : { attachmentsDir }),
+    },
   );
   return ThreadManagement.layer.pipe(
     Layer.provideMerge(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
@@ -233,9 +239,12 @@ const serveBox = (
   agent?: Parameters<typeof layerOrchestration>[4],
 ) =>
   Effect.gen(function* () {
+    const filesDir = `${stateDir}-files`;
     const core = yield* Layer.mergeAll(
       ThreadImportService.layer.pipe(
-        Layer.provideMerge(layerOrchestration("box", boxRepo, captured, undefined, agent)),
+        Layer.provideMerge(
+          layerOrchestration("box", boxRepo, captured, undefined, agent, filesDir),
+        ),
       ),
       VcsProcess.layer,
     ).pipe(
@@ -291,8 +300,11 @@ const serveBox = (
     const served = yield* servePeer(descriptor, tools, ServerHttp.layerAttachmentUploadRoute).pipe(
       Effect.provide(Layer.merge(layerCore, layerUploads)),
     );
+    // The orchestrator and the routes are one server's: they store files in one place.
+    yield* (yield* FileSystem.FileSystem).symlink(served.attachmentsDir, filesDir);
     return {
       ...served,
+      filesDir,
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
     };
   });
@@ -962,17 +974,23 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
   "base64",
 );
-const IN_PI = {
-  driver: "pi",
-  modelSelection: {
-    instanceId: ProviderInstanceId.make("gw-workspace-pi"),
-    model: "gw_workspace/qwen3-coder",
-  },
-};
+const agentIn = (driver: string, model: string) => ({
+  driver,
+  injectsHistory: driver === "codex",
+  modelSelection: { instanceId: ProviderInstanceId.make(`gw-workspace-${driver}`), model },
+});
+const IN_PI = agentIn("pi", "gw_workspace/qwen3-coder");
 
-it.live.each(["the same version", "an older one"])(
-  "a chat goes on in another agent of %s with its messages' files, naming those that can't go",
-  (version) =>
+it.live.each([
+  { version: "the same version", agent: IN_PI },
+  { version: "an older one", agent: IN_PI },
+  { version: "the same version", agent: agentIn("claudeAgent", "claude-sonnet") },
+  { version: "the same version", agent: agentIn("codex", "gpt") },
+  { version: "the same version", agent: agentIn("antigravity", "gemini") },
+  { version: "the same version", agent: agentIn("opencode", "gw_workspace/qwen3-coder") },
+])(
+  "a chat goes on in $agent.driver of $version, which can open its messages' files",
+  ({ version, agent }) =>
     Effect.scoped(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -985,7 +1003,7 @@ it.live.each(["the same version", "an older one"])(
         const here = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
         const there = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
         yield* fs.makeDirectory(path.join(root, "laptop"));
-        const b = yield* serveBox(root, path.join(root, "box-state"), there, [], box, IN_PI);
+        const b = yield* serveBox(root, path.join(root, "box-state"), there, [], box, agent);
         const older = version === "an older one";
         const a = yield* makeLaptop(
           path.join(root, "laptop"),
@@ -1016,7 +1034,8 @@ it.live.each(["the same version", "an older one"])(
           mimeType,
           sizeBytes: PNG.length,
         });
-        const [screen, only, gone] = [
+        const [early, screen, only, gone] = [
+          stored("early.png"),
           stored("screen.png", "image/PNG"),
           stored("only.png"),
           stored("gone.png"),
@@ -1030,7 +1049,7 @@ it.live.each(["the same version", "an older one"])(
         };
         const fileOf = ({ id, type }: ChatAttachment) => `${id}.${type === "file" ? "csv" : "png"}`;
         yield* fs.makeDirectory(a.attachmentsDir, { recursive: true });
-        for (const each of [screen, only, table])
+        for (const each of [early, screen, only, table])
           yield* fs.writeFile(path.join(a.attachmentsDir, fileOf(each)), PNG);
         const send = (
           environment: { readonly orchestrator: Orchestrator.OrchestratorV2["Service"] },
@@ -1051,17 +1070,21 @@ it.live.each(["the same version", "an older one"])(
               dispatchMode: { type: "start_immediately" },
             })
             .pipe(Effect.andThen(idle(environment.orchestrator, id)));
+        // Too long for what an agent is handed, so its text stays out.
+        const long = `LONG_START ${"x".repeat(100_000)}`;
+        yield* send(a, threadId, long, [early]);
         yield* send(a, threadId, "LAPTOP_QUESTION: what is on it?", [screen, table, gone]);
         yield* send(a, threadId, "", [only]);
 
         expect(yield* a.handoff.stays(threadId)).toEqual({
           olderMessages: false,
           attachments: true,
+          files: true,
         });
         const moved = yield* a.handoff.start({
           threadId,
           environmentId: box.environmentId,
-          quiet: { modelSelection: IN_PI.modelSelection },
+          quiet: { modelSelection: agent.modelSelection },
         });
         expect(moved.state).toBe("departed");
         if (moved.state !== "departed") return;
@@ -1071,10 +1094,11 @@ it.live.each(["the same version", "an older one"])(
         expect(asked.map(({ text }) => text)).toEqual(
           older
             ? [
+                `${long}\n\n${staysHere("early.png")}`,
                 `LAPTOP_QUESTION: what is on it?\n\n${staysHere("gone.png")}\n\n${staysHere("screen.png")}\nFile: table.csv, on your computer`,
                 staysHere("only.png"),
               ]
-            : [`LAPTOP_QUESTION: what is on it?\n\n${staysHere("gone.png")}`, ""],
+            : [long, `LAPTOP_QUESTION: what is on it?\n\n${staysHere("gone.png")}`, ""],
         );
         expect(yield* fs.exists(path.join(arrived.thread.worktreePath!, ".env"))).toBe(false);
         expect(arrived.messages.map(({ text }) => text).join()).toMatch(
@@ -1082,7 +1106,7 @@ it.live.each(["the same version", "an older one"])(
         );
         const taken = asked.flatMap(({ attachments }) => attachments);
         expect(taken.map(({ name }) => name)).toEqual(
-          older ? [] : ["screen.png", "table.csv", "only.png"],
+          older ? [] : ["early.png", "screen.png", "table.csv", "only.png"],
         );
         for (const each of taken)
           expect(PNG.equals(yield* fs.readFile(path.join(b.attachmentsDir, fileOf(each))))).toBe(
@@ -1092,17 +1116,32 @@ it.live.each(["the same version", "an older one"])(
         expect(yield* fs.readDirectory(b.attachmentsDir)).toEqual(
           expect.arrayContaining(taken.map(fileOf)),
         );
-        expect(yield* fs.readDirectory(b.attachmentsDir)).toHaveLength(older ? 3 : taken.length);
+        expect(yield* fs.readDirectory(b.attachmentsDir)).toHaveLength(older ? 4 : taken.length);
         expect((yield* fs.readDirectory(a.attachmentsDir)).toSorted()).toEqual(
-          [screen, table, only].map(fileOf).toSorted(),
+          [early, screen, table, only].map(fileOf).toSorted(),
         );
 
         expect(yield* Ref.get(there)).toEqual([]);
         yield* send(b, moved.threadId, "BOX_FOLLOW_UP");
         const turns = yield* Ref.get(there);
         expect(turns).toHaveLength(1);
-        expect(turns[0]?.text).toContain("LAPTOP_QUESTION: what is on it?");
-        expect(turns[0]?.text).toContain("BOX_FOLLOW_UP");
+        const given = turns[0]!.text;
+        expect(given).toContain("LAPTOP_QUESTION: what is on it?");
+        expect(given).toContain("BOX_FOLLOW_UP");
+        expect(given).not.toContain("LONG_START");
+        for (const each of taken)
+          expect(given).toContain(
+            `[Attached ${each.type} "${each.name}" is saved at: ${path.join(b.filesDir, fileOf(each))}]`,
+          );
+        // It reads files as text only, so its images come with the first message, and only once.
+        const images = taken.filter(({ type }) => type === "image").map(({ name }) => name);
+        const sent = agent.driver === "antigravity" ? images : [];
+        expect(turns[0]!.attachments).toEqual(sent);
+        yield* send(b, moved.threadId, "BOX_SECOND");
+        expect((yield* Ref.get(there)).at(-1)?.attachments).toEqual([]);
+        expect(given).toContain(staysHere("gone.png"));
+        expect(given).toContain("you cannot open it");
+        expect(given).not.toContain(a.attachmentsDir);
       }),
     ).pipe(Effect.provide(layerTestHost)),
 );

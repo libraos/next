@@ -10,14 +10,20 @@ import {
   type CustomGatewayAgent,
   type EnvironmentId,
   isGatewayInstanceId,
+  isLibraosGatewayInstanceId,
   isWorkspaceGatewayInstanceId,
   LIBRAOS_GATEWAY_DRIVERS,
+  type ModelCapabilities,
   type ModelSelection,
   ProviderDriverKind,
   type ScopedThreadRef,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { normalizeSelectionOptions } from "@t3tools/shared/model";
+import {
+  getProviderOptionCurrentValue,
+  getProviderOptionDescriptors,
+  normalizeSelectionOptions,
+} from "@t3tools/shared/model";
 
 import type { CompanyCloud } from "./companyCloud.logic";
 import { gatewayAgentRank, gatewayModelName } from "./modelPickerGateway";
@@ -123,17 +129,53 @@ const agentName = (provider: ServerProvider) =>
   // A gateway's agents are named "Claude Code · Gateway"; the agent is what comes first.
   (provider.displayName ?? provider.driver).split(" · ")[0]!;
 
+/** The effort a model runs at, by its agent's first choice list: chosen, else what it starts with. */
+const effortOf = (
+  capabilities: ModelCapabilities | null | undefined,
+  selections: ModelSelection["options"],
+) => {
+  const effort = getProviderOptionDescriptors({ caps: capabilities ?? {}, selections }).find(
+    (option) => option.type === "select",
+  );
+  const value = getProviderOptionCurrentValue(effort);
+  return effort === undefined || typeof value !== "string" ? null : { effort, value };
+};
+
+/**
+ * Options are an agent's own, so another agent gets only the effort, by its name. It is set where
+ * the model would start at another one than the chat showed: a gateway's list can have its own.
+ */
+function optionsThere(
+  { model, options }: ModelSelection,
+  here: ServerProvider | undefined,
+  there: ServerProvider,
+  capabilities: ModelCapabilities | null,
+): ModelSelection["options"] {
+  const kept = here?.driver === there.driver ? options : undefined;
+  const shown = effortOf(here?.models.find(({ slug }) => slug === model)?.capabilities, options);
+  const starts = effortOf(capabilities, kept);
+  if (
+    shown === null ||
+    starts === null ||
+    shown.value === starts.value ||
+    !starts.effort.options.some(({ id }) => id === shown.value)
+  )
+    return kept;
+  const { id } = starts.effort;
+  return [...(kept ?? []).filter((option) => option.id !== id), { id, value: shown.value }];
+}
+
 /**
  * The chat's model among those of `models` in the workspace. On the company gateway it stays in
  * its agent where the gateway serves it there (`modelAgents`), else goes on in the agent that does.
  * The same id goes first, in any agent; the same short name counts only while it is one model's
- * and no other maker's.
+ * and no other maker's. A new chat goes by it too, also back to a LibraOS model (`libraos`).
  */
 export function cloudModelPlan(input: {
   readonly selection: ModelSelection;
   readonly here: ServerProvider | undefined;
   readonly there: ReadonlyArray<ServerProvider>;
-  readonly models: CloudModels;
+  readonly models: CloudModels | "libraos";
   readonly modelAgents: CustomGatewaySetting["modelAgents"];
 }): CloudModelPlan {
   const { selection, here, there, models, modelAgents } = input;
@@ -144,11 +186,14 @@ export function cloudModelPlan(input: {
     selection.model,
   );
   const own = models === "own" ? ownAccountProvider(driver, there, here?.auth) : undefined;
+  const offers = (provider: ServerProvider) =>
+    models === "company"
+      ? isWorkspaceGatewayInstanceId(provider.instanceId)
+      : models === "libraos"
+        ? isLibraosGatewayInstanceId(provider.instanceId)
+        : provider === own;
   const listed = there.flatMap((provider) => {
-    if (
-      models === "company" ? !isWorkspaceGatewayInstanceId(provider.instanceId) : provider !== own
-    )
-      return [];
+    if (!offers(provider)) return [];
     if (!provider.enabled || provider.availability === "unavailable") return [];
     const agent = agentOf(provider.driver);
     return provider.models.flatMap((model) => {
@@ -173,22 +218,19 @@ export function cloudModelPlan(input: {
   const offered = listed.map((each) =>
     each.same === 1 && (exact || short.size > 1) ? { ...each, same: 0 } : each,
   );
-  const choiceOf = ({ provider, model, same }: (typeof offered)[number]): CloudModelChoice => ({
-    selection: normalizeSelectionOptions(
-      {
-        instanceId: provider.instanceId,
-        model: model.slug,
-        // Options such as effort are an agent's own.
-        ...(same > 0 && provider.driver === driver && selection.options
-          ? { options: selection.options }
-          : {}),
-      },
-      provider.driver,
-      model.capabilities,
-    ),
-    name: cloudModelName(model.name),
-    agent: agentName(provider),
-  });
+  const choiceOf = ({ provider, model, same }: (typeof offered)[number]): CloudModelChoice => {
+    const options =
+      same > 0 ? optionsThere(selection, here, provider, model.capabilities) : undefined;
+    return {
+      selection: normalizeSelectionOptions(
+        { instanceId: provider.instanceId, model: model.slug, ...(options ? { options } : {}) },
+        provider.driver,
+        model.capabilities,
+      ),
+      name: cloudModelName(model.name),
+      agent: agentName(provider),
+    };
+  };
   const rank = (each: (typeof offered)[number]) =>
     gatewayAgentRank(null, each.provider.driver, each.bare);
   const found = offered

@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
+import { historyFilesOf } from "../agentd/historyFiles.ts";
 import * as HistoryReads from "../diagnostics/HistoryReads.ts";
 
 import {
@@ -526,6 +527,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
             coverage,
             omittedItems: selected.omittedItems,
             omittedItemIds: selected.omittedItemIds,
+            ...historyFilesOf(input.items),
           },
           createdByProviderInstanceId: null,
           createdAt: input.createdAt,
@@ -597,6 +599,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
             coverage,
             omittedItems: selected.omittedItems,
             omittedItemIds: selected.omittedItemIds,
+            ...historyFilesOf(input.deltaItems),
           },
           createdByProviderInstanceId: null,
           createdAt: input.createdAt,
@@ -688,6 +691,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
           coverage,
           omittedItems: selected.omittedItems,
           omittedItemIds: selected.omittedItemIds,
+          ...historyFilesOf(input.items),
         },
         createdByProviderInstanceId: null,
         createdAt: input.createdAt,

@@ -21,6 +21,7 @@ import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -72,7 +73,13 @@ import {
   renewCommand,
   renewedOf,
   stopCommand,
+  installedCommand,
+  installedOf,
+  installedRelease,
+  stillUpgrading,
+  stopForUpdateCommand,
   stoppedOf,
+  updateStateOf,
   workersKeyClearCommand,
   workersKeyCommand,
   workersModelCommand,
@@ -222,6 +229,8 @@ export function dashLineOf(line: string): AgentdWorkspaceSession | null {
 const dashKey = (name: string) => `dash:${name}`;
 const forwardKey = (name: string, port: number) => `forward:${name}:${port}`;
 
+/** Not again for this long after the version couldn't be installed inside. */
+const UPDATE_RETRY_MS = 10 * 60_000;
 const FORWARD_FAILED = "LibraOS Engine didn’t start forwarding the port.";
 const WORKSPACE_PAIRING_CODE = new RegExp(`^[${PAIRING_CODE_ALPHABET}]{${PAIRING_CODE_LENGTH}}$`);
 // Console's relay device grant, separate from the workspace's lrh_ host token.
@@ -411,6 +420,8 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
   // By workspace: the name of a Gateway key LibraOS refused to revoke, which only the person can
   // now revoke on Console's API keys page. Said until the workspace connects again.
   const keysLeft = new Map<string, string>();
+  // Until when a workspace whose update failed keeps its server, so not every Send waits for it.
+  const failedUpdates = new Map<string, number>();
   const ownEnvironmentId = Effect.promise(() =>
     NodeFSP.readFile(serverConfig.environmentIdPath, "utf8").then(
       (text) => text.trim(),
@@ -560,7 +571,16 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     error,
   });
 
-  const prepare = Effect.fn("AgentdWorkspaceSessions.prepare")(function* (name: string) {
+  const noRelease = () =>
+    machineError({
+      code: "failed",
+      message: `This LibraOS Next build (${release.archiveVersion ?? ""}) names no server release a workspace can install. Use a released LibraOS Next, then connect again.`,
+    });
+
+  const prepare = Effect.fn("AgentdWorkspaceSessions.prepare")(function* (
+    name: string,
+    version = release,
+  ) {
     const listed = yield* bridge.workspaces().pipe(Effect.option);
     if (listed._tag === "None") return machineError(engineMissing());
     const notReady = workspaceNotReady(name, listed.value);
@@ -573,14 +593,10 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     const ownGateway = entry?.ownGateway ?? null;
     // The identity command installs the CLI without starting a server that could use copied credentials.
     const inspect = yield* Effect.try({
-      try: () => identityCommand(name, release),
+      try: () => identityCommand(name, version),
       catch: () => "no release" as const,
     }).pipe(Effect.option);
-    if (inspect._tag === "None")
-      return machineError({
-        code: "failed",
-        message: `This LibraOS Next build (${release.archiveVersion ?? ""}) names no server release a workspace can install. Use a released LibraOS Next, then connect again.`,
-      });
+    if (inspect._tag === "None") return noRelease();
     const identified = yield* exec(inspect.value, "15 minutes");
     if (identified === null) return machineError(engineMissing());
     const identity = identityOf(identified);
@@ -588,8 +604,11 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     return { ...identity, consoleId, ownGateway } satisfies Prepared;
   });
 
-  const launchInside = Effect.fn("AgentdWorkspaceSessions.launchInside")(function* (name: string) {
-    const launched = yield* exec(launchCommand(name, release), "15 minutes");
+  const launchInside = Effect.fn("AgentdWorkspaceSessions.launchInside")(function* (
+    name: string,
+    version = release,
+  ) {
+    const launched = yield* exec(launchCommand(name, version), "15 minutes");
     if (launched === null) return machineError(engineMissing());
     return launchedPortOf(launched) === null
       ? machineError(execFailureOf(name, "launch", launched))
@@ -1019,10 +1038,19 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     if (kept === null || kept.revoke !== "none") return;
     const account = yield* signedInAccount;
     if (account === null) return;
-    const prepared = yield* prepare(name);
+    let version = release;
+    let prepared = yield* prepare(name);
+    if ("kind" in prepared) {
+      // This app's version can't be installed: the one there before runs again (core#2177).
+      const asked = yield* exec(installedCommand(name), "1 minute");
+      const installed = asked === null ? null : installedOf(asked);
+      if (installed === null) return;
+      version = installed;
+      prepared = yield* prepare(name, version);
+    }
     if ("kind" in prepared || !sameRegistration(kept, account, prepared)) return;
     yield* keepGatewayKey(name, kept, prepared.gateway, prepared.ownGateway);
-    yield* launchInside(name);
+    yield* launchInside(name, version);
   });
 
   /**
@@ -1073,6 +1101,12 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     } satisfies AgentdWorkspaceMachine;
   });
 
+  const notConnected = (name: string) =>
+    machineError({
+      code: "not_found",
+      message: `Workspace ${name} isn’t connected on this computer. Connect it, then try again.`,
+    });
+
   /**
    * Links this computer's server to a workspace it connected, for a chat that moves there. Only
    * one of the account signed in here, and the answer names nothing it was linked with.
@@ -1090,10 +1124,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
       kept.accountEmail !== account.email.toLowerCase() ||
       kept.tenantId !== account.tenantId
     )
-      return machineError({
-        code: "not_found",
-        message: `Workspace ${name} isn’t connected on this computer. Connect it, then try again.`,
-      });
+      return notConnected(name);
     const { environmentId, hostId, hostKey, consoleUrl } = kept;
     const linked = yield* peerLink
       .ensure(
@@ -1136,6 +1167,60 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     }
   });
 
+  /**
+   * With the lock held: starts this app's own version in a connected workspace whose server is
+   * older (core#2177). Its registration, link and chats stay. With a chat running there, or the
+   * version not installable, that server stays; one that didn't start gives way to it again.
+   */
+  const replaceOlder = Effect.fn("AgentdWorkspaceSessions.replaceOlder")(function* (name: string) {
+    const answer = (server: "updated" | "current" | "busy" | "kept") =>
+      ({ kind: "update", name, server }) satisfies AgentdWorkspaceMachine;
+    const now = yield* Clock.currentTimeMillis;
+    if ((failedUpdates.get(name) ?? 0) > now) return answer("kept");
+    const command = yield* Effect.try({
+      try: () => stopForUpdateCommand(name, release),
+      catch: () => "no release" as const,
+    }).pipe(Effect.option);
+    if (command._tag === "None") return noRelease();
+    const asked = yield* exec(command.value, "15 minutes");
+    if (asked === null) return machineError(engineMissing());
+    const state = updateStateOf(asked);
+    if (state === null) {
+      failedUpdates.set(name, now + UPDATE_RETRY_MS);
+      return machineError(execFailureOf(name, "launch", asked));
+    }
+    if (state.update !== "ready") return answer(state.update === "unknown" ? "kept" : state.update);
+    // The stop script waits two seconds, and a server can take longer to close.
+    let stopped = stoppedOf(asked);
+    for (let tries = 0; !stopped && tries < 5; tries++) {
+      const again = yield* exec(stopCommand(name), "1 minute");
+      stopped = again !== null && stoppedOf(again);
+    }
+    const launched = yield* exec(launchCommand(name, release), "15 minutes");
+    if (launched === null) return machineError(engineMissing());
+    if (launchedPortOf(launched) !== null) return answer("updated");
+    failedUpdates.set(name, Infinity);
+    if (!stillUpgrading(launched)) yield* launchInside(name, installedRelease(state.from));
+    return machineError(execFailureOf(name, "launch", launched));
+  }, Effect.uninterruptible);
+
+  const connectedBy = (
+    kept: WorkspaceHostRecord | null,
+    account: { readonly email: string; readonly tenantId: string },
+  ) =>
+    kept?.revoke === "none" &&
+    kept.accountEmail === account.email.toLowerCase() &&
+    kept.tenantId === account.tenantId;
+
+  /** Before a chat goes to a connected workspace: what became of an older server there. */
+  const update = Effect.fn("AgentdWorkspaceSessions.update")(function* (name: string) {
+    const read = yield* withRelay(readWorkspaceHost(name)).pipe(Effect.result);
+    if (read._tag === "Failure") return relayFailure(read.failure);
+    const account = yield* signedInAccount;
+    if (account === null) return notSignedIn;
+    return connectedBy(read.success, account) ? yield* replaceOlder(name) : notConnected(name);
+  });
+
   const connect = Effect.fn("AgentdWorkspaceSessions.connect")(function* (
     name: string,
     sessionId: string,
@@ -1149,8 +1234,11 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         message: `Workspace ${name} is still being disconnected. Wait until it is, then connect again.`,
       });
     keysLeft.delete(name);
+    failedUpdates.delete(name);
     const account = yield* signedInAccount;
     if (account === null) return notSignedIn;
+    // Before this version's CLI opens the database, which it can't migrate under an older server.
+    if (connectedBy(kept, account)) yield* replaceOlder(name);
     const prepared = yield* prepare(name);
     if ("kind" in prepared) return prepared;
     // Reuse the registration only while this computer is signed in to the account that made it.
@@ -2048,6 +2136,14 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
             message: `Move a chat to workspace ${name} from the LibraOS Next app on the computer that runs LibraOS Engine.`,
           });
         return yield* lockOf(name)(link(name));
+      }
+      if (action === "update") {
+        if (sessionId === null)
+          return machineError({
+            code: "failed",
+            message: `Update workspace ${name} from the LibraOS Next app on the computer that runs LibraOS Engine.`,
+          });
+        return yield* lockOf(name)(update(name));
       }
       // Under the lock: a revocation in progress answers once its try is done.
       const kept = yield* lockOf(name)(withRelay(readWorkspaceHost(name))).pipe(Effect.result);

@@ -45,6 +45,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Struct from "effect/Struct";
 import * as EffectAcpErrors from "effect-acp/errors";
 
+import { historyFilesContext, historyImagesFor } from "../agentd/historyFiles.ts";
 import * as ServerConfig from "../config.ts";
 import {
   CLAUDE_PROVIDER,
@@ -487,6 +488,7 @@ export const layer: Layer.Layer<
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const { attachmentsDir } = yield* ServerConfig.ServerConfig;
     const projects = yield* ProjectStore.ProjectStoreV2;
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
     // Optional so the orchestration core keeps running without the provider registry in tests.
@@ -2993,8 +2995,13 @@ export const layer: Layer.Layer<
                   unansweredRunIds.has(item.runId),
               )
               .flatMap((item) => (item.type === "user_message" ? item.attachments : []));
+      const handedOffImages = yield* historyImagesFor(session.driver, {
+        attachmentsDir,
+        handoffs: effectiveHandoffs,
+        deliveredItemIds,
+      }).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
       const pendingAttachments = (retry: typeof retryHandoff) =>
-        [...retry.attachments, ...handedOffAttachments].filter(
+        [...handedOffImages, ...retry.attachments, ...handedOffAttachments].filter(
           (attachment, index, all) =>
             all.findIndex((other) => other.id === attachment.id) === index,
         );
@@ -3277,6 +3284,10 @@ export const layer: Layer.Layer<
             runId: run.id,
             budget: deliveryTarget.budget,
             alreadyDeliveredItemIds: deliveryTarget.deliveredItemIds,
+            describeFiles: (files) =>
+              historyFilesContext({ attachmentsDir, ...files }).pipe(
+                Effect.provideService(FileSystem.FileSystem, fileSystem),
+              ),
             ...(session.injectHistory === undefined
               ? {}
               : {

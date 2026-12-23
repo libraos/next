@@ -32,6 +32,7 @@ import {
   waitForEnvironment,
   wakeCloudWorkspace,
 } from "./cloudRun";
+import { readModelsThere, waitForModelsThere } from "./companyModel";
 import {
   listsOwnGateway,
   ownDefaultLoads,
@@ -213,10 +214,16 @@ export type SendsTo = () => ReadonlyArray<ModelSelection>;
 
 /**
  * How a queued Send ends: it goes out; it was edited, rechosen or moved meanwhile; its machine came
- * back without one of its models ready, and the composer now resolves another one; or its machine is
- * a workspace on its own gateway, which has none to send it to (core#2138).
+ * back without one of its models ready, and the composer now resolves another one; its machine is
+ * a workspace on its own gateway, which has none to send it to (core#2138); or the company gateway
+ * lacks the model `missing` names (core#2179).
  */
-export type QueuedSendEnd = "ready" | "edited" | "unavailable" | "own-gateway";
+export type QueuedSendEnd =
+  | "ready"
+  | "edited"
+  | "unavailable"
+  | "own-gateway"
+  | { readonly missing: string };
 
 /**
  * The project of a new thread's draft with no model picked: on a workspace on its own gateway its
@@ -230,6 +237,23 @@ export function unpickedDraftProject(
     return null;
   const draft = useComposerDraftStore.getState().getDraftSession(target);
   return draft === null ? null : scopeProjectRef(draft.environmentId, draft.projectId);
+}
+
+/** What a queued Send of a new thread goes out with, and how it was picked; null for a thread's. */
+export function queuedDraftSend(
+  target: ComposerThreadTarget,
+  selections: ModelSelections,
+  sendsTo: SendsTo,
+) {
+  if (typeof target !== "string") return null;
+  const draft = useComposerDraftStore.getState().getDraftSession(target);
+  return draft === null
+    ? null
+    : {
+        models: sendsTo(),
+        picked: pickedModel(target, appAtomRegistry.get(selections)),
+        from: draft.environmentId,
+      };
 }
 
 /**
@@ -246,6 +270,7 @@ export function watchQueuedSend(
 ): () => QueuedSendEnd {
   const place = placeOf(target);
   const models = modelsKey(sendsTo());
+  const sent = queuedDraftSend(target, selections, sendsTo);
   const unpicked = unpickedDraftProject(target, selections);
   const finishEdits = watchComposerSendEdits(target);
   let chosen = appAtomRegistry.get(selections);
@@ -270,7 +295,10 @@ export function watchQueuedSend(
     stopWatchingChoice();
     if (finishEdits() !== "ready" || rechosen || placeOf(target) !== place) return "edited";
     const now = modelsKey(sendsTo());
-    if (now === models) return "ready";
+    // Back on a gateway, the composer shows the same models as that gateway has them.
+    const there = sent === null ? null : readModelsThere(sent.from, sent);
+    if (there !== null && "missing" in there) return there;
+    if (now === models || (there !== null && now === modelsKey(there.models))) return "ready";
     if (unpicked === null || !listsOwnGateway(unpicked.environmentId)) return "unavailable";
     const own = ownGatewayDefault(unpicked);
     return own !== null && now === modelsKey([own]) ? "ready" : "own-gateway";
@@ -281,43 +309,17 @@ export function watchQueuedSend(
 const watching = new Map<string, () => QueuedSendEnd>();
 
 /**
- * Send in a thread whose workspace is saved: the draft stays in the composer, shown as queued,
- * while the workspace wakes. A failed wake leaves it there, with the reason on the banner.
- * False when there is nothing to send.
+ * Send in a chat whose workspace is saved, or may be another account's (core#2181): the draft stays
+ * in the composer, shown as queued, while LibraOS Engine is asked and the workspace wakes. One that
+ * may not go out, or a failed wake, leaves it there, with the reason on the banner. `saved` is null
+ * when there is nothing to wake. False when there is nothing to send.
  */
-export function queueSendOnWake(
-  target: ComposerThreadTarget,
-  selections: ModelSelections,
-  sendsTo: SendsTo,
-  machine: CloudMachine,
-): boolean {
-  const unpicked = unpickedDraftProject(target, selections);
-  return queueSend(target, selections, sendsTo, machine.environmentId, async () => {
-    if ((await wakeCloudMachine(machine)) !== null) return false;
-    // Its server lists the default's agent as unavailable while it loads it on startup.
-    if (unpicked !== null && ownDefaultLoads(unpicked)) await waitForOwnGateway(unpicked);
-    return maySendTo(machine.environmentId);
-  });
-}
-
-/**
- * Send in a chat of a machine that may be another account's: it waits in the composer while
- * LibraOS Engine is asked, and stays there when it may not go out (core#2181).
- */
-export const queueSendOnCheck = (
+export function queueSend(
   target: ComposerThreadTarget,
   selections: ModelSelections,
   sendsTo: SendsTo,
   environmentId: EnvironmentId,
-): boolean => queueSend(target, selections, sendsTo, environmentId, () => maySendTo(environmentId));
-
-/** `until` says whether the Send may go out. */
-function queueSend(
-  target: ComposerThreadTarget,
-  selections: ModelSelections,
-  sendsTo: SendsTo,
-  environmentId: EnvironmentId,
-  until: () => Promise<boolean>,
+  saved: CloudMachine | null,
 ): boolean {
   const draft = useComposerDraftStore.getState().getComposerDraft(target);
   if (!composerDraftHasUserContent(draft)) return false;
@@ -326,7 +328,19 @@ function queueSend(
   const finishWatching = watchQueuedSend(target, selections, sendsTo, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId, back: false });
-  void until().then((ready) => {
+  const unpicked = unpickedDraftProject(target, selections);
+  const sent = queuedDraftSend(target, selections, sendsTo);
+  const mayGo = async () => {
+    // Whose it is comes first: another account's workspace is neither woken nor asked for models.
+    if (!(await maySendTo(environmentId))) return false;
+    if (saved !== null && (await wakeCloudMachine(saved)) !== null) return false;
+    // Its server lists the default's agent as unavailable while it loads it on startup.
+    if (unpicked !== null && ownDefaultLoads(unpicked)) await waitForOwnGateway(unpicked);
+    if (sent !== null && listsOwnGateway(sent.from)) await waitForModelsThere(sent.from, sent);
+    // Those can take minutes, and another account can be signed in by then.
+    return maySendTo(environmentId);
+  };
+  void mayGo().then((ready) => {
     if (watching.get(key) !== finishWatching) return;
     if (ready) setKeyed("queued", key, { environmentId, back: true });
     else dropQueuedSend(key);

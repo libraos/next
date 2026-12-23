@@ -151,8 +151,9 @@ it again.
 A workspace opened on your own gateway gets no LibraOS key: its models come from that gateway, with
 the key the workspace already has for it, and appear in the model picker under the gateway's name;
 new threads there start on one of them. If you chose no model, a thread you send to such a workspace
-uses its default model. If you chose a LibraOS model, your message stays in the box until you choose
-one of that gateway's models and send again. That key is renewed when the workspace wakes, and the
+uses its default model. A LibraOS model you chose goes out as the same model on that gateway. If the
+gateway doesn't have it, your message stays in the box until you choose one of that gateway's models
+and send again. That key is renewed when the workspace wakes, and the
 models follow it with no step of yours. If they haven't appeared yet, the message box says so;
 waking the workspace gives it its key. A workspace connected to your own gateway by an older Next
 moves over the next time it connects or wakes, and the LibraOS key it was given is revoked.
@@ -173,18 +174,14 @@ gateway is ready, the line above the message box says it is being set up, and yo
 it is. If LibraOS Engine is set to another gateway, nothing is opened there and your message stays in
 the box.
 
-### When you switch accounts
-
-A cloud workspace belongs to the account that opened it. After you sign in as someone else, or switch
-to another team, **Cloud** uses a workspace of the account you are in now, and opens one when there is
-none. If the name `cloud` is taken on this computer, the new one is `cloud-2`. Nothing of the other
-account is woken, changed or removed.
-
-After you sign out or switch, Next disconnects from the other account's workspace. Its chats stay in
-the list as offline, and what was running there goes on. Open such a chat and Next says which account
-to sign in to. Once you do, the workspace is connected again and its chats go on. A workspace on a
-gateway whose key you entered yourself stays connected, because it goes by that key and not by your
-LibraOS account.
+The message box shows the model such a thread runs on. Once your workspace has been connected, the
+model picker lists the models of your company's gateway. If you haven't picked one, a new thread
+starts with the default model set for its project, else with the model you last used on **Cloud**,
+else with LibraOS's default model, or with the gateway's first model if it doesn't have that one.
+Before there is a workspace, the picker lists the LibraOS models of this computer, and your message
+goes out with the same model from your company's gateway, at the same effort. If the gateway doesn't
+have that model, your message stays in the box, and the app says which model is missing so you can
+choose another.
 
 If your workspaces aren't on a company gateway, you set the limits yourself: the first time you pick
 **Cloud**, Next shows what the workspace costs an hour while it runs, that models are billed
@@ -211,6 +208,20 @@ and the project is cloned there when you send. A machine that can't take the pro
 such as **Not connected**. **Cloud workspaces…** at its end opens **Machines**, where you manage
 workspaces.
 
+### When you switch accounts
+
+A cloud workspace belongs to the account that opened it. After you sign in as someone else, or switch
+to another team, **Cloud** uses a workspace of the account you are in now, and opens one when there is
+none. If the name `cloud` is taken on this computer, the new one is `cloud-2`. The message box goes by
+this account too: it lists the models of its workspace, and the model you last used on **Cloud** is
+the one you used with it. Nothing of the other account is woken, updated, changed or removed.
+
+After you sign out or switch, Next disconnects from the other account's workspace. Its chats stay in
+the list as offline, and what was running there goes on. Open such a chat and Next says which account
+to sign in to. Once you do, the workspace is connected again and its chats go on. A workspace on a
+gateway whose key you entered yourself stays connected, because it goes by that key and not by your
+LibraOS account.
+
 ## Continue a chat in the cloud
 
 If your company runs your models on its own gateway, a chat you already have on this computer can
@@ -230,6 +241,13 @@ once it is done. Nothing runs in the cloud until you send the next message.
   Commits you have not pushed and uncommitted changes go along. A private GitHub repository needs a
   GitHub sign-in in the workspace: add it in **Settings → Workspaces**, under the workspace's
   **Credentials**. A chat without a project takes its files with it.
+- **Files.** The agent there can open every image and file that came along, also one from an early
+  message. A file that stayed here is named in the chat.
+- **An older workspace.** After you update this app, a workspace that is already connected may still
+  run the version from before. The app updates it when you continue a chat there, or send one to
+  **Cloud**, as long as no chat is running in it. While one is running, the workspace stays as it is,
+  and the app says before the move that the images and files stay here. If the update fails, the chat
+  goes on with the version that is there.
 - **What stays here.** Files Git ignores, changes to `.env` files, and `node_modules` stay on this
   computer, and the chat names those Git doesn't ignore. A very long chat takes its newest messages,
   and very large attachments stay; the app says so before the chat moves.

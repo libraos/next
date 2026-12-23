@@ -182,6 +182,65 @@ describe("cloudModelPlan", () => {
     ).toEqual(["Claude Opus 5.6", "qwen3-coder", "Haiku 5.5"]);
   });
 
+  it("keeps the effort the chat showed, where the gateway would start the model at another", () => {
+    const thinking = (id: string, starts: string, levels: ReadonlyArray<string>) => ({
+      optionDescriptors: [
+        {
+          id,
+          label: "Reasoning",
+          type: "select" as const,
+          options: levels.map((level) => ({
+            id: level,
+            label: level,
+            ...(level === starts ? { isDefault: true } : {}),
+          })),
+        },
+      ],
+    });
+    const listing = (instanceId: string, driver: string, model: ServerProviderModel) => ({
+      ...provider(instanceId, driver, []),
+      models: [model],
+    });
+    const gpt = (slug: string, capabilities: ServerProviderModel["capabilities"]) => ({
+      slug,
+      name: slug,
+      isCustom: false,
+      capabilities,
+    });
+    const options = (
+      driver: string,
+      there: ServerProviderModel["capabilities"],
+      chosen?: string,
+    ) => {
+      const found = cloudModelPlan({
+        selection: {
+          instanceId: ProviderInstanceId.make("libraosCodex"),
+          model: "gpt-5.4",
+          ...(chosen ? { options: [{ id: "reasoningEffort", value: chosen }] } : {}),
+        },
+        here: listing(
+          "libraosCodex",
+          "codex",
+          gpt("gpt-5.4", thinking("reasoningEffort", "low", ["low", "high", "xhigh"])),
+        ),
+        there: [listing("gw-workspace-codex", driver, gpt("gpt-5.4", there))],
+        models: "company",
+        modelAgents: undefined,
+      });
+      return found.kind === "same" ? found.choice.selection.options : "missing";
+    };
+    const codex = thinking("reasoningEffort", "medium", ["low", "medium", "high"]);
+    expect(options("codex", codex)).toEqual([{ id: "reasoningEffort", value: "low" }]);
+    expect(options("codex", codex, "high")).toEqual([{ id: "reasoningEffort", value: "high" }]);
+    // Another agent has its own name for it.
+    expect(options("pi", thinking("thinkingLevel", "medium", ["low", "medium"]))).toEqual([
+      { id: "thinkingLevel", value: "low" },
+    ]);
+    // One it doesn't offer, or a model that says nothing of effort, starts as it does there.
+    expect(options("codex", codex, "xhigh")).toEqual([{ id: "reasoningEffort", value: "medium" }]);
+    expect(options("codex", null)).toBeUndefined();
+  });
+
   it("goes on with a picked model only while it is still offered", () => {
     const missing = (there: ReadonlyArray<ServerProvider>) =>
       cloudModelPlan({

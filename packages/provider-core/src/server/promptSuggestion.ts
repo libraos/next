@@ -1,6 +1,7 @@
 import { isDelegatedAppThread } from "@t3tools/contracts";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
 import { causeErrorTag } from "@t3tools/shared/observability";
+import { withoutCopiedStatus } from "@t3tools/shared/orchestrationV2AutoContinuation";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import type * as Scope from "effect/Scope";
@@ -38,7 +39,7 @@ export function offerablePromptSuggestion(
   },
   suggestion: string,
 ): string | null {
-  const text = suggestion.trim();
+  const text = withoutCopiedStatus(suggestion);
   // Delegated threads have no one typing. Delegated completion wakes and PR watch updates
   // arrive as user input, so a prediction can imitate one even after a human turn.
   // Models asked to "reply with nothing" sometimes send a lone dash or ellipsis instead.

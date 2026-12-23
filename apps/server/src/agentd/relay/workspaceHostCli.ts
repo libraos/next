@@ -11,6 +11,7 @@ import * as Stream from "effect/Stream";
 import { Command, GlobalFlag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 
+import packageJson from "../../../package.json" with { type: "json" };
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import {
@@ -34,6 +35,7 @@ import {
   workspaceHostIdentity,
   workspacePairingUrl,
 } from "./workspaceHost.ts";
+import { workspaceUpdateState } from "./workspaceUpdate.ts";
 
 // `lnext relay workspace …`: what the computer that runs LibraOS Engine has run inside a cloud
 // workspace, through `workspace exec`, to make the workspace's server its own relay host and give
@@ -239,6 +241,20 @@ const forgetCommand = Command.make("forget", authLocationFlags).pipe(
   ),
 );
 
+const updateStateCommand = Command.make("update-state", authLocationFlags).pipe(
+  Command.withDescription(
+    "Say whether the running server is older than this version and idle, so it can be replaced.",
+  ),
+  Command.withHandler(
+    Effect.fn("WorkspaceHostCli.updateState")(function* (flags) {
+      const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel, {
+        quietLogs: true,
+      });
+      yield* printJson(yield* workspaceUpdateState({ ...config, version: packageJson.version }));
+    }),
+  ),
+);
+
 export const workspaceHostCommand = Command.make("workspace").pipe(
   // The app runs these inside a workspace; nobody types them.
   Command.unlisted,
@@ -253,6 +269,7 @@ export const workspaceHostCommand = Command.make("workspace").pipe(
     modelGatewayCommand,
     proofKeyCommand,
     pairCommand,
+    updateStateCommand,
     forgetCommand,
   ]),
 );

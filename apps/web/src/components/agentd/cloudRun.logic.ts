@@ -3,6 +3,7 @@ import {
   type AgentdWorkspace,
   type AgentdWorkspaceDefaults,
   EnvironmentId,
+  ModelSelection,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import { parseGitRemoteRepository } from "@t3tools/shared/git";
@@ -31,6 +32,8 @@ const CloudAccount = Schema.Struct({
   workspace: Schema.optionalKey(Schema.String),
   /** On each gateway of the person's own, by its origin. */
   gatewayWorkspaces: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  /** On a company gateway: what a new chat there starts with (core#2179). */
+  model: Schema.optionalKey(ModelSelection),
 });
 export type CloudAccount = typeof CloudAccount.Type;
 /** What each LibraOS account confirmed for Cloud, and the workspaces it last ran on. */

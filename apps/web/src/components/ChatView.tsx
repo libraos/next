@@ -107,6 +107,11 @@ import {
 } from "./agentd/cloudGateway";
 import { ownGatewayLacks } from "./agentd/cloudGateway.logic";
 import { useRefreshLibraosPlan } from "../lib/libraosGatewayState";
+import {
+  noteCloudModel,
+  useCompanyModels,
+  useListedModelSettings,
+} from "./agentd/useCompanyModels";
 import { useWakeOnSend } from "./agentd/useWakeOnSend";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
@@ -869,13 +874,13 @@ export default function ChatView(props: ChatViewProps) {
   const composerRuntimeMode = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.runtimeMode ?? null,
   );
-  const composerActiveProvider = useComposerDraftStore(
+  const draftActiveProvider = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.activeProvider ?? null,
   );
   const composerModelSelectionExplicit = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.modelSelectionExplicit === true,
   );
-  const composerSelectedModelSelection = useComposerDraftStore((store) => {
+  const draftSelectedModelSelection = useComposerDraftStore((store) => {
     const draft = store.getComposerDraft(composerDraftTarget);
     return draft?.activeProvider
       ? (draft.modelSelectionByProvider[draft.activeProvider] ?? null)
@@ -1000,15 +1005,7 @@ export default function ChatView(props: ChatViewProps) {
   const [scrollToEndClearance, setScrollToEndClearance] = useState(0);
   const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
-  const multipleModelSelections = useAtomValue(fanoutSelectionsAtom);
-  const setMultipleModelSelections = (
-    selections: SetStateAction<ReadonlyArray<ModelSelection> | null>,
-  ) => {
-    appAtomRegistry.update(fanoutSelectionsAtom, (current) =>
-      typeof selections === "function" ? selections(current) : selections,
-    );
-  };
-  const setMultipleModelSelectionsStable = useStableCallback(setMultipleModelSelections);
+  const draftFanoutSelections = useAtomValue(fanoutSelectionsAtom);
   const feedbackUploadsInFlightRef = useRef(new Set<string>());
 
   const terminalUiState = useTerminalUiStateStore((state) =>
@@ -1019,6 +1016,37 @@ export default function ChatView(props: ChatViewProps) {
     ? scopeProjectRef(draftThread.environmentId, draftThread.projectId)
     : null;
   const fallbackDraftProject = useProject(fallbackDraftProjectRef);
+  const draftProjectSettings = resolveProjectSettings(
+    settings,
+    fallbackDraftProject?.id ?? null,
+    fallbackDraftProject ?? undefined,
+  );
+  // agentd: a new chat for the company gateway shows that gateway's models (core#2179).
+  const companyModels = useCompanyModels({
+    draftId: serverThread === null ? draftId : null,
+    environmentId,
+    providersByEnvironment,
+    active: draftSelectedModelSelection,
+    picked: composerModelSelectionExplicit,
+    choice: draftFanoutSelections,
+    projectDefault:
+      draftProjectSettings.sources.defaultModelSelection === "project"
+        ? draftProjectSettings.settings.defaultModelSelection
+        : null,
+  });
+  const modelsEnvironmentId = companyModels.lists ?? environmentId;
+  const modelSettings = useListedModelSettings(environmentId, settings, companyModels.lists);
+  const composerActiveProvider = companyModels.shown?.instanceId ?? draftActiveProvider;
+  const composerSelectedModelSelection = companyModels.shown ?? draftSelectedModelSelection;
+  const multipleModelSelections = companyModels.choice;
+  const setMultipleModelSelections = (
+    selections: SetStateAction<ReadonlyArray<ModelSelection> | null>,
+  ) => {
+    appAtomRegistry.update(fanoutSelectionsAtom, (current) =>
+      typeof selections === "function" ? selections(current) : selections,
+    );
+  };
+  const setMultipleModelSelectionsStable = useStableCallback(setMultipleModelSelections);
   const localDraftError = serverThread
     ? null
     : ((draftId ? localDraftErrorsByDraftId[draftId]?.message : null) ?? null);
@@ -1042,11 +1070,7 @@ export default function ChatView(props: ChatViewProps) {
     }
   }
   const draftDefaultModelSelection = draftThread
-    ? resolveProjectSettings(
-        settings,
-        fallbackDraftProject?.id ?? null,
-        fallbackDraftProject ?? undefined,
-      ).settings.defaultModelSelection
+    ? draftProjectSettings.settings.defaultModelSelection
     : null;
   const draftProviders = draftThread
     ? (providersByEnvironment.get(draftThread.environmentId) ?? EMPTY_PROVIDERS)
@@ -1647,8 +1671,8 @@ export default function ChatView(props: ChatViewProps) {
   const serverConfig = activeThread
     ? (activeEnvironment?.serverConfig ?? null)
     : (primaryEnvironment?.serverConfig ?? null);
-  const providerEnvironmentId = (activeThread ? activeEnvironment : primaryEnvironment)
-    ?.environmentId;
+  const providerEnvironmentId =
+    companyModels.lists ?? (activeThread ? activeEnvironment : primaryEnvironment)?.environmentId;
   const gitCwd = activeProject
     ? projectScriptCwd({
         project: { cwd: activeProject.workspaceRoot },
@@ -1780,7 +1804,7 @@ export default function ChatView(props: ChatViewProps) {
   });
   const providerInstanceEntries = providerInstanceEntriesFor(
     providerStatuses,
-    settings,
+    modelSettings,
     activeProject?.id ?? null,
   );
   const activeThreadModelInstanceId = activeThread?.modelSelection.instanceId;
@@ -3315,6 +3339,7 @@ export default function ChatView(props: ChatViewProps) {
         ? (composerSelectedModelSelection?.model ?? null)
         : null,
     ownGateway: ownGatewayLacking === "libraos",
+    missing: companyModels.missing,
     providersByEnvironment,
   });
   // A held send waits until the host has said what this connection may do; a refusal ends the wait.
@@ -3327,13 +3352,24 @@ export default function ChatView(props: ChatViewProps) {
     clientSettingsHydrated &&
     !activePendingUserInput &&
     !feedbackUploading;
+  const noteModelSent = () =>
+    noteCloudModel({
+      environmentId,
+      started: isServerThread,
+      selection:
+        multipleModelSelections === null
+          ? (composerRef.current?.getSendContext().selectedModelSelection ?? null)
+          : null,
+    });
   const sendNow = () => {
     noteThreadSend(activeThreadRef, isWorking);
+    noteModelSent();
     void onSend();
   };
   const draftChangedWhilePreparing = (end: Exclude<RunOnEnd, "ready"> = "edited") => {
-    if (end === "own-gateway" && providerEnvironmentId !== undefined)
-      return returnSend(composerDraftTarget, providerEnvironmentId, fanoutSelectionsAtom);
+    const missing = typeof end === "string" ? null : end.missing;
+    if ((end === "own-gateway" || missing !== null) && providerEnvironmentId !== undefined)
+      return returnSend(composerDraftTarget, providerEnvironmentId, fanoutSelectionsAtom, missing);
     setThreadError(
       activeThread?.id ?? null,
       end === "unavailable"
@@ -3359,6 +3395,7 @@ export default function ChatView(props: ChatViewProps) {
     borrowed: cloudGateway.borrowed,
     selectedInstanceId: activeProviderInstanceId,
     lacking: ownGatewayLacking,
+    missing: companyModels.missing,
     draftTarget: composerDraftTarget,
     selections: fanoutSelectionsAtom,
     sendsTo: composerSendsTo,
@@ -3826,13 +3863,14 @@ export default function ChatView(props: ChatViewProps) {
     onStartFromOriginChange,
     openProviderSetupStable,
   } = useComposerSelection({
-    environmentId,
+    environmentId: modelsEnvironmentId,
     composerDraftTarget,
+    shownModelSelection: companyModels.shown,
     draftThread,
     activeThread,
     activeRuntime,
     activeProjectSettings,
-    settings,
+    settings: modelSettings,
     providerStatuses,
     lockedProvider,
     supportsProviderSwitchingViaHandoff,
@@ -3961,6 +3999,7 @@ export default function ChatView(props: ChatViewProps) {
     if (prepareCloudTargetForSend(sentWith) || gatewayOnSend.intercept(sentWith))
       return args[0]?.preventDefault();
     noteThreadSend(activeThreadRef, isWorking);
+    noteModelSent();
     return onSend(...args);
   });
   const sendPreviewAnnotation = (
@@ -4789,9 +4828,12 @@ export default function ChatView(props: ChatViewProps) {
                                               : worktreeSetupBlocksSend
                                                 ? gt`Preparing worktree`
                                                 : (projectCloneSendBlockReason ??
-                                                  (ownGatewayLacking === "libraos"
-                                                    ? gt`LibraOS models don’t run on this workspace. Choose another model.`
-                                                    : null))))
+                                                  (companyModels.missing !== null
+                                                    ? gt`Your company gateway doesn’t have ${{ models: companyModels.missing }}. Choose another model.`
+                                                    : ownGatewayLacking === "libraos" &&
+                                                        !runsOnCompanyCloud
+                                                      ? gt`LibraOS models don’t run on this workspace. Choose another model.`
+                                                      : null))))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}
@@ -4838,7 +4880,9 @@ export default function ChatView(props: ChatViewProps) {
                                 compactThreadUnavailable={compactThreadUnavailable}
                                 compactDisabled={compactDisabled}
                                 resolvedTheme={resolvedTheme}
-                                settings={settings}
+                                settings={modelSettings}
+                                modelsEnvironmentId={modelsEnvironmentId}
+                                shownModelSelection={companyModels.shown}
                                 keybindings={keybindings}
                                 getShortcutContext={getShortcutContextStable}
                                 terminalOpen={Boolean(terminalUiState.terminalOpen)}

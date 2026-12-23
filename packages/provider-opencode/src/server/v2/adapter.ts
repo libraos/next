@@ -445,6 +445,7 @@ const sessionRules = (
   grants: ReadonlyArray<Rule>,
   mcpServerName: string | null,
   userTools: UserToolRules,
+  attachmentsDir: string,
 ): ReadonlyArray<Rule> => [
   ...(policy.runtimeMode === "full-access"
     ? [rule("*", "allow")]
@@ -452,9 +453,10 @@ const sessionRules = (
         rule("shell", "ask"),
         rule("edit", policy.runtimeMode === "auto-accept-edits" ? "allow" : "ask"),
         rule("external_directory", "ask"),
-        // The thread's other folders count as workspace; `edit` still decides whether writes ask.
+        // The thread's other folders and the files sent to it count as workspace; `edit` still
+        // decides whether writes ask.
         // A glob character in the path would allow sibling folders, so such a root keeps asking.
-        ...(policy.workspace?.extraRoots ?? [])
+        ...[...(policy.workspace?.extraRoots ?? []), attachmentsDir]
           .filter((root) => !/[*?]/.test(root))
           .map((root): Rule => ({
             action: "external_directory",
@@ -4510,6 +4512,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             .filter((name) => !mcpServers.includes(name)),
           disabledSkills: tools?.disabledSkills ?? [],
         },
+        host.paths.attachmentsDir,
       );
     });
 

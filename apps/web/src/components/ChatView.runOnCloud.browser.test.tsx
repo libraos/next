@@ -840,7 +840,7 @@ it("keeps the model sent with when the workspace lacks its provider, says so, an
   // The composer shows the chosen model, never the workspace's own provider in its place.
   const picker = () =>
     document.querySelector("[data-chat-provider-model-picker]")?.getAttribute("aria-label") ?? "";
-  await vi.waitFor(() => expect(picker()).toContain("claude-opus-4-6"));
+  await vi.waitFor(() => expect(picker()).toContain("Claude Opus 4.6"));
   expect(picker()).not.toContain("GPT");
   await userEvent.keyboard("{Enter}");
   expect(cloud.launches).toHaveLength(0);

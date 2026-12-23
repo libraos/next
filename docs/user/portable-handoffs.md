@@ -8,7 +8,7 @@ When you switch providers mid-thread, continue after a portable restart, or fork
 - Longer conversations prioritize the original request, recent user/assistant turns (including partial work from interrupted turns), and key activity like command outcomes.
 - Your new prompt is never shortened to make history fit.
 - Codex receives historical messages directly when supported; other providers receive attributed conversation context.
-- Reasoning traces, raw tool-call state, and attachments are not copied.
+- Reasoning traces and raw tool-call state are not copied. Images and files of earlier messages are not sent again either, but the agent is told where each one is saved, so it can open them. Antigravity gets the newest images with your next message.
 - Omitted history is referenced so the agent can retrieve saved messages on demand using LibraOS Next's thread-reading tool. That tool is off by default, with the other built-in thread tools; set `"enableAgentOrchestrationTools": true` in the server's `userdata/settings.json` to offer it. Until then, repeat any critical constraint in your next message.
 
 ## Context limits and configuration

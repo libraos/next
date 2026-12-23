@@ -531,6 +531,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             extensionPath,
             sessionPath,
             runtimeMode: input.runtimePolicy.runtimeMode,
+            scratchFolder: input.runtimePolicy.scratchFolder,
           });
           const line = yield* piCommandLine(options.settings.binaryPath, launch.args, launch.env);
           const scopedLaunch = yield* agentScope.wrap({
