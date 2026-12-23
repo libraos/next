@@ -479,12 +479,14 @@ export type WorkspaceExchange =
 /**
  * A sign-in of the workspace's own, minted from this computer's (`subjectToken`) by Console's token
  * exchange (RFC 8693, libraos/cloud#896): the tokens an approved device code gives, with no browser.
- * `workspaceId` is the workspace's Console id. Never returns LibraOS's own words.
+ * `audience` names the workspace: its Console id, or `gateway:NAME` on the company gateway
+ * (core#2156). The answer names it by `workspaceId`. Never returns LibraOS's own words.
  */
 export const exchangeWorkspaceSignIn = Effect.fn("WorkspaceRelay.exchangeSignIn")(
   function* (input: {
     readonly consoleUrl: string;
     readonly subjectToken: string;
+    readonly audience: string;
     readonly workspaceId: string;
     readonly name: string;
   }) {
@@ -494,7 +496,7 @@ export const exchangeWorkspaceSignIn = Effect.fn("WorkspaceRelay.exchangeSignIn"
         client_id: LIBRAOS_DEVICE_CLIENT_ID,
         subject_token: input.subjectToken,
         subject_token_type: ACCESS_TOKEN_TYPE,
-        audience: input.workspaceId,
+        audience: input.audience,
         device_name: `Workspace ${input.name}`,
       }),
     );

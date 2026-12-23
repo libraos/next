@@ -20,6 +20,7 @@ import {
   HTML_RENDER_ESCAPE_SCRIPT,
   HTML_RENDER_FULLSCREEN_PARAM,
 } from "@t3tools/shared/htmlRender";
+import { relayHostLabelOfUrl } from "@t3tools/relay-session/route";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import {
@@ -968,7 +969,9 @@ export const layerAttachmentUploadRoute = HttpRouter.add(
       claims,
       Stream.fromPull(
         Effect.suspend(() => {
-          if (large) allowLongUpload(NodeHttpServerRequest.toIncomingMessage(request));
+          if (large || relayHostLabelOfUrl(url.value.href) !== null) {
+            allowLongUpload(NodeHttpServerRequest.toIncomingMessage(request));
+          }
           return Stream.toPull(request.stream);
         }).pipe(Effect.provideService(Scope.Scope, scope)),
       ),

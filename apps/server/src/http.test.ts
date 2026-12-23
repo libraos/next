@@ -1,5 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { describe } from "vite-plus/test";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- fetch drops the Host header an upload through the relay arrives with.
+import * as NodeHttp from "node:http";
 import * as NodeUtil from "node:util";
 import * as NodeZlib from "node:zlib";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -45,6 +47,8 @@ import {
 } from "@t3tools/shared/desktopReadinessProof";
 import { FILE_PREVIEW_SCROLL_SCRIPT } from "@t3tools/shared/htmlRender";
 
+import * as AssetSigner from "./assets/AssetSigner.ts";
+import { issueAttachmentUploadUrl } from "./assets/AttachmentUpload.ts";
 import { openMediaFile } from "./assets/MediaFile.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
@@ -53,6 +57,7 @@ import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
+import * as DocumentText from "./provider/DocumentText.ts";
 
 import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
 import * as ServerHttp from "./http.ts";
@@ -1697,4 +1702,71 @@ describe("downloadContentDisposition", () => {
     expect(downloadContentDisposition("report.pdf")).toBe('attachment; filename="report.pdf"');
     expect(downloadContentDisposition('we"ird\n.pdf')).toBe('attachment; filename="we_ird_.pdf"');
   });
+});
+
+describe("attachment upload route", () => {
+  it.effect(
+    "lets an upload through the relay outlast the request limit, and no other small one",
+    () =>
+      Effect.gen(function* () {
+        const hostsGivenLonger: Array<string | undefined> = [];
+        const server = NodeHttp.createServer();
+        server.on("request", (request) => {
+          const setTimeout = request.setTimeout.bind(request);
+          request.setTimeout = (...args) => {
+            hostsGivenLonger.push(request.headers.host);
+            return setTimeout(...args);
+          };
+        });
+        const services = yield* Layer.build(
+          HttpRouter.serve(ServerHttp.layerAttachmentUploadRoute, {
+            disableListenLog: true,
+            disableLogger: true,
+          }).pipe(
+            Layer.provideMerge(NodeHttpServer.layer(() => server, { port: 0, host: "127.0.0.1" })),
+            Layer.provideMerge(AssetSigner.layer),
+            Layer.provideMerge(ServerSecretStore.layer),
+            Layer.provideMerge(
+              ServerConfig.layerTest(process.cwd(), { prefix: "t3-relay-upload-test-" }),
+            ),
+            Layer.provideMerge(DocumentText.layer),
+            Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+          ),
+        );
+        const address = server.address();
+        const port = typeof address === "object" ? address?.port : undefined;
+        const upload = Effect.fn("test.upload")(function* (host: string) {
+          const { relativeUrl } = yield* issueAttachmentUploadUrl({
+            type: "file",
+            name: "data.csv",
+            mimeType: "text/csv",
+            sizeBytes: 3,
+          }).pipe(Effect.provide(services));
+          return yield* Effect.promise(
+            () =>
+              new Promise<number | undefined>((resolve, reject) => {
+                NodeHttp.request(
+                  {
+                    host: "127.0.0.1",
+                    port,
+                    path: relativeUrl,
+                    method: "POST",
+                    agent: false,
+                    headers: { host, "x-forwarded-proto": "https" },
+                  },
+                  (response) => {
+                    response.resume().on("end", () => resolve(response.statusCode));
+                  },
+                )
+                  .on("error", reject)
+                  .end("a,b");
+              }),
+          );
+        });
+
+        expect(yield* upload("environment.test")).toBe(204);
+        expect(yield* upload("0123456789abcdef.relay.invalid")).toBe(204);
+        expect(hostsGivenLonger).toEqual(["0123456789abcdef.relay.invalid"]);
+      }).pipe(Effect.scoped),
+  );
 });

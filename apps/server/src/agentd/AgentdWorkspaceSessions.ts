@@ -46,6 +46,7 @@ import {
   type DeviceCode,
   parseStoredAccount,
 } from "../gateway/deviceSignIn.ts";
+import * as LibraosGateway from "../gateway/LibraosGateway.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
@@ -116,7 +117,7 @@ import {
   workspaceOfKey,
   writeWorkspaceHost,
 } from "./workspaceRelay.ts";
-import { workspaceErrorOf, type Output } from "./agentdWorkspaces.ts";
+import { gatewayOriginOf, workspaceErrorOf, type Output } from "./agentdWorkspaces.ts";
 import { sendBindingProof } from "../gateway/deviceProofKey.ts";
 import { readGatewayKey } from "../gateway/gatewaySetup.ts";
 
@@ -335,6 +336,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
   const release =
     given ?? workspaceServerRelease(desktopPackageJson.version, yield* HostProcess.Environment);
   const bridge = yield* AgentdBridge;
+  const libraosGateway = yield* LibraosGateway.LibraosGateway;
   const runner = yield* ProcessRunner.ProcessRunner;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const fs = yield* FileSystem.FileSystem;
@@ -1053,7 +1055,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         code: "failed",
         message: "This LibraOS Next can’t reach LibraOS, so it can’t connect a workspace.",
       });
-    const minted = yield* mintedSignIn(name, consoleUrl, account, prepared.consoleId);
+    const minted = yield* mintedSignIn(name, consoleUrl, account, prepared, kept);
     if (minted !== null) {
       // A code still waiting for this workspace is stale now: its approval is signed out.
       signIns.delete(name);
@@ -1102,23 +1104,66 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     withRelay(signOutWorkspaceSignIn(consoleUrl, accessToken)).pipe(Effect.asVoid);
 
   /**
+   * Whether the workspace is on the company gateway the account's models run on (core#2156). Only
+   * then may its name go to LibraOS: anything unread or unnamed is a no.
+   */
+  const onCompanyGateway = Effect.fn("AgentdWorkspaceSessions.onCompanyGateway")(function* (
+    name: string,
+    ownGateway: Prepared["ownGateway"],
+  ) {
+    if (ownGateway === null) return false;
+    const credits = yield* libraosGateway.credits.pipe(Effect.orElseSucceed(() => null));
+    const company = gatewayOriginOf(credits?.gateway?.url ?? "");
+    if (company === null) return false;
+    if (ownGateway.origin !== null) return ownGateway.origin === company;
+    // Engine leaves out the origin of a workspace on the gateway set now.
+    const defaults = yield* bridge.workspaceDefaults().pipe(Effect.orElseSucceed(() => null));
+    if (
+      defaults?.state !== "read" ||
+      defaults.provider !== "gateway" ||
+      gatewayOriginOf(defaults.gateway ?? "") !== company
+    )
+      return false;
+    // Installing the server can take minutes: another gateway set since is not this workspace's.
+    const listed = yield* bridge.workspaces().pipe(Effect.orElseSucceed(() => null));
+    return (
+      listed?.state === "listed" &&
+      listed.workspaces.some(
+        (entry) =>
+          entry.name === name && entry.state === "running" && entry.ownGateway?.origin === null,
+      )
+    );
+  });
+
+  /**
    * The workspace's own sign-in, minted from this computer's with no browser (libraos/cloud#896).
-   * Null when the device code is to follow, as before: the workspace has no Console id, this
-   * computer's sign-in isn't kept (made before this build), or LibraOS can't or won't mint one.
+   * Null when the device code is to follow, as before: the workspace has no Console id and isn't on
+   * the account's company gateway, this computer's sign-in isn't kept (made before this build), or
+   * LibraOS can't or won't mint one.
    */
   const mintedSignIn = Effect.fn("AgentdWorkspaceSessions.mintedSignIn")(function* (
     name: string,
     consoleUrl: string,
     account: { readonly email: string; readonly tenantId: string },
-    workspaceId: string | null,
+    { consoleId, ownGateway }: Prepared,
+    kept: WorkspaceHostRecord | null,
   ) {
-    if (workspaceId === null) return null;
+    if (consoleId === null) {
+      if (!(yield* onCompanyGateway(name, ownGateway))) return null;
+      // LibraOS signs out the one it minted for this name before. That one's token, renewed while it
+      // can be, still lets `register` confirm its host is gone.
+      if (kept !== null) yield* withRelay(recordToken(name, kept)).pipe(Effect.ignore);
+    }
+    const target =
+      consoleId === null
+        ? { audience: `gateway:${name}`, workspaceId: `gw:${name}` }
+        : { audience: consoleId, workspaceId: consoleId };
     let refused: string | null = null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const own: OwnSignIn | null = yield* withRelay(ownSignInToken(consoleUrl, account, refused));
       if (own === null) return null;
       const exchanged = yield* withRelay(
-        exchangeWorkspaceSignIn({ consoleUrl, subjectToken: own.token, workspaceId, name }),
+        exchangeWorkspaceSignIn({ consoleUrl, subjectToken: own.token, ...target, name }),
       );
       if (exchanged.kind === "declined") {
         // Console can refuse a kept token before its recorded expiry: once more with a fresh one.
