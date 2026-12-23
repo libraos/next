@@ -120,6 +120,8 @@ const state = vi.hoisted(() => ({
   // The session's thread when not the default fixture, and the server's custom gateways.
   thread: null as typeof thread | null,
   gateways: [] as CustomGatewaySummary[],
+  // The task's server is a Cloud workspace connected as a machine.
+  onCloud: false,
 }));
 
 vi.mock("~/hooks/useSettings", async (importOriginal) => {
@@ -264,6 +266,13 @@ vi.mock("~/lib/agentdState", async () => {
     },
   };
 });
+vi.mock("./cloudWorkers", () => ({
+  useCloudWorkspaceMachine: (environmentId: EnvironmentId | null) =>
+    state.onCloud && environmentId !== null
+      ? { engine: "engine", environmentId, name: "cloud" }
+      : null,
+  useCloudWorkers: () => ({ allowed: true, setup: null, run: async () => {} }),
+}));
 vi.mock("~/lib/libraosGatewayState", () => ({
   useLibraosGatewayConnected: () => state.gateway,
   useGatewayEnvironment: () => null,
@@ -387,6 +396,7 @@ function setup(
   state.cloudEstimates = {};
   state.estimatesAsked = [];
   state.workspaces = [];
+  state.onCloud = false;
   state.modelSelection = null;
   state.providers = [];
   state.thread = null;
@@ -567,6 +577,31 @@ it("asks for a missing Git name or email, sets them, then allows Start", async (
     environmentId: thread.environmentId,
     input: { name: "Ada Lovelace", email: "ada@example.com" },
   });
+});
+
+it("starts no worker in a Cloud workspace that lacks a Git identity, optional as it is there", async () => {
+  setup("feature/export", drafted);
+  state.onCloud = true;
+  state.identity = { name: "", email: "" };
+  state.checks = [
+    {
+      id: "git",
+      status: "fail",
+      detail: "git has no user.name or user.email; a worker's commit would fail",
+      fix: "git config --global",
+    },
+  ];
+  await using _screen = await renderDialog();
+  await expect
+    .element(
+      page.getByText(
+        "Background workers in your cloud workspace need a Git name and email; chats don’t.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText("Still needed: Git name and email")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await expect.element(page.getByLabelText("Your name")).toBeVisible();
 });
 
 it("starts nothing while the worker is not signed in, and names the sign-in and its fix", async () => {

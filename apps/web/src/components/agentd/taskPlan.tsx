@@ -344,8 +344,10 @@ export function useTaskPlan({
         : null;
   // Checked before anything starts: the engine, the worker's sign-in and the repository.
   const engine = useAgentdState(environmentId).state;
+  const onCloud = useCloudWorkspaceMachine(environmentId) !== null;
   const readiness = workerReadiness({
     engine,
+    onCloud,
     status: status.data,
     worker,
     // The workspace's Engine says when its worker can't run there. An automatic task Engine would
@@ -358,7 +360,6 @@ export function useTaskPlan({
           : "local",
     isRepo: cwd === null ? undefined : (git.data?.isRepo ?? null),
   });
-  const onCloud = useCloudWorkspaceMachine(environmentId) !== null;
   const readinessText = useWorkerReadinessText(readiness, onCloud);
   // With no worker named, the form's own "Choose a worker" says it; the person can pick one here.
   const readinessBlocks =
@@ -432,11 +433,12 @@ export function useTaskPlan({
           : gt({
               context: "an input a task still needs before it can start",
             })`a passing LibraOS Engine check`
-      : readiness.kind !== "setup-required" ||
-          (readiness.missing === "repository" && missingKeys.includes("repository"))
+      : readiness.kind !== "setup-required"
         ? null
-        : readiness.missing === "repository"
-          ? missingLabels.repository
+        : readiness.missing === "repository" || readiness.missing === "git-identity"
+          ? missingKeys.includes(readiness.missing)
+            ? null
+            : missingLabels[readiness.missing]
           : readiness.missing === "sign-in" && readiness.worker
             ? gt({
                 context: "an input a task still needs before it can start",

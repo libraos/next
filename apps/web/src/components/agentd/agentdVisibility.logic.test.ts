@@ -216,6 +216,47 @@ describe("workerReadiness", () => {
       ).toEqual({ kind: "setup-failed", missing: "engine", check: config });
   });
 
+  describe("with no Git identity (core#2170)", () => {
+    // Engine's own texts for its `git` check (checkGit, internal/agentd/doctor.go).
+    const git = (detail: string) => ({ id: "git", status: "fail", detail, fix: "git config" });
+    const noIdentity = git("git has no user.name or user.email; a worker's commit would fail");
+    const noGit = git("git not found; workers commit their work with it");
+    const fail = (id: string) => ({ id, status: "fail", detail: "broken", fix: null });
+    const read = (
+      onCloud: boolean,
+      ...failing: ReadonlyArray<ReturnType<typeof git | typeof fail>>
+    ) =>
+      workerReadiness({
+        ...base,
+        engine: "attention",
+        status: { ...status, checks: [...status.checks, ...failing] },
+        onCloud,
+      });
+
+    it.each([
+      noIdentity,
+      git("git has no user.name; a worker's commit would fail"),
+      git("git has no user.email; a worker's commit would fail"),
+    ])("asks a Cloud workspace only for the name and email: $detail", (check) => {
+      expect(read(true, check)).toEqual({ kind: "setup-required", missing: "git-identity" });
+    });
+
+    it("keeps Setup failed on this computer and other machines", () => {
+      expect(read(false, noIdentity)).toMatchObject({ kind: "setup-failed", check: noIdentity });
+    });
+
+    it.each([
+      ["git itself is missing", [noGit], noGit],
+      ["another check fails", [fail("config")], fail("config")],
+      ["another check fails too", [noIdentity, fail("config")], noIdentity],
+      // One this worker doesn't need still counts: the identity is then not all that is wrong.
+      ["another worker's check fails too", [noIdentity, fail("codex-mcp")], noIdentity],
+      ["no model is signed in either", [noIdentity, fail("codex-login")], noIdentity],
+    ] as const)("keeps Setup failed on a Cloud workspace when %s", (_when, failing, check) => {
+      expect(read(true, ...failing)).toMatchObject({ kind: "setup-failed", check });
+    });
+  });
+
   it("warns about missing Skills only for a worker on this machine", () => {
     const skills = { ...status, missingSkills: ["agentd-setup"] };
     expect(workerReadiness({ ...base, status: skills, placement: "workspace" })).toEqual({

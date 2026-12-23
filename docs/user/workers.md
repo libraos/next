@@ -24,6 +24,8 @@ something in a terminal, choose **Refresh** there to check again. For a worker o
 Workers or a workspace runs that place's own worker, so only LibraOS Engine's own checks hold it
 back: this machine's worker sign-in and its link to the tool don't, and a workspace task doesn't
 need the open folder to be a Git repository. Missing LibraOS Engine Skills only show a warning.
+In a cloud workspace the line reads **Optional** when only a Git name and email are missing: chats
+work without them, and workers there need them before they start.
 
 For a worker on your machine, the working directory must be a Git repository on a named branch.
 From `main` or `master`, the worker runs on a new branch in its own worktree and leaves your

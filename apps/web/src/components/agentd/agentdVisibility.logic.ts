@@ -87,6 +87,16 @@ export function machineFailingCheck(
   return other ? { check: other, needed: false } : null;
 }
 
+// Engine gives this no code of its own: check `git` also fails when git is missing, and only the
+// start of its text (checkGit, internal/agentd/doctor.go) tells the two apart.
+const NO_GIT_IDENTITY = /^git has no user\.(?:name|email)\b/;
+
+/** The one check that fails is Git's missing name or email: workers commit with them, chats don't. */
+export function onlyGitIdentityMissing(checks: ReadonlyArray<AgentdDoctorCheck>): boolean {
+  const [check, another] = checks.filter((candidate) => candidate.status === "fail");
+  return another === undefined && check?.id === "git" && NO_GIT_IDENTITY.test(check.detail ?? "");
+}
+
 /** Where a task would run: a worker on this machine, Cloud Workers, or a workspace's own Engine. */
 export type TaskPlacementKind = "local" | "cloud" | "workspace";
 
@@ -107,6 +117,8 @@ export type WorkerReadiness =
       readonly worker?: AgentdWorkerTool | null;
       readonly check?: AgentdDoctorCheck;
     }
+  /** Only on a Cloud workspace: its workers can't commit yet, and its chats work without it. */
+  | { readonly kind: "setup-required"; readonly missing: "git-identity" }
   | {
       readonly kind: "setup-failed";
       readonly missing: "engine";
@@ -123,6 +135,8 @@ export function workerReadiness(input: {
    * machine's worker tools (their sign-in and registration) do not apply. Local by default.
    */
   readonly placement?: TaskPlacementKind;
+  /** This machine is a Cloud workspace, which has no Git identity until a checkout sets one. */
+  readonly onCloud?: boolean;
   /** Undefined with no project open; null while its git status is unknown. */
   readonly isRepo: boolean | null | undefined;
 }): WorkerReadiness {
@@ -138,6 +152,8 @@ export function workerReadiness(input: {
       ? blocksLocalWorker(check, worker)
       : check.status === "fail" && ENGINE_CHECKS.has(check.id),
   );
+  if (failing && input.onCloud === true && onlyGitIdentityMissing(status.checks))
+    return { kind: "setup-required", missing: "git-identity" };
   if (failing) return { kind: "setup-failed", missing: "engine", check: failing };
   if (local) {
     if (worker === null) return { kind: "setup-required", missing: "sign-in", worker };

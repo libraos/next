@@ -172,6 +172,48 @@ it("shows a Cloud workspace's missing model in plain words with an in-app step, 
   }
 });
 
+it("calls workers optional on a Cloud workspace that only lacks a Git identity", async () => {
+  const git = (detail: string) =>
+    status([
+      { id: "git", status: "fail", detail, fix: 'git config --global user.name "Your Name"' },
+    ]);
+  const noIdentity = git("git has no user.name or user.email; a worker's commit would fail");
+  engine.state.read = { status: noIdentity, account: null };
+  engine.state.answer = { status: git("git not found; workers commit with it"), account: null };
+  cloud.on = true;
+  try {
+    await using screen = await render(
+      <TooltipProvider>
+        <AgentdIndicator />
+      </TooltipProvider>,
+    );
+    const row = screen.getByRole("button", { name: "Background workers: Optional" });
+    await expect.element(row).toBeVisible();
+    expect(row.element().querySelector(".bg-destructive, .bg-warning")).toBeNull();
+    await row.click();
+    await expect
+      .element(
+        page.getByText(
+          "Background workers in your cloud workspace need a Git name and email; chats don’t.",
+        ),
+      )
+      .toBeVisible();
+    await expect.element(page.getByText("set up, default worker Claude Code")).toBeVisible();
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+    for (const said of ["git config", "failing", "user.name"])
+      expect(document.body.textContent).not.toContain(said);
+
+    // The same check failing for another reason is still a failure.
+    await page.getByRole("button", { name: "Refresh" }).click();
+    const failed = screen.getByRole("button", { name: "Background workers: Setup failed" });
+    await expect.element(failed).toBeVisible();
+    expect(failed.element().querySelector(".bg-destructive")).not.toBeNull();
+    await expect.element(page.getByText("check failing: git")).toBeVisible();
+  } finally {
+    cloud.on = false;
+  }
+});
+
 it("says Ready with another worker's failing check, naming it as not needed", async () => {
   const piUnlinked = status([
     { id: "pi-mcp", status: "fail", detail: "not registered", fix: "libraos-engine connect pi" },

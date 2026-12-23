@@ -22412,6 +22412,7 @@
   "40afb9f1bf13dba7": "Notices for dependencies, assets, and optional tools used by LibraOS Next.",
   "e39a57514be028e9": "Review",
   "8536c096408c9e01": "Change",
+  "2fe7a3d49d487ffd": "Background workers in your cloud workspace need a Git name and email; chats don’t.",
   "3613879d62ba2c8f": "Background workers: Ready",
   "623e61cd133f851e": "LibraOS Engine Skills are missing in your cloud workspace. Workers still start without them.",
   "defa26e58105346d": "Background workers: Setup failed",
