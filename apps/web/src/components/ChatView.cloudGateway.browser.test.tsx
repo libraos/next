@@ -584,6 +584,32 @@ const keyStartsAgents = () => {
 const pickerLabel = () =>
   document.querySelector("[data-chat-provider-model-picker]")?.getAttribute("aria-label") ?? "";
 
+// First: after some of the tests below, a project added later no longer reaches this computer.
+it("Auto balance in the wide composer leaves the company's Cloud (core#2165)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  cloud.control.newOnes = "gateway";
+  await using draft = await enterpriseDraft("company-auto", { setUp: "here" }, undefined, {
+    projectId: WIDGET.id,
+    loadBalancing: true,
+  });
+  const other = EnvironmentId.make("environment-other");
+  await using _other = await addMachine(other, "Other");
+  await vi.waitFor(() => expect(readProject(scopeProjectRef(other, WIDGET.id))).toBeTruthy());
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(1400, 900);
+  const runOn = page.getByRole("button", { name: "Run on" });
+  const onCloud = page.getByRole("menuitemradio", { name: "Cloud", exact: true });
+  await runOn.click();
+  await expect.element(onCloud).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("menuitemradio", { name: "Auto balance" }).click();
+  await runOn.click();
+  await expect.element(onCloud).toHaveAttribute("aria-checked", "false");
+  await userEvent.keyboard("{Escape}");
+  await page.viewport(innerWidth, innerHeight);
+  expect(useRunOnStore.getState().choices[draft.draftId]).toEqual({ kind: "here" });
+});
+
 it("offers this computer's LibraOS models on a Cloud workspace without them; Send gets it its key, then sends with that model", async () => {
   using _environment = await workspaceWithoutGateway();
   // Codex on the workspace isn't signed in: a subscription signs in on each machine.
@@ -1569,31 +1595,6 @@ it("asks LibraOS again only after a wait while the gateway is being set up (core
     () => asks < 2,
   );
   expect(timeouts.mock.calls.filter(([, wait]) => wait === 2_000)).toHaveLength(asks - 1);
-});
-
-it("Auto balance in the wide composer leaves the company's Cloud (core#2165)", async () => {
-  using _environment = workspaceOnOwnGateway({ listed: true });
-  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
-  cloud.control.newOnes = "gateway";
-  await using draft = await enterpriseDraft("company-auto", { setUp: "here" }, undefined, {
-    projectId: WIDGET.id,
-    loadBalancing: true,
-  });
-  const other = EnvironmentId.make("environment-other");
-  await using _other = await addMachine(other, "Other");
-  await vi.waitFor(() => expect(readProject(scopeProjectRef(other, WIDGET.id))).toBeTruthy());
-  const { innerWidth, innerHeight } = window;
-  await page.viewport(1400, 900);
-  const runOn = page.getByRole("button", { name: "Run on" });
-  const onCloud = page.getByRole("menuitemradio", { name: "Cloud", exact: true });
-  await runOn.click();
-  await expect.element(onCloud).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("menuitemradio", { name: "Auto balance" }).click();
-  await runOn.click();
-  await expect.element(onCloud).toHaveAttribute("aria-checked", "false");
-  await userEvent.keyboard("{Escape}");
-  await page.viewport(innerWidth, innerHeight);
-  expect(useRunOnStore.getState().choices[draft.draftId]).toEqual({ kind: "here" });
 });
 
 it("a Send that waited at the agreement asks for new terms once the company gateway is gone (core#2165)", async () => {
