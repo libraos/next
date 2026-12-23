@@ -42,7 +42,9 @@ side lists and revokes it in Sharing & access like any other session, and owns i
 - **A link can go through the relay.** A cloud workspace has only a relay address, which resolves
   nowhere, so the server holds a relay device key of its own for each workspace it links to
   ([`peerRelay`](../../apps/server/src/agentd/relay/peerRelay.ts)). Calls to peers must use the
-  HTTP client that layer provides, or such a peer reads as unreachable. The relay answers a request
+  HTTP client that layer provides, or such a peer reads as unreachable. Layers memoize by reference
+  and the first one built wins, so the server takes the links and their calls from
+  [`peerLayers`](../../apps/server/src/agentd/relay/peerLayers.ts) everywhere. The relay answers a request
   only once its response is complete, so a linked thread's live stream does not work there.
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.

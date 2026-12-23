@@ -123,8 +123,6 @@ import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as HandoffGit from "./peer/handoff/HandoffGit.ts";
 import * as HandoffImport from "./peer/handoff/HandoffImport.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
-import * as PeerLinks from "./peer/PeerLinks.ts";
-import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
 import * as McpClientOAuth from "./mcp/McpClientOAuth.ts";
@@ -152,7 +150,7 @@ import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
-import * as PeerRelay from "./agentd/relay/peerRelay.ts";
+import { layerPeerCalls, layerPeerHttpClient, layerPeerLinks } from "./agentd/relay/peerLayers.ts";
 import * as WorkspacePeerLink from "./agentd/WorkspacePeerLink.ts";
 import * as RelayHostLayer from "./agentd/relay/relayHostLayer.ts";
 import { hasCloudPublicConfig } from "./cloud/publicConfig.ts";
@@ -423,11 +421,6 @@ const layerLibraosGateway = LibraosGateway.layer.pipe(
   // Signing out ends the account phones' sessions; memoized, so the server's own instance.
   Layer.provide(Layer.suspend(() => layerAuth)),
 );
-
-// Calls to linked peers, which also reach a cloud workspace at its relay address.
-const layerPeerHttpClient = PeerRelay.layerHttpClient.pipe(Layer.provideMerge(PeerRelay.layer));
-// Links to other environments: one instance, for clients, agents and moves to a workspace.
-const layerPeerLinks = PeerLinks.layer.pipe(Layer.provideMerge(layerPeerHttpClient));
 
 const layerAgentd = Layer.mergeAll(
   AgentdTeamNode.layer,
@@ -1227,8 +1220,7 @@ const layerMakeRoutes = Layer.mergeAll(
   // Links to other environments, shared by clients (WebSocket) and agents (/mcp).
   Layer.provide(
     Layer.mergeAll(PeerForwarding.layer, PeerThreadRelay.layer, PeerClientPairing.layer).pipe(
-      Layer.provideMerge(PeerMcpClient.layer),
-      Layer.provideMerge(layerPeerLinks),
+      Layer.provideMerge(layerPeerCalls),
     ),
   ),
   // Grouped because `.pipe` is only typed up to 20 steps.
@@ -1667,9 +1659,10 @@ const layerMakeServer = Layer.unwrap(
   }),
 ).pipe(Layer.provide(ProcessRunner.layer));
 
-export const runServer = Layer.launch(
+/** Exported for a test of the wiring above. */
+export const layerServer = layerMakeServer.pipe(
   // For the layers above whose spawner requirement is not met by one of them.
-  layerMakeServer.pipe(
-    Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
-  ),
+  Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
 );
+
+export const runServer = Layer.launch(layerServer);

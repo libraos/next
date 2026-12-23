@@ -1,6 +1,7 @@
 import {
   CommandId,
   EventId,
+  type ChatAttachment,
   threadMoveMessageId,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
@@ -71,6 +72,12 @@ export interface ImportedWorkspace {
   readonly undo: Effect.Effect<void>;
 }
 
+/** The files an import took for its thread's messages, by the message's place. */
+export interface ImportedAttachments {
+  readonly byMessage: ReadonlyMap<number, ReadonlyArray<ChatAttachment>>;
+  readonly undo: Effect.Effect<void>;
+}
+
 /**
  * Creates a thread here from another environment's conversation. Its history is run-less and
  * marked imported, so the first run gets it as context whatever the provider. Ids derive from
@@ -87,6 +94,8 @@ export class ThreadImportService extends Context.Service<
         readonly linkOrigin: OrchestrationV2LinkOrigin | undefined;
         /** Prepares the thread's checkout, only when this import creates the thread. */
         readonly workspace?: (threadId: ThreadId) => Effect.Effect<ImportedWorkspace, E>;
+        /** Takes the messages' files, only when this import creates the thread. */
+        readonly attachments?: (threadId: ThreadId) => Effect.Effect<ImportedAttachments, E>;
       },
     ) => Effect.Effect<OrchestratorMcpThreadImportResult, ThreadImportError | E>;
   }
@@ -115,13 +124,14 @@ const make = Effect.gen(function* () {
   const historyEvents = (
     threadId: ThreadId,
     messages: OrchestratorMcpThreadImportInput["messages"],
+    attachments: ImportedAttachments["byMessage"] | undefined,
   ): ReadonlyArray<OrchestrationV2DomainEvent> =>
     messages.flatMap((message, index) =>
       ImportedHistory.importedMessageEvents({
         prefix: IMPORT_EVENT_PREFIX,
         threadId,
         index,
-        message,
+        message: { ...message, attachments: attachments?.get(index) },
       }),
     );
 
@@ -139,6 +149,16 @@ const make = Effect.gen(function* () {
         if (existing === null) {
           const workspace =
             input.workspace === undefined ? undefined : yield* input.workspace(threadId);
+          const attachments =
+            input.attachments === undefined
+              ? undefined
+              : yield* input
+                  .attachments(threadId)
+                  .pipe(Effect.onError(() => workspace?.undo ?? Effect.void));
+          const undo = Effect.andThen(
+            workspace?.undo ?? Effect.void,
+            attachments?.undo ?? Effect.void,
+          );
           const now = yield* DateTime.now;
           const thread: OrchestrationV2AppThread = {
             createdBy: "agent",
@@ -189,7 +209,7 @@ const make = Effect.gen(function* () {
                   occurredAt: now,
                   payload: thread,
                 },
-                ...historyEvents(threadId, input.messages),
+                ...historyEvents(threadId, input.messages, attachments?.byMessage),
               ],
             })
             .pipe(
@@ -204,15 +224,13 @@ const make = Effect.gen(function* () {
                   ),
                 ),
               ),
-              // The checkout was made for a thread that now does not exist.
-              Effect.tapError(() => workspace?.undo ?? Effect.void),
-              // An interrupt can land after the write committed; the thread then owns the checkout.
+              // The checkout and files were made for a thread that now does not exist.
+              Effect.tapError(() => undo),
+              // An interrupt can land after the write committed; the thread then owns them.
               Effect.onInterrupt(() =>
                 threads.getThreadShell(threadId).pipe(
-                  Effect.flatMap((written) =>
-                    written === null ? (workspace?.undo ?? Effect.void) : Effect.void,
-                  ),
-                  // A lookup that fails says nothing about the write: keep the checkout.
+                  Effect.flatMap((written) => (written === null ? undo : Effect.void)),
+                  // A lookup that fails says nothing about the write: keep them.
                   Effect.ignore,
                 ),
               ),

@@ -6,8 +6,8 @@ import {
   type EnvironmentId,
   isLibraosGatewayInstanceId,
   type ModelSelection,
-  type ProviderInstanceId,
   type ScopedThreadRef,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
@@ -18,9 +18,12 @@ import { useLibraosCredits } from "../../lib/libraosGatewayState";
 import { useProject, useThreadShell } from "../../state/entities";
 import { readEnvironment, readEnvironmentProviders } from "../../state/environments";
 import { environmentPresentations } from "../../state/presentation";
+import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
+import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { ComposerControl } from "../chat/ComposerControl";
+import { ComposerSurface } from "../chat/ComposerSurface";
 import { ThreadDetailsControl } from "../chat/ThreadDetailsControl";
 import { ComposerContextLabel } from "../ComposerContextLabel";
 import { DialogWindow } from "../DialogWindow";
@@ -40,6 +43,7 @@ import {
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
+import { useReasonText } from "./amounts";
 import { CloudAgreement } from "./CloudAgreement";
 import { cloudMachinesAtom } from "./cloudMachines";
 import { remoteUrlOf } from "./cloudRun";
@@ -49,22 +53,27 @@ import {
   chooseCloudModel,
   type CloudSwitchChoice,
   type CloudSwitchPhase,
+  COMPANY_MODELS,
   continueInCloud,
+  goOnWithAccount,
   openCloudSwitch,
   useCanContinueInCloud,
   useCloudSwitchStore,
   workspaceModelAgents,
 } from "./cloudSwitch";
 import {
+  accountLabel,
   type CloudModelChoice,
+  cloudModelName,
   type CloudModelPlan,
   cloudModelPlan,
   type CloudModels,
   drawsLessInCloud,
   ownAccountName,
+  ownAccountThere,
   usesOwnAccount,
 } from "./cloudSwitch.logic";
-import { ApproveWorkspaceSignIn, cloudStepTitle } from "./useRunOnSend";
+import { ApproveWorkspaceSignIn, cloudStepTitle, OpenWorkspaceSettings } from "./useRunOnSend";
 
 /** On a chat of this computer, for an account on its company gateway; nothing for any other. */
 export function ContinueInCloudButton({
@@ -89,6 +98,15 @@ export function ContinueInCloudButton({
         <T>Continue in Cloud</T>
       </ComposerContextLabel>
     </ComposerControl>
+  );
+}
+
+/** The button alone under the message box, for a chat whose strip there is hidden. */
+export function ContinueInCloudStrip({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+  return (
+    <ComposerSurface.ContextStrip className="gap-1 text-xs font-normal text-foreground/70 dark:text-muted-foreground">
+      <ContinueInCloudButton threadRef={threadRef} layout="composer" />
+    </ComposerSurface.ContextStrip>
   );
 }
 
@@ -143,6 +161,7 @@ function ContinueInCloudDialog({
   readonly choice: CloudSwitchChoice;
 }) {
   const gt = useGT();
+  const reasonText = useReasonText();
   const navigate = useNavigate();
   const start = (next: CloudSwitchChoice) =>
     void continueInCloud(next, (threadRef) => {
@@ -160,7 +179,8 @@ function ContinueInCloudDialog({
       />
     );
   const moving = phase.kind === "running" && phase.step === "move";
-  const company = () => start({ models: "company", picked: null, agent: null });
+  const confirming = phase.kind === "running" && phase.step === "confirm";
+  const company = () => start(COMPANY_MODELS);
 
   return (
     <Dialog
@@ -176,9 +196,14 @@ function ContinueInCloudDialog({
           </DialogTitle>
           <DialogDescription>
             {phase.kind === "signIn" ? (
-              gt`Sign in to your ${{ account: phase.account }} account in your workspace. The chat then goes on there with it.`
+              gt`The chat goes on there with the ${{ account: phase.account }} account your workspace is signed in to.`
             ) : phase.kind === "failed" ? (
               <T>The chat didn’t move. You can go on with it here.</T>
+            ) : confirming ? (
+              <T>
+                Your cloud workspace didn’t answer, so the chat may already be there. You can close
+                this: the chat opens in Cloud once that is known.
+              </T>
             ) : (
               <T>
                 This chat continues in Cloud with its messages and files. It can’t move back to this
@@ -192,22 +217,12 @@ function ContinueInCloudDialog({
         ) : phase.kind === "model" ? (
           <ModelQuestion shell={shell} plan={phase.plan} />
         ) : phase.kind === "signIn" ? (
-          <>
-            <DialogPanel>
-              <WorkspaceSignIn environmentId={phase.environmentId} instanceId={phase.instanceId} />
-            </DialogPanel>
-            <DialogFooter>
-              <Cancel />
-              <Button size="sm" variant="outline" onClick={company}>
-                <T>Use company models</T>
-              </Button>
-            </DialogFooter>
-          </>
+          <OwnAccount shell={shell} phase={phase} onCompany={company} />
         ) : phase.kind === "failed" ? (
           <>
             <DialogPanel>
               <p role="alert" className="text-destructive text-sm">
-                {phase.error}
+                {reasonText(phase.error)}
               </p>
             </DialogPanel>
             <DialogFooter>
@@ -219,6 +234,7 @@ function ContinueInCloudDialog({
                   <T>Use company models</T>
                 </Button>
               ) : null}
+              {phase.github ? <OpenWorkspaceSettings size="sm" /> : null}
               <Button size="sm" onClick={() => start(choice)}>
                 <T>Retry</T>
               </Button>
@@ -233,7 +249,11 @@ function ContinueInCloudDialog({
                   ? gt`Linking this computer to your workspace…`
                   : phase.step === "move"
                     ? gt`Moving the chat…`
-                    : cloudStepTitle(phase.step, gt)}
+                    : phase.step === "confirm"
+                      ? gt`Checking whether the chat arrived…`
+                      : phase.step === "ownModels"
+                        ? gt`Waiting for your own account’s models…`
+                        : cloudStepTitle(phase.step, gt)}
               </p>
               {phase.userCode === undefined ? null : (
                 <p className="mt-2 text-muted-foreground text-sm">
@@ -243,7 +263,13 @@ function ContinueInCloudDialog({
             </DialogPanel>
             {moving ? null : (
               <DialogFooter>
-                <Cancel />
+                {confirming ? (
+                  <Button size="sm" variant="outline" onClick={cancelCloudSwitch}>
+                    <T>Close</T>
+                  </Button>
+                ) : (
+                  <Cancel />
+                )}
               </DialogFooter>
             )}
           </>
@@ -289,6 +315,12 @@ function Confirmation({
       readEnvironment(shell.environmentId)?.serverConfig?.scratchWorkspaceRoot,
     );
   const running = shell.runtime?.activeRunId != null;
+  const stays = useEnvironmentQuery(
+    threadHandoffEnvironment.stays({
+      environmentId: shell.environmentId,
+      input: { threadId: shell.id },
+    }),
+  ).data;
 
   return (
     <>
@@ -338,6 +370,22 @@ function Confirmation({
           {plan === null ? null : (
             <PlanLine shell={shell} plan={plan} picked={picked} onPick={setPicked} />
           )}
+          {stays?.olderMessages ? (
+            <p>
+              <T>
+                This chat is long, so only its newest messages go along. The older ones stay on this
+                computer.
+              </T>
+            </p>
+          ) : null}
+          {stays?.attachments ? (
+            <p>
+              <T>
+                Some images or files of this chat can’t go along. They stay on this computer, and
+                the chat names them there.
+              </T>
+            </p>
+          ) : null}
           {running ? (
             <p className="text-muted-foreground">
               <T>It moves once the reply it is writing is done.</T>
@@ -351,7 +399,12 @@ function Confirmation({
           size="sm"
           disabled={noRemote || (plan?.kind === "missing" && picked === null)}
           onClick={() =>
-            onStart({ models, picked, agent: plan?.kind === "same" ? plan.agent : null })
+            onStart({
+              models,
+              picked,
+              agent: plan?.kind === "same" ? plan.agent : null,
+              account: null,
+            })
           }
         >
           <T>Continue in Cloud</T>
@@ -404,10 +457,11 @@ function PlanLine({
       </p>
     );
   const { instanceId, model } = shell.modelSelection;
-  const modelName =
+  const modelName = cloudModelName(
     readEnvironmentProviders(shell.environmentId)
       ?.find((provider) => provider.instanceId === instanceId)
-      ?.models.find(({ slug }) => slug === model)?.name ?? model;
+      ?.models.find(({ slug }) => slug === model)?.name ?? model,
+  );
   const chosen = plan.choices.find(
     ({ selection }) =>
       selection.instanceId === picked?.instanceId && selection.model === picked.model,
@@ -472,23 +526,85 @@ function ModelQuestion({
   );
 }
 
+/** The workspace's sign-in to the person's own account: missing, or one this computer doesn't use. */
+function OwnAccount({
+  shell,
+  phase,
+  onCompany,
+}: {
+  readonly shell: EnvironmentThreadShell;
+  readonly phase: Extract<CloudSwitchPhase, { kind: "signIn" }>;
+  readonly onCompany: () => void;
+}) {
+  const gt = useGT();
+  const { instanceId } = shell.modelSelection;
+  const here = useAtomValue(providersIgnoringCheckedAtAtom(shell.environmentId), (providers) =>
+    providers.find((candidate) => candidate.instanceId === instanceId),
+  );
+  const there = useAtomValue(providersIgnoringCheckedAtAtom(phase.environmentId), (providers) =>
+    providers.find((candidate) => candidate.instanceId === phase.instanceId),
+  );
+  const state = there === undefined ? "signedOut" : ownAccountThere(here?.auth, there.auth);
+  const other = state === "other" || state === "unclear" ? there : undefined;
+  const { account } = phase;
+  return (
+    <>
+      <DialogPanel>
+        {other === undefined ? (
+          <p className="mb-3 text-sm">
+            {gt`Sign in to your ${{ account }} account in your workspace.`}
+          </p>
+        ) : (
+          <div className="mb-3 space-y-2 text-sm">
+            <p>
+              {state === "other"
+                ? gt`Your workspace is signed in to another ${{ account }} account than this computer. Go on with it, or change the account.`
+                : gt`Your workspace is signed in to ${{ account }}, but it isn’t clear whether that is the account this computer uses. Go on with it, or change the account.`}
+            </p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dt className="text-muted-foreground">
+                <T>This computer</T>
+              </dt>
+              <dd className="min-w-0 break-words">{accountLabel(here?.auth) ?? gt`Not known`}</dd>
+              <dt className="text-muted-foreground">
+                <T>Your workspace</T>
+              </dt>
+              <dd className="min-w-0 break-words">{accountLabel(other.auth) ?? gt`Not known`}</dd>
+            </dl>
+          </div>
+        )}
+        {there === undefined ? null : (
+          <WorkspaceSignIn environmentId={phase.environmentId} provider={there} />
+        )}
+      </DialogPanel>
+      <DialogFooter>
+        <Cancel />
+        <Button size="sm" variant="outline" onClick={onCompany}>
+          <T>Use company models</T>
+        </Button>
+        {other === undefined ? null : (
+          <Button size="sm" onClick={() => goOnWithAccount(other.auth)}>
+            <T>Go on with this account</T>
+          </Button>
+        )}
+      </DialogFooter>
+    </>
+  );
+}
+
 /** The workspace's own sign-in, as its provider settings show it; nothing of this computer's goes. */
 function WorkspaceSignIn({
   environmentId,
-  instanceId,
+  provider,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly instanceId: ProviderInstanceId;
+  readonly provider: ServerProvider;
 }) {
   const gt = useGT();
-  const provider = useAtomValue(providersIgnoringCheckedAtAtom(environmentId), (providers) =>
-    providers.find((candidate) => candidate.instanceId === instanceId),
-  );
-  if (provider === undefined) return null;
   const shared = {
     environmentId,
     environmentLabel: gt`Cloud`,
-    instanceId,
+    instanceId: provider.instanceId,
     provider,
     readOnly: false,
   };

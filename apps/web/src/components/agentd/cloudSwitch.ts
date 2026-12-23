@@ -7,12 +7,15 @@ import {
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProviderInstanceId,
-  ScopedThreadRef,
-  ServerProvider,
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import {
+  type AgentdWorkspaceError,
+  type EnvironmentId,
+  type ModelSelection,
+  type ProviderInstanceId,
+  type ScopedThreadRef,
+  type ServerProvider,
+  ThreadHandoffError,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
@@ -30,6 +33,7 @@ import {
 import { environmentPresentations } from "../../state/presentation";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { canMoveThreadsAtom, threadHandoffEnvironment } from "../../state/threadHandoff";
+import { environmentThreadShells } from "../../state/threads";
 import { registerThreadOverlay } from "../chat/threadOverlayRetention";
 import {
   type CloudRunProgress,
@@ -41,8 +45,14 @@ import {
   workspaceLastUsed,
   writeCloudAccount,
 } from "./cloudRun";
-import { type CloudWorkspaces, ensureRunOnTarget, type UsedWorkspace } from "./cloudRun.logic";
 import {
+  type CloudWorkspaces,
+  ensureRunOnTarget,
+  isGitHubSignInNeeded,
+  type UsedWorkspace,
+} from "./cloudRun.logic";
+import {
+  agreedModel,
   canContinueInCloud,
   type CloudModelPlan,
   cloudModelPlan,
@@ -50,6 +60,7 @@ import {
   companyModelsRead,
   ownAccountName,
   ownAccountProvider,
+  ownAccountThere,
 } from "./cloudSwitch.logic";
 import {
   companyCloudProblem,
@@ -66,21 +77,30 @@ export type CloudSwitchPhase =
   | { readonly kind: "confirm" }
   | {
       readonly kind: "running";
-      readonly step: Exclude<CloudRunProgress["step"], "agreement" | "send"> | "link" | "move";
+      /** `confirm`: the move's answer was lost, and the server finds out whether the chat arrived. */
+      readonly step:
+        | Exclude<CloudRunProgress["step"], "agreement" | "send">
+        | "ownModels"
+        | "link"
+        | "move"
+        | "confirm";
       readonly userCode?: string;
     }
   /** Waits for the person to accept LibraOS Engine's agreement. */
   | { readonly kind: "agreement" }
   /** Another agent or model than the confirmation showed: the person decides. */
   | { readonly kind: "model"; readonly plan: CloudModelPlan }
-  /** Waits for the person to sign the workspace in to their own account. */
+  /**
+   * Waits for the person to sign the workspace in to their own account, or to go on with the
+   * other one it is signed in to.
+   */
   | {
       readonly kind: "signIn";
       readonly environmentId: EnvironmentId;
       readonly instanceId: ProviderInstanceId;
       readonly account: "Claude" | "ChatGPT";
     }
-  | { readonly kind: "failed"; readonly error: string };
+  | { readonly kind: "failed"; readonly error: string; readonly github?: true };
 
 /** What the person chose in the confirmation. */
 export interface CloudSwitchChoice {
@@ -89,6 +109,8 @@ export interface CloudSwitchChoice {
   readonly picked: ModelSelection | null;
   /** The agent the confirmation said the chat goes on in; null when it named none. */
   readonly agent: string | null;
+  /** The workspace's account they chose to go on with, though this computer uses another. */
+  readonly account: string | null;
 }
 
 interface CloudSwitch {
@@ -97,7 +119,12 @@ interface CloudSwitch {
   readonly choice: CloudSwitchChoice;
 }
 
-const DEFAULT_CHOICE: CloudSwitchChoice = { models: "company", picked: null, agent: null };
+export const COMPANY_MODELS: CloudSwitchChoice = {
+  models: "company",
+  picked: null,
+  agent: null,
+  account: null,
+};
 
 export const useCloudSwitchStore = create<{ readonly open: CloudSwitch | null }>(() => ({
   open: null,
@@ -114,7 +141,7 @@ export function openCloudSwitch(threadRef: ScopedThreadRef) {
   if (isMoving()) return;
   running = null;
   useCloudSwitchStore.setState({
-    open: { threadRef, phase: { kind: "confirm" }, choice: DEFAULT_CHOICE },
+    open: { threadRef, phase: { kind: "confirm" }, choice: COMPANY_MODELS },
   });
 }
 
@@ -170,6 +197,16 @@ export const workspaceModelAgents = (environmentId: EnvironmentId) =>
     (gateway) => gateway.id === "workspace",
   )?.modelAgents;
 
+const accountKey = ({ email, label, type, workspaceId }: ServerProvider["auth"]) =>
+  [email?.toLowerCase(), workspaceId, email === undefined ? (label ?? type) : ""].join("\n");
+
+/** The person goes on with the account the workspace is signed in to, as the dialog named it. */
+export function goOnWithAccount(auth: ServerProvider["auth"]) {
+  useCloudSwitchStore.setState(({ open }) => ({
+    open: open && { ...open, choice: { ...open.choice, account: accountKey(auth) } },
+  }));
+}
+
 const LISTED_WAIT_MS = 90_000;
 const MODELS_WAIT_MS = 30_000;
 
@@ -199,14 +236,89 @@ function providersUntil(
     );
     const stopRuns = useCloudSwitchStore.subscribe(() => {
       if (!wanted()) settle(false);
+      else if (read()) settle(true);
     });
   });
 }
 
-const signedIn = (instanceId: ProviderInstanceId) => (providers: ReadonlyArray<ServerProvider>) =>
-  providers.some(
-    (provider) => provider.instanceId === instanceId && provider.auth.status === "authenticated",
-  );
+type Handoff = NonNullable<EnvironmentThreadShell["handoff"]>;
+const isMoveError = Schema.is(ThreadHandoffError);
+// A computer that never got the request says nothing of a move, once it is connected again.
+const UNMOVED_WAIT_MS = 10_000;
+
+/**
+ * How a move whose answer was lost ended, as the chat itself comes to say: its server keeps asking
+ * the workspace, also after a restart. Null when no move started, or the person closed the dialog.
+ * `started`: that server said it had.
+ */
+function moveOutcome(
+  threadRef: ScopedThreadRef,
+  { earlier, started }: { readonly earlier: string | undefined; readonly started: boolean },
+  wanted: () => boolean,
+): Promise<Handoff | null> {
+  return new Promise((resolve) => {
+    let unmoved: number | undefined;
+    const settle = (handoff: Handoff | null) => {
+      for (const stop of stops) stop();
+      window.clearTimeout(unmoved);
+      resolve(handoff);
+    };
+    const check = () => {
+      const handoff = readThreadShell(threadRef)?.handoff ?? undefined;
+      const known = handoff !== undefined && handoff.handoffId !== earlier;
+      if (!wanted()) settle(null);
+      else if (known && handoff.state !== "departing") settle(handoff);
+      else if (
+        known ||
+        started ||
+        readEnvironment(threadRef.environmentId)?.connection.phase !== "connected"
+      ) {
+        window.clearTimeout(unmoved);
+        unmoved = undefined;
+      } else unmoved ??= window.setTimeout(() => settle(null), UNMOVED_WAIT_MS);
+    };
+    const stops = [
+      appAtomRegistry.subscribe(environmentThreadShells.threadShellAtom(threadRef), check),
+      appAtomRegistry.subscribe(environmentPresentations.presentationsAtom, check),
+      useCloudSwitchStore.subscribe(check),
+    ];
+    check();
+  });
+}
+
+/** Why this computer couldn't be linked to the workspace, in the person's language. */
+function linkProblem({ code, message }: AgentdWorkspaceError): string {
+  switch (code) {
+    case "too_many_devices":
+      return m(
+        msg(
+          "Your cloud workspace already has as many devices as your plan allows, so nothing was moved. Remove a device you no longer use, then try again.",
+        ),
+      );
+    case "remote_not_in_plan":
+      return m(
+        msg(
+          "Your LibraOS plan doesn’t include remote access, so this chat can’t move to a workspace. Ask your admin to turn it on.",
+        ),
+      );
+    case "sign_in_needed":
+      return m(
+        msg("This computer isn’t signed in to LibraOS any more. Sign in again, then try again."),
+      );
+    case "not_found":
+      return m(
+        msg(
+          "Your cloud workspace isn’t connected on this computer. Connect it on Machines, then try again.",
+        ),
+      );
+    case "unreachable":
+      return m(msg("Your cloud workspace didn’t answer. Try again in a moment."));
+    default:
+      return m(
+        msg`This computer couldn’t be linked to your cloud workspace: ${{ reason: message }}`,
+      );
+  }
+}
 
 /** The steps were cancelled: nothing more is opened, linked or moved. */
 class Cancelled extends Schema.TaggedError<Cancelled>()("Cancelled", {}) {}
@@ -318,16 +430,23 @@ export async function continueInCloud(
     const here = readEnvironmentProviders(engine)?.find(
       (provider) => provider.instanceId === shell.modelSelection.instanceId,
     );
-    const plan = (models: CloudModels) =>
-      cloudModelPlan({
+    /** The one account the person confirmed, which alone the models come from. */
+    let ownInstance: ProviderInstanceId | null = null;
+    const plan = () => {
+      const there = readEnvironmentProviders(environmentId) ?? [];
+      return cloudModelPlan({
         selection: shell.modelSelection,
         here,
-        there: readEnvironmentProviders(environmentId) ?? [],
-        models,
+        there:
+          ownInstance === null
+            ? there
+            : there.filter((provider) => provider.instanceId === ownInstance),
+        models: choice.models,
         modelAgents: workspaceModelAgents(environmentId),
       });
-    progress("models");
+    };
     if (choice.models === "company") {
+      progress("models");
       const listed = () => listsOwnGateway(environmentId);
       if (!(await providersUntil(environmentId, listed, LISTED_WAIT_MS, wanted))) {
         if (!wanted()) return;
@@ -336,14 +455,16 @@ export async function continueInCloud(
         );
       }
       const known = (there: ReadonlyArray<ServerProvider>) => {
-        const now = plan("company");
+        const now = plan();
         return (now.kind === "same" && now.agent === null) || companyModelsRead(there);
       };
       await providersUntil(environmentId, known, MODELS_WAIT_MS, wanted);
     } else {
+      progress("ownModels");
       const provider = ownAccountProvider(
         here?.driver,
         readEnvironmentProviders(environmentId) ?? [],
+        here?.auth,
       );
       if (provider === undefined || !provider.enabled)
         throw new Error(
@@ -354,15 +475,26 @@ export async function continueInCloud(
           ),
         );
       const { instanceId } = provider;
-      if (!signedIn(instanceId)([provider])) {
+      ownInstance = instanceId;
+      // The account the chat runs on here, or the workspace's own that the person chose instead.
+      const agreed = (there: ReadonlyArray<ServerProvider>) => {
+        const auth = there.find((each) => each.instanceId === instanceId)?.auth;
+        const account = auth === undefined ? "signedOut" : ownAccountThere(here?.auth, auth);
+        return (
+          account === "same" ||
+          (account !== "signedOut" &&
+            accountKey(auth!) === useCloudSwitchStore.getState().open?.choice.account)
+        );
+      };
+      if (!agreed(readEnvironmentProviders(environmentId) ?? [])) {
         step({
           kind: "signIn",
           environmentId,
           instanceId,
           account: ownAccountName(provider.driver),
         });
-        await providersUntil(environmentId, signedIn(instanceId), null, wanted);
-        progress("models");
+        await providersUntil(environmentId, agreed, null, wanted);
+        progress("ownModels");
         await providersUntil(
           environmentId,
           (there) => there.some((each) => each.instanceId === instanceId && each.models.length > 0),
@@ -371,24 +503,19 @@ export async function continueInCloud(
         );
       }
     }
-    if (!wanted()) return;
-    const found = plan(choice.models);
-    const offered = (selection: ModelSelection | null) =>
-      selection !== null &&
-      (readEnvironmentProviders(environmentId) ?? []).some(
-        (provider) =>
-          provider.instanceId === selection.instanceId &&
-          provider.models.some((model) => model.slug === selection.model),
-      );
+    // Asked again when what was picked, also before a Retry, is no longer offered there.
+    let agreedOn: Parameters<typeof agreedModel>[1] = choice;
     let modelSelection: ModelSelection | null = null;
-    if (found.kind === "same") {
-      if (found.agent === null || found.agent === choice.agent)
-        modelSelection = found.choice.selection;
-    } else if (offered(choice.picked)) modelSelection = choice.picked;
-    else if (found.choices.length === 0)
-      throw new Error(m(msg("Your workspace offers no models yet. Try again in a moment.")));
-    modelSelection ??= await ask({ kind: "model", plan: found });
-    if (modelSelection === null) return;
+    while (modelSelection === null) {
+      if (!wanted()) return;
+      const found = plan();
+      modelSelection = agreedModel(found, agreedOn);
+      if (modelSelection !== null) break;
+      if (found.kind === "missing" && found.choices.length === 0)
+        throw new Error(m(msg("Your workspace offers no models yet. Try again in a moment.")));
+      agreedOn = { agent: null, picked: await ask({ kind: "model", plan: found }) };
+      if (agreedOn.picked === null) return;
+    }
 
     progress("link");
     const linked = await runAtomCommand(
@@ -400,18 +527,13 @@ export async function continueInCloud(
     if (linked._tag === "Failure" || linked.value.kind !== "linked")
       throw new Error(
         linked._tag === "Success" && linked.value.kind === "error"
-          ? linked.value.error.code === "too_many_devices"
-            ? m(
-                msg(
-                  "Your cloud workspace already has as many devices as your plan allows, so nothing was moved. Remove a device you no longer use, then try again.",
-                ),
-              )
-            : linked.value.error.message
+          ? linkProblem(linked.value.error)
           : m(msg("LibraOS Engine didn’t finish the command.")),
       );
 
     // From here the server owns the move, and the chat stays here if it fails.
     progress("move");
+    const earlier = readThreadShell(threadRef)?.handoff?.handoffId;
     const moved = await runAtomCommand(
       appAtomRegistry,
       threadHandoffEnvironment.start,
@@ -426,21 +548,34 @@ export async function continueInCloud(
       },
       { reportFailure: false },
     );
+    let handoff = moved._tag === "Success" ? moved.value : null;
     if (moved._tag === "Failure") {
       const error = squashAtomCommandFailure(moved);
-      throw new Error(thrownErrorMessage(error, m) ?? m(msg("An error occurred.")));
+      // Anything but the server's own "it didn't move" leaves open whether the chat is there.
+      if (!isMoveError(error) || error.confirming === true) {
+        progress("confirm");
+        handoff = await moveOutcome(threadRef, { earlier, started: isMoveError(error) }, wanted);
+        if (!wanted()) return;
+      }
+      if (handoff === null || handoff.state === "failed")
+        throw new Error(
+          handoff?.unanswered === true || (isMoveError(error) && error.unanswered === true)
+            ? m(msg("Your cloud workspace didn’t answer. Try again in a moment."))
+            : (handoff?.lastError ?? thrownErrorMessage(error, m) ?? m(msg("An error occurred."))),
+        );
     }
     running = null;
     useCloudSwitchStore.setState({ open: null });
     // Still waiting for the running turn: the chat's own notice says so, and follows it there.
-    if (moved.value.state === "departed")
-      opened(scopeThreadRef(moved.value.environmentId, moved.value.threadId));
+    if (handoff?.state === "departed")
+      opened(scopeThreadRef(handoff.environmentId, handoff.threadId));
   } catch (cause) {
     if (!wanted() || isCancelled(cause)) return;
     running = null;
     setPhase({
       kind: "failed",
       error: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
+      ...(isGitHubSignInNeeded(cause) ? { github: true } : {}),
     });
   }
 }

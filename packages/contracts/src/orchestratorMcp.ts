@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as Struct from "effect/Struct";
 
 import { AuthMcpClientAccess } from "./auth.ts";
 import {
@@ -21,6 +22,11 @@ import {
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
+import {
+  AgentChatFileAttachment,
+  ChatImageAttachment,
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+} from "./chatAttachment.ts";
 import {
   ScheduledTask,
   ScheduledTaskRunStatus,
@@ -785,6 +791,20 @@ export const OrchestratorMcpImportedMessage = Schema.Struct({
 });
 export type OrchestratorMcpImportedMessage = typeof OrchestratorMcpImportedMessage.Type;
 
+/** The files of one message of the conversation, by its place in `messages`. */
+export const OrchestratorMcpImportedAttachments = Schema.Struct({
+  message: NonNegativeInt,
+  /** Each a pending upload from t3_attachment_prepare_upload. */
+  attachments: Schema.Array(
+    Schema.Union([
+      // A screenshot's recursive accessibility tree breaks tool schemas.
+      ChatImageAttachment.mapFields(Struct.omit(["source"])),
+      AgentChatFileAttachment,
+    ]),
+  ).check(Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_ATTACHMENTS)),
+});
+export type OrchestratorMcpImportedAttachments = typeof OrchestratorMcpImportedAttachments.Type;
+
 export const MAX_HANDOFF_SUBAGENT_BRANCHES = 500;
 
 export const OrchestratorMcpThreadImportInput = Schema.Struct({
@@ -828,6 +848,10 @@ export const OrchestratorMcpThreadImportInput = Schema.Struct({
     ).check(Schema.isMaxLength(MAX_HANDOFF_SUBAGENT_BRANCHES)),
   ),
   messages: Schema.Array(OrchestratorMcpImportedMessage).check(Schema.isMaxLength(2_000)),
+  /** Beside the messages, so an environment that can't take them refuses instead of dropping them. */
+  messageAttachments: Schema.optional(
+    Schema.Array(OrchestratorMcpImportedAttachments).check(Schema.isMaxLength(2_000)),
+  ),
   /** Sent as the thread's first message here, so its agent picks up where it left off. */
   continuationPrompt: Schema.optional(OrchestratorMcpPrompt),
 });

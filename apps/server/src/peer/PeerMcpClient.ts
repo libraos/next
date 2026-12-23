@@ -79,6 +79,8 @@ const NOTHING_SENT =
   "The call did not run there. Retry once in a moment; if it fails again, tell the user instead of retrying.";
 const OUTCOME_UNKNOWN =
   "The call may still have run there. Retry a read once. Do not repeat a send or launch unless reading there shows it did not arrive; if you cannot tell, tell the user the outcome is unknown.";
+const TRY_LATER =
+  "It may be offline or asleep, or its address may have changed, and the call did not run there. Retrying right away rarely helps: go on with other work and try again later, or tell the user it is unreachable.";
 
 /**
  * A lost transport, as the agent that asked hears it: what kind of failure it
@@ -90,7 +92,7 @@ export const transportFailure = {
   unreachable: (didNotAnswer: string) =>
     new OrchestratorMcpFailure({
       code: "orchestration_error",
-      message: `${didNotAnswer} It may be offline or asleep, or its address may have changed, and the call did not run there. Retrying right away rarely helps: go on with other work and try again later, or tell the user it is unreachable.`,
+      message: `${didNotAnswer} ${TRY_LATER}`,
     }),
   /** The peer answered the reachability check, then no session started. */
   sessionNotStarted: new OrchestratorMcpFailure({
@@ -109,6 +111,10 @@ export const transportFailure = {
       message: `The linked environment's address answered HTTP ${status} instead of LibraOS Next. That is usually a tunnel or proxy in front of it reporting that LibraOS Next there is down, restarting, or took too long. ${toolRequestSent ? OUTCOME_UNKNOWN : NOTHING_SENT}`,
     }),
 };
+
+/** Whether a call was lost on the way, so its text is advice for an agent and not for a user. */
+export const isTransportFailure = (failure: OrchestratorMcpFailure) =>
+  [NOTHING_SENT, OUTCOME_UNKNOWN, TRY_LATER].some((advice) => failure.message.endsWith(advice));
 
 /** The handshake's own transport failure, kept apart from one after the tool request left. */
 class PeerSessionNotStarted extends Schema.TaggedError<PeerSessionNotStarted>()(

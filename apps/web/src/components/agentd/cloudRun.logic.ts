@@ -118,6 +118,13 @@ export class AgreementNeededError extends Schema.TaggedError<AgreementNeededErro
 ) {}
 const isAgreementNeeded = Schema.is(AgreementNeededError);
 
+/** The workspace can't get the project's code until it has a GitHub sign-in of its own. */
+export class GitHubSignInNeededError extends Schema.TaggedError<GitHubSignInNeededError>()(
+  "GitHubSignInNeededError",
+  { message: Schema.String },
+) {}
+export const isGitHubSignInNeeded = Schema.is(GitHubSignInNeededError);
+
 export const originOf = (address: string) => {
   try {
     return new URL(address).origin;

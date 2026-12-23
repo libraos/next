@@ -8,6 +8,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import * as NetService from "@t3tools/shared/Net";
 import { relayBaseUrl } from "@t3tools/relay-session/route";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -28,6 +29,7 @@ import {
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
+import { vi } from "vite-plus/test";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -357,6 +359,76 @@ it.live("at the plan's device limit, links nothing and removes no other device",
       expect(yield* here.ensure(badCode).pipe(Effect.flip)).toMatchObject({ reason: "refused" });
       yield* here.ensure(there.pairing);
       expect(yield* there.devices).toHaveLength(1);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.live("the server as it is wired calls a workspace at its relay address (core#2174)", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const there = yield* serveWorkspace;
+      yield* there.wake;
+      const home = yield* Effect.acquireRelease(
+        Effect.promise(() => NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "server-wiring-"))),
+        (dir) => Effect.promise(() => NodeFSP.rm(dir, { recursive: true, force: true })),
+      );
+      // The person's own agents and settings stay out of it.
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          for (const name of ["HOME", "PATH"]) vi.stubEnv(name, home);
+          vi.stubEnv("T3CODE_TELEMETRY_ENABLED", "false");
+        }),
+        () => Effect.sync(() => vi.unstubAllEnvs()),
+      );
+      const layerConfig = Layer.effect(
+        ServerConfig.ServerConfig,
+        Effect.map(ServerConfig.ServerConfig, (config) => ({
+          ...config,
+          host: "127.0.0.1",
+          noBrowser: true,
+          startupPresentation: "headless" as const,
+          shellEnvironmentPrepared: true,
+        })),
+      ).pipe(Layer.provide(ServerConfig.layerTest(home, home)));
+      const layerHost = Layer.mergeAll(
+        layerConfig,
+        NetService.layer,
+        FetchHttpClient.layer,
+        Layer.succeed(FetchHttpClient.Fetch, () => Promise.reject(new Error("offline"))),
+      ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+      yield* Effect.gen(function* () {
+        const store = yield* ServerSecretStore.ServerSecretStore;
+        for (const [name, value] of signedIn(ACCOUNT)) yield* store.set(name, value);
+      }).pipe(Effect.provide(ServerSecretStore.layer.pipe(Layer.provide(layerHost))));
+      const { layerServer } = yield* Effect.promise(() => import("../server.ts"));
+      const scope = yield* Effect.scope;
+      const memoMap = yield* Layer.makeMemoMap;
+      yield* Layer.buildWithMemoMap(layerServer.pipe(Layer.provide(layerHost)), memoMap, scope);
+      const server = yield* Layer.buildWithMemoMap(
+        // oxlint-disable-next-line effecttsgo/unsafe-effect-type-assertion -- built by now: these are the server's own instances, whatever each was built over
+        Layer.merge(WorkspacePeerLink.layer, PeerMcpClient.layer) as Layer.Layer<
+          WorkspacePeerLink.WorkspacePeerLink | PeerMcpClient.PeerMcpClient
+        >,
+        memoMap,
+        scope,
+      );
+      yield* Context.get(server, WorkspacePeerLink.WorkspacePeerLink).ensure(
+        {
+          name: "cloud",
+          environmentId: cloud.environmentId,
+          hostId: TEST_HOST_ID,
+          account: WorkspacePeerLink.accountIdOf(ACCOUNT),
+        },
+        there.pairing,
+      );
+      const answer = yield* Context.get(server, PeerMcpClient.PeerMcpClient).call({
+        environmentId: cloud.environmentId,
+        tool: "probe",
+        arguments: {},
+        limits: { runtimeMode: "full-access", interactionMode: "default" },
+        success: Answer,
+      });
+      expect(answer).toEqual({ answered: "yes" });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

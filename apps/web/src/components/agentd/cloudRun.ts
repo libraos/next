@@ -70,7 +70,9 @@ import {
   type UsedWorkspace,
   agreementNeeded,
   ensureRunOnTarget,
+  GitHubSignInNeededError,
   githubRepositoryOf,
+  isGitHubSignInNeeded,
   isCompanyPlace,
   lastUsedThere,
   placeProject,
@@ -145,6 +147,8 @@ export interface CloudRunProgress {
   /** With `error`: it was for Cloud, whatever the draft runs on now. */
   readonly cloud?: boolean;
   readonly error?: string;
+  /** With `error`: a GitHub sign-in inside the workspace is what is missing. */
+  readonly github?: true;
 }
 
 const RUN_ON_CHOICES_KEY = "libraos:run-on-choices:v1";
@@ -607,6 +611,14 @@ async function workspaceAction(engine: EnvironmentId, input: AgentdWorkspaceActi
       throw new AgreementNeededError({
         message: m(msg("LibraOS Engine still needs its agreement accepted on this computer.")),
       });
+    if (code === "github_sign_in_needed")
+      throw new GitHubSignInNeededError({
+        message: m(
+          msg(
+            "Your cloud workspace isn’t signed in to GitHub, so it can’t get this project’s code. Give it a GitHub sign-in in Settings → Workspaces, under the workspace’s Credentials.",
+          ),
+        ),
+      });
     throw new Error(message);
   }
   return result.value;
@@ -682,8 +694,11 @@ export function cloudRunDeps(
       appAtomRegistry.refresh(agentdEnvironment.workspaces({ environmentId: engine, input: {} }));
       return {
         workspace: answer.workspace,
+        // Without a GitHub sign-in the project's own step tries again, and says what is missing.
         checkout:
-          answer.checkout === undefined ? null : { error: answer.checkout.error?.message ?? null },
+          answer.checkout === undefined || answer.checkout.error?.code === "github_sign_in_needed"
+            ? null
+            : { error: answer.checkout.error?.message ?? null },
       };
     },
     wakeWorkspace: (name) => wakeCloudWorkspace(engine, name),
@@ -984,6 +999,7 @@ export async function startRunOn(input: {
       step,
       cloud,
       error: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
+      ...(isGitHubSignInNeeded(cause) ? { github: true } : {}),
     });
   }
 }

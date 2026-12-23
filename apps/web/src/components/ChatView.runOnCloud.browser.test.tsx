@@ -260,6 +260,8 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
   const launches: unknown[] = [];
   const control = {
     listFails: false,
+    /** The workspace has a GitHub sign-in, or the repository needs none. */
+    github: true,
     /** Engine's answer to the app's ask for the workspace's LibraOS key waits for this. */
     keyAsked: Promise.resolve(),
     /** What giving the key does to the machine, as its server starting again with the agents. */
@@ -296,9 +298,11 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaceAction, (input: AgentdWorkspaceActionInput) =>
       Effect.succeed(
-        input.action === "checkout"
-          ? { kind: "checked_out", name: input.name, repo: input.repo }
-          : { kind: "workspace", workspace },
+        input.action !== "checkout"
+          ? { kind: "workspace", workspace }
+          : control.github
+            ? { kind: "checked_out", name: input.name, repo: input.repo }
+            : { kind: "error", error: { code: "github_sign_in_needed", message: "gh auth login" } },
       ),
     ),
   );
@@ -768,6 +772,31 @@ it.each([
     expect(page.getByText("Choose a project first").elements()).toHaveLength(0);
   },
 );
+
+it("says where a workspace gets the GitHub sign-in a private repository needs, and Retry goes on", async () => {
+  using _environment = installFakeEnvironment([], {
+    extraProjects: [{ id: HOME, title: "home" }, widget],
+  });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  cloud.control.github = false;
+  const draftId = newDraft("run-on-private-repository", WIDGET);
+  await using _app = await mount(draftId);
+  await using machine = await freshCloudMachine(true);
+
+  await pickCloud(draftId);
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByText(/Your cloud workspace isn’t signed in to GitHub/))
+    .toBeVisible();
+  await expect.element(page.getByText(/gh auth/)).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("link", { name: "Open Workspaces" }))
+    .toHaveAttribute("href", "/settings/workspaces");
+  cloud.control.github = true;
+  await page.getByRole("button", { name: "Retry" }).click();
+  expect((await machine.created).workspaceRoot).toBe("/workspace/home/src/widget");
+});
 
 it("keeps the model sent with when the workspace lacks its provider, says so, and sends nothing else", async () => {
   using _environment = installFakeEnvironment([], {

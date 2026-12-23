@@ -11,11 +11,16 @@ Upstream files:
 - `apps/server/src/peer/PeerLinks.ts`: unlinking also ends the relay key of the link's address.
 - `apps/server/src/server.ts`: linked peers are called through the HTTP client that knows relay addresses; the workspace link beside the workspace sessions.
 - `apps/web/src/components/BranchToolbar.tsx`: the button in the composer's strip and the thread details.
-- `apps/web/src/components/threadActionMenu.logic.ts`, `apps/web/src/hooks/useThreadActionMenu.ts`, `apps/web/src/components/Sidebar.tsx`: the thread menu's entry, which the command palette lists too.
-- `apps/web/src/components/CommandPaletteThreadActions.tsx`, `apps/web/src/contextMenuFallback.ts`: its icon.
-- `apps/web/src/components/chat/ThreadHandoffBanner.tsx`: Try again after a failed move to a workspace opens this dialog.
+- `apps/web/src/components/threadActionMenu.logic.ts`: the thread menu's entry, which the command palette lists too.
+- `apps/web/src/hooks/useThreadActionMenu.ts`: what that entry does.
+- `apps/web/src/hooks/useThreadActionMenu.test.ts`: that entry.
+- `apps/web/src/components/Sidebar.tsx`: whether a row's menu has it.
+- `apps/web/src/components/CommandPaletteThreadActions.tsx`: its icon in the palette.
+- `apps/web/src/contextMenuFallback.ts`: its icon in the browser's menu.
+- `apps/web/src/components/chat/ThreadHandoffBanner.tsx`: Try again after a failed Continue in Cloud opens this dialog.
 - `apps/web/src/routes/__root.tsx`: the dialog's host.
 - `apps/web/test/fakeEnvironment.ts`: tests can say what the server can do.
+- `docs/internals/05_remote.md`: a link can go through the relay.
 - `apps/web/src/i18n/translations/*.json`: the copy, and the Run on steps it shares that were still English.
 
 What to know before changing it:

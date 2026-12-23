@@ -9792,11 +9792,14 @@
   "6cce804840b3c272": "Warten auf die Modelle deines eigenen Gateways…",
   "2250abf8dca0f55f": "In der Cloud fortsetzen",
   "d0df851a0176b5c7": "Der Chat wurde nicht verschoben. Du kannst ihn hier fortsetzen.",
+  "c57ffbf106351b9c": "Dein Cloud-Workspace hat nicht geantwortet, daher ist der Chat vielleicht schon dort. Du kannst dieses Fenster schließen: Der Chat öffnet sich in der Cloud, sobald das feststeht.",
   "381179f058eee9df": "Dieser Chat geht mit seinen Nachrichten und Dateien in der Cloud weiter. Auf diesen Computer zurück kann er noch nicht.",
   "049a205453b9f83e": "Firmenmodelle verwenden",
   "3e8a35abe92f5f6b": "Die Cloud holt sich den Code eines Projekts über Git, und dieses Projekt hat kein Git-Remote. Veröffentliche es, zum Beispiel auf GitHub, und versuche es dann erneut.",
   "4552217de7cf1f5d": "Verbraucht weniger von deinem Plan als auf diesem Computer.",
   "34a8f3048017313c": "Danach nutzt er Firmenmodelle und den Plan deines Teams.",
+  "b184d18b761defda": "Dieser Chat ist lang, daher gehen nur seine neuesten Nachrichten mit. Die älteren bleiben auf diesem Computer.",
+  "2f9ffd29d196dc28": "Einige Bilder oder Dateien dieses Chats können nicht mitgehen. Sie bleiben auf diesem Computer, und der Chat nennt sie dort beim Namen.",
   "a6d1477540368780": "Er wird verschoben, sobald die laufende Antwort fertig ist.",
   "d0f400f4d167ad0c": "Deine Nachricht ist in der Warteschlange und wird mit dem Standardmodell deines Gateways gesendet, sobald es da ist.",
   "3504d060eb23356d": "Deine Nachricht ist in der Warteschlange und wird mit dem gewählten Modell gesendet, sobald sie da sind.",
@@ -11026,13 +11029,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
-  "327dc27909019e62": [
-    "Melde dich in deinem Workspace bei deinem ",
+  "54dcb763f6f150f4": [
+    "Der Chat geht dort mit dem ",
     ["account"],
-    "-Konto an. Der Chat geht dort dann damit weiter."
+    "-Konto weiter, bei dem dein Workspace angemeldet ist."
   ],
   "2c35cd266e994eed": "Dieser Computer wird mit deinem Workspace verknüpft…",
   "9d5a9dd0e5689155": "Der Chat wird verschoben…",
+  "335794c02277dbcb": "Es wird geprüft, ob der Chat angekommen ist…",
+  "bec1a4d946d0909b": "Warten auf die Modelle deines eigenen Kontos…",
   "a1c0b5a62064befc": "Modelle zum Fortsetzen",
   "623035cc0a46458f": "Firmenmodelle",
   "302e0f6b37a4aea4": "Keine Anmeldung. Danach nutzt er den Plan deines Teams.",
@@ -12336,6 +12341,10 @@
   "99203222db28dd1c": "Diese Kopie ist schreibgeschützt.",
   "be370e07948a1bd6": ["Auf ", ["machine"], " öffnen"],
   "8b89c0dbe806dc05": ["Verschieben nach ", ["machine"], " fehlgeschlagen"],
+  "9bbd664625ea2556": [
+    ["machine"],
+    " hat nicht geantwortet. Der Chat ist noch hier: Mach hier weiter oder versuche es gleich noch einmal."
+  ],
   "54aa046892677e0e": "Erneut versuchen",
   "ee66305f952c8362": ["Katalog ", ["repository"], " entfernen?"],
   "044f6e603a1076f3": "Kataloge",
@@ -12642,6 +12651,9 @@
   "6837963e9a802a65": "Aktueller Ordner",
   "cf13d3cec58613fb": "Kein Projekt",
   "7ac4455553fe632a": "Weiter",
+  "2be83c704095d235": "Dieser Computer",
+  "7a25f9381f17a54a": "Dein Workspace",
+  "d375fb6e92fcef68": "Mit diesem Konto weitermachen",
   "dbdefddd97dbdbac": "Thread verschieben",
   "2eb5dc55455e0d27": "(leere Antwort)",
   "afe99176d9110617": "Ab dieser Antwort forken",
@@ -13042,6 +13054,7 @@
   "ed41217140d59b44": "Bis zur Zurücksetzung zurückstellen",
   "114274f13a0c0d40": "Dieser Kontext ist nicht mehr verfügbar.",
   "d709f5b9ca38b7d9": "Wird gesendet…",
+  "5ee0617eb18809e6": "Workspaces öffnen",
   "0a839ec20c1432b9": "Wird aufgeweckt…",
   "99f5ea777019f38e": "Deine Nachricht ist in der Warteschlange und wird gesendet, sobald dein Workspace wieder da ist.",
   "cfe2de7c7895b250": "Deine Dateien bleiben erhalten.",
@@ -13136,6 +13149,18 @@
   "b526890a6850ee95": "Mikrofone aktualisieren",
   "9ed5508f0bc1e2fa": "Andere Modelle",
   "0bd010593ad7eac7": "Modell wählen",
+  "98df28412485f1b6": ["Melde dich in deinem Workspace bei deinem ", ["account"], "-Konto an."],
+  "bb3f47b064eee125": [
+    "Dein Workspace ist bei einem anderen ",
+    ["account"],
+    "-Konto angemeldet als dieser Computer. Mach damit weiter oder wechsle das Konto."
+  ],
+  "26223f4e14baaa2a": [
+    "Dein Workspace ist bei ",
+    ["account"],
+    " angemeldet, aber es ist nicht klar, ob es das Konto dieses Computers ist. Mach damit weiter oder wechsle das Konto."
+  ],
+  "47ec6adb824e5a49": "Nicht bekannt",
   "a749074814609067": "Modell herunterladen",
   "49ded0dd78951482": "Download erfordert einen Admin",
   "efd1be7cc04dd85d": [
@@ -15738,6 +15763,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "Die Vereinbarung von LibraOS Engine muss auf diesem Computer noch akzeptiert werden.",
+  "8547e2a7d175c957": "Dein Cloud-Workspace ist nicht bei GitHub angemeldet und kann den Code dieses Projekts deshalb nicht holen. Gib ihm unter Einstellungen → Workspaces eine GitHub-Anmeldung, bei den Zugangsdaten des Workspace.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine auf diesem Computer konnte nicht mitteilen, wo neue Cloud-Workspaces geöffnet werden, daher wurde keiner geöffnet oder aufgeweckt. Prüfe Einstellungen → Workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -15750,6 +15776,14 @@
   "55791161a3e1851f": "Dein Workspace hat diesen Agenten nicht für dein eigenes Konto. Wähle stattdessen Firmenmodelle.",
   "2b1e24b7bb12bf7c": "Dein Workspace bietet noch keine Modelle an. Versuche es gleich noch einmal.",
   "65eb3749613f9666": "Dein Cloud-Workspace hat bereits so viele Geräte, wie dein Plan erlaubt, daher wurde nichts verschoben. Entferne ein Gerät, das du nicht mehr nutzt, und versuche es dann erneut.",
+  "c10776e702376723": "Dein LibraOS-Plan enthält keinen Fernzugriff, daher kann dieser Chat nicht in einen Workspace verschoben werden. Bitte deinen Admin, ihn zu aktivieren.",
+  "c18e1933c2c586b5": "Dieser Computer ist nicht mehr bei LibraOS angemeldet. Melde dich wieder an und versuche es dann erneut.",
+  "81b6ef45fa4f1d11": "Dein Cloud-Workspace ist auf diesem Computer nicht verbunden. Verbinde ihn unter Maschinen und versuche es dann erneut.",
+  "4e0691780685f4ad": "Dein Cloud-Workspace hat nicht geantwortet. Versuche es gleich noch einmal.",
+  "3eadfe8077beaa80": [
+    "Dieser Computer konnte nicht mit deinem Cloud-Workspace verknüpft werden: ",
+    ["reason"]
+  ],
   "3f7b6120d6dcbc76": [
     "Dein Cloud-Workspace ist aufgewacht, aber ",
     ["machine"],

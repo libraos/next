@@ -1473,6 +1473,69 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
     ),
   );
 
+  it.effect("leaves out env files and packages Git doesn't ignore, and names them", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const git = yield* HandoffGit.HandoffGit;
+        const { laptop, box, outDir, root } = yield* repos;
+        const write = (file: string, text: string) =>
+          fileSystem
+            .makeDirectory(path.dirname(path.join(laptop, file)), { recursive: true })
+            .pipe(Effect.andThen(fileSystem.writeFileString(path.join(laptop, file), text)));
+        yield* write("web/.env.example", "KEY=\n");
+        yield* sh(laptop, ["add", "."]);
+        yield* sh(laptop, ["commit", "--quiet", "-m", "example"]);
+        yield* write("notes.md", "notes");
+        yield* write(".env", "SECRET=untracked\n");
+        yield* write("web/.env.local", "SECRET=staged\n");
+        yield* write("web/.env.example", "KEY=SECRET\n");
+        yield* write("web/node_modules/pkg/index.js", "module.exports = 1;\n");
+        yield* write("web/node_modules/pkg/package.json", "{}\n");
+        yield* write(".envrc", "use node\n");
+        yield* sh(laptop, ["add", "web/.env.local"]);
+        const staging = yield* status(laptop);
+
+        const packed = yield* git.pack({ cwd: laptop, handoffId: "handoff-env", outDir });
+        assert.deepEqual([...packed.leftOut].toSorted(), [
+          ".env",
+          "web/.env.example",
+          "web/.env.local",
+          "web/node_modules",
+        ]);
+        assert.deepEqual(yield* status(laptop), staging);
+        const worktreePath = path.join(root, "arrived");
+        yield* git.apply({
+          repoRoot: box,
+          worktreePath,
+          handoffId: "handoff-env",
+          bundlePath: packed.bundlePath,
+          branch: null,
+          tip: packed.tip,
+          snapshot: packed.snapshot,
+        });
+        const arrived = (yield* fileSystem.readDirectory(worktreePath, { recursive: true })).filter(
+          (file) => file !== ".git",
+        );
+        assert.deepEqual(arrived.toSorted(), [
+          ".envrc",
+          "app.ts",
+          "notes.md",
+          "old.ts",
+          "web",
+          "web/.env.example",
+        ]);
+        assert.equal(
+          yield* fileSystem.readFileString(path.join(worktreePath, "web", ".env.example")),
+          "KEY=\n",
+        );
+        const history = yield* sh(box, ["log", "--all", "--format=", "--patch"]);
+        assert.notInclude(history, "SECRET");
+      }),
+    ),
+  );
+
   it.effect("carries unstaged edits to a force-added ignored file", () =>
     Effect.scoped(
       Effect.gen(function* () {

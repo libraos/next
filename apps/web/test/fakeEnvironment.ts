@@ -256,6 +256,8 @@ export interface FakeThread {
   /** Makes this a thread a linked environment's agent started, delegated from that thread. */
   readonly linkOrigin?: OrchestrationV2ThreadShell["linkOrigin"];
   readonly delegatedFrom?: OrchestrationV2ThreadShell["delegatedFrom"];
+  /** Where the server says the thread's move to another machine stands. */
+  readonly handoff?: OrchestrationV2ThreadShell["handoff"];
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
@@ -308,6 +310,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     ...(thread.pullRequests === undefined ? {} : { pullRequests: thread.pullRequests }),
     ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
     ...(thread.delegatedFrom === undefined ? {} : { delegatedFrom: thread.delegatedFrom }),
+    ...(thread.handoff === undefined ? {} : { handoff: thread.handoff }),
     lineage: {
       rootThreadId: parentOf(thread) ?? thread.id,
       parentThreadId: parentOf(thread) ?? null,
@@ -402,6 +405,8 @@ const json = (body: unknown, status = 200) =>
 const threadSubscribers = new Map<string, Queue.Queue<OrchestrationV2ThreadStreamItem>>();
 let terminalMetadataSubscriber: Queue.Queue<TerminalMetadataStreamEvent> | null = null;
 let shellSubscriber: Queue.Queue<OrchestrationV2ShellStreamItem> | null = null;
+// Every machine's, as each connection has a subscription of its own.
+const shellSubscribers = new Set<Queue.Queue<OrchestrationV2ShellStreamItem>>();
 let threads: ReadonlyArray<FakeThread> = [];
 let dispatched: OrchestrationV2Command[] = [];
 let acceptCommands = false;
@@ -436,6 +441,25 @@ const publishSnapshots = () => {
     Effect.runSync(Queue.offerAll(shellSubscriber, [shellSnapshot(), { kind: "synchronized" }]));
   }
 };
+/** The server's news of a thread's move, which every client gets with the thread. */
+export function setThreadHandoff(id: ThreadId, handoff: FakeThread["handoff"]) {
+  threads = threads.map((thread) => {
+    const { handoff: _before, ...rest } = thread;
+    return thread.id !== id ? thread : handoff === undefined ? rest : { ...rest, handoff };
+  });
+  const moved = threads.find((thread) => thread.id === id);
+  if (moved === undefined) throw new Error(`No thread ${id}`);
+  sequence += 1;
+  for (const subscriber of shellSubscribers)
+    Effect.runSync(
+      Queue.offer(subscriber, {
+        kind: "thread.updated",
+        sequence,
+        location: "active",
+        thread: shellOf(moved),
+      }),
+    );
+}
 const configSubscribers = new Set<Queue.Queue<ReturnType<typeof configSnapshot>>>();
 const subscribeConfig = () =>
   subscribe([configSnapshot()], (queue) => {
@@ -500,7 +524,9 @@ const handlers: Record<string, (input: never) => unknown> = {
       [shellSnapshot(), { kind: "synchronized" }],
       (queue) => {
         shellSubscriber = queue;
+        shellSubscribers.add(queue);
         return () => {
+          shellSubscribers.delete(queue);
           if (shellSubscriber === queue) shellSubscriber = null;
         };
       },

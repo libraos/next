@@ -26,11 +26,15 @@ const OLDER = "This LibraOS Engine can’t set credentials in a workspace. Updat
 const NO_GITHUB =
   "This computer has no GitHub sign-in to copy. Run gh auth login here, or sign in inside the workspace.";
 const CHECKOUT_FAILED = "The workspace didn’t finish checking the repository out.";
+// GitHub's CLI refuses any clone while signed out, also of a public repository.
+const GH_SIGNED_OUT = /\bgh auth login\b/;
+const GIT_REFUSED =
+  /could not read Username|terminal prompts disabled|Authentication failed|Repository not found/i;
 const isRepository = Schema.is(AgentdGitHubRepository);
 const CHECKED = ["ready", "not_set", "not_signed_in", "unknown"] as const;
 const SOURCES = ["workspace_key", "person", "sign_in", "console"] as const;
 
-const refused = (code: "failed" | "invalid_value", message: string) =>
+const refused = (code: "failed" | "invalid_value" | "github_sign_in_needed", message: string) =>
   ({ kind: "error", error: { code, message } }) satisfies AgentdWorkspaceCredential;
 
 /** `workspace check` or `set`'s one line; the item is the one asked for, so it isn't read. */
@@ -185,14 +189,32 @@ export const makeWorkspaceCredentials = ({
   ) {
     if (!isRepository(repo)) return refused("invalid_value", "Name the repository as OWNER/REPO.");
     const dir = `src/${repo.slice(repo.indexOf("/") + 1)}`;
-    const script = `test -d ${dir} || gh repo clone ${repo} ${dir} && libraos-engine workspace setup --repo ${dir}`;
-    const output = yield* runProcess({
-      command: yield* binary,
-      args: ["workspace", "exec", name, "--", "sh", "-c", script],
-      timeout: "20 minutes",
-      maxOutputBytes: 65_536,
-      outputMode: "truncate",
-    }).pipe(Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })));
+    const command = yield* binary;
+    const cloneWith = (clone: string) =>
+      runProcess({
+        command,
+        args: [
+          "workspace",
+          "exec",
+          name,
+          "--",
+          "sh",
+          "-c",
+          `test -d ${dir} || ${clone} ${dir} && libraos-engine workspace setup --repo ${dir}`,
+        ],
+        timeout: "20 minutes",
+        maxOutputBytes: 65_536,
+        outputMode: "truncate",
+      }).pipe(Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })));
+    let output = yield* cloneWith(`gh repo clone ${repo}`);
+    if (output.code !== 0 && GH_SIGNED_OUT.test(output.stderr + output.stdout)) {
+      output = yield* cloneWith(`GIT_TERMINAL_PROMPT=0 git clone https://github.com/${repo}.git`);
+      if (output.code !== 0 && GIT_REFUSED.test(output.stderr + output.stdout))
+        return refused(
+          "github_sign_in_needed",
+          `Workspace ${name} isn’t signed in to GitHub, so it can’t get ${repo}. Give it a GitHub sign-in in Settings → Workspaces, then try again.`,
+        );
+    }
     if (output.code === 0)
       return {
         kind: "checked_out",

@@ -9565,11 +9565,14 @@
   "6cce804840b3c272": "Waiting for your own gateway’s models…",
   "2250abf8dca0f55f": "Continue in Cloud",
   "d0df851a0176b5c7": "The chat didn’t move. You can go on with it here.",
+  "c57ffbf106351b9c": "Your cloud workspace didn’t answer, so the chat may already be there. You can close this: the chat opens in Cloud once that is known.",
   "381179f058eee9df": "This chat continues in Cloud with its messages and files. It can’t move back to this computer yet.",
   "049a205453b9f83e": "Use company models",
   "3e8a35abe92f5f6b": "Cloud gets a project’s code through Git, and this project has no Git remote. Publish it, for example to GitHub, then try again.",
   "4552217de7cf1f5d": "Uses less of your plan than on this computer.",
   "34a8f3048017313c": "From then on it uses company models and your team’s plan.",
+  "b184d18b761defda": "This chat is long, so only its newest messages go along. The older ones stay on this computer.",
+  "2f9ffd29d196dc28": "Some images or files of this chat can’t go along. They stay on this computer, and the chat names them there.",
   "a6d1477540368780": "It moves once the reply it is writing is done.",
   "d0f400f4d167ad0c": "Your message is queued and sends with your gateway’s default model once it is there.",
   "3504d060eb23356d": "Your message is queued and sends with the model you chose once they are there.",
@@ -10793,13 +10796,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
-  "327dc27909019e62": [
-    "Sign in to your ",
+  "54dcb763f6f150f4": [
+    "The chat goes on there with the ",
     ["account"],
-    " account in your workspace. The chat then goes on there with it."
+    " account your workspace is signed in to."
   ],
   "2c35cd266e994eed": "Linking this computer to your workspace…",
   "9d5a9dd0e5689155": "Moving the chat…",
+  "335794c02277dbcb": "Checking whether the chat arrived…",
+  "bec1a4d946d0909b": "Waiting for your own account’s models…",
   "a1c0b5a62064befc": "Models to go on with",
   "623035cc0a46458f": "Company models",
   "302e0f6b37a4aea4": "No sign-in. From then on it uses your team’s plan.",
@@ -12060,6 +12065,10 @@
   "99203222db28dd1c": "This copy is read-only.",
   "be370e07948a1bd6": ["Open on ", ["machine"]],
   "8b89c0dbe806dc05": ["Could not move to ", ["machine"]],
+  "9bbd664625ea2556": [
+    ["machine"],
+    " didn’t answer. The chat is still here: go on with it, or try again in a moment."
+  ],
   "54aa046892677e0e": "Try again",
   "ee66305f952c8362": ["Remove the catalogue ", ["repository"], "?"],
   "044f6e603a1076f3": "Catalogues",
@@ -12362,6 +12371,9 @@
   "6837963e9a802a65": "Current folder",
   "cf13d3cec58613fb": "No project",
   "7ac4455553fe632a": "Continue",
+  "2be83c704095d235": "This computer",
+  "7a25f9381f17a54a": "Your workspace",
+  "d375fb6e92fcef68": "Go on with this account",
   "dbdefddd97dbdbac": "Move thread",
   "2eb5dc55455e0d27": "(empty response)",
   "afe99176d9110617": "Fork from this response",
@@ -12763,6 +12775,7 @@
   "ed41217140d59b44": "Snooze until reset",
   "114274f13a0c0d40": "This context is no longer available.",
   "d709f5b9ca38b7d9": "Sending…",
+  "5ee0617eb18809e6": "Open Workspaces",
   "0a839ec20c1432b9": "Waking…",
   "99f5ea777019f38e": "Your message is queued and sends once your workspace is back.",
   "cfe2de7c7895b250": "Your files are kept.",
@@ -12857,6 +12870,18 @@
   "b526890a6850ee95": "Refresh microphones",
   "9ed5508f0bc1e2fa": "Other models",
   "0bd010593ad7eac7": "Choose a model",
+  "98df28412485f1b6": ["Sign in to your ", ["account"], " account in your workspace."],
+  "bb3f47b064eee125": [
+    "Your workspace is signed in to another ",
+    ["account"],
+    " account than this computer. Go on with it, or change the account."
+  ],
+  "26223f4e14baaa2a": [
+    "Your workspace is signed in to ",
+    ["account"],
+    ", but it isn’t clear whether that is the account this computer uses. Go on with it, or change the account."
+  ],
+  "47ec6adb824e5a49": "Not known",
   "a749074814609067": "Download model",
   "49ded0dd78951482": "Needs an admin to download",
   "efd1be7cc04dd85d": [
@@ -15405,6 +15430,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "LibraOS Engine still needs its agreement accepted on this computer.",
+  "8547e2a7d175c957": "Your cloud workspace isn’t signed in to GitHub, so it can’t get this project’s code. Give it a GitHub sign-in in Settings → Workspaces, under the workspace’s Credentials.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine on this computer couldn’t say where new cloud workspaces open, so none was opened or woken. Check Settings → Workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -15417,6 +15443,11 @@
   "55791161a3e1851f": "Your workspace doesn’t have this agent for your own account. Choose company models instead.",
   "2b1e24b7bb12bf7c": "Your workspace offers no models yet. Try again in a moment.",
   "65eb3749613f9666": "Your cloud workspace already has as many devices as your plan allows, so nothing was moved. Remove a device you no longer use, then try again.",
+  "c10776e702376723": "Your LibraOS plan doesn’t include remote access, so this chat can’t move to a workspace. Ask your admin to turn it on.",
+  "c18e1933c2c586b5": "This computer isn’t signed in to LibraOS any more. Sign in again, then try again.",
+  "81b6ef45fa4f1d11": "Your cloud workspace isn’t connected on this computer. Connect it on Machines, then try again.",
+  "4e0691780685f4ad": "Your cloud workspace didn’t answer. Try again in a moment.",
+  "3eadfe8077beaa80": ["This computer couldn’t be linked to your cloud workspace: ", ["reason"]],
   "3f7b6120d6dcbc76": [
     "Your cloud workspace woke, but ",
     ["machine"],

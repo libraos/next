@@ -236,6 +236,10 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     environmentId: EnvironmentId,
     label: Schema.String,
     lastError: Schema.String,
+    /** It was a `quiet` move, so trying again asks as that one did. */
+    quiet: Schema.optionalKey(Schema.Literal(true)),
+    /** The other environment didn't answer; clients say so in the user's language. */
+    unanswered: Schema.optionalKey(Schema.Literal(true)),
   }),
 ]);
 export type OrchestrationV2ThreadHandoff = typeof OrchestrationV2ThreadHandoff.Type;

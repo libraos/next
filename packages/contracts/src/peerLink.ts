@@ -313,6 +313,10 @@ export class ThreadHandoffError extends Schema.TaggedError<ThreadHandoffError>()
   {
     reason: Schema.Literals(["not_found", "refused", "failed", "project_required"]),
     message: Schema.String,
+    /** The answer was lost after the thread was sent: it may be there, and this keeps being checked. */
+    confirming: Schema.optionalKey(Schema.Literal(true)),
+    /** The other environment didn't answer; clients say so in the user's language. */
+    unanswered: Schema.optionalKey(Schema.Literal(true)),
     cause: Schema.optionalKey(Schema.Defect()),
   },
 ) {}

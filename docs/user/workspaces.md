@@ -201,20 +201,25 @@ workspaces.
 ## Continue a chat in the cloud
 
 If your company runs your models on its own gateway, a chat you already have on this computer can
-go on in your cloud workspace. Choose **Continue in Cloud** in the composer's bottom row, in the
-thread details, or from the thread's menu. The app opens or wakes your workspace, moves the chat
-there with its messages and files, and shows it there. If a reply is still being written, the chat
-moves once it is done. Nothing runs in the cloud until you send the next message.
+go on in your cloud workspace. Choose **Continue in Cloud** under the message box, in the thread
+details, or from the thread's menu. The app opens or wakes your workspace, moves the chat there with
+its messages, images and files, and shows it there. If a reply is still being written, the chat moves
+once it is done. Nothing runs in the cloud until you send the next message.
 
 - **Models.** The chat keeps its model, from your company's gateway. If your company runs that
   model in another agent, the chat goes on in that agent, and the app says so first. If the gateway
   doesn't have the model, you choose one it has.
 - **Your own Claude or ChatGPT account.** A chat that uses it asks how to go on: with **Company
   models**, which use your team's plan, or with **My own account**. The first time, you sign in to
-  that account in the workspace, in your browser. The sign-in on this computer is never copied.
+  that account in the workspace, in your browser. The sign-in on this computer is never copied. If
+  the workspace is signed in to another account, the app names both and you choose.
 - **Projects.** The cloud gets a project's code through Git, so the project needs a Git remote.
-  Commits you have not pushed and uncommitted changes go along. Ignored files such as `.env` stay on
-  this computer. A chat without a project takes its files with it.
+  Commits you have not pushed and uncommitted changes go along. A private GitHub repository needs a
+  GitHub sign-in in the workspace: add it in **Settings → Workspaces**, under the workspace's
+  **Credentials**. A chat without a project takes its files with it.
+- **What stays here.** Files Git ignores, changes to `.env` files, and `node_modules` stay on this
+  computer, and the chat names those Git doesn't ignore. A very long chat takes its newest messages,
+  and very large attachments stay; the app says so before the chat moves.
 
 You can cancel until the chat itself starts to move. If a step fails, the chat stays here as it was,
 and **Retry** goes on from there. A chat can't move back to this computer yet.

@@ -9,11 +9,15 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  accountLabel,
+  agreedModel,
   canContinueInCloud,
+  cloudModelName,
   cloudModelPlan,
   companyModelsRead,
   drawsLessInCloud,
   ownAccountProvider,
+  ownAccountThere,
   usesOwnAccount,
 } from "./cloudSwitch.logic";
 
@@ -124,6 +128,85 @@ describe("cloudModelPlan", () => {
     ]);
   });
 
+  it("takes a model of the same id in any agent before another maker's of the same name", () => {
+    const pi = provider("gw-workspace-pi", "pi", ["gw_workspace/other/model-v1"], "Pi · Acme");
+    const opencode = provider(
+      "gw-workspace-opencode",
+      "opencode",
+      ["gw_workspace/acme/model-v1"],
+      "opencode · Acme",
+    );
+    expect(plan("libraosPi", "libraos/acme/model-v1", "company", [pi, opencode])).toEqual([
+      "gw-workspace-opencode",
+      "gw_workspace/acme/model-v1",
+      "opencode",
+    ]);
+    // Only another maker has one of that name: asked, and shown with the maker.
+    expect(plan("libraosPi", "libraos/acme/model-v1", "company", [pi])).toEqual([
+      "gw-workspace-pi:gw_workspace/other/model-v1",
+    ]);
+    // Several could be meant by a name without a maker.
+    const both = [pi, opencode];
+    const asked = cloudModelPlan({
+      selection: { instanceId: ProviderInstanceId.make("libraosPi"), model: "libraos/model-v1" },
+      here: HERE[2],
+      there: both,
+      models: "company",
+      modelAgents: undefined,
+    });
+    expect(asked.kind === "missing" && asked.choices.map(({ name }) => name)).toEqual([
+      "other/model-v1",
+      "acme/model-v1",
+    ]);
+  });
+
+  it("names a model listed by its id only, and one that is in no list any more", () => {
+    const [choice] = [provider("gw-workspace-pi", "pi", ["gw_workspace/gemini-3.8-flash"])].map(
+      (pi) =>
+        cloudModelPlan({
+          selection: {
+            instanceId: ProviderInstanceId.make("gone"),
+            model: "libraos/gemini-3.8-flash",
+          },
+          here: undefined,
+          there: [pi],
+          models: "company",
+          modelAgents: undefined,
+        }),
+    );
+    expect(choice).toMatchObject({ kind: "same", choice: { name: "Gemini 3.8 Flash" } });
+    expect(
+      ["libraos/anthropic/claude-opus-5-6", "libraos/qwen/qwen3-coder", "Haiku 5.5"].map(
+        cloudModelName,
+      ),
+    ).toEqual(["Claude Opus 5.6", "qwen3-coder", "Haiku 5.5"]);
+  });
+
+  it("goes on with a picked model only while it is still offered", () => {
+    const missing = (there: ReadonlyArray<ServerProvider>) =>
+      cloudModelPlan({
+        selection: { instanceId: ProviderInstanceId.make("libraosClaude"), model: "claude-gone-9" },
+        here: HERE[0],
+        there,
+        models: "company",
+        modelAgents: MODEL_AGENTS,
+      });
+    const picked = {
+      instanceId: ProviderInstanceId.make("gw-workspace-claude"),
+      model: "claude-opus-5-6",
+    };
+    const known = { agent: null, picked };
+    expect(agreedModel(missing(THERE), known)).toMatchObject(picked);
+    expect(agreedModel(missing(THERE), { agent: null, picked: null })).toBeNull();
+    const without = (change: Partial<ServerProvider>) =>
+      THERE.map((each) =>
+        each.instanceId === "gw-workspace-claude" ? { ...each, ...change } : each,
+      );
+    expect(agreedModel(missing(without({ models: [] })), known)).toBeNull();
+    expect(agreedModel(missing(without({ availability: "unavailable" })), known)).toBeNull();
+    expect(agreedModel(missing(without({ enabled: false })), known)).toBeNull();
+  });
+
   it("never crosses between the person's account and the company's", () => {
     expect(plan("claudeAgent", "claude-opus-5-6", "own")).toEqual([
       "claudeAgent",
@@ -147,6 +230,46 @@ it("tells the person's own account from a gateway's agent", () => {
   ]);
   expect(ownAccountProvider("claudeAgent", THERE)?.instanceId).toBe("claudeAgent");
   expect(ownAccountProvider("cursor", THERE)).toBeUndefined();
+});
+
+const account = (email?: string, more: Partial<ServerProvider["auth"]> = {}) => ({
+  status: "authenticated" as const,
+  ...(email === undefined ? {} : { email }),
+  ...more,
+});
+
+it("tells which account a workspace is signed in to, and doesn't take an endpoint for one", () => {
+  const here = account("Me@example.test");
+  expect(ownAccountThere(here, account("me@example.test"))).toBe("same");
+  expect(ownAccountThere(here, account("other@example.test"))).toBe("other");
+  expect(ownAccountThere(here, account(undefined, { type: "apiKey" }))).toBe("unclear");
+  expect(ownAccountThere(undefined, account("other@example.test"))).toBe("unclear");
+  expect(ownAccountThere(account(), account())).toBe("same");
+  expect(ownAccountThere(account(undefined, { type: "max" }), account())).toBe("unclear");
+  expect(ownAccountThere(here, { status: "unauthenticated" })).toBe("signedOut");
+  // One email, a plan of its own and a team's.
+  const plus = account("me@example.test", { workspaceId: "plus", label: "ChatGPT Plus" });
+  const team = account("me@example.test", { workspaceId: "team", label: "ChatGPT Team" });
+  expect(ownAccountThere(plus, team)).toBe("other");
+  expect(accountLabel(team)).toBe("me@example.test · ChatGPT Team");
+
+  const endpoint = {
+    ...provider("claudeAgent", "claudeAgent", ["claude-opus-5-6"]),
+    auth: account(undefined, { type: "customEndpoint", endpoint: "https://example.test" }),
+  };
+  const selection = { instanceId: endpoint.instanceId, model: "claude-opus-5-6" };
+  expect(usesOwnAccount(selection, [endpoint])).toBe(false);
+  expect(ownAccountProvider("claudeAgent", [endpoint])).toBeUndefined();
+});
+
+it("takes the own account's models from the one agent signed in to it", () => {
+  const second = provider("second-profile", "codex", ["gpt-5.4"]);
+  const first = provider("codex", "codex", ["gpt-5.4"]);
+  expect(ownAccountProvider("codex", [second, first])).toBe(first);
+  expect(plan("codex", "gpt-5.4", "own", [second, first])[0]).toBe("codex");
+  const mine = { ...second, auth: account("me@example.test") };
+  const theirs = { ...first, auth: account("other@example.test") };
+  expect(ownAccountProvider("codex", [theirs, mine], account("me@example.test"))).toBe(mine);
 });
 
 it("says Cloud draws less only for Claude, GPT and Gemini models", () => {

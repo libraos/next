@@ -10729,11 +10729,14 @@
   "6cce804840b3c272": "Oczekiwanie na modele Twojej własnej bramy…",
   "2250abf8dca0f55f": "Kontynuuj w chmurze",
   "d0df851a0176b5c7": "Czat nie został przeniesiony. Możesz kontynuować go tutaj.",
+  "c57ffbf106351b9c": "Twój obszar roboczy w chmurze nie odpowiedział, więc czat może już tam być. Możesz zamknąć to okno: czat otworzy się w chmurze, gdy będzie to wiadomo.",
   "381179f058eee9df": "Ten czat będzie kontynuowany w chmurze razem z wiadomościami i plikami. Na razie nie można przenieść go z powrotem na ten komputer.",
   "049a205453b9f83e": "Użyj modeli firmowych",
   "3e8a35abe92f5f6b": "Chmura pobiera kod projektu przez Git, a ten projekt nie ma zdalnego repozytorium Git. Opublikuj go, na przykład na GitHubie, i spróbuj ponownie.",
   "4552217de7cf1f5d": "Zużywa mniej z Twojego planu niż na tym komputerze.",
   "34a8f3048017313c": "Od tej pory używa modeli firmowych i planu Twojego zespołu.",
+  "b184d18b761defda": "Ten czat jest długi, więc przeniosą się tylko najnowsze wiadomości. Starsze zostaną na tym komputerze.",
+  "2f9ffd29d196dc28": "Niektóre obrazy lub pliki z tego czatu nie mogą się przenieść. Zostaną na tym komputerze, a czat poda tam ich nazwy.",
   "a6d1477540368780": "Zostanie przeniesiony, gdy skończy pisać odpowiedź.",
   "d0f400f4d167ad0c": "Wiadomość czeka w kolejce i zostanie wysłana z domyślnym modelem Twojej bramy, gdy tylko się pojawi.",
   "3504d060eb23356d": "Twoja wiadomość czeka w kolejce i zostanie wysłana z wybranym modelem, gdy będą gotowe.",
@@ -11985,13 +11988,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
-  "327dc27909019e62": [
-    "Zaloguj się w swoim obszarze roboczym na konto ",
+  "54dcb763f6f150f4": [
+    "Czat będzie tam kontynuowany z kontem ",
     ["account"],
-    ". Czat będzie tam potem kontynuowany z tym kontem."
+    ", na które zalogowany jest Twój obszar roboczy."
   ],
   "2c35cd266e994eed": "Łączenie tego komputera z Twoim obszarem roboczym…",
   "9d5a9dd0e5689155": "Przenoszenie czatu…",
+  "335794c02277dbcb": "Sprawdzanie, czy czat dotarł…",
+  "bec1a4d946d0909b": "Oczekiwanie na modele Twojego własnego konta…",
   "a1c0b5a62064befc": "Modele do kontynuacji",
   "623035cc0a46458f": "Modele firmowe",
   "302e0f6b37a4aea4": "Bez logowania. Od tej pory używa planu Twojego zespołu.",
@@ -13276,6 +13281,10 @@
   "99203222db28dd1c": "Ta kopia jest tylko do odczytu.",
   "be370e07948a1bd6": ["Otwórz na ", ["machine"]],
   "8b89c0dbe806dc05": ["Nie udało się przenieść na ", ["machine"]],
+  "9bbd664625ea2556": [
+    ["machine"],
+    " nie odpowiada. Czat nadal jest tutaj: kontynuuj go lub spróbuj ponownie za chwilę."
+  ],
   "54aa046892677e0e": "Spróbuj ponownie",
   "ee66305f952c8362": ["Remove the catalogue ", ["repository"], "?"],
   "044f6e603a1076f3": "Catalogues",
@@ -13584,6 +13593,9 @@
   "6837963e9a802a65": "Bieżący folder",
   "cf13d3cec58613fb": "Brak projektu",
   "7ac4455553fe632a": "Kontynuuj",
+  "2be83c704095d235": "Ten komputer",
+  "7a25f9381f17a54a": "Twój obszar roboczy",
+  "d375fb6e92fcef68": "Kontynuuj z tym kontem",
   "dbdefddd97dbdbac": "Przenieś wątek",
   "2eb5dc55455e0d27": "(pusta odpowiedź)",
   "afe99176d9110617": "Forkuj z tej odpowiedzi",
@@ -13986,6 +13998,7 @@
   "ed41217140d59b44": "Uśpij do resetu",
   "114274f13a0c0d40": "Ten kontekst nie jest już dostępny.",
   "d709f5b9ca38b7d9": "Wysyłanie…",
+  "5ee0617eb18809e6": "Otwórz Przestrzenie robocze",
   "0a839ec20c1432b9": "Budzenie…",
   "99f5ea777019f38e": "Twoja wiadomość czeka w kolejce i zostanie wysłana, gdy obszar roboczy wróci.",
   "cfe2de7c7895b250": "Twoje pliki są zachowane.",
@@ -14080,6 +14093,18 @@
   "b526890a6850ee95": "Odśwież mikrofony",
   "9ed5508f0bc1e2fa": "Inne modele",
   "0bd010593ad7eac7": "Wybierz model",
+  "98df28412485f1b6": ["Zaloguj się w swoim obszarze roboczym na konto ", ["account"], "."],
+  "bb3f47b064eee125": [
+    "Twój obszar roboczy jest zalogowany na inne konto ",
+    ["account"],
+    " niż ten komputer. Kontynuuj z nim albo zmień konto."
+  ],
+  "26223f4e14baaa2a": [
+    "Twój obszar roboczy jest zalogowany w ",
+    ["account"],
+    ", ale nie wiadomo, czy to konto używane na tym komputerze. Kontynuuj z nim albo zmień konto."
+  ],
+  "47ec6adb824e5a49": "Nie wiadomo",
   "a749074814609067": "Pobierz model",
   "49ded0dd78951482": "Do pobrania wymagany jest administrator",
   "efd1be7cc04dd85d": [
@@ -16796,6 +16821,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "Umowa LibraOS Engine nadal wymaga akceptacji na tym komputerze.",
+  "8547e2a7d175c957": "Twój obszar roboczy w chmurze nie jest zalogowany do GitHuba, więc nie może pobrać kodu tego projektu. Dodaj logowanie GitHub w Ustawienia → Przestrzenie robocze, w sekcji Dane logowania.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine na tym komputerze nie mógł podać, gdzie otwierane są nowe przestrzenie robocze w chmurze, więc żadna nie została otwarta ani wybudzona. Sprawdź Ustawienia → Przestrzenie robocze.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -16808,6 +16834,14 @@
   "55791161a3e1851f": "Twój obszar roboczy nie ma tego agenta dla Twojego własnego konta. Wybierz modele firmowe.",
   "2b1e24b7bb12bf7c": "Twój obszar roboczy nie oferuje jeszcze modeli. Spróbuj ponownie za chwilę.",
   "65eb3749613f9666": "Twój obszar roboczy w chmurze ma już tyle urządzeń, na ile pozwala Twój plan, więc nic nie zostało przeniesione. Usuń urządzenie, którego już nie używasz, i spróbuj ponownie.",
+  "c10776e702376723": "Twój plan LibraOS nie obejmuje dostępu zdalnego, więc tego czatu nie można przenieść do obszaru roboczego. Poproś administratora o jego włączenie.",
+  "c18e1933c2c586b5": "Ten komputer nie jest już zalogowany do LibraOS. Zaloguj się ponownie i spróbuj jeszcze raz.",
+  "81b6ef45fa4f1d11": "Twój obszar roboczy w chmurze nie jest połączony na tym komputerze. Połącz go w sekcji Maszyny i spróbuj ponownie.",
+  "4e0691780685f4ad": "Twój obszar roboczy w chmurze nie odpowiedział. Spróbuj ponownie za chwilę.",
+  "3eadfe8077beaa80": [
+    "Nie udało się połączyć tego komputera z Twoim obszarem roboczym w chmurze: ",
+    ["reason"]
+  ],
   "3f7b6120d6dcbc76": [
     "Obszar roboczy w chmurze się obudził, ale ",
     ["machine"],

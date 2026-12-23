@@ -9788,11 +9788,14 @@
   "6cce804840b3c272": "En attente des modèles de ta propre passerelle…",
   "2250abf8dca0f55f": "Continuer dans le cloud",
   "d0df851a0176b5c7": "La discussion n’a pas été déplacée. Vous pouvez la poursuivre ici.",
+  "c57ffbf106351b9c": "Votre espace de travail cloud n’a pas répondu : la discussion y est peut-être déjà. Vous pouvez fermer cette fenêtre ; la discussion s’ouvrira dans le cloud dès que ce sera confirmé.",
   "381179f058eee9df": "Cette discussion continue dans le cloud avec ses messages et ses fichiers. Elle ne peut pas encore revenir sur cet ordinateur.",
   "049a205453b9f83e": "Utiliser les modèles de l’entreprise",
   "3e8a35abe92f5f6b": "Le cloud récupère le code d’un projet via Git, et ce projet n’a pas de dépôt distant Git. Publiez-le, par exemple sur GitHub, puis réessayez.",
   "4552217de7cf1f5d": "Consomme moins de votre forfait que sur cet ordinateur.",
   "34a8f3048017313c": "Ensuite, elle utilise les modèles de l’entreprise et le forfait de votre équipe.",
+  "b184d18b761defda": "Cette discussion est longue : seuls ses messages les plus récents suivent. Les plus anciens restent sur cet ordinateur.",
+  "2f9ffd29d196dc28": "Certaines images ou certains fichiers de cette discussion ne peuvent pas suivre. Ils restent sur cet ordinateur, et la discussion y indique leur nom.",
   "a6d1477540368780": "Elle sera déplacée une fois la réponse en cours terminée.",
   "d0f400f4d167ad0c": "Ton message est en file d’attente et partira avec le modèle par défaut de ta passerelle dès qu’il sera là.",
   "3504d060eb23356d": "Votre message est en file d’attente et partira avec le modèle choisi dès qu’ils seront là.",
@@ -11023,13 +11026,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
-  "327dc27909019e62": [
-    "Connectez-vous à votre compte ",
+  "54dcb763f6f150f4": [
+    "La discussion y continue avec le compte ",
     ["account"],
-    " dans votre espace de travail. La discussion y continue ensuite avec ce compte."
+    " auquel votre espace de travail est connecté."
   ],
   "2c35cd266e994eed": "Association de cet ordinateur à votre espace de travail…",
   "9d5a9dd0e5689155": "Déplacement de la discussion…",
+  "335794c02277dbcb": "Vérification de l’arrivée de la discussion…",
+  "bec1a4d946d0909b": "En attente des modèles de votre propre compte…",
   "a1c0b5a62064befc": "Modèles pour continuer",
   "623035cc0a46458f": "Modèles de l’entreprise",
   "302e0f6b37a4aea4": "Sans connexion. Ensuite, elle utilise le forfait de votre équipe.",
@@ -12311,6 +12316,10 @@
   "99203222db28dd1c": "Cette copie est en lecture seule.",
   "be370e07948a1bd6": ["Ouvrir sur ", ["machine"]],
   "8b89c0dbe806dc05": ["Impossible de déplacer vers ", ["machine"]],
+  "9bbd664625ea2556": [
+    ["machine"],
+    " n’a pas répondu. La discussion est toujours ici : poursuivez-la ou réessayez dans un instant."
+  ],
   "54aa046892677e0e": "Réessayer",
   "ee66305f952c8362": ["Supprimer le catalogue ", ["repository"], " ?"],
   "044f6e603a1076f3": "Catalogues",
@@ -12617,6 +12626,9 @@
   "6837963e9a802a65": "Dossier actuel",
   "cf13d3cec58613fb": "Aucun projet",
   "7ac4455553fe632a": "Continuer",
+  "2be83c704095d235": "Cet ordinateur",
+  "7a25f9381f17a54a": "Votre espace de travail",
+  "d375fb6e92fcef68": "Continuer avec ce compte",
   "dbdefddd97dbdbac": "Déplacer le fil",
   "2eb5dc55455e0d27": "(réponse vide)",
   "afe99176d9110617": "Créer un fork depuis cette réponse",
@@ -13017,6 +13029,7 @@
   "ed41217140d59b44": "Reporter jusqu’à la réinitialisation",
   "114274f13a0c0d40": "Ce contexte n’est plus disponible.",
   "d709f5b9ca38b7d9": "Envoi…",
+  "5ee0617eb18809e6": "Ouvrir Espaces de travail",
   "0a839ec20c1432b9": "Réveil en cours…",
   "99f5ea777019f38e": "Votre message est en file d’attente et sera envoyé dès que votre espace de travail sera de retour.",
   "cfe2de7c7895b250": "Vos fichiers sont conservés.",
@@ -13111,6 +13124,22 @@
   "b526890a6850ee95": "Actualiser les microphones",
   "9ed5508f0bc1e2fa": "Autres modèles",
   "0bd010593ad7eac7": "Choisir un modèle",
+  "98df28412485f1b6": [
+    "Connectez-vous à votre compte ",
+    ["account"],
+    " dans votre espace de travail."
+  ],
+  "bb3f47b064eee125": [
+    "Votre espace de travail est connecté à un autre compte ",
+    ["account"],
+    " que cet ordinateur. Continuez avec celui-ci ou changez de compte."
+  ],
+  "26223f4e14baaa2a": [
+    "Votre espace de travail est connecté à ",
+    ["account"],
+    ", mais il n’est pas certain que ce soit le compte utilisé par cet ordinateur. Continuez avec celui-ci ou changez de compte."
+  ],
+  "47ec6adb824e5a49": "Inconnu",
   "a749074814609067": "Télécharger le modèle",
   "49ded0dd78951482": "Téléchargement réservé à un administrateur",
   "efd1be7cc04dd85d": [
@@ -15708,6 +15737,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "L’accord de LibraOS Engine doit encore être accepté sur cet ordinateur.",
+  "8547e2a7d175c957": "Votre espace de travail cloud n’est pas connecté à GitHub et ne peut donc pas récupérer le code de ce projet. Donnez-lui une connexion GitHub dans Paramètres → Espaces de travail, sous Identifiants.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine sur cet ordinateur n’a pas pu indiquer où s’ouvrent les nouveaux espaces de travail cloud ; aucun n’a donc été ouvert ni réactivé. Vérifiez Paramètres → Espaces de travail.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -15720,6 +15750,14 @@
   "55791161a3e1851f": "Votre espace de travail n’a pas cet agent pour votre propre compte. Choisissez plutôt les modèles de l’entreprise.",
   "2b1e24b7bb12bf7c": "Votre espace de travail ne propose pas encore de modèles. Réessayez dans un instant.",
   "65eb3749613f9666": "Votre espace de travail cloud a déjà autant d’appareils que votre forfait le permet : rien n’a été déplacé. Retirez un appareil que vous n’utilisez plus, puis réessayez.",
+  "c10776e702376723": "Votre forfait LibraOS n’inclut pas l’accès à distance : cette discussion ne peut pas être déplacée vers un espace de travail. Demandez à votre administrateur de l’activer.",
+  "c18e1933c2c586b5": "Cet ordinateur n’est plus connecté à LibraOS. Reconnectez-vous, puis réessayez.",
+  "81b6ef45fa4f1d11": "Votre espace de travail cloud n’est pas connecté sur cet ordinateur. Connectez-le dans Machines, puis réessayez.",
+  "4e0691780685f4ad": "Votre espace de travail cloud n’a pas répondu. Réessayez dans un instant.",
+  "3eadfe8077beaa80": [
+    "Impossible d’associer cet ordinateur à votre espace de travail cloud : ",
+    ["reason"]
+  ],
   "3f7b6120d6dcbc76": [
     "Votre espace de travail cloud s’est réveillé, mais ",
     ["machine"],

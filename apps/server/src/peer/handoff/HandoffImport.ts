@@ -20,8 +20,10 @@ import {
   resolveAttachmentPathById,
 } from "../../attachmentStore.ts";
 import * as ServerConfig from "../../config.ts";
+import * as AttachmentClaims from "../../orchestration-v2/AttachmentClaims.ts";
 import type * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
 import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
+import type * as DocumentText from "../../provider/DocumentText.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { resolveWorktreesDirectory } from "../../worktreesDirectory.ts";
 import * as HandoffGit from "./HandoffGit.ts";
@@ -53,6 +55,18 @@ export class HandoffImport extends Context.Service<
       readonly bundle: NonNullable<OrchestratorMcpThreadImportInput["bundle"]>;
       readonly subagentBranches?: OrchestratorMcpThreadImportInput["subagentBranches"];
     }) => Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>;
+    /** Takes the uploads of the messages' files for the new thread. */
+    readonly claimAttachments: (input: {
+      readonly threadId: ThreadId;
+      readonly uploadOwner: string;
+      readonly messageAttachments: NonNullable<
+        OrchestratorMcpThreadImportInput["messageAttachments"]
+      >;
+    }) => Effect.Effect<
+      ThreadImportService.ImportedAttachments,
+      OrchestratorMcpFailure,
+      DocumentText.DocumentText
+    >;
   }
 >()("t3/peer/handoff/HandoffImport") {}
 
@@ -226,7 +240,41 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.ensuring(cleanupPendingUpload));
   });
 
-  return HandoffImport.of({ applyBundle, destination });
+  const claimAttachments: HandoffImport["Service"]["claimAttachments"] = Effect.fn(
+    "HandoffImport.claimAttachments",
+  )(function* ({ threadId, uploadOwner, messageAttachments }) {
+    const uploads = yield* Effect.forEach(
+      new Set(messageAttachments.flatMap(({ attachments }) => attachments.map(({ id }) => id))),
+      (id) => pendingUpload(id, uploadOwner),
+    );
+    const claimedPaths: Array<string> = [];
+    const undo = Effect.suspend(() =>
+      AttachmentClaims.releaseClaimedAttachments(claimedPaths),
+    ).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
+    const claimed = yield* Effect.forEach(messageAttachments, ({ message, attachments }) =>
+      AttachmentClaims.claimPendingAttachments({ threadId, attachments }).pipe(
+        Effect.map((taken) => {
+          claimedPaths.push(...taken.claimedPaths);
+          return [message, taken.attachments] as const;
+        }),
+      ),
+    ).pipe(
+      Effect.provideService(ServerConfig.ServerConfig, config),
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.mapError(
+        (cause) => new OrchestratorMcpFailure({ code: "invalid_request", message: cause.message }),
+      ),
+      Effect.onError(() => undo),
+      Effect.ensuring(
+        Effect.forEach(uploads, ({ cleanupPendingUpload }) => cleanupPendingUpload, {
+          discard: true,
+        }),
+      ),
+    );
+    return { byMessage: new Map(claimed), undo };
+  });
+
+  return HandoffImport.of({ applyBundle, claimAttachments, destination });
 });
 
 export const layer = Layer.effect(HandoffImport, make).pipe(
