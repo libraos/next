@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 
 import type { AgentdWorkspaceActionResult, AgentdWorkspaceToSet } from "@t3tools/contracts";
 
@@ -485,6 +487,57 @@ describe("checking the repository out", () => {
       expect(yield* plain("fatal: Could not resolve host: github.com", 128)).toMatchObject({
         error: { code: "failed", message: "fatal: Could not resolve host: github.com" },
       });
+    }),
+  );
+
+  it.effect("names a repository the signed-in account can't read, unless Console gave access", () =>
+    Effect.gen(function* () {
+      const checkout = (source: string, said: string) =>
+        fakeRunner({
+          "/opt/engine workspace exec": out("", 1, said),
+          "/opt/engine workspace check": out({ check: { state: "ready", source } }),
+        }).credentials.checkout("dev", "example/app");
+      const unknown =
+        "GraphQL: Could not resolve to a Repository with the name 'example/app'. (repository)";
+      const refusal = yield* checkout("person", unknown);
+      expect(refusal).toMatchObject({ kind: "error", error: { code: "github_no_access" } });
+      expect(JSON.stringify(refusal)).toContain("example/app");
+      expect(yield* checkout("person", "remote: Repository not found.")).toMatchObject({
+        error: { code: "github_no_access" },
+      });
+      expect(yield* checkout("console", unknown)).toMatchObject({
+        error: { code: "failed", message: unknown },
+      });
+      expect(yield* checkout("person", "fatal: early EOF")).toMatchObject({
+        error: { code: "failed" },
+      });
+    }),
+  );
+
+  it.effect("runs one at a time in a workspace", () =>
+    Effect.gen(function* () {
+      const cloned = yield* Deferred.make<void>();
+      let running = 0;
+      const { checkout } = makeWorkspaceCredentials({
+        binary: Effect.succeed("/opt/engine"),
+        runProcess: () =>
+          Effect.gen(function* () {
+            running += 1;
+            expect(running).toBe(1);
+            yield* Deferred.await(cloned);
+            running -= 1;
+            return out("") as never;
+          }),
+      });
+      const both = yield* Effect.all(
+        [checkout("dev", "example/app"), checkout("dev", "example/app")],
+        { concurrency: "unbounded" },
+      ).pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Deferred.succeed(cloned, undefined);
+      expect((yield* Fiber.join(both)).map(({ kind }) => kind)).toEqual([
+        "checked_out",
+        "checked_out",
+      ]);
     }),
   );
 

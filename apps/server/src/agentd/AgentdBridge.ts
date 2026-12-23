@@ -114,6 +114,7 @@ import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeAgentdCloud, UPGRADE_ROUTING } from "./agentdCloud.ts";
 import { makeWorkspaceCredentials } from "./agentdWorkspaceCredentials.ts";
+import { makeWorkspaceGitHub } from "./agentdWorkspaceGitHub.ts";
 import { makeSchedules } from "./agentdSchedules.ts";
 import {
   type GatewayChange,
@@ -607,6 +608,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   const workspaces = makeWorkspaces({ binary, runProcess: runner.run });
   const schedules = makeSchedules({ binary, runProcess: runner.run });
   const workspaceCredentials = makeWorkspaceCredentials({ binary, runProcess: runner.run });
+  const workspaceCredential = yield* makeWorkspaceGitHub({
+    binary,
+    runProcess: runner.run,
+    credential: workspaceCredentials.credential,
+  });
 
   const readShow = (id: string) =>
     args(() => agentdArgs.show(id)).pipe(
@@ -1599,7 +1605,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaceGatewayKey: workspaces.gatewayKey,
     workspaceGatewayHeld: workspaces.gatewayHeld,
     workspaceGatewayChange: workspaces.gatewayChange,
-    workspaceCredential: workspaceCredentials.credential,
+    workspaceCredential,
     schedules: schedules.list,
     scheduleAction: schedules.act,
     cloudReview,
