@@ -6,7 +6,6 @@ import { useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { agentdEnvironment } from "../../lib/agentdEnvironment";
-import { useLibraosGateway } from "../../lib/libraosGatewayState";
 import type { SidebarProjectGroupMember } from "../../sidebarProjectGrouping";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
@@ -17,10 +16,9 @@ import {
   forgetFolder,
   folderProblem,
   keepFolderAnswer,
+  useFolderAnswer,
   useFolderHere,
-  useFolderStore,
 } from "./folderSync";
-import { folderAnswerKey } from "./folderSync.logic";
 import { FolderNoticeAction, useFolderNoticeText } from "./FolderSyncLines";
 
 /**
@@ -38,13 +36,11 @@ export function FolderCloudSettings({
   const folder = useFolderHere(
     here === undefined ? null : scopeProjectRef(here.environmentId, here.id),
   );
-  const account = useLibraosGateway(engine, engine !== null).data?.account?.email ?? null;
-  const answers = useFolderStore((state) => state.answers);
+  const { known, answer } = useFolderAnswer(here ?? null);
   if (engine === null || here === undefined || here.isScratch) return null;
   // Only the desktop app connects a workspace; another one shows what is there.
   const offered = window.desktopBridge !== undefined && here.repositoryIdentity == null;
-  if (account === null || (folder === null && !offered)) return null;
-  const inCloud = answers[folderAnswerKey(account, here)] !== "here";
+  if (!known || (folder === null && !offered)) return null;
   return (
     <SettingsSection id="project-cloud" title={gt`Cloud`}>
       <SettingsRow
@@ -52,15 +48,11 @@ export function FolderCloudSettings({
         description={gt`They work on a copy of this folder in your cloud workspace. What the agent changes is saved back here.`}
         control={
           <Switch
-            checked={inCloud}
+            checked={answer !== "here"}
             aria-label={gt`Start new chats in Cloud`}
             // Without a copy yet, the next message asks first and says what would go.
             onCheckedChange={(checked) =>
-              keepFolderAnswer(
-                account,
-                here,
-                checked ? (folder?.copy == null ? null : "copy") : "here",
-              )
+              keepFolderAnswer(here, checked ? (folder?.copy == null ? null : "copy") : "here")
             }
           />
         }
@@ -69,7 +61,7 @@ export function FolderCloudSettings({
         <FolderCopyRow
           engine={engine}
           folder={folder}
-          onForgotten={() => keepFolderAnswer(account, here, "here")}
+          onForgotten={() => keepFolderAnswer(here, "here")}
         />
       )}
     </SettingsSection>

@@ -20,15 +20,17 @@ import {
   type ScopedProjectRef,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { msg } from "gt-react";
-import { create } from "zustand";
 
 import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readLocalStorageValue, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { agentdEnvironment } from "../../lib/agentdEnvironment";
+import { libraosGatewayQueries } from "../../lib/libraosGatewayState";
+import { libraosAccountKey } from "../../lib/libraosGatewayState.logic";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { environmentProjects } from "../../state/projects";
 import { environmentThreadShells } from "../../state/threads";
@@ -39,6 +41,8 @@ import {
   folderAnswerKey,
   FolderAnswers,
   type FolderCheck,
+  type FolderPlan,
+  folderPlan,
   FOLDER_ANSWERS_KEY,
   turnsWithSaves,
 } from "./folderSync.logic";
@@ -135,26 +139,37 @@ export const foldersKnown = () => appAtomRegistry.get(foldersAtom) !== null;
 
 const NO_ANSWERS: FolderAnswers = {};
 
-export const useFolderStore = create<{
-  readonly answers: FolderAnswers;
-  /** By project: whether its folder can be copied, as its server last said. */
-  readonly checks: Readonly<Record<string, FolderCheck>>;
-}>(() => ({
-  answers: readLocalStorageValue(FOLDER_ANSWERS_KEY, NO_ANSWERS, FolderAnswers),
-  checks: {},
-}));
+const answersAtom = Atom.make(
+  readLocalStorageValue(FOLDER_ANSWERS_KEY, NO_ANSWERS, FolderAnswers),
+).pipe(Atom.keepAlive, Atom.withLabel("agentd-folder-answers"));
 
-/** Kept for the folder; null has the next message ask again. */
-export function keepFolderAnswer(
-  account: string,
-  folder: Parameters<typeof folderAnswerKey>[1],
-  answer: FolderAnswer | null,
-) {
+/** Whose answers count: the account signed in on this computer. */
+const answersOfAtom = Atom.make((get) => {
+  const engine = get(primaryEnvironmentIdAtom);
+  const status = engine === null ? null : get(libraosGatewayQueries.status(engine));
+  const account = status && AsyncResult.getOrElse(status, () => null)?.account;
+  return account ? libraosAccountKey(account) : null;
+}).pipe(Atom.withLabel("agentd-folder-answers-of"));
+
+type AnsweredFolder = Parameters<typeof folderAnswerKey>[1];
+const answerIn = (answers: FolderAnswers, account: string | null, folder: AnsweredFolder | null) =>
+  account === null || folder === null ? undefined : answers[folderAnswerKey(account, folder)];
+
+/** What the person said the folder's new chats do; `known` once it is clear who is signed in. */
+export function useFolderAnswer(folder: AnsweredFolder | null) {
+  const account = useAtomValue(answersOfAtom);
+  return { known: account !== null, answer: answerIn(useAtomValue(answersAtom), account, folder) };
+}
+
+/** Kept for the folder and the account; null has the next message ask again. */
+export function keepFolderAnswer(folder: AnsweredFolder, answer: FolderAnswer | null) {
+  const account = appAtomRegistry.get(answersOfAtom);
+  if (account === null) return;
   const { [folderAnswerKey(account, folder)]: _previous, ...others } =
-    useFolderStore.getState().answers;
+    appAtomRegistry.get(answersAtom);
   const answers =
     answer === null ? others : { ...others, [folderAnswerKey(account, folder)]: answer };
-  useFolderStore.setState({ answers });
+  appAtomRegistry.set(answersAtom, answers);
   writeLocalStorageValue(FOLDER_ANSWERS_KEY, answers, NO_ANSWERS, FolderAnswers);
 }
 
@@ -191,18 +206,56 @@ async function run<W, A, E>(command: AtomCommand<W, A, E>, target: W): Promise<A
   throw squashAtomCommandFailure(result);
 }
 
-/** Asks whether the project's folder can be copied, and what would go. */
-export async function checkFolder(project: ScopedProjectRef): Promise<FolderCheck> {
-  const { environmentId, projectId } = project;
-  const check = await run(agentdEnvironment.folderSyncCheck, {
-    environmentId,
-    input: { projectId },
-  }).catch(() => "failed" as const);
-  useFolderStore.setState(({ checks }) => ({
-    checks: { ...checks, [copyKey(project)]: check },
-  }));
-  return check;
-}
+/** Whether a project's folder can be copied, and what would go: read from disk as it is asked. */
+const checkAtom = Atom.family((key: string) =>
+  Atom.make(
+    Effect.promise((): Promise<FolderCheck> => {
+      const [environmentId, projectId] = key.split("\u0000");
+      return run(agentdEnvironment.folderSyncCheck, {
+        environmentId: environmentId as EnvironmentId,
+        input: { projectId: projectId as ScopedProjectRef["projectId"] },
+      }).catch(() => "failed" as const);
+    }),
+  ).pipe(Atom.setIdleTTL(30_000), Atom.withLabel(`agentd-folder-check:${key}`)),
+);
+
+const PICKED = "\u0000picked";
+const UNREAD: FolderPlan = { kind: "unread" };
+const planAtom = Atom.family((planKey: string) => {
+  const picked = planKey.endsWith(PICKED);
+  const key = picked ? planKey.slice(0, -PICKED.length) : planKey;
+  const [environmentId, projectId] = key.split("\u0000");
+  const project = {
+    environmentId: environmentId as EnvironmentId,
+    projectId: projectId as ScopedProjectRef["projectId"],
+  };
+  return Atom.make((get): FolderPlan => {
+    // Only this computer's own server copies its folders.
+    if (get(primaryEnvironmentIdAtom) !== environmentId) return { kind: "here", why: "unknown" };
+    const shown = get(environmentProjects.projectAtom(project));
+    if (shown === null || get(foldersAtom) === null) return UNREAD;
+    const folder = get(folderHereAtom(key));
+    const answer = answerIn(get(answersAtom), get(answersOfAtom), shown);
+    const plan = (check: FolderCheck | null) =>
+      folderPlan({ folder, answer: picked && answer === "here" ? undefined : answer, check });
+    const without = plan(null);
+    // The disk is read only where the check decides.
+    return without.kind === "unread"
+      ? plan(AsyncResult.getOrElse(get(checkAtom(key)), () => null))
+      : without;
+  }).pipe(Atom.withLabel(`agentd-folder-plan:${planKey}`));
+});
+
+/**
+ * Where a new chat in a folder without a Git remote runs when Cloud would be its place. `picked`:
+ * the person chose Cloud for this chat, so an earlier no for the folder is asked again.
+ */
+export const folderPlanAtom = (project: ScopedProjectRef, picked: boolean) =>
+  planAtom(`${copyKey(project)}${picked ? PICKED : ""}`);
+
+/** Asks the server again, as what a dialog says would go has to be what goes. */
+export const checkFolderAgain = (project: ScopedProjectRef) =>
+  appAtomRegistry.refresh(checkAtom(copyKey(project)));
 
 /** Copies the folder to the workspace, or finds the copy it has there. */
 export const startFolder = (
