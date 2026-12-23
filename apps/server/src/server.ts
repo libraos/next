@@ -412,11 +412,23 @@ const layerResourceDiagnostics = Layer.mergeAll(
   ProcessGroupMetrics.layer.pipe(Layer.provide(layerResourceTelemetry)),
 );
 
+// agentd: one instance, memoized by reference, for the RPC handlers and the workspaces' sign-ins.
+const layerLibraosGateway = LibraosGateway.layer.pipe(
+  Layer.provide(layerServerSettings),
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provide(layerGatewayMcp),
+  // Signing out ends the account phones' sessions; memoized, so the server's own instance.
+  Layer.provide(Layer.suspend(() => layerAuth)),
+);
+
 const layerAgentd = Layer.mergeAll(
   AgentdTeamNode.layer,
   AgentdSelfcheckReports.layer.pipe(Layer.provide(layerServerSettings)),
   // The secret store keeps each workspace's own LibraOS sign-in, so Disconnect can revoke its host.
-  AgentdWorkspaceSessions.layer.pipe(Layer.provide(ServerSecretStore.layer)),
+  AgentdWorkspaceSessions.layer.pipe(
+    Layer.provide(ServerSecretStore.layer),
+    Layer.provide(layerLibraosGateway),
+  ),
   AgentdWorkerProviders.layer,
   AgentdInit.layer,
   // Layers memoize by reference, so this is the same policy the settings layer reads.
@@ -426,13 +438,7 @@ const layerAgentd = Layer.mergeAll(
     Layer.provide(Layer.mergeAll(AgentdPlugins.layerLive, ProjectStore.layer, layerGatewayMcp)),
   ),
   HostedKnowledge.layer,
-  LibraosGateway.layer.pipe(
-    Layer.provide(layerServerSettings),
-    Layer.provide(ServerSecretStore.layer),
-    Layer.provide(layerGatewayMcp),
-    // Signing out ends the account phones' sessions; memoized, so the server's own instance.
-    Layer.provide(Layer.suspend(() => layerAuth)),
-  ),
+  layerLibraosGateway,
   CustomGateway.layer.pipe(
     Layer.provide(layerServerSettings),
     Layer.provide(ServerSecretStore.layer),

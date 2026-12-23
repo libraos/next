@@ -142,7 +142,14 @@ export const startTestRelay = async () => {
   const hosts: Array<Host> = [];
   // Device sign-ins by access token; the first is TEST_SIGN_IN_TOKEN, later ones add a suffix.
   // `minted`: made by a token exchange, which mints none itself.
-  type SignIn = { session: string; signedOut: boolean; refreshRevoked: boolean; minted?: boolean };
+  // `gatewayWorkspace`: the workspace on the company gateway it was minted for, by name.
+  type SignIn = {
+    session: string;
+    signedOut: boolean;
+    refreshRevoked: boolean;
+    minted?: boolean;
+    gatewayWorkspace?: string;
+  };
   // The first approval answers TEST_SIGN_IN_TOKEN, which tests may also use without approving.
   const signIns = new Map<string, SignIn>([
     [TEST_SIGN_IN_TOKEN, { session: "s1", signedOut: false, refreshRevoked: false }],
@@ -154,6 +161,8 @@ export const startTestRelay = async () => {
   ]);
   // POST /oauth/token (libraos/cloud#899): off answers 404, as a Console before it does.
   let tokenExchange = false;
+  // The account is on its company gateway: `gateway:NAME` names a workspace there (core#2156).
+  let companyGateway = false;
   // What the next exchanges answer instead of minting, one each.
   const exchangeAnswers: Array<{ status: number; body: unknown }> = [];
   // Each exchange's form, as sent.
@@ -337,8 +346,19 @@ export const startTestRelay = async () => {
       const subject = signIns.get(form.get("subject_token") ?? "");
       if (subject === undefined || subject.signedOut || subject.minted === true)
         return json(response, 400, { error: "invalid_grant" });
-      if (form.get("audience") !== TEST_CONSOLE_WORKSPACE_ID)
+      const audience = form.get("audience") ?? "";
+      const gatewayWorkspace = companyGateway
+        ? /^gateway:([a-z0-9][a-z0-9-]{0,39})$/.exec(audience)?.[1]
+        : undefined;
+      if (audience !== TEST_CONSOLE_WORKSPACE_ID && gatewayWorkspace === undefined)
         return json(response, 400, { error: "invalid_target" });
+      // Minting again for one name signs the earlier sign-in out, and its host with it.
+      for (const earlier of signIns.values())
+        if (gatewayWorkspace !== undefined && earlier.gatewayWorkspace === gatewayWorkspace) {
+          earlier.signedOut = true;
+          earlier.refreshRevoked = true;
+          revokeHosts((host) => host.session === earlier.session);
+        }
       mints += 1;
       const n = mints === 1 ? "" : `-${String(mints)}`;
       const accessToken = `${TEST_MINTED_SIGN_IN_TOKEN}${n}`;
@@ -348,6 +368,7 @@ export const startTestRelay = async () => {
         signedOut: false,
         refreshRevoked: false,
         minted: true,
+        ...(gatewayWorkspace === undefined ? {} : { gatewayWorkspace }),
       });
       refreshTokens.set(refreshToken, accessToken);
       response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
@@ -361,7 +382,7 @@ export const startTestRelay = async () => {
           tenant_id: TEST_ACCOUNT_TENANT_ID,
           workspace: "Personal",
           email: TEST_ACCOUNT_EMAIL,
-          workspace_id: TEST_CONSOLE_WORKSPACE_ID,
+          workspace_id: gatewayWorkspace === undefined ? audience : `gw:${gatewayWorkspace}`,
         }),
       );
     }
@@ -625,6 +646,8 @@ export const startTestRelay = async () => {
     rotateRefreshTokens: (on: boolean) => void (refreshRotates = on),
     /** Answers POST /oauth/token, minting a workspace's sign-in, as Console with cloud#899 does. */
     exchangeTokens: (on: boolean) => void (tokenExchange = on),
+    /** The exchange also takes a workspace on the account's company gateway, by its name. */
+    exchangeForCompanyGateway: () => void (tokenExchange = companyGateway = true),
     /** The next exchanges answer these, one each, and mint nothing. */
     answerExchanges: (...answers: ReadonlyArray<{ status: number; body: unknown }>) =>
       void exchangeAnswers.push(...answers),

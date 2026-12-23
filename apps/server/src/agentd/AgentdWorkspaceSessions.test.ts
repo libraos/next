@@ -10,8 +10,11 @@ import {
   AgentdNotFoundError,
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
+  type AgentdWorkspaceDefaults,
   type AgentdWorkspaceMachine,
   type AgentdWorkspaceMachineInput,
+  type LibraosGatewayCredits,
+  LibraosGatewayError,
   type TerminalAttachStreamEvent,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -52,6 +55,7 @@ import {
 } from "./relay/testRelay.ts";
 import { DEVICE_SESSION_SECRET_NAME } from "../gateway/deviceSession.ts";
 import { ACCOUNT_SECRET_NAME } from "../gateway/deviceSignIn.ts";
+import * as LibraosGateway from "../gateway/LibraosGateway.ts";
 import {
   AgentdWorkspaceSessions,
   dashLineOf,
@@ -220,6 +224,7 @@ describe("AgentdWorkspaceSessions dash", () => {
       ),
     ).pipe(
       Effect.provideService(AgentdBridge, { binary: Effect.succeed(process.execPath) } as never),
+      Effect.provideService(LibraosGateway.LibraosGateway, {} as never),
       Effect.provideService(ServerSecretStore.ServerSecretStore, {} as never),
       Effect.provideService(HostProcess.HomeDirectory, home),
       Effect.provide(Layer.mergeAll(FetchHttpClient.layer, NodeServices.layer)),
@@ -457,6 +462,15 @@ describe("AgentdWorkspaceSessions machine", () => {
     readonly deviceSession?: { readonly accessExpiresAt?: number; readonly refreshToken?: string };
     /** Engine says the workspace was opened on the person's own gateway, at this origin if named. */
     readonly ownGateway?: string | null;
+    /**
+     * LibraOS says the account's models run on its company gateway, at this address if named;
+     * "unreadable": it can't be asked.
+     */
+    readonly companyGateway?: string | null | undefined;
+    /** Where Engine's `workspace defaults` says new workspaces open; absent: it doesn't say. */
+    readonly opensOn?: { readonly provider: "cloud" | "gateway"; readonly gateway: string };
+    /** The person set another gateway while the server was installed: Engine's list now names this. */
+    readonly ownGatewayOnceInstalled?: string;
   }) =>
     Effect.gen(function* () {
       const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agentd-machine-"));
@@ -501,7 +515,28 @@ describe("AgentdWorkspaceSessions machine", () => {
       const actions: Array<AgentdWorkspaceActionInput> = [];
       let removes = true;
       let ownGateway = options.ownGateway;
+      const libraosGateway = {
+        credits:
+          options.companyGateway === "unreadable"
+            ? Effect.fail(new LibraosGatewayError({ message: "LibraOS could not read" }))
+            : Effect.succeed(
+                (options.companyGateway === undefined
+                  ? { availableUsd: 0 }
+                  : {
+                      gateway: { url: options.companyGateway, message: "On your company gateway." },
+                    }) as LibraosGatewayCredits,
+              ),
+      };
       const bridge = {
+        workspaceDefaults: () =>
+          Effect.sync(() => {
+            ownGateway = options.ownGatewayOnceInstalled ?? ownGateway;
+            return (
+              options.opensOn === undefined
+                ? { state: "unsupported" }
+                : { state: "read", ...options.opensOn }
+            ) as AgentdWorkspaceDefaults;
+          }),
         workspaceAction: (input: AgentdWorkspaceActionInput) =>
           Effect.sync(() => {
             actions.push(input);
@@ -586,6 +621,7 @@ describe("AgentdWorkspaceSessions machine", () => {
           ),
         ).pipe(
           Effect.provideService(AgentdBridge, bridge as never),
+          Effect.provideService(LibraosGateway.LibraosGateway, libraosGateway as never),
           Effect.provideService(HostProcess.HomeDirectory, home),
           Effect.provideService(HostProcess.Environment, {
             LIBRAOS_DEV_CONSOLE_ORIGIN: consoleRelay.url,
@@ -2508,6 +2544,7 @@ describe("AgentdWorkspaceSessions machine", () => {
       readonly answer?: { readonly status: number; readonly body: unknown };
       readonly consoleId?: string | null;
       readonly deviceSession?: DeviceSessionOption | null;
+      readonly onCompanyGateway?: boolean;
     } = {},
   ) => ({
     why,
@@ -2515,6 +2552,7 @@ describe("AgentdWorkspaceSessions machine", () => {
     answer: options.answer ?? null,
     consoleId: options.consoleId === undefined ? TEST_CONSOLE_WORKSPACE_ID : options.consoleId,
     deviceSession: options.deviceSession === undefined ? {} : options.deviceSession,
+    onCompanyGateway: options.onCompanyGateway === true,
   });
   it.effect.each([
     fallback("a Console without the exchange (404)", 1),
@@ -2544,11 +2582,19 @@ describe("AgentdWorkspaceSessions machine", () => {
       deviceSession: { accessExpiresAt: 0, refreshToken: "spent" },
     }),
     fallback("a workspace with no Console id", 0, { consoleId: null }),
+    fallback("a company gateway's workspace an older Console doesn't take (core#2156)", 1, {
+      answer: unsure("invalid_target"),
+      consoleId: null,
+      onCompanyGateway: true,
+    }),
   ])("asks for the browser approval as before with $why, saying nothing of it", (fallback) =>
     Effect.gen(function* () {
       const { run, consoleRelay, secrets } = yield* machines({
         ...(fallback.consoleId === null ? {} : { consoleId: fallback.consoleId }),
         ...(fallback.deviceSession === null ? {} : { deviceSession: fallback.deviceSession }),
+        ...(fallback.onCompanyGateway
+          ? { ownGateway: OWN_GATEWAY, companyGateway: OWN_GATEWAY }
+          : {}),
       });
       if (fallback.answer !== null) {
         consoleRelay.exchangeTokens(true);
@@ -2578,6 +2624,116 @@ describe("AgentdWorkspaceSessions machine", () => {
       yield* TestClock.adjust("2 seconds");
       expect(yield* Fiber.join(finishing)).toMatchObject({ kind: "connected" });
       expect(record(secrets)).toMatchObject({ refreshToken: TEST_REFRESH_TOKEN });
+    }).pipe(Effect.scoped),
+  );
+
+  // The address as LibraOS may write it: the same origin, another string.
+  const COMPANY_GATEWAY = "https://Gateway.example.com:443/v1/";
+  const GATEWAY_EXCHANGE = { ...EXCHANGE, audience: "gateway:dev" };
+
+  it.effect.each([
+    { said: "names its gateway", ownGateway: OWN_GATEWAY },
+    {
+      said: "says it is on the gateway set now",
+      ownGateway: null,
+      opensOn: { provider: "gateway", gateway: `${OWN_GATEWAY}/` } as const,
+    },
+  ])(
+    "connects a workspace on the account's company gateway with no browser, and signs it out as any other, when Engine $said (core#2156)",
+    ({ said: _said, ...engine }) =>
+      Effect.gen(function* () {
+        const { run, wake, consoleRelay, secrets } = yield* machines({
+          ...engine,
+          companyGateway: COMPANY_GATEWAY,
+          deviceSession: {},
+          gateway: true,
+        });
+        consoleRelay.exchangeForCompanyGateway();
+        expect(yield* run("connect")).toMatchObject({ kind: "connected", name: "dev" });
+        expect(consoleRelay.exchanges).toEqual([GATEWAY_EXCHANGE]);
+        expect(consoleRelay.requests).not.toContain("POST /v1/device/code");
+        expect(record(secrets)).toMatchObject({
+          hostId: TEST_HOST_ID,
+          accessToken: TEST_MINTED_SIGN_IN_TOKEN,
+          refreshToken: TEST_MINTED_REFRESH_TOKEN,
+          revoke: "none",
+        });
+        // Its models stay its gateway's, and a wake or the app's ask signs in no more.
+        expect(consoleRelay.gatewayKeys()).toEqual([]);
+        yield* wake();
+        expect(yield* run("gateway")).toMatchObject({ kind: "gateway", gateway: "workspace" });
+        expect(yield* run("connect")).toMatchObject({ kind: "connected" });
+        expect(consoleRelay.exchanges).toHaveLength(1);
+        // Disconnect a day later trades its refresh token, and ends that sign-in alone.
+        yield* expireSavedAccessSoon(secrets);
+        yield* TestClock.adjust("2 seconds");
+        expect((yield* run("disconnect")).kind).toBe("disconnected");
+        expect(consoleRelay.refreshTrades()).toBe(1);
+        expect(consoleRelay.signedOut(TEST_MINTED_SIGN_IN_TOKEN)).toBe(true);
+        expect(consoleRelay.signedOut(TEST_DESKTOP_SIGN_IN_TOKEN)).toBe(false);
+        expect(consoleRelay.activeHosts()).toEqual([]);
+        expect(record(secrets)).toBeNull();
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "connects a company gateway's workspace opened again under its name, whose earlier sign-in LibraOS ends as it mints (core#2156)",
+    () =>
+      Effect.gen(function* () {
+        const { run, consoleRelay, home, secrets } = yield* machines({
+          ownGateway: OWN_GATEWAY,
+          companyGateway: COMPANY_GATEWAY,
+          deviceSession: {},
+        });
+        consoleRelay.exchangeForCompanyGateway();
+        expect((yield* run("connect")).kind).toBe("connected");
+        NodeFS.rmSync(NodePath.join(home, "adopted"));
+        yield* expireSavedAccessSoon(secrets);
+        yield* TestClock.adjust("2 seconds");
+        expect(yield* run("connect")).toMatchObject({ kind: "connected" });
+        expect(consoleRelay.exchanges).toEqual([GATEWAY_EXCHANGE, GATEWAY_EXCHANGE]);
+        expect(record(secrets)).toMatchObject({
+          accessToken: `${TEST_MINTED_SIGN_IN_TOKEN}-2`,
+          revoke: "none",
+        });
+        expect(consoleRelay.activeHosts()).toHaveLength(1);
+      }).pipe(Effect.scoped),
+  );
+
+  type Machines = Parameters<typeof machines>[0];
+  const OTHER_GATEWAY = "https://other.example.com";
+  /** On the account's company gateway, as Engine and LibraOS say, but for `options`. */
+  const unnamed = (why: string, options: Machines) => ({ why, options });
+  it.effect.each([
+    unnamed("a workspace on another gateway", { ownGateway: OTHER_GATEWAY }),
+    unnamed("another gateway set now", {
+      ownGateway: null,
+      opensOn: { provider: "gateway", gateway: OTHER_GATEWAY },
+    }),
+    unnamed("the company gateway set only while the server was installed", {
+      ownGateway: null,
+      opensOn: { provider: "gateway", gateway: OWN_GATEWAY },
+      ownGatewayOnceInstalled: OTHER_GATEWAY,
+    }),
+    unnamed("LibraOS Cloud set now", {
+      ownGateway: null,
+      opensOn: { provider: "cloud", gateway: OWN_GATEWAY },
+    }),
+    unnamed("an Engine that doesn't say which gateway is set", { ownGateway: null }),
+    unnamed("an account not on a company gateway", { companyGateway: undefined }),
+    unnamed("a company gateway LibraOS names no address of", { companyGateway: null }),
+    unnamed("an account LibraOS can't read now", { companyGateway: "unreadable" }),
+  ])("never sends LibraOS the workspace's name with $why (core#2156)", ({ options }) =>
+    Effect.gen(function* () {
+      const { run, consoleRelay } = yield* machines({
+        ownGateway: OWN_GATEWAY,
+        companyGateway: COMPANY_GATEWAY,
+        deviceSession: {},
+        ...options,
+      });
+      consoleRelay.exchangeForCompanyGateway();
+      expect(yield* run("connect")).toMatchObject({ kind: "signIn", userCode: TEST_USER_CODE });
+      expect(consoleRelay.exchanges).toEqual([]);
     }).pipe(Effect.scoped),
   );
 
