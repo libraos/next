@@ -266,6 +266,7 @@ vi.mock("~/lib/agentdState", async () => {
 });
 vi.mock("~/lib/libraosGatewayState", () => ({
   useLibraosGatewayConnected: () => state.gateway,
+  useGatewayEnvironment: () => null,
   useLibraosGateway: () => ({ data: { account: state.account } }),
   useLibraosGatewayCommands: () => ({
     canChange: true,
