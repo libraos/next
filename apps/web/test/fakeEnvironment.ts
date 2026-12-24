@@ -2,6 +2,7 @@
 // session that answers the shell, thread and config subscriptions from fixtures. Other RPCs
 // stay pending so nothing retries on timers. Everything above the wire is the app's own.
 import {
+  AgentdFolderSyncError,
   AuthStandardClientScopes,
   EnvironmentId,
   ExecutionEnvironmentDescriptor,
@@ -17,6 +18,8 @@ import {
   TurnItemId,
   WS_METHODS,
   WsRpcGroup,
+  type AgentdFolderSync,
+  type AgentdFolderSyncEvent,
   type VcsStatusStreamEvent,
   type ModelSelection,
   type OrchestrationProjectShell,
@@ -530,7 +533,26 @@ const subscribe = <A>(first: ReadonlyArray<A>, register?: (queue: Queue.Queue<A>
     }),
   );
 
+let folderSyncs: ReadonlyArray<AgentdFolderSync> = [];
+const folderSyncSubscribers = new Set<Queue.Queue<AgentdFolderSyncEvent>>();
+/** The folders outside Git that have a copy, told to every client; see `fakeFolderSync.ts`. */
+export function publishFolderSyncs(next: ReadonlyArray<AgentdFolderSync>) {
+  folderSyncs = next;
+  for (const subscriber of folderSyncSubscribers)
+    Effect.runSync(Queue.offer(subscriber, { kind: "folders", folders: next }));
+}
+
 const handlers: Record<string, (input: never) => unknown> = {
+  // As a server that can't say; `fakeFolderSync.ts` answers for one that copies folders.
+  [WS_METHODS.agentdFolderSyncCheck]: () =>
+    Effect.fail(new AgentdFolderSyncError({ reason: "failed", message: "No answer." })),
+  [WS_METHODS.agentdSubscribeFolderSync]: () =>
+    subscribe<AgentdFolderSyncEvent>([{ kind: "folders", folders: folderSyncs }], (queue) => {
+      folderSyncSubscribers.add(queue);
+      return () => {
+        folderSyncSubscribers.delete(queue);
+      };
+    }),
   // Recorded, and accepted only when the scenario asks, since a pending command holds every
   // later command on its thread. Accepted commands' events never arrive.
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>
@@ -704,6 +726,8 @@ export function installFakeEnvironment(
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    /** What the server can open files with; `file-manager` for the system's own way. */
+    readonly availableEditors?: ServerConfig["availableEditors"];
     /** More of what the server says it can do. */
     readonly capabilities?: Partial<ServerConfig["environment"]["capabilities"]>;
   },
@@ -717,6 +741,7 @@ export function installFakeEnvironment(
       options?.scratchWorkspaceRoot,
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
+    availableEditors: options?.availableEditors ?? [],
     environment: {
       ...baseServerConfig.environment,
       capabilities: {

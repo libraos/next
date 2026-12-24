@@ -7,10 +7,11 @@ import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { EventId, OrchestratorMcpFailure, ProjectId } from "@t3tools/contracts";
 import * as NetService from "@t3tools/shared/Net";
 import { relayBaseUrl } from "@t3tools/relay-session/route";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -38,23 +39,28 @@ import { ACCOUNT_SECRET_NAME, serializeStoredAccount } from "../gateway/deviceSi
 import * as LibraosGateway from "../gateway/LibraosGateway.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import { descriptorOf, servePeer } from "../peer/PeerLinks.testkit.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as FolderCopies from "./folderSync/FolderCopies.ts";
+import * as FolderCopyHttp from "./folderSync/folderCopyHttp.ts";
+import * as FolderSync from "./folderSync/FolderSync.ts";
 import * as PeerRelay from "./relay/peerRelay.ts";
 import { startRelayHost } from "./relay/relayHost.ts";
 import { withRelayRoute } from "./relay/relayPairing.ts";
 import { listRelayDevices, writeRelayConfig } from "./relay/relayStore.ts";
 import { startTestRelay, TEST_HOST_ID, TEST_HOST_TOKEN } from "./relay/testRelay.ts";
 import * as WorkspacePeerLink from "./WorkspacePeerLink.ts";
+import { writeWorkspaceHost } from "./workspaceRelay.ts";
 
 // This computer's server and a cloud workspace whose only address is its relay one: a real relay
 // host in front of a real `/mcp` and OAuth.
 
 const laptop = descriptorOf("environment-laptop", "Laptop");
-const cloud = descriptorOf("environment-workspace", "Workspace");
+const cloud = descriptorOf("environment-workspace", "Workspace", { folderCopies: true });
 const ACCOUNT = { tenantId: "tenant-1", email: "person@example.test" };
 const ADDRESS = relayBaseUrl({ hostId: TEST_HOST_ID }).replace(/\/$/, "");
 const Answer = Schema.Struct({ answered: Schema.String });
@@ -81,8 +87,39 @@ const layerUpload = HttpRouter.add(
   }),
 );
 
+/** A folder's copy, kept in memory: what goes to and fro is the point here, not the disk. */
+const makeCopy = () => {
+  const files = new Map<string, Uint8Array>();
+  const activity = { version: "idle", running: false, ended: [] };
+  const hashOf = Effect.fnUntraced(function* (bytes: Uint8Array) {
+    return yield* (yield* Digest.Digest).digestHex(Digest.sha256, bytes);
+  }, Effect.provide(NodeCrypto.layer));
+  const layer = FolderCopyHttp.layerRoutes.pipe(
+    Layer.provide(
+      Layer.succeed(FolderCopies.FolderCopies, {
+        open: () => Effect.succeed({ projectId: ProjectId.make("project:copy"), created: true }),
+        // No agent ever works in it.
+        activity: (_copy, seen) => (seen === "idle" ? Effect.never : Effect.succeed(activity)),
+        manifest: () =>
+          Effect.forEach(files, ([path, bytes]) =>
+            hashOf(bytes).pipe(Effect.map((hash) => ({ path, hash, size: bytes.length }))),
+          ).pipe(Effect.map((held) => ({ activity, files: held, emptyFolders: [], stays: [] }))),
+        read: (_copy, asked) =>
+          Effect.sync(() => asked.map((head) => ({ head, bytes: files.get(head.path)! }))),
+        receive: (_copy, changes) =>
+          Effect.sync(() => {
+            for (const { head, bytes } of changes) files.set(head.path, bytes.slice());
+            return { results: changes.map(() => "done" as const) };
+          }),
+      }),
+    ),
+  );
+  return { files, layer };
+};
+
 const serveWorkspace = Effect.gen(function* () {
-  const peer = yield* servePeer(cloud, tools, layerUpload);
+  const copy = makeCopy();
+  const peer = yield* servePeer(cloud, tools, Layer.merge(layerUpload, copy.layer));
   const stateDir = yield* Effect.acquireRelease(
     Effect.promise(() => NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "workspace-link-"))),
     (dir) => Effect.promise(() => NodeFSP.rm(dir, { recursive: true, force: true })),
@@ -118,6 +155,7 @@ const serveWorkspace = Effect.gen(function* () {
   const secretsOut: Array<string> = [];
   return {
     peer,
+    copy,
     relay,
     wake,
     /** Every device token and code it handed out. */
@@ -399,6 +437,18 @@ it.live("the server as it is wired calls a workspace at its relay address (core#
       yield* Effect.gen(function* () {
         const store = yield* ServerSecretStore.ServerSecretStore;
         for (const [name, value] of signedIn(ACCOUNT)) yield* store.set(name, value);
+        yield* writeWorkspaceHost("cloud", {
+          consoleUrl: "https://console.example.test",
+          accountEmail: ACCOUNT.email,
+          tenantId: ACCOUNT.tenantId,
+          hostId: TEST_HOST_ID,
+          hostKey: "key",
+          environmentId: cloud.environmentId,
+          refreshToken: "refresh",
+          accessToken: "access",
+          accessExpiresAt: 0,
+          revoke: "none",
+        });
       }).pipe(Effect.provide(ServerSecretStore.layer.pipe(Layer.provide(layerHost))));
       const { layerServer } = yield* Effect.promise(() => import("../server.ts"));
       const scope = yield* Effect.scope;
@@ -406,8 +456,13 @@ it.live("the server as it is wired calls a workspace at its relay address (core#
       yield* Layer.buildWithMemoMap(layerServer.pipe(Layer.provide(layerHost)), memoMap, scope);
       const server = yield* Layer.buildWithMemoMap(
         // oxlint-disable-next-line effecttsgo/unsafe-effect-type-assertion -- built by now: these are the server's own instances, whatever each was built over
-        Layer.merge(WorkspacePeerLink.layer, PeerMcpClient.layer) as Layer.Layer<
-          WorkspacePeerLink.WorkspacePeerLink | PeerMcpClient.PeerMcpClient
+        Layer.merge(WorkspacePeerLink.layer, PeerMcpClient.layer).pipe(
+          Layer.merge(FolderSync.layer.pipe(Layer.provideMerge(ProjectStore.layer))),
+        ) as Layer.Layer<
+          | WorkspacePeerLink.WorkspacePeerLink
+          | PeerMcpClient.PeerMcpClient
+          | FolderSync.FolderSync
+          | ProjectStore.ProjectStoreV2
         >,
         memoMap,
         scope,
@@ -429,6 +484,43 @@ it.live("the server as it is wired calls a workspace at its relay address (core#
         success: Answer,
       });
       expect(answer).toEqual({ answered: "yes" });
+
+      // A folder goes the same way, with files in both directions (core#2185).
+      const folder = NodePath.join(home, "projects", "docs");
+      yield* Effect.promise(async () => {
+        await NodeFSP.mkdir(folder, { recursive: true });
+        await NodeFSP.writeFile(NodePath.join(folder, "Plan.txt"), "plan");
+      });
+      const projectId = ProjectId.make("project:docs");
+      const at = "2026-10-01T00:00:00.000Z";
+      yield* Context.get(server, ProjectStore.ProjectStoreV2).apply({
+        sequence: 1,
+        eventId: EventId.make("event:docs"),
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: at,
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
+          projectId,
+          title: "docs",
+          workspaceRoot: folder,
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: at,
+          updatedAt: at,
+        },
+      });
+      const sync = Context.get(server, FolderSync.FolderSync);
+      const { folderId } = yield* sync.start({ projectId, workspace: "cloud" }, "desktop");
+      expect([...there.copy.files.keys()]).toEqual(["Plan.txt"]);
+      there.copy.files.set("Report.txt", new Uint8Array(300_000).fill(65));
+      expect((yield* sync.bringUpToDate({ folderId })).ready).toBe(true);
+      const report = yield* Effect.promise(() => NodeFSP.stat(NodePath.join(folder, "Report.txt")));
+      expect(report.size).toBe(300_000);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

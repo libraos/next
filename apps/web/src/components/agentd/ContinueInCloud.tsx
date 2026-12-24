@@ -49,6 +49,8 @@ import { cloudEnvironmentAtom } from "./cloudAccounts";
 import { cloudMachinesAtom } from "./cloudMachines";
 import type { GitHubSignInNeededError } from "./cloudRun.logic";
 import { CHAT_STAYS, useCloudFiles } from "./cloudFiles";
+import { FolderSize, FolderStays } from "./FolderCopyDialog";
+import { folderPlanAtom, folderStaysReason } from "./folderSync";
 import { chatRuns } from "./cloudServer";
 import {
   acceptSwitchAgreement,
@@ -202,7 +204,9 @@ function ContinueInCloudDialog({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const files = useCloudFiles(scopeProjectRef(shell.environmentId, shell.projectId));
+  const folder = scopeProjectRef(shell.environmentId, shell.projectId);
+  const files = useCloudFiles(folder);
+  const plan = useAtomValue(folderPlanAtom(folder, true));
   const reasonText = useReasonText();
   const navigate = useNavigate();
   const start = (next: CloudSwitchChoice) =>
@@ -222,13 +226,18 @@ function ContinueInCloudDialog({
     );
   const moving = phase.kind === "running" && phase.step === "move";
   const confirming = phase.kind === "running" && phase.step === "confirm";
-  const company = () => start(COMPANY_MODELS);
+  const company = () => start({ ...COMPANY_MODELS, copyShown: choice.copyShown });
   // Also when that was found only after they chose to continue: there is nothing to retry.
-  const refused =
-    (phase.kind === "confirm" || phase.kind === "failed") &&
-    (files === "stay" || files === "needsGit")
-      ? files
-      : null;
+  const asks = phase.kind === "confirm" || phase.kind === "failed";
+  // Asked for now, whatever was said about the folder's new chats before (core#2185).
+  const stays = (files === "stay" || files === "copy") && plan.kind === "here" ? plan.why : null;
+  const refused = !asks
+    ? null
+    : files === "needsGit"
+      ? messages(CHAT_STAYS.needsGit)
+      : stays === "unknown"
+        ? messages(CHAT_STAYS.stay)
+        : stays && folderStaysReason(stays);
 
   return (
     <Dialog
@@ -244,7 +253,7 @@ function ContinueInCloudDialog({
           </DialogTitle>
           <DialogDescription>
             {refused !== null ? (
-              messages(CHAT_STAYS[refused])
+              refused
             ) : phase.kind === "signIn" ? (
               gt`The chat goes on there with the ${{ account: phase.account }} account your workspace is signed in to.`
             ) : phase.kind === "failed" ? (
@@ -361,6 +370,45 @@ const Cancel = () => (
   </Button>
 );
 
+/** The copy that the chat's folder goes along as; null when it has none, or that isn't known yet. */
+function useFolderCopy(shell: EnvironmentThreadShell) {
+  const folder = scopeProjectRef(shell.environmentId, shell.projectId);
+  const files = useCloudFiles(folder);
+  const plan = useAtomValue(folderPlanAtom(folder, true));
+  return (files === "stay" || files === "copy") && plan.kind === "copy" ? plan : null;
+}
+
+/** A folder without a Git remote: what is copied, and that changes come back to it (core#2185). */
+function FolderGoesAlong({
+  plan,
+}: {
+  readonly plan: NonNullable<ReturnType<typeof useFolderCopy>>;
+}) {
+  return (
+    <div className="space-y-2">
+      <p>
+        {plan.ask === null ? (
+          <T>
+            The chat goes on in this folder’s copy in Cloud. What the agent changes there is saved
+            back to the folder on this computer.
+          </T>
+        ) : (
+          <T>
+            This folder is copied to your cloud workspace, where the agent works on it. What it
+            changes is saved back to the folder on this computer by itself.
+          </T>
+        )}
+      </p>
+      {plan.ask === null ? null : (
+        <>
+          <FolderSize check={plan.ask} />
+          <FolderStays stays={plan.ask.stays} total={plan.ask.staysTotal} />
+        </>
+      )}
+    </div>
+  );
+}
+
 function Confirmation({
   shell,
   choice,
@@ -384,6 +432,7 @@ function Confirmation({
   const goesOnWith = plan?.kind === "missing" ? picked : shell.modelSelection;
   const running = shell.runtime?.activeRunId != null;
   const filesStay = useFilesStay();
+  const copy = useFolderCopy(shell);
   const stays = useEnvironmentQuery(
     threadHandoffEnvironment.stays({
       environmentId: shell.environmentId,
@@ -395,6 +444,7 @@ function Confirmation({
     <>
       <DialogPanel>
         <div className="space-y-3 text-sm">
+          {copy === null ? null : <FolderGoesAlong plan={copy} />}
           {own ? (
             <RadioGroup
               aria-label={gt`Models to go on with`}
@@ -473,6 +523,7 @@ function Confirmation({
               picked,
               agent: plan?.kind === "same" ? plan.agent : null,
               account: null,
+              copyShown: copy !== null,
             })
           }
         >

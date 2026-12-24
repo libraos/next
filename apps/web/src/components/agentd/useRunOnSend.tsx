@@ -1,6 +1,9 @@
+import { useAtomValue } from "@effect/atom-react";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ModelSelection } from "@t3tools/contracts";
 import { CircleAlertIcon, CloudIcon, FileTextIcon, FolderIcon } from "lucide-react";
+import { Atom } from "effect/reactivity";
 import { T, useGT, Var } from "gt-react";
 import { useEffect } from "react";
 
@@ -27,12 +30,16 @@ import {
   setRunOnTarget,
   showAgreement,
   startRunOn,
+  stopRunOn,
   useRunOnStore,
   useRunOnTarget,
 } from "./cloudRun";
 import { filesStayThere } from "./cloudRun.logic";
 import type { ModelSelections, SendsTo } from "./cloudWake";
 import { pickedModel } from "./ownGatewayDefault";
+import { FolderCopyCount, FolderCopyQuestion } from "./FolderCopyDialog";
+import { folderPlanAtom, folderStaysLine, keepFolderAnswer } from "./folderSync";
+import type { FolderPlan } from "./folderSync.logic";
 import {
   CompanySignInButtons,
   CompanySignInDescription,
@@ -45,6 +52,9 @@ import {
 } from "./WorkspaceGitHubSignIn";
 
 const NONE = undefined;
+const NO_PLAN = Atom.make<FolderPlan>({ kind: "unread" }).pipe(
+  Atom.withLabel("agentd-folder-plan:none"),
+);
 /** Goes out with the model the composer shows once the chat is back on its machine. */
 const AS_SHOWN: RunOnSent = { selection: null, sentTo: { choice: null, models: [] } };
 
@@ -75,6 +85,11 @@ export function useRunOnSend(input: {
   const progress = useRunOnStore((state) => (draftId === null ? NONE : state.progress[draftId]));
   const resend = useRunOnStore((state) => state.resend);
   const sending = draftId !== null && resend === draftId;
+  const plan = useAtomValue(
+    project === null || !filesStay || files !== "stay"
+      ? NO_PLAN
+      : folderPlanAtom(scopeProjectRef(project.environmentId, project.id), false),
+  );
   const projectMachine = project?.environmentId ?? null;
   const otherMachine = useEnvironmentLabel(projectMachine === engine ? null : projectMachine);
 
@@ -102,7 +117,8 @@ export function useRunOnSend(input: {
     const send = { selection, sentTo: sentNow() };
     // A new Send replaces the one that waits for the person, who may have done it by now.
     const waits =
-      progress !== undefined && ["agreement", "github", "files", "signIn"].includes(progress.step);
+      progress !== undefined &&
+      ["agreement", "github", "files", "copyAsk", "signIn"].includes(progress.step);
     if (progress !== undefined && progress.error === undefined && !waits) {
       holdRunOnSend(draftId, send);
       return true;
@@ -110,6 +126,24 @@ export function useRunOnSend(input: {
     if (pending === undefined) return false;
     start(send);
     return true;
+  };
+
+  /** The message as the box shows it now. */
+  const sendShown = () => {
+    const sentTo = sentNow();
+    start({ selection: sentTo.models[0] ?? null, sentTo });
+  };
+  const runHere = () => {
+    if (draftId === null) return;
+    // A default that Cloud only showed is what the person saw as they chose: it goes back to this
+    // computer as a picked model does, never as this computer's own default.
+    const [shown] = sendsTo();
+    if (shown?.model && !pickedModel(draftId, appAtomRegistry.get(selections)))
+      useComposerDraftStore
+        .getState()
+        .setModelSelection(draftId, shown, { explicit: true, replaceOptions: true });
+    setRunOnTarget(draftId, null);
+    start(AS_SHOWN);
   };
 
   if (draftId === null) return { intercept, bannerItem: null };
@@ -132,17 +166,6 @@ export function useRunOnSend(input: {
       },
     };
   }
-  const runHere = () => {
-    // A default that Cloud only showed is what the person saw as they chose: it goes back to this
-    // computer as a picked model does, never as this computer's own default.
-    const [shown] = sendsTo();
-    if (shown?.model && !pickedModel(draftId, appAtomRegistry.get(selections)))
-      useComposerDraftStore
-        .getState()
-        .setModelSelection(draftId, shown, { explicit: true, replaceOptions: true });
-    setRunOnTarget(draftId, null);
-    start(AS_SHOWN);
-  };
   const runHereButton = (
     <Button
       size="xs"
@@ -153,24 +176,52 @@ export function useRunOnSend(input: {
       {otherMachine === null ? gt`Run on this computer` : gt`Run on ${{ machine: otherMachine }}`}
     </Button>
   );
-  if (progress === undefined)
+  if (progress === undefined) {
+    // The person's own choice for the folder needs no reason.
+    const line =
+      files === "needsGit"
+        ? otherMachine === null
+          ? gt`Runs on this computer, because Cloud needs Git for this project and Git isn’t installed here.`
+          : gt`Runs on ${{ machine: otherMachine }}, because Cloud needs Git for this project and Git isn’t installed there.`
+        : otherMachine === null
+          ? folderStaysLine(plan.kind === "here" ? plan.why : "unknown")
+          : gt`Runs on ${{ machine: otherMachine }}, because Cloud can’t open the files in this folder.`;
     return {
       intercept,
-      bannerItem: filesStay
-        ? {
-            id: "run-on-files-stay",
-            variant: "info",
-            icon: <FolderIcon className="size-4" aria-hidden="true" />,
-            title:
-              files === "needsGit"
-                ? otherMachine === null
-                  ? gt`Runs on this computer, because Cloud needs Git for this project and Git isn’t installed here.`
-                  : gt`Runs on ${{ machine: otherMachine }}, because Cloud needs Git for this project and Git isn’t installed there.`
-                : otherMachine === null
-                  ? gt`Runs on this computer, because Cloud can’t open the files in this folder.`
-                  : gt`Runs on ${{ machine: otherMachine }}, because Cloud can’t open the files in this folder.`,
-          }
-        : null,
+      bannerItem:
+        filesStay && line !== null
+          ? {
+              id: "run-on-files-stay",
+              variant: "info",
+              icon: <FolderIcon className="size-4" aria-hidden="true" />,
+              title: line,
+            }
+          : null,
+    };
+  }
+  if (progress.step === "copyAsk" && project !== null)
+    return {
+      intercept,
+      bannerItem: {
+        id: "run-on-copy",
+        variant: "info",
+        icon: <FolderIcon className="size-4" aria-hidden="true" />,
+        title: <span aria-live="polite">{gt`Not sent yet: waiting for your answer`}</span>,
+        actions: (
+          <FolderCopyQuestion
+            folder={scopeProjectRef(project.environmentId, project.id)}
+            onCopy={() => {
+              keepFolderAnswer(project, "copy");
+              goOn(draftId);
+            }}
+            onHere={() => {
+              keepFolderAnswer(project, "here");
+              runHere();
+            }}
+            onClose={() => stopRunOn(draftId)}
+          />
+        ),
+      },
     };
   if (progress.elsewhere !== undefined) {
     const { place, workspace } = progress.elsewhere;
@@ -191,8 +242,7 @@ export function useRunOnSend(input: {
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => {
               leaveFilesHere(draftId);
-              const sentTo = sentNow();
-              start({ selection: sentTo.models[0] ?? null, sentTo });
+              sendShown();
             }}
           >
             <T>Send without a project</T>
@@ -202,8 +252,10 @@ export function useRunOnSend(input: {
     };
   }
   if (progress.step === "files") {
+    const { why } = progress;
     // Moved to a project Cloud can open, or published meanwhile: there is nothing to ask any more.
-    if (!filesStayThere(files)) return { intercept, bannerItem: null };
+    if (!filesStayThere(files) && (why === undefined || files === "go"))
+      return { intercept, bannerItem: null };
     return {
       intercept,
       bannerItem: {
@@ -212,34 +264,48 @@ export function useRunOnSend(input: {
         icon: <FolderIcon className="size-4" aria-hidden="true" />,
         title: (
           <span aria-live="polite">
-            {files === "needsGit"
-              ? gt`Not sent yet: Cloud needs Git for this project`
-              : otherMachine === null
-                ? gt`Not sent yet: this folder’s files stay on this computer`
-                : gt`Not sent yet: this folder’s files stay on ${{ machine: otherMachine }}`}
+            {why?.failed
+              ? gt`Not sent yet: couldn’t copy this folder to Cloud`
+              : files === "needsGit"
+                ? gt`Not sent yet: Cloud needs Git for this project`
+                : otherMachine === null
+                  ? gt`Not sent yet: this folder’s files stay on this computer`
+                  : gt`Not sent yet: this folder’s files stay on ${{ machine: otherMachine }}`}
           </span>
         ),
         description:
-          files === "needsGit"
+          why?.text ??
+          (files === "needsGit"
             ? otherMachine === null
               ? gt`Git isn’t installed on this computer. Install it, then send your message again.`
               : gt`Git isn’t installed on ${{ machine: otherMachine }}. Install it there, then send your message again.`
-            : gt`Cloud can’t open them.`,
+            : gt`Cloud can’t open them.`),
         actions: (
           <>
+            {why?.failed ? (
+              <Button
+                size="xs"
+                variant="outline"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={sendShown}
+              >
+                <T>Try again</T>
+              </Button>
+            ) : null}
             {runHereButton}
-            <Button
-              size="xs"
-              variant="outline"
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => {
-                leaveFilesHere(draftId);
-                const sentTo = sentNow();
-                start({ selection: sentTo.models[0] ?? null, sentTo });
-              }}
-            >
-              <T>Send without the files</T>
-            </Button>
+            {why?.failed ? null : (
+              <Button
+                size="xs"
+                variant="outline"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  leaveFilesHere(draftId);
+                  sendShown();
+                }}
+              >
+                <T>Send without the files</T>
+              </Button>
+            )}
           </>
         ),
       },
@@ -322,11 +388,17 @@ export function useRunOnSend(input: {
                 : gt`Your message wasn’t sent. Choose Retry, then press Send again once the project is there.`
             }`,
           }
-        : progress.userCode
+        : progress.step === "copy" && project !== null
           ? {
-              description: <ApproveWorkspaceSignIn userCode={progress.userCode} />,
+              description: (
+                <FolderCopyCount folder={scopeProjectRef(project.environmentId, project.id)} />
+              ),
             }
-          : {}),
+          : progress.userCode
+            ? {
+                description: <ApproveWorkspaceSignIn userCode={progress.userCode} />,
+              }
+            : {}),
       ...(failed
         ? {
             actions: (
@@ -388,6 +460,7 @@ function stepTitle(
   // All but the last have notices of their own.
   if (
     progress.step === "files" ||
+    progress.step === "copyAsk" ||
     progress.step === "github" ||
     progress.step === "signIn" ||
     progress.step === "send"
@@ -398,10 +471,15 @@ function stepTitle(
 
 /** One of the steps that get a cloud workspace ready, in words. */
 export function cloudStepTitle(
-  step: Exclude<CloudRunProgress["step"], "agreement" | "files" | "github" | "signIn" | "send">,
+  step: Exclude<
+    CloudRunProgress["step"],
+    "agreement" | "files" | "copyAsk" | "github" | "signIn" | "send"
+  >,
   gt: ReturnType<typeof useGT>,
 ): string {
   switch (step) {
+    case "copy":
+      return gt`Copying the folder to Cloud…`;
     case "folder":
       return gt`Checking whether Cloud can open the files in this folder…`;
     case "account":

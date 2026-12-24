@@ -231,6 +231,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadImport: Schema.optionalKey(Schema.Boolean),
   /** Takes the files of an imported thread's messages, and tells its agents where they are. */
   threadImportFiles: Schema.optionalKey(Schema.Boolean),
+  /** Holds copies of a linked computer's folders and keeps them in step (`FOLDER_COPY_OPEN_ROUTE`). */
+  folderCopies: Schema.optionalKey(Schema.Boolean),
   /** Mints pairing codes that approve one agent sign-in at a set level (`AUTO-…`). */
   mcpApprovalCodes: Schema.optionalKey(Schema.Boolean),
   peerLinkPairingCodes: Schema.optionalKey(Schema.Boolean),

@@ -25,6 +25,8 @@ export function createEnvironmentProjectAtoms(input: {
   readonly serverConfigValueAtom?: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<Pick<ServerConfig, "scratchWorkspaceRoot"> | null>;
+  /** agentd: the folder each copy of one was made from, by the copy's `projectKey` (core#2185). */
+  readonly copiesAtom?: Atom.Atom<ReadonlyMap<string, ScopedProjectRef>>;
 }) {
   const environmentProjectsAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make(
@@ -62,6 +64,7 @@ export function createEnvironmentProjectAtoms(input: {
     const ref = parseProjectKey(key);
     let previousSource: OrchestrationProjectShell | null = null;
     let previousIsScratch = false;
+    let previousCopied: OrchestrationProjectShell | null = null;
     let previousValue: EnvironmentProject | null = null;
     return Atom.make((get) => {
       const source = get(environmentProjectIndexAtom(ref.environmentId)).get(ref.projectId) ?? null;
@@ -73,17 +76,26 @@ export function createEnvironmentProjectAtoms(input: {
             ? get(input.serverConfigValueAtom(ref.environmentId))?.scratchWorkspaceRoot
             : null,
         );
-      if (source === previousSource && scratch === previousIsScratch) {
+      const from = input.copiesAtom && get(input.copiesAtom).get(key);
+      const copied =
+        from === undefined
+          ? null
+          : (get(environmentProjectIndexAtom(from.environmentId)).get(from.projectId) ?? null);
+      if (source === previousSource && scratch === previousIsScratch && copied === previousCopied) {
         return previousValue;
       }
       previousSource = source;
       previousIsScratch = scratch;
+      previousCopied = copied;
       previousValue =
         source === null
           ? null
           : {
               ...scopeProject(ref.environmentId, source),
               ...(scratch ? { isScratch: true as const } : {}),
+              ...(from !== undefined && copied !== null
+                ? { copyOf: scopeProject(from.environmentId, copied) }
+                : {}),
             };
       return previousValue;
     }).pipe(Atom.withLabel(`environment-project:${key}`));

@@ -156,6 +156,7 @@ import { readLocalApi } from "../localApi";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { hostEnvironmentIdAtom, primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { cn } from "../lib/utils";
+import { useFilesOfFolderChat } from "./agentd/folderFiles";
 import { resolveRemoteOpenState, useRemoteOpenResolution } from "../remoteOpen";
 import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
 import { useDiffPanelStore } from "../diffPanelStore";
@@ -838,6 +839,8 @@ function useChatMarkdownState(
   const canUseShellActions =
     canOperateHost &&
     canUseMarkdownFileShellActions(environmentId, remoteOpen.state.mode, remoteOpen.isResolved);
+  // agentd: in a chat of a folder's copy, files open from the folder on this computer.
+  const filesHere = useFilesOfFolderChat(threadRef ?? null);
   const codeSurfaces = use(CodeSurfacesContext);
   const openMarkdownMedia = (
     source: string,
@@ -1312,12 +1315,14 @@ function useChatMarkdownState(
                   environmentId,
                   input: { cwd: (await resolveHostPath()).absolutePath, editor: "file-manager" },
                 })
-            : canUseShellActions
-              ? async () =>
-                  openInPreferredEditor(
-                    markdownFileEditorTarget(fileLinkMeta, await resolveHostPath()),
-                  )
-              : undefined
+            : filesHere
+              ? async () => filesHere.open((await resolveHostPath()).absolutePath)
+              : canUseShellActions
+                ? async () =>
+                    openInPreferredEditor(
+                      markdownFileEditorTarget(fileLinkMeta, await resolveHostPath()),
+                    )
+                : undefined
         }
         resolveDragPath={async () =>
           resolvePathLinkTarget((await resolveHostPath()).absolutePath, cwd ?? "")
@@ -1332,13 +1337,17 @@ function useChatMarkdownState(
             ? () => openMarkdownMedia(mediaPath, async () => (await resolveHostPath()).absolutePath)
             : undefined
         }
-        openInEditorMenuLabel={canOpenApp ? gt`Open app` : preferredEditorMenuLabel}
-        onReveal={
-          canUseShellActions && revealInFileManagerLabel !== undefined
-            ? async () => revealFileInFileManager((await resolveHostPath()).absolutePath)
-            : undefined
+        openInEditorMenuLabel={
+          canOpenApp ? gt`Open app` : (filesHere?.openLabel ?? preferredEditorMenuLabel)
         }
-        revealLabel={revealInFileManagerLabel}
+        onReveal={
+          filesHere?.revealLabel !== undefined
+            ? async () => filesHere.reveal((await resolveHostPath()).absolutePath)
+            : canUseShellActions && revealInFileManagerLabel !== undefined
+              ? async () => revealFileInFileManager((await resolveHostPath()).absolutePath)
+              : undefined
+        }
+        revealLabel={filesHere ? filesHere.revealLabel : revealInFileManagerLabel}
         onDownload={
           downloadFile && cwd && !isAppBundle
             ? () =>

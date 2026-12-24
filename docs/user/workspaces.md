@@ -217,20 +217,57 @@ limits then if they are yours.
 
 ### A folder without Git
 
-**Cloud** gets the files of a project through Git. It can't open the files of a folder that isn't in
-Git, such as a folder of documents, or of a Git folder that was never published, for example to
-GitHub (one without a Git remote).
+**Cloud** gets the files of a project through Git. A folder that isn't in Git, such as a folder of
+documents, or a Git folder that was never published (one without a Git remote), goes there as a copy
+instead. The copy is in your cloud workspace, and Next keeps it and the folder on this computer the
+same.
 
-- A new thread in such a folder runs on the computer its files are on. When your company's new
-  threads run on **Cloud**, a line by the message box says why this one doesn't, and the message box
-  shows the model the thread runs on there.
-- If you pick **Cloud** for it yourself, your message isn't sent right away. Next says that the files
-  stay on this computer and lets you choose. **Run on this computer** sends your message from here.
-  **Send without the files** sends it to **Cloud**, where the thread starts in the workspace's home
-  folder: it can't read or change the files in your folder, and what it makes stays in the workspace.
-  Next keeps your choice for that thread.
-- If you send before Next knows whether the folder has a Git remote, your message waits until it
-  does. If Next can't find out, it says so, and **Run on this computer** sends your message from here.
+The first time you send a message to **Cloud** in such a folder, Next asks **Copy to Cloud** or **Run
+on this computer**. It shows how many files would go, their size, and what stays. Your message goes
+once you answer. Next remembers the answer for the folder.
+
+- **What the agent changes comes back by itself.** After each reply that changed files, a line in the
+  chat says what was saved, such as "Saved 2 files to client-docs". Choose a file's name to open it
+  on this computer.
+- **What you change goes there first.** Before each message, your latest files go to the copy. If they
+  can't, your message isn't sent yet: Next says why, and you can **Send anyway** or **Try again**.
+- **Undo** on that line puts back the files as they were before that reply. If you have edited one
+  since, Next asks first. Earlier versions are kept for up to 30 days, fewer for very large changes.
+- **If you and the agent both changed a file, both versions are kept.** Yours stays as it is, and the
+  one from Cloud is saved beside it, such as `quote (from Cloud).txt`.
+- **A document you still have open** when its file is replaced isn't lost either. In most programs you
+  can go on and save, also days later: a few minutes after you save, Next puts your version beside the
+  new one, such as `quote (recovered).txt`.
+- **A file the agent deletes stays in your folder** until you choose **Delete here too**. **Keep** puts
+  it back in the copy.
+- **A file that is open in another program**, such as Word, is saved once you close it there. The chat
+  names it until then.
+
+Some files never leave this computer: `.env` and other files that can hold passwords or keys, what a
+`.gitignore` file leaves out, `node_modules`, and files that programs make for themselves. A result
+too large to come back (over 50 MB) stays in the workspace, and the chat says so.
+
+If this computer or the workspace is asleep when a reply ends, the changes are saved once both are
+there again. A sleeping workspace isn't woken for it. If a workspace is removed, your folder is whole,
+and Next names what may not have come back.
+
+The folder and its copy are one project in the sidebar. To change where its new chats run, or to stop
+saving changes back, open the project's settings and look under **Cloud**. When you stop, the folder
+and the copy both keep their files. If you open the workspace from another computer, you see the
+same chats there, without these lines: the files are saved only to the computer that has the folder.
+
+A thread runs on this computer, with a line that says why, when its folder can't be copied: it is over
+50 MB or 10,000 files, or it is your whole home folder, a whole drive, or all of a folder such as
+Documents. Add only the folder you work in. If you pick **Cloud** for such a folder yourself, your
+message isn't sent right away: **Run on this computer** sends it from here, and **Send without the
+files** starts the thread in the workspace's home folder, where it can't read or change your files.
+
+If the copy can't be made, for example because the workspace runs an older Next that can't be updated
+while a chat runs there, your message stays in the box with the reason, **Try again** and **Run on
+this computer**.
+
+If you send before Next knows whether the folder has a Git remote, your message waits until it does.
+If Next can't find out, it says so, and **Run on this computer** sends your message from here.
 
 You don't need Git on your computer to work in an ordinary folder. Next needs it only to take a
 project that is in Git to **Cloud**: without it, a new thread in that project runs on your computer
@@ -291,6 +328,11 @@ repository, your message isn't sent. A line by the message box says that the pro
 account's cloud workspace, and **Send without a project** starts the thread in your own workspace
 without the project's files. The same goes for a project whose workspace was removed.
 
+The copy of a [folder without Git](#a-folder-without-git) belongs to the account it was made in. In
+another account, a new thread in the folder asks you first, and then gets a copy of its own in that
+account's workspace. The first copy isn't changed, and its changes are saved to the folder again once
+you are back in its account.
+
 ## Continue a chat in the cloud
 
 If your company runs your models on its own gateway, a chat you already have on this computer can
@@ -310,8 +352,9 @@ once it is done. Nothing runs in the cloud until you send the next message.
   Commits you have not pushed and uncommitted changes go along. A private GitHub repository needs a
   GitHub sign-in in the workspace: the app offers
   [**Sign in to GitHub**](#sign-a-workspace-in-to-github) when it is missing, then goes on. A chat without a project takes its files with it. A chat
-  in [a folder without Git](#a-folder-without-git) works on the files there, so it stays on this
-  computer.
+  in [a folder without Git](#a-folder-without-git) takes a copy of the folder along, and what the
+  agent changes there is saved back to the folder. If the folder can't be copied, the chat stays on
+  this computer, and the app says why.
 - **Files.** The agent there can open every image and file that came along, also one from an early
   message. A file that stayed here is named in the chat.
 - **An older workspace.** After you update this app, a workspace that is already connected may still

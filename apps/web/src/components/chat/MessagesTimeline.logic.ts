@@ -96,6 +96,7 @@ import {
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import type { MessageResolver } from "../../i18n/messages";
+import { withSavedRows } from "../agentd/folderSync.logic";
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import {
   dynamicToolTitle,
@@ -619,6 +620,13 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       draft: AgentdScheduleDraft;
+    }
+  | {
+      /** agentd: what a turn saved into the folder on this computer (core#2185). */
+      kind: "folder-saved";
+      id: string;
+      createdAt: string | null;
+      runId: RunId;
     }
   | {
       kind: "worktree-setup";
@@ -3476,6 +3484,9 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return a.createdAt === bs.createdAt && agentdScheduleDraftsEqual(a.draft, bs.draft);
     }
 
+    case "folder-saved":
+      return a.createdAt === b.createdAt;
+
     case "mcp-app": {
       const bm = b as typeof a;
       return (
@@ -3549,6 +3560,29 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
     }
   }
 }
+
+const runOfRow = (row: MessagesTimelineRow) =>
+  row.kind === "message" || row.kind === "assistant-meta"
+    ? row.message.runId
+    : row.kind === "event"
+      ? row.projectedItem.item.runId
+      : row.kind === "work"
+        ? row.groupedEntries.at(-1)?.runId
+        : row.kind === "work-toggle" || row.kind === "turn-fold"
+          ? row.runId
+          : null;
+
+/** agentd: the rows with a saved line after each turn that has one (core#2185). */
+export const rowsWithFolderSaves = (
+  rows: MessagesTimelineRow[],
+  turns: string,
+): MessagesTimelineRow[] =>
+  withSavedRows(rows, turns, runOfRow, (runId, after): MessagesTimelineRow => ({
+    kind: "folder-saved",
+    id: `folder-saved:${runId}`,
+    createdAt: after.createdAt,
+    runId,
+  }));
 
 export function handoffRunsSignature(runs: ReadonlyArray<HandoffTimelineRun>): string {
   return runs

@@ -179,6 +179,12 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdHostedKnowledgePreview]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdHostedKnowledgeConnect]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdHostedKnowledgeDisconnect]: AuthEnvironmentMaintainScope,
+  // Copies a folder of this host to a workspace; the rest writes in that folder, as threads do.
+  [WS_METHODS.agentdFolderSyncStart]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.agentdFolderSyncBringUpToDate]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentdFolderSyncUndo]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentdFolderSyncAnswerDeletion]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentdFolderSyncForget]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentdPluginsAddSource]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdPluginsRemoveSource]: AuthEnvironmentMaintainScope,
   // Developer mode runs a folder on this host as a plugin.
