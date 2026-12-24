@@ -132,7 +132,10 @@ export function companyKeyOf(status: number, body: unknown): CompanyKeySaid | nu
 }
 
 /** Where the person's key for its company gateway stands here; `origin`, the gateway it is for. */
-export type CompanySetUp = Pick<LibraosCompanyGateway, "setUp" | "workspaceLimits"> & {
+export type CompanySetUp = Pick<
+  LibraosCompanyGateway,
+  "setUp" | "needsSignIn" | "workspaceLimits"
+> & {
   readonly origin?: string;
 };
 

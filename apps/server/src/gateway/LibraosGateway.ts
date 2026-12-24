@@ -570,7 +570,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   // A sign-in connects its LibraOS key before this computer keeps the sign-in itself.
   const signingIn = yield* Ref.make(false);
   // This computer's own sign-in stays its account's through a team switch, so it gets no key for
-  // another account.
+  // another account until the person signs in for that one (core#2188).
   const companySignIn = Effect.gen(function* (): Effect.fn.Return<
     CompanySignIn,
     LibraosGatewayError
@@ -1817,6 +1817,20 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     signedIn: Extract<TokenAnswer, { readonly _tag: "Token" }>,
   ) {
     const { token, account } = signedIn;
+    const current = yield* readAccount;
+    const wanted = current?.accountId;
+    // After a switch it is for the team connected now; approved in the browser for another one, it
+    // would take the person back there.
+    if (
+      current !== null &&
+      wanted !== undefined &&
+      wanted !== account.tenantId &&
+      (yield* companySignIn) === "other"
+    )
+      return yield* new LibraosGatewayError({
+        message: `You approved the sign-in for ${account.workspace || "another account"}. Switch to ${current.workspace} in LibraOS Console, then sign in again.`,
+        code: "other_account",
+      });
     const name = gatewayKeyName(hostname);
     const request = HttpClientRequest.post(`${consoleOrigin}/v1/gateway-keys`).pipe(
       HttpClientRequest.acceptJson,
@@ -1896,7 +1910,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     }
     yield* cancelPending;
     const connected = Option.isSome(yield* readKey);
-    if (purpose === "connect" && connected && !(yield* needsSignInAgain(yield* readAccount))) {
+    const account = yield* readAccount;
+    // The company gateway's key takes a sign-in of the account connected now.
+    const ofAnother =
+      account !== null &&
+      (account.accountId !== undefined || (yield* Ref.get(enterprise))) &&
+      (yield* companySignIn) === "other";
+    if (purpose === "connect" && connected && !ofAnother && !(yield* needsSignInAgain(account))) {
       return yield* fail("LibraOS Gateway is already connected. Disconnect it first.");
     }
     if (purpose === "revoke" && (!connected || (yield* readAccount) === null)) {
@@ -2193,6 +2213,9 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     const before = yield* readAccount;
     const answer = yield* needsKey(teams.switchTo(accountId), "switch teams");
     const session = yield* withSecrets(readDeviceSession());
+    // One that waits is for the account before: approved later, it would take the person back there.
+    if ((yield* Ref.get(pending))?.info.purpose === "connect")
+      yield* cancelPending.pipe(signInLock.withPermits(1));
     // Console revoked the old key already: the new one is connected whatever else fails.
     yield* connectKey(answer.key, {
       keyId: answer.keyId,
