@@ -44,8 +44,8 @@ const LISTED = 3;
 export function useFileNames() {
   const gt = useGT();
   const locale = useLocale();
-  return (files: ReadonlyArray<string>, total = files.length) => {
-    const shown = files.slice(0, LISTED);
+  return (files: ReadonlyArray<string>, total = files.length, listed = LISTED) => {
+    const shown = files.slice(0, listed);
     const more = total - shown.length;
     if (more <= 0) return new Intl.ListFormat(locale, { type: "conjunction" }).format(shown);
     const names = shown.join(", ");
@@ -189,24 +189,36 @@ function SavedLine({
   const allowed = useAtomValue(agentdEnvironment.folderSyncUndo.permissionAtom(engine));
   const [open, setOpen] = useState(false);
   const [running, setRunning] = useState(false);
-  /** Edited here since: the person decides about these. */
-  const [edited, setEdited] = useState<ReadonlyArray<string>>([]);
+  /** Edited here since: the person decides about these, in the versions `asked` stands for. */
+  const [question, setQuestion] = useState<{
+    readonly edited: ReadonlyArray<string>;
+    readonly asked: string;
+  } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const { saved, savedTotal, beside, deleted } = partsOfSave(save);
   const { name } = folder;
 
-  const undo = async (choice: "ask" | "replace" | "leave") => {
+  const undo = async (
+    choice:
+      | { readonly edited: "ask" }
+      | { readonly edited: "replace" | "leave"; readonly asked: string },
+  ) => {
     setRunning(true);
     setSaid(null);
     try {
       const answer = await undoSave(engine, {
         folderId: folder.folderId,
         saveId: save.saveId,
-        edited: choice,
+        ...choice,
       });
-      if (answer.kind === "asks") setEdited(answer.edited);
-      else {
-        setEdited([]);
+      if (answer.kind === "asks") {
+        setQuestion(answer);
+        if (choice.edited !== "ask")
+          setSaid(
+            gt`Nothing was undone yet: a file changed while you were deciding. Check the files, then choose again.`,
+          );
+      } else {
+        setQuestion(null);
         const { waiting, left } = answer;
         setSaid(
           waiting.length > 0
@@ -269,31 +281,39 @@ function SavedLine({
                   <FileHere engine={engine} folder={folder} path={path} />
                 </p>
               ))}
-          {edited.length > 0 ? (
+          {question !== null ? (
             <div role="group" aria-label={gt`Undo`} className="space-y-1">
-              <p className="wrap-anywhere">
-                {gt`You changed ${{ files: names(edited) }} since. Put the earlier version back anyway?`}
+              {/* Names every file, as the answer is for each of them. */}
+              <p className="max-h-40 overflow-y-auto wrap-anywhere">
+                {gt`You changed ${{ files: names(question.edited, question.edited.length, Infinity) }} since. Put the earlier version back anyway?`}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="xs"
                   variant="outline"
                   disabled={running}
-                  onClick={() => void undo("replace")}
+                  onClick={() => void undo({ edited: "replace", asked: question.asked })}
                 >
                   <T>Put it back</T>
                 </Button>
-                {save.filesTotal > edited.length ? (
+                {save.filesTotal > question.edited.length ? (
                   <Button
                     size="xs"
                     variant="outline"
                     disabled={running}
-                    onClick={() => void undo("leave")}
+                    onClick={() => void undo({ edited: "leave", asked: question.asked })}
                   >
                     <T>Undo only the others</T>
                   </Button>
                 ) : null}
-                <Button size="xs" variant="ghost" onClick={() => setEdited([])}>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    setQuestion(null);
+                    setSaid(null);
+                  }}
+                >
                   <T>Cancel</T>
                 </Button>
               </div>
@@ -320,8 +340,13 @@ function SavedLine({
                 : gt`and ${{ count: savedTotal + deleted.length - LISTED }} more`}
             </Button>
           ) : null}
-          {save.undo === "available" && allowed && edited.length === 0 ? (
-            <Button size="xs" variant="ghost" disabled={running} onClick={() => void undo("ask")}>
+          {save.undo === "available" && allowed && question === null ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={running}
+              onClick={() => void undo({ edited: "ask" })}
+            >
               <T>Undo</T>
             </Button>
           ) : null}

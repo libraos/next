@@ -15778,6 +15778,7 @@
   "4e0691780685f4ad": "Tu espacio de trabajo en la nube no respondió. Vuelve a intentarlo dentro de un momento.",
   "f75a53aa669f4646": "Algunos de tus últimos cambios aún no han podido llegar a Cloud.",
   "4bb9fe1c6610e918": ["Abrir ", ["file"], " en este equipo"],
+  "55c92db3aeef6fe9": "Aún no se ha deshecho nada: un archivo cambió mientras decidías. Revisa los archivos y vuelve a elegir.",
   "1cc4138bf9ab1c55": [
     "No se deshizo: ",
     ["files"],

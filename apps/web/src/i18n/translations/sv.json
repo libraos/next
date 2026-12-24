@@ -15703,6 +15703,7 @@
   "4e0691780685f4ad": "Din molnarbetsyta svarade inte. Försök igen om en stund.",
   "f75a53aa669f4646": "Några av dina senaste ändringar har inte kunnat komma till Cloud än.",
   "4bb9fe1c6610e918": ["Öppna ", ["file"], " på den här datorn"],
+  "55c92db3aeef6fe9": "Inget har ångrats än: en fil ändrades medan du bestämde dig. Kontrollera filerna och välj sedan igen.",
   "1cc4138bf9ab1c55": [
     "Inte ångrat: ",
     ["files"],

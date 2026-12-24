@@ -15885,6 +15885,7 @@
   "4e0691780685f4ad": "Votre espace de travail cloud n’a pas répondu. Réessayez dans un instant.",
   "f75a53aa669f4646": "Certaines de vos dernières modifications n’ont pas encore pu aller vers Cloud.",
   "4bb9fe1c6610e918": ["Ouvrir ", ["file"], " sur cet ordinateur"],
+  "55c92db3aeef6fe9": "Rien n’a encore été annulé : un fichier a changé pendant que vous décidiez. Vérifiez les fichiers, puis choisissez à nouveau.",
   "1cc4138bf9ab1c55": [
     "Non annulé : ",
     ["files"],

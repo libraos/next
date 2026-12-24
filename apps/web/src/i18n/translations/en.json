@@ -15565,6 +15565,7 @@
   "4e0691780685f4ad": "Your cloud workspace didn’t answer. Try again in a moment.",
   "f75a53aa669f4646": "Some of your latest changes couldn’t go to Cloud yet.",
   "4bb9fe1c6610e918": ["Open ", ["file"], " on this computer"],
+  "55c92db3aeef6fe9": "Nothing was undone yet: a file changed while you were deciding. Check the files, then choose again.",
   "1cc4138bf9ab1c55": [
     "Not undone: ",
     ["files"],

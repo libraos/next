@@ -16978,6 +16978,7 @@
   "4e0691780685f4ad": "Twój obszar roboczy w chmurze nie odpowiedział. Spróbuj ponownie za chwilę.",
   "f75a53aa669f4646": "Niektóre z Twoich ostatnich zmian nie trafiły jeszcze do Cloud.",
   "4bb9fe1c6610e918": ["Otwórz ", ["file"], " na tym komputerze"],
+  "55c92db3aeef6fe9": "Nic jeszcze nie cofnięto: plik zmienił się w trakcie podejmowania decyzji. Sprawdź pliki, a potem wybierz ponownie.",
   "1cc4138bf9ab1c55": [
     "Nie cofnięto: ",
     ["files"],

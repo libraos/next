@@ -195,12 +195,12 @@ it("says under a reply what it saved into the folder, and Undo asks before it ta
             { path: "offer/new.docx", change: "new" },
             { path: "stock (from Cloud).csv", change: "beside", of: "stock.csv" },
           ],
-          filesTotal: 3,
+          filesTotal: 5,
         }),
       ],
     }),
   );
-  const line = page.getByText("Saved 2 files to client-docs");
+  const line = page.getByText("Saved 4 files to client-docs");
   await expect.element(line).toBeVisible();
   // Under the first reply, before the second question.
   const question = page.getByText("folder-saved: question 1").first().element();
@@ -224,15 +224,30 @@ it("says under a reply what it saved into the folder, and Undo asks before it ta
   await vi.waitFor(() => expect(opened).toHaveLength(2));
   expect(opened[1]).toBe("/home/me/client-docs/offer/new.docx");
 
+  // The server asks again when a file changes while the question is open.
+  let edited = ["quote.txt"];
   chat.server.control.undone = (input) =>
-    input.edited === "ask"
-      ? { kind: "asks", edited: ["quote.txt"] }
-      : { kind: "undone", files: ["offer/new.docx"], left: ["quote.txt"], waiting: [] };
+    input.edited !== "ask" && input.asked === `versions of ${edited.join()}`
+      ? { kind: "undone", files: ["stock (from Cloud).csv"], left: edited, waiting: [] }
+      : { kind: "asks", edited, asked: `versions of ${edited.join()}` };
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect.element(page.getByText(/You changed quote\.txt since/)).toBeVisible();
+  await expect.element(page.getByText(/^You changed quote\.txt since/)).toBeVisible();
+  edited = ["quote.txt", "offer/new.docx", "a.txt", "b.txt"];
+  await page.getByRole("button", { name: "Put it back" }).click();
+  // Each file it would replace is named, and why it asks once more.
+  await expect
+    .element(page.getByText(/^You changed quote\.txt, offer\/new\.docx, a\.txt, and b\.txt since/))
+    .toBeVisible();
+  await expect.element(page.getByText(/^Nothing was undone yet/)).toBeVisible();
   await page.getByRole("button", { name: "Undo only the others" }).click();
-  await expect.element(page.getByText("Left as you edited it: quote.txt.")).toBeVisible();
-  expect(chat.server.undos.map((input) => input.edited)).toEqual(["ask", "leave"]);
+  await expect.element(page.getByText(/^Left as you edited it: quote\.txt/)).toBeVisible();
+  await expect.element(page.getByText(/^Nothing was undone yet/)).not.toBeInTheDocument();
+  const save = { folderId: chat.state.folderId, saveId: "first" };
+  expect(chat.server.undos).toEqual([
+    { ...save, edited: "ask" },
+    { ...save, edited: "replace", asked: "versions of quote.txt" },
+    { ...save, edited: "leave", asked: "versions of quote.txt,offer/new.docx,a.txt,b.txt" },
+  ]);
 });
 
 it("asks before it deletes a file here that was deleted in Cloud, and names a file that is open elsewhere (core#2185)", async () => {

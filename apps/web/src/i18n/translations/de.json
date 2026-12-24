@@ -15900,6 +15900,7 @@
   "4e0691780685f4ad": "Dein Cloud-Workspace hat nicht geantwortet. Versuche es gleich noch einmal.",
   "f75a53aa669f4646": "Einige deiner letzten Änderungen konnten noch nicht in die Cloud.",
   "4bb9fe1c6610e918": [["file"], " auf diesem Computer öffnen"],
+  "55c92db3aeef6fe9": "Noch wurde nichts rückgängig gemacht: Eine Datei hat sich geändert, während du überlegt hast. Prüfe die Dateien und wähle dann noch einmal.",
   "1cc4138bf9ab1c55": [
     "Nicht rückgängig gemacht: ",
     ["files"],
