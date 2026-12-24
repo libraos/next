@@ -13,7 +13,13 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { makeFolderDisk } from "./folderDisk.ts";
 import { PARTIAL_PREFIX } from "./folderNames.ts";
-import { layerFaultyDisk, layerIgnoringCase, noFaults } from "./folderDiskFaults.testkit.ts";
+import {
+  diskError,
+  layerFaultyDisk,
+  layerIgnoringCase,
+  noFaults,
+} from "./folderDiskFaults.testkit.ts";
+import { RenameNew } from "./renameNew.ts";
 
 const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const text = (content: string) => new TextEncoder().encode(content);
@@ -164,11 +170,13 @@ it.layer(layerNode)("folderDisk", (it) => {
       expect(yield* write("other.txt", "new version", null)).toBe("disk_full");
       faults.fail = (move) => (move === "rename" ? "ENOSPC" : null);
       expect(yield* write("plan.txt", "new version", "old")).toBe("disk_full");
-      // A full disk is emptied by deleting, which needs no room.
+      // Without room to hold it, a file isn't deleted: it could be edited until the last moment.
       yield* put("large.bin", "large");
       faults.fail = (move) => (move === "makeDirectory" ? "ENOSPC" : null);
-      expect(yield* remove("large.bin", "large")).toBe("done");
+      expect(yield* remove("large.bin", "large")).toBe("disk_full");
+      expect(yield* contentOf("large.bin")).toBe("large");
       faults.fail = () => null;
+      expect(yield* remove("large.bin", "large")).toBe("done");
       expect(yield* contentOf("plan.txt")).toBe("old");
       expect(yield* namesIn()).toEqual(["plan.txt"]);
 
@@ -254,9 +262,9 @@ it.layer(layerNode)("folderDisk", (it) => {
       yield* put("Plan.txt", "old");
       const kept: Array<string> = [];
       // Saved anew where the old one was: that is the file now.
-      faults.before = (move) =>
-        move === "link"
-          ? fs.writeFileString(at("Plan.txt"), "saved").pipe(Effect.orDie)
+      faults.before = (move, path) =>
+        move === "link" && path === at("Plan.txt")
+          ? fs.writeFileString(path, "saved").pipe(Effect.orDie)
           : Effect.void;
       expect(yield* replace("Plan.txt", "cloud", "old", kept)).toBe("changed");
       expect(yield* contentOf("Plan.txt")).toBe("saved");
@@ -264,8 +272,8 @@ it.layer(layerNode)("folderDisk", (it) => {
       // Written by a program that had the old one open: it goes beside.
       const open = yield* fs.open(at("Plan.txt"), { flag: "r+" });
       let typed = false;
-      faults.before = (move) =>
-        move === "link" && !typed
+      faults.before = (move, path) =>
+        move === "link" && path === at("Plan.txt") && !typed
           ? Effect.suspend(() => ((typed = true), open.writeAll(text("typed")))).pipe(Effect.orDie)
           : Effect.void;
       expect(yield* replace("Plan.txt", "cloud", "saved", kept)).toBe("done");
@@ -275,13 +283,98 @@ it.layer(layerNode)("folderDisk", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect.each([
+    { op: "replace", locked: true },
+    { op: "replace", locked: false },
+    { op: "delete", locked: true },
+    { op: "delete", locked: false },
+  ] as const)(
+    "keeps an edit made while the old file is let go, on a $op with a lock: $locked",
+    ({ op, locked }) =>
+      Effect.gen(function* () {
+        const { fs, at, put, root, faults, contentOf, namesIn } = yield* setup;
+        const disk = yield* makeFolderDisk.pipe(
+          Effect.provide(layerFaultyDisk(faults)),
+          Effect.provideService(HostProcess.Platform, locked ? "win32" : "linux"),
+        );
+        yield* put("Plan.xlsx", "old");
+        const [old, cloud] = [text("old"), text("cloud")];
+        const [expected, hash] = [yield* disk.hashOf(old), yield* disk.hashOf(cloud)];
+        // As long as the old one, so that only its content tells.
+        const open = yield* fs.open(at("Plan.xlsx"), { flag: "r+" });
+        const isHeld = (move: string, path: string) =>
+          move === "remove" && path.includes(PARTIAL_PREFIX) && path.endsWith("/Plan.xlsx");
+        let tries = 0;
+        faults.before = (move, path) =>
+          isHeld(move, path) && ++tries === 1
+            ? open.writeAll(text("new")).pipe(Effect.orDie)
+            : Effect.void;
+        faults.fail = (move, path) =>
+          isHeld(move, path) && locked && tries === 1 ? "EBUSY" : null;
+        const change =
+          op === "replace"
+            ? disk.write(root, { path: "Plan.xlsx", bytes: cloud, hash, expected })
+            : disk.remove(root, "Plan.xlsx", expected);
+        const result = yield* TestClock.withLive(
+          change.pipe(
+            Effect.as("done"),
+            Effect.catch(({ reason }) => Effect.succeed(reason)),
+          ),
+        );
+        if (op === "replace") {
+          expect(result).toBe("done");
+          expect(yield* contentOf("Plan.xlsx")).toBe("cloud");
+          expect(yield* contentOf("Plan (recovered).xlsx")).toBe("new");
+          expect(yield* namesIn()).toEqual(["Plan (recovered).xlsx", "Plan.xlsx"]);
+        } else {
+          expect(result).toBe("changed");
+          expect(yield* contentOf("Plan.xlsx")).toBe("new");
+          expect(yield* namesIn()).toEqual(["Plan.xlsx"]);
+        }
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps such an edit where a deleted file's name isn't free at once", () =>
+    Effect.gen(function* () {
+      const { fs, at, put, write, contentOf, namesIn, faults } = yield* setup;
+      yield* put("Plan.txt", "old");
+      const open = yield* fs.open(at("Plan.txt"), { flag: "r+" });
+      faults.before = (move, path) =>
+        move === "remove" && path.includes(PARTIAL_PREFIX) && path.endsWith("/Plan.txt")
+          ? open.writeAll(text("new")).pipe(Effect.orDie)
+          : Effect.void;
+      faults.fail = (move, path) =>
+        move === "write" && path.endsWith("/Plan.txt") ? "EPERM" : null;
+      expect(yield* write("Plan.txt", "cloud", "old")).toBe("done");
+      expect(yield* contentOf("Plan.txt")).toBe("cloud");
+      expect(yield* contentOf("Plan (recovered).txt")).toBe("new");
+      expect(yield* namesIn()).toEqual(["Plan (recovered).txt", "Plan.txt"]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("deletes nothing when there is no telling what it held at the end", () =>
+    Effect.gen(function* () {
+      const { put, remove, contentOf, namesIn, faults } = yield* setup;
+      yield* put("Plan.txt", "old");
+      let deleted = false;
+      faults.before = (move, path) =>
+        Effect.sync(() => {
+          if (move === "remove" && path.endsWith("/Plan.txt")) deleted = true;
+        });
+      faults.fail = (move) => (move === "read" && deleted ? "EIO" : null);
+      expect(yield* remove("Plan.txt", "old")).toBe("changed");
+      expect(yield* contentOf("Plan.txt")).toBe("old");
+      expect(yield* namesIn()).toEqual(["Plan.txt"]);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("gives a file back that a crash left out of its place", () =>
     Effect.gen(function* () {
       const { fs, at, put, write, contentOf, namesIn, faults, disk, root } = yield* setup;
       yield* put("sub/Plan.txt", "old");
       const crashed = yield* Deferred.make<void>();
-      faults.before = (move) =>
-        move === "link"
+      faults.before = (move, path) =>
+        move === "link" && path === at("sub/Plan.txt")
           ? Deferred.succeed(crashed, undefined).pipe(Effect.andThen(Effect.never))
           : Effect.void;
       const writing = yield* Effect.forkScoped(write("sub/Plan.txt", "cloud", "old"));
@@ -325,6 +418,64 @@ it.layer(layerNode)("folderDisk", (it) => {
       expect(yield* write("new.txt", "two", "one")).toBe("done");
       expect(yield* contentOf("new.txt")).toBe("two");
       expect(yield* namesIn()).toEqual(["new.txt"]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("never replaces a save made at the last moment on a disk without hard links", () =>
+    Effect.gen(function* () {
+      const { fs, at, put, write, contentOf, namesIn, faults } = yield* setup;
+      const target = at("Plan.txt");
+      faults.fail = (move) => (move === "link" ? "EPERM" : null);
+      // Saved right before something is moved to where no file is.
+      faults.before = (move, path) =>
+        move === "rename" && path === target
+          ? fs.exists(target).pipe(
+              Effect.flatMap((there) =>
+                there ? Effect.void : fs.writeFileString(target, "last save"),
+              ),
+              Effect.orDie,
+            )
+          : Effect.void;
+      expect(yield* write("Plan.txt", "cloud", null)).toBe("changed");
+      expect(yield* contentOf("Plan.txt")).toBe("last save");
+      yield* put("Plan.txt", "old");
+      expect(yield* write("Plan.txt", "cloud", "old")).toBe("changed");
+      expect(yield* contentOf("Plan.txt")).toBe("last save");
+      expect(yield* namesIn()).toEqual(["Plan.txt"]);
+      // Also when it is an earlier edit that goes back to its place.
+      yield* put("Plan.txt", "old");
+      const { before } = faults;
+      let edited = false;
+      faults.before = (move, path) =>
+        move === "rename" && path === target && !edited
+          ? Effect.suspend(() => ((edited = true), put("Plan.txt", "first save"))).pipe(
+              Effect.orDie,
+            )
+          : before(move, path);
+      expect(yield* write("Plan.txt", "cloud", "old")).toBe("changed");
+      expect(yield* contentOf("Plan.txt")).toBe("last save");
+      expect(yield* contentOf("Plan (recovered).txt")).toBe("first save");
+      expect(yield* namesIn()).toEqual(["Plan (recovered).txt", "Plan.txt"]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("leaves every file in its place on a disk where a move could replace another", () =>
+    Effect.gen(function* () {
+      const { put, root, contentOf, namesIn, faults } = yield* setup;
+      faults.fail = (move) => (move === "link" ? "EPERM" : null);
+      const disk = yield* makeFolderDisk.pipe(
+        Effect.provide(layerFaultyDisk(faults)),
+        Effect.provideService(RenameNew, () => Effect.fail(diskError("ENOTSUP", "rename", root))),
+      );
+      yield* put("Plan.txt", "old");
+      const [bytes, expected] = [text("cloud"), yield* disk.hashOf(text("old"))];
+      const file = { path: "Plan.txt", bytes, hash: yield* disk.hashOf(bytes), expected };
+      const made = { ...file, path: "New.txt", expected: null };
+      expect((yield* Effect.flip(disk.write(root, file))).reason).toBe("denied");
+      expect((yield* Effect.flip(disk.write(root, made))).reason).toBe("denied");
+      expect((yield* Effect.flip(disk.remove(root, "Plan.txt", expected))).reason).toBe("denied");
+      expect(yield* contentOf("Plan.txt")).toBe("old");
+      expect(yield* namesIn()).toEqual(["Plan.txt"]);
     }).pipe(Effect.scoped),
   );
 
