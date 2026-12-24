@@ -241,8 +241,18 @@ export type GatewayKeyInput = Exclude<
 /** Engine's own answer to it. */
 type GatewayKeyAnswer = Exclude<AgentdWorkspaceGatewayKey, { readonly kind: "held" }>;
 
-/** `change`: the id of an account key's own change in Engine's history, null when it can't be told. */
-export type GatewayKeyChanged = GatewayKeyAnswer & { readonly change?: string | null };
+export type GatewayKeyChanged = GatewayKeyAnswer & {
+  /** The id of an account key's own change in Engine's history, null when it can't be told. */
+  readonly change?: string | null;
+  /** The gateway's last change wasn't the expected one, so Engine wasn't told anything. */
+  readonly moved?: true;
+};
+
+/** A sign-in's key, which Engine then tells from one the person set. */
+export interface AccountKey {
+  /** The gateway's last change it may follow, as `gatewayChange` gave it: a later one can be theirs. */
+  readonly last: GatewayChange | null;
+}
 
 /** `workspace credential set|clear --json`: exit 0 is done; else Engine's reason, never the key. */
 function workspaceGatewayKeyOf(output: Output, secret: string): GatewayKeyAnswer {
@@ -698,10 +708,9 @@ export const makeWorkspaces = ({
       return held;
     }).pipe(Effect.withSpan("AgentdWorkspaces.gatewayHeld")),
     gatewayChange: history.pipe(Effect.map(gatewayChangeOf)),
-    /** `account`: a sign-in's key, which Engine then tells from one the person set. */
     gatewayKey: Effect.fn("AgentdWorkspaces.gatewayKey")(function* (
       input: GatewayKeyInput,
-      account = false,
+      account?: AccountKey,
     ): Effect.fn.Return<GatewayKeyChanged, AgentdError> {
       const refused = (message: string): GatewayKeyAnswer => ({
         kind: "error",
@@ -719,7 +728,10 @@ export const makeWorkspaces = ({
       const secret = input.key.trim();
       if (secret === "" || /[\r\n\0]/.test(secret))
         return refused("Paste the gateway key on one line.");
-      const before = account ? yield* history : null;
+      const before = account === undefined ? null : yield* history;
+      // Engine has no compare-and-set, so this is the last look at what the key would replace.
+      if (account !== undefined && gatewayChangeOf(before)?.id !== account.last?.id)
+        return { ...refused("LibraOS Engine’s gateway key changed just now."), moved: true };
       const answer = workspaceGatewayKeyOf(
         yield* engine(
           [
@@ -728,7 +740,7 @@ export const makeWorkspaces = ({
             "set",
             "--url",
             origin,
-            ...(account ? ["--account"] : []),
+            ...(account === undefined ? [] : ["--account"]),
             "--json",
           ],
           "1 minute",
@@ -736,7 +748,7 @@ export const makeWorkspaces = ({
         ),
         secret,
       );
-      if (!account || answer.kind !== "done") return answer;
+      if (account === undefined || answer.kind !== "done") return answer;
       return { ...answer, change: onlyGatewayChange(before, yield* history) };
     }),
     /** Engine asks the gateway which keys still work, and goes inside only to put a new one in. */

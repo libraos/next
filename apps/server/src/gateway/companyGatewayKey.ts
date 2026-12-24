@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import type {
+  AccountKey,
   GatewayChange,
   GatewayKeyChanged,
   GatewayKeyInput,
@@ -158,10 +159,10 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
   readonly held: Effect.Effect<HeldGatewayKey | null, AgentdError>;
   /** The last change of Engine's gateway; null when it doesn't say. */
   readonly changed: Effect.Effect<GatewayChange | null, AgentdError>;
-  /** `account` marks the key as the sign-in's. */
+  /** `account` marks the key as the sign-in's, set only while nothing has changed since its `last`. */
   readonly change: (
     input: GatewayKeyInput,
-    account?: boolean,
+    account?: AccountKey,
   ) => Effect.Effect<GatewayKeyChanged, AgentdError>;
   readonly signIn: Effect.Effect<CompanySignIn>;
   /** A key id renews that key; null asks for a new one, which ends the one before it. */
@@ -271,14 +272,18 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     return { owner: ownerOf(now, record), held };
   });
 
-  const change = (input: GatewayKeyInput, account?: boolean) =>
+  const change = (input: GatewayKeyInput, account?: AccountKey) =>
     deps.change(input, account).pipe(
       Effect.map((result) =>
         result.kind === "done"
-          ? { reason: null, id: result.change ?? null }
-          : { reason: result.error.message, id: null },
+          ? { reason: null, id: result.change ?? null, moved: false }
+          : { reason: result.error.message, id: null, moved: result.moved === true },
       ),
-      Effect.orElseSucceed(() => ({ reason: "LibraOS Engine didn’t answer.", id: null })),
+      Effect.orElseSucceed(() => ({
+        reason: "LibraOS Engine didn’t answer.",
+        id: null,
+        moved: false,
+      })),
       Effect.tap(({ reason }) => {
         if (reason === null) return Effect.void;
         busy = true;
@@ -408,7 +413,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     }
 
     if (wanted ? known.issued === null && !mayAsk : known.confirmed) return;
-    let since = yield* changed;
+    let since = yield* lastChange;
     const before = yield* holder(ours);
     if (!wanted && (before.owner === "ours" || before.owner === "unsaid")) {
       known.confirmed = true;
@@ -428,20 +433,30 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     if (ours !== null && ours.origin !== origin) {
       if (!(yield* remove(ours))) return;
       ours = null;
-      since = yield* changed;
+      since = yield* lastChange;
     }
     // Asked again: the person can have set their own in Engine while Console answered. A change while
     // Engine answers shows in its history, read last; the next look then starts over.
     const after = yield* holder(ours);
-    const same = (yield* changed) === since;
+    const same = (yield* lastChange)?.id === since?.id;
     // Console's new key ended ours, and whose an ended one is Engine no longer says.
-    const stillOurs = after.owner === "unsaid" && before.owner === "ours" && same && since !== null;
+    const stillOurs =
+      after.owner === "unsaid" && before.owner === "ours" && same && (since?.id ?? null) !== null;
     if (!stillOurs && !(yield* free(after, ours, yes))) return;
     if (!same) return;
     const next = { origin, keyId, endsAt, account: accountOf(account) };
+    const stood = yield* read;
     // Before Engine has it: a stop in between must not leave a key that reads as the person's.
     yield* write({ ...next, state: "setting", change: ours?.change ?? null });
-    const { reason, id } = yield* change({ action: "set", url: origin, key }, true);
+    const set = { action: "set", url: origin, key } as const;
+    const { reason, id, moved } = yield* change(set, { last: since });
+    if (moved) {
+      // Engine has none of ours from this, and a record that says it may would hide whose key it
+      // holds. Their yes wasn't for that one, so they are asked anew.
+      yield* stood === null ? forget : write(stood);
+      yield* free(yield* holder(ours), ours);
+      return;
+    }
     // Theirs until now, with their yes. Whose it is after a refusal, the next look asks.
     known.personal = false;
     known.problem = reason;

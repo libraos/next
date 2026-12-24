@@ -36,7 +36,7 @@ import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 
-import { makeWorkspaces } from "../agentd/agentdWorkspaces.ts";
+import { type AccountKey, makeWorkspaces } from "../agentd/agentdWorkspaces.ts";
 import { AgentdBridge } from "../agentd/AgentdBridge.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -200,7 +200,7 @@ function engineGateway(held: { url: string; key: string } | null = null) {
             : null,
         ),
       ),
-      workspaceGatewayKey: (input, account = false) =>
+      workspaceGatewayKey: (input, account?: AccountKey) =>
         (input.action === "set" ? engine.beforeSet : Effect.void).pipe(
           Effect.andThen(
             ask(() => {
@@ -211,7 +211,7 @@ function engineGateway(held: { url: string; key: string } | null = null) {
                   error: { code: "busy" as const, message: engine.refuses },
                 };
               engine.held = input.action === "set" ? { url: input.url, key: input.key } : null;
-              engine.account = account;
+              engine.account = account !== undefined;
               engine.changes += 1;
               engine.changedTo = engine.held?.url ?? null;
               return {
@@ -5108,6 +5108,74 @@ it.effect("a yes is for the key the person was asked about, and for none saved s
       }
     }
   }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect(
+  "a key saved up to Engine's last look before the company's is set stays (core#2211)",
+  () =>
+    Effect.gen(function* () {
+      // With their yes to the key before it; with none held, asked for or at the sign-in itself.
+      for (const start of ["a yes", "after Remove key", "the sign-in"] as const) {
+        // The other one's gateway refuses it, so Engine doesn't say whose it is.
+        for (const [later, refused] of [
+          ["https://later.example.com", false],
+          [COMPANY_GATEWAY, true],
+        ] as const) {
+          const [engine, at] = [engineCommands(), `${start}, ${later}`];
+          yield* Effect.gen(function* () {
+            const gateway = yield* LibraosGateway.LibraosGateway;
+            const fs = yield* FileSystem.FileSystem;
+            const file = companyKeyFile(
+              yield* Path.Path,
+              (yield* ServerConfig.ServerConfig).stateDir,
+            );
+            let saved = false;
+            const saveAtLastLook = Effect.sync(() => {
+              engine.before = (command) =>
+                Effect.gen(function* () {
+                  if (saved || command !== "config history" || !(yield* fs.exists(file))) return;
+                  if (!(yield* fs.readFileString(file)).includes('"setting"')) return;
+                  saved = true;
+                  yield* engine.save(later);
+                  engine.refused = refused;
+                }).pipe(Effect.orDie);
+            });
+            if (start === "a yes") yield* engine.save(PERSONAL.url);
+            if (start === "the sign-in") yield* saveAtLastLook;
+            yield* signIn();
+            yield* companyGateway;
+            if (start === "after Remove key")
+              yield* gateway.workspaceGatewayKey({ action: "clear" });
+            if (start !== "the sign-in") {
+              const asked =
+                start === "a yes"
+                  ? yield* gateway.workspaceGatewayKey({ action: "company" })
+                  : null;
+              yield* saveAtLastLook;
+              const answer = yield* gateway.workspaceGatewayKey({
+                action: "company",
+                ...(asked?.kind === "held" ? { replace: asked.key } : {}),
+              });
+              // They are asked about that one now.
+              const change = engine.history[0]!.id;
+              assert.deepStrictEqual(answer, { kind: "held", key: { origin: later, change } }, at);
+            }
+            assert.isTrue(saved, at);
+            const { length } = engine.history;
+            yield* TestClock.adjust("5 minutes");
+            assert.isTrue(yield* ownChoice, at);
+            assert.deepStrictEqual([engine.url, engine.account], [later, false], at);
+            assert.lengthOf(engine.history, length, at);
+
+            engine.refused = false;
+            const again = yield* gateway.workspaceGatewayKey({ action: "company" });
+            if (again.kind !== "held") return assert.fail(`${at}: ${again.kind}`);
+            yield* gateway.workspaceGatewayKey({ action: "company", replace: again.key });
+            assert.deepStrictEqual(yield* companyGateway, HERE, at);
+          }).pipe(Effect.provide(engine.layer));
+        }
+      }
+    }),
 );
 
 it.effect("a key Engine can't tell from a later one is never replaced, only removed first", () =>

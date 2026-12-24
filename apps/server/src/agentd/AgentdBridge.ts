@@ -116,6 +116,7 @@ import { makeWorkspaceCredentials } from "./agentdWorkspaceCredentials.ts";
 import { makeWorkspaceGitHub } from "./agentdWorkspaceGitHub.ts";
 import { makeSchedules } from "./agentdSchedules.ts";
 import {
+  type AccountKey,
   type GatewayChange,
   type GatewayKeyChanged,
   type GatewayKeyInput,
@@ -236,7 +237,7 @@ export class AgentdBridge extends Context.Service<
     /** `workspace credential set` / `clear`; the key goes to Engine on stdin. */
     readonly workspaceGatewayKey: (
       input: GatewayKeyInput,
-      account?: boolean,
+      account?: AccountKey,
     ) => Effect.Effect<GatewayKeyChanged, AgentdError>;
     /** The gateway key Engine holds and whether it is the account's; null when it doesn't answer. */
     readonly workspaceGatewayHeld: Effect.Effect<HeldGatewayKey | null, AgentdError>;

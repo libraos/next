@@ -864,7 +864,7 @@ describe("makeWorkspaces gatewayKey", () => {
     Effect.gen(function* () {
       const calls: Array<Call> = [];
       const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
-      yield* engine(calls).gatewayKey(key, true);
+      yield* engine(calls).gatewayKey(key, { last: null });
       yield* engine(calls).gatewayKey(key);
       const sets = calls.filter(({ args }) => args[1] === "credential");
       expect(sets.map(({ args }) => args.includes("--account"))).toEqual([true, false]);
@@ -892,8 +892,8 @@ describe("makeWorkspaces gatewayKey", () => {
         [null, [ours], null],
         [[older], null, null],
       ] as const) {
-        const reads = [before, after];
-        const { gatewayKey } = makeWorkspaces({
+        const reads = [before, before, after];
+        const { gatewayKey, gatewayChange } = makeWorkspaces({
           binary: Effect.succeed("/opt/engine"),
           runProcess: ({ args }) =>
             Effect.sync(() => {
@@ -903,8 +903,41 @@ describe("makeWorkspaces gatewayKey", () => {
             }),
         });
         const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
-        expect(yield* gatewayKey(key, true)).toEqual({ kind: "done", change: expected });
+        const last = yield* gatewayChange;
+        expect(yield* gatewayKey(key, { last })).toEqual({ kind: "done", change: expected });
         expect(reads).toEqual([]);
+      }
+    }),
+  );
+
+  it.effect("sets no sign-in's key over a change it wasn't told of (core#2211)", () =>
+    Effect.gen(function* () {
+      const change = (id: string) => ({ id, key: "gateway.url", state: "applied" });
+      const [theirs, older] = [change("cfg-2"), change("cfg-1")];
+      for (const [seen, now] of [
+        [[older], [theirs, older]],
+        [[], [theirs]],
+        [null, [theirs]],
+        // Engine doesn't say any more, so there can be one.
+        [[older], null],
+        [[], null],
+      ]) {
+        const reads = [seen, now];
+        const told: Array<string | undefined> = [];
+        const { gatewayKey, gatewayChange } = makeWorkspaces({
+          binary: Effect.succeed("/opt/engine"),
+          runProcess: ({ args }) =>
+            Effect.sync(() => {
+              if (args[1] !== "history") told.push(args[1]);
+              const shown = args[1] === "history" ? reads.shift() : {};
+              const code = shown === null ? 1 : 0;
+              return { stdout: JSON.stringify(shown), stderr: "", code } as never;
+            }),
+        });
+        const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
+        const last = yield* gatewayChange;
+        expect(yield* gatewayKey(key, { last })).toMatchObject({ kind: "error", moved: true });
+        expect(told).toEqual([]);
       }
     }),
   );
