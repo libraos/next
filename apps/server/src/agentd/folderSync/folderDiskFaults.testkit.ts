@@ -44,16 +44,18 @@ export const layerFaultyDisk = (faults: DiskFaults) =>
       const real = yield* FileSystem.FileSystem;
       const renameNew = yield* RenameNew;
       const { sep } = yield* Path.Path;
+      // Windows' own calls get a path as `\\?\C:\folder`.
+      const named = (path: string) => path.replaceAll(sep, "/").replace(/^\/\/\?\//, "");
       const through = <A>(
         move: Move,
         path: string,
         call: Effect.Effect<A, PlatformError.PlatformError>,
       ) =>
-        Effect.suspend(() => faults.before(move, path.replaceAll(sep, "/"))).pipe(
+        Effect.suspend(() => faults.before(move, named(path))).pipe(
           Effect.interruptible,
           Effect.andThen(
             Effect.suspend(() => {
-              const code = faults.fail(move, path.replaceAll(sep, "/"));
+              const code = faults.fail(move, named(path));
               return code === null ? call : Effect.fail(diskError(code, move, path));
             }),
           ),
@@ -93,7 +95,7 @@ export const layerFaultyDisk = (faults: DiskFaults) =>
                   writeAll: (bytes: Uint8Array) =>
                     // Half of it lands first, as when a disk fills up on the way.
                     Effect.suspend(() => {
-                      const code = faults.fail("write", path.replaceAll(sep, "/"));
+                      const code = faults.fail("write", named(path));
                       return code === null
                         ? file.writeAll(bytes)
                         : file
