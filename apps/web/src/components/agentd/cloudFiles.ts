@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedProjectKey, scopedProjectKey } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ScopedProjectRef } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ScopedProjectRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 
@@ -13,7 +13,7 @@ import { waitForAtomValue } from "../../state/waitForAtomValue";
 import { cloudMachinesAtom } from "./cloudMachines";
 import type { CloudFiles } from "./cloudRun.logic";
 
-const NONE: ReadonlySet<string> = new Set();
+const NONE: ReadonlyMap<ProjectId, string> = new Map();
 // Apart from the shell, which changes with every message of any thread.
 const withoutRemoteAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make(
@@ -31,7 +31,7 @@ const cloudFilesAtom = Atom.family((key: string) => {
     if (get(cloudMachinesAtom).has(project.environmentId)) return "go";
     // Which project is No project is in its server's settings.
     if (get(serverEnvironment.configValueAtom(project.environmentId)) === null) return "unread";
-    return get(withoutRemoteAtom(project.environmentId)).has(project.workspaceRoot)
+    return get(withoutRemoteAtom(project.environmentId)).get(project.id) === project.workspaceRoot
       ? "stay"
       : "unread";
   }).pipe(Atom.withLabel(`agentd-cloud-files:${key}`));
