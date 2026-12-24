@@ -37,6 +37,8 @@ vi.mock("./cloudMachines", async () => {
       new Map(),
     ),
     machineWorkspacesAtom: Atom.make([]),
+    listingWorkspacesAtom: Atom.make(false),
+    workspacesListedAtAtom: Atom.make<number | null>(null),
     labelledCatalogValueAtom: environmentCatalog.catalogValueAtom,
     markCloudMachine: () => {},
     forgetCloudMachine: () => {},
