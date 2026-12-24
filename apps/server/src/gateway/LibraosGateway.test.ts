@@ -4635,6 +4635,12 @@ it.effect(
       assert.strictEqual(engine.held?.["url"], COMPANY_GATEWAY);
       const asked = cloud.filter((r) => r.url === "/v1/enterprise-gateway-key");
       assert.strictEqual(asked.at(-1)?.authorization, `Bearer ${token}`);
+      // The switch's key, which this one replaced, doesn't stay behind on the team.
+      const revoked = cloud.filter((r) => r.url === "/v1/gateway-keys/key_2");
+      assert.deepStrictEqual(
+        revoked.map((r) => [r.method, r.authorization]),
+        [["DELETE", `Bearer ${token}`]],
+      );
     }).pipe(Effect.provide(layer));
   },
 );

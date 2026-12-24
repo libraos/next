@@ -1861,6 +1861,14 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       Effect.andThen(company.signedIn),
       Effect.ensuring(Ref.set(signingIn, false)),
     );
+    // The key a switch made for this team: one more would stay there with each switch and sign-in.
+    if (
+      current !== null &&
+      wanted !== undefined &&
+      wanted === account.tenantId &&
+      current.keyId !== created.id
+    )
+      yield* FiberSet.run(companySettling, revokeInCloud(token, current.keyId).pipe(Effect.ignore));
     // The sign-in stands whatever this answers: without the key, Cloud Workers ask for one.
     yield* turnOnCloudWorkers(token).pipe(
       Effect.catchCause((cause) =>
