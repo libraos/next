@@ -275,3 +275,81 @@ it("keeps Setup required for an engineer", async () => {
   await expect.element(row).toBeVisible();
   expect(row.element().querySelector(".bg-warning")).not.toBeNull();
 });
+
+// Engine set up on a computer with no Claude Code, Codex or Git.
+const install = "curl -fsSL https://example.com/install.sh | bash";
+const noTools = status([
+  {
+    id: "claude",
+    status: "fail",
+    detail: "not found, and neither is codex; agentd needs at least one",
+    fix: install,
+  },
+  {
+    id: "codex",
+    status: "fail",
+    detail: "not found, and neither is claude; agentd needs at least one",
+    fix: install,
+  },
+  {
+    id: "git",
+    status: "fail",
+    detail: "git not found; workers commit their work with it",
+    fix: "sudo apt-get install -y git",
+  },
+]);
+
+it("calls workers optional for a field not offered them when only tools aren't installed", async () => {
+  using _role = storedRole("operations");
+  engine.state.read = { status: noTools, account: null };
+  const broken = { id: "config", status: "fail", detail: "invalid config", fix: null };
+  engine.state.answer = { status: status([...noTools.checks, broken]), account: null };
+
+  await using screen = await render(
+    <TooltipProvider>
+      <AgentdIndicator />
+    </TooltipProvider>,
+  );
+  const row = screen.getByRole("button", { name: "Background workers: Optional" });
+  await expect.element(row).toBeVisible();
+  expect(row.element().querySelector(".bg-destructive, .bg-warning")).toBeNull();
+  await row.click();
+  await expect
+    .element(page.getByText("Set them up only if you want them.", { exact: false }))
+    .toBeVisible();
+  await expect.element(page.getByText("set up", { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  for (const said of ["failing", "not found", "curl", "Claude Code"])
+    expect(document.body.textContent).not.toContain(said);
+
+  // A real failure beside them is still a failure.
+  await page.getByRole("button", { name: "Refresh" }).click();
+  const failed = screen.getByRole("button", { name: "Background workers: Setup failed" });
+  await expect.element(failed).toBeVisible();
+  expect(failed.element().querySelector(".bg-destructive")).not.toBeNull();
+  await expect.element(page.getByText(/^check failing: not found/)).toBeVisible();
+});
+
+it.each([
+  ["an engineer", "engineer", false],
+  ["a Cloud workspace", "operations", true],
+])("keeps Setup failed for %s when tools aren't installed", async (_who, role, onCloud) => {
+  using _role = storedRole(role);
+  engine.state.read = { status: noTools, account: null };
+  engine.state.answer = engine.state.read;
+  cloud.on = onCloud;
+  try {
+    await using screen = await render(
+      <TooltipProvider>
+        <AgentdIndicator />
+      </TooltipProvider>,
+    );
+    const row = screen.getByRole("button", { name: "Background workers: Setup failed" });
+    await expect.element(row).toBeVisible();
+    expect(row.element().querySelector(".bg-destructive")).not.toBeNull();
+    await row.click();
+    await expect.element(page.getByText(/^check failing: /)).toBeVisible();
+  } finally {
+    cloud.on = false;
+  }
+});

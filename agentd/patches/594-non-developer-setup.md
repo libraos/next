@@ -25,7 +25,8 @@ the LibraOS row (ours, `WelcomeLibraosRow.tsx`) names only the bundled Pi once s
 "Claude Code · LibraOS", and drops the line about agents already in use. For every field but engineering (and once a
 field is chosen), the sidebar's background workers row (ours, `AgentdIndicator.tsx`) says
 Optional with a grey dot instead of a Setup required warning while the Engine is not installed
-or set up; a failing check still shows as failing. On those fields the LibraOS Engine page (ours,
+or set up; a failing check still shows as failing, except one that only says a tool isn't installed
+([2202](2202-optional-tools-not-installed.md)). On those fields the LibraOS Engine page (ours,
 `AgentdPageReads.tsx`) says the Engine is optional, with Set up LibraOS Engine, instead of the
 not set up warning, Checks failed and the failing checks' commands, while it is not set up.
 

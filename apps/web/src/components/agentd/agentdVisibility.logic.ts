@@ -97,6 +97,26 @@ export function onlyGitIdentityMissing(checks: ReadonlyArray<AgentdDoctorCheck>)
   return another === undefined && check?.id === "git" && NO_GIT_IDENTITY.test(check.detail ?? "");
 }
 
+// No code for this either: how Engine's text starts when the tool is not there (checkClient and
+// checkGit, internal/agentd/doctor.go). A tool that is there but broken starts with its path.
+const NOT_INSTALLED = new Map([
+  ["claude", "not found"],
+  ["codex", "not found"],
+  ["git", "git not found"],
+]);
+
+/** Checks fail, and each only because a coding tool or Git is not installed: chats need neither. */
+export function onlyToolsNotInstalled(checks: ReadonlyArray<AgentdDoctorCheck>): boolean {
+  const failing = checks.filter((check) => check.status === "fail");
+  return (
+    failing.length > 0 &&
+    failing.every((check) => {
+      const start = NOT_INSTALLED.get(check.id);
+      return start !== undefined && check.detail?.startsWith(start) === true;
+    })
+  );
+}
+
 /** Where a task would run: a worker on this machine, Cloud Workers, or a workspace's own Engine. */
 export type TaskPlacementKind = "local" | "cloud" | "workspace";
 

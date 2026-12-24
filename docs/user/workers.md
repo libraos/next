@@ -26,6 +26,10 @@ back: this machine's worker sign-in and its link to the tool don't, and a worksp
 need the open folder to be a Git repository. Missing LibraOS Engine Skills only show a warning.
 In a cloud workspace the line reads **Optional** when only a Git name and email are missing: chats
 work without them, and workers there need them before they start.
+If the field you chose on the [Welcome page](./welcome-page.md) isn't **Engineer or developer**, the
+line also reads **Optional** while LibraOS Engine isn't set up on your computer, or while all that is
+missing there is Claude Code, Codex or Git: chats work without them. Any other failing check still
+reads **Setup failed**.
 
 For a worker on your machine, the working directory must be a Git repository on a named branch.
 From `main` or `master`, the worker runs on a new branch in its own worktree and leaves your

@@ -7,6 +7,7 @@ import {
   machineFailingCheck,
   offerAccountLink,
   OFFER_AFTER_MS,
+  onlyToolsNotInstalled,
   parseDefaultBudget,
   parseMaxWorkers,
   projectHasRunningWorker,
@@ -320,6 +321,39 @@ describe("machineFailingCheck", () => {
       check: piMcp,
       needed: false,
     });
+  });
+});
+
+describe("onlyToolsNotInstalled (core#2202)", () => {
+  // Engine's own texts for these checks (checkClient and checkGit, internal/agentd/doctor.go).
+  const fail = (id: string, detail: string | null) => ({ id, status: "fail", detail, fix: "curl" });
+  const claude = fail("claude", "not found, and neither is codex; agentd needs at least one");
+  const codex = fail("codex", "not found, and neither is claude; agentd needs at least one");
+  const git = fail("git", "git not found; workers commit their work with it");
+  const others = [
+    { id: "binary", status: "pass", detail: null, fix: null },
+    { id: "claude-login", status: "optional", detail: "claude is not installed", fix: null },
+  ];
+
+  it.each([
+    ["no coding tool", [claude, codex]],
+    ["no Git", [git]],
+    ["neither", [claude, codex, git]],
+  ])("holds with %s", (_what, failing) => {
+    expect(onlyToolsNotInstalled([...others, ...failing])).toBe(true);
+  });
+
+  it.each([
+    ["nothing fails", []],
+    ["a tool is there but doesn't run", [fail("claude", "/bin/claude --version failed: exit 1")]],
+    ["the other tool is there but broken", [claude, fail("codex", "/bin/codex is outside PATH")]],
+    ["Git has no identity", [claude, codex, fail("git", "git has no user.name; a commit fails")]],
+    ["a tool's check says nothing", [fail("claude", null)]],
+    ["another check fails too", [claude, codex, fail("config", "invalid config")]],
+    ["another check has the same words", [fail("ledger", "not found")]],
+    ["a registration is broken too", [git, fail("claude-mcp", "agentd is not registered")]],
+  ])("does not hold when %s", (_when, failing) => {
+    expect(onlyToolsNotInstalled([...others, ...failing])).toBe(false);
   });
 });
 
