@@ -9,7 +9,7 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
@@ -25,6 +25,7 @@ import { AgentdWorkspaceCredentials, type CredentialChange } from "./AgentdWorks
 import { AgentdWorkspaceMachine } from "./AgentdWorkspaceMachine";
 import { AgentdWorkspacePorts } from "./AgentdWorkspacePorts";
 import { useReasonText } from "./amounts";
+import { ACCOUNT_CHANGING } from "./cloudRun";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { ExternalLink } from "./LibraosCredits";
 import { dashShown } from "@t3tools/client-runtime/agentd/workspaces";
@@ -499,7 +500,10 @@ export function WorkspacesOffText() {
 /** Engine's refusals of an agent session, in plain words; any other is Engine's own message. */
 function RefusalText({ error }: { readonly error: AgentdWorkspaceError }): ReactNode {
   const reasonText = useReasonText();
+  const m = useMessages();
   switch (error.code) {
+    case "account_changing":
+      return m(ACCOUNT_CHANGING);
     case "workspaces_unavailable":
       return <WorkspacesOffText />;
     case "agent_terminal":

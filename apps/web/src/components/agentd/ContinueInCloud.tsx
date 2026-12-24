@@ -77,6 +77,11 @@ import {
   ownAccountThere,
   usesOwnAccount,
 } from "./cloudSwitch.logic";
+import {
+  CompanySignInButtons,
+  CompanySignInDescription,
+  CompanySignInTitle,
+} from "./CompanySignIn";
 import { ApproveWorkspaceSignIn, cloudStepTitle } from "./useRunOnSend";
 import {
   GitHubSignInOtherWays,
@@ -264,6 +269,25 @@ function ContinueInCloudDialog({
           <ModelQuestion shell={shell} plan={phase.plan} />
         ) : phase.kind === "signIn" ? (
           <OwnAccount shell={shell} phase={phase} onCompany={company} />
+        ) : phase.kind === "teamSignIn" ? (
+          <>
+            <DialogPanel>
+              <div className="space-y-1 text-sm" aria-live="polite">
+                <p>
+                  <CompanySignInTitle waits="move" />
+                </p>
+                <p className="text-muted-foreground">
+                  <CompanySignInDescription waits="move" />
+                </p>
+              </div>
+            </DialogPanel>
+            <DialogFooter>
+              <Button size="sm" variant="outline" onClick={cancelCloudSwitch}>
+                <T>Close</T>
+              </Button>
+              <CompanySignInButtons size="sm" />
+            </DialogFooter>
+          </>
         ) : phase.kind === "github" ? (
           <GitHubNeeded engine={shell.environmentId} needed={phase.needed} />
         ) : phase.kind === "failed" ? (

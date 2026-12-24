@@ -16,14 +16,22 @@ export type CompanyCloud =
    */
   | { readonly state: "unread"; readonly account: string }
   | {
-      /** `pending`: LibraOS Engine here doesn't hold the gateway's key yet; `problem` says why. */
-      readonly state: "pending" | "here";
+      /**
+       * `pending`: LibraOS Engine here doesn't hold the gateway's key yet; `problem` says why.
+       * `signIn`: it can't before the person signs in to LibraOS with this account, as after a
+       * switch of teams, and no chat goes there until then (core#2188).
+       */
+      readonly state: "pending" | "here" | "signIn";
       readonly account: string;
       readonly limits: CloudLimits;
       /** The company gateway's; null while LibraOS doesn't name it. */
       readonly origin: string | null;
       readonly problem: string | null;
     };
+
+/** The account is on its company gateway, whether or not it can be used from here yet. */
+export const isOnCompanyGateway = ({ state }: CompanyCloud) =>
+  state === "here" || state === "pending" || state === "signIn";
 
 /** By account: its limits and gateway when last read, or null for one not on a company gateway. */
 export const CompanyAccounts = Schema.Record(
@@ -41,9 +49,10 @@ export const COMPANY_ACCOUNTS_KEY = "libraos:company-gateway:v1";
 export const NO_ACCOUNTS: CompanyAccounts = {};
 
 // Apart from the account's own entry: what a person confirmed for LibraOS Cloud is not the
-// company's, and the company's limits confirm nothing for LibraOS Cloud.
-export const companyAccount = ({ email, workspace }: LibraosGatewayAccount) =>
-  `company-gateway\n${email.toLowerCase()}\n${workspace}`;
+// company's, and the company's limits confirm nothing for LibraOS Cloud. By LibraOS's id of the
+// account when it is known: one person's teams can share a name (core#2188).
+export const companyAccount = ({ email, workspace, accountId }: LibraosGatewayAccount) =>
+  `company-gateway\n${email.toLowerCase()}\n${accountId ?? workspace}`;
 
 /** An account last seen on its company gateway, while this computer hasn't said who is signed in. */
 export const rememberedCompany = (accounts: CompanyAccounts): string | null =>
@@ -60,7 +69,9 @@ export function companyCloudOf(input: {
   readonly remembered: CompanyAccounts[string] | undefined;
 }): CompanyCloud {
   const { account, expected, credits, reading, remembered } = input;
-  const { setUp, workspaceLimits: limits, url = null } = credits?.gateway ?? {};
+  const { setUp, needsSignIn, workspaceLimits: limits, url = null } = credits?.gateway ?? {};
+  if (needsSignIn === true && limits !== undefined)
+    return { state: "signIn", account, limits, origin: null, problem: null };
   // Enough by itself: the plans can have failed.
   if (setUp !== undefined && limits !== undefined)
     return {

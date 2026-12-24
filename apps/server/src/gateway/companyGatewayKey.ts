@@ -523,7 +523,8 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
       const signIn = yield* deps.signIn;
       if (signIn === "wait") return { setUp: "pending", workspaceLimits };
       if (mine?.state === "left" || personal) return {};
-      if (signIn === "other") return { needsSignIn: true, workspaceLimits };
+      if (signIn === "other")
+        return account?.viewer === true ? {} : { needsSignIn: true, workspaceLimits };
       return { setUp: problem === null ? "pending" : { problem }, workspaceLimits };
     }),
   };

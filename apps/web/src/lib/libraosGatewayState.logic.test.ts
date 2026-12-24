@@ -86,7 +86,12 @@ describe("libraosSignInView", () => {
         { phase: "failed", id: 1, error: "The sign-in code expired.", hadCode: true },
         null,
       ),
-    ).toEqual({ kind: "failed", error: "The sign-in code expired.", hadCode: true });
+    ).toEqual({
+      kind: "failed",
+      error: "The sign-in code expired.",
+      hadCode: true,
+      otherAccount: false,
+    });
     expect(libraosSignInView({ phase: "done", id: 1, ended: "AB" }, code("AB"))).toEqual({
       kind: "done",
     });

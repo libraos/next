@@ -59,7 +59,11 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { AgentdBridge } from "../agentd/AgentdBridge.ts";
 import { retryConsoleRateLimit } from "../agentd/consoleRateLimit.ts";
-import { type OwnSignIn, ownSignInToken } from "../agentd/workspaceRelay.ts";
+import {
+  type OwnSignIn,
+  ownSignInToken,
+  signOutWorkspaceSignIn,
+} from "../agentd/workspaceRelay.ts";
 import {
   GatewayMcpService,
   LIBRAOS_GATEWAY_MCP_ID,
@@ -1826,11 +1830,19 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       wanted !== undefined &&
       wanted !== account.tenantId &&
       (yield* companySignIn) === "other"
-    )
+    ) {
+      yield* FiberSet.run(
+        companySettling,
+        signOutWorkspaceSignIn(consoleOrigin, token).pipe(
+          Effect.provideService(HttpClient.HttpClient, http),
+          Effect.ignore,
+        ),
+      );
       return yield* new LibraosGatewayError({
         message: `You approved the sign-in for ${account.workspace || "another account"}. Switch to ${current.workspace} in LibraOS Console, then sign in again.`,
         code: "other_account",
       });
+    }
     const name = gatewayKeyName(hostname);
     const request = HttpClientRequest.post(`${consoleOrigin}/v1/gateway-keys`).pipe(
       HttpClientRequest.acceptJson,
@@ -2224,6 +2236,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       accountId: answer.account.accountId,
       // Back on the account this computer signed in to, whose company gateway key it can get.
       ...(session?.tenantId === answer.account.accountId ? { tenantId: session.tenantId } : {}),
+      ...(answer.account.role === "viewer" ? { viewer: true } : {}),
     }).pipe(Effect.ensuring(settleCompany));
     return { account: answer.account };
   });

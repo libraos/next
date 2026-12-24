@@ -3662,6 +3662,8 @@ function companyConsole() {
     made: 0,
     /** The one live key of this sign-in. */
     live: null as { readonly id: string; readonly made: number; readonly ends: number } | null,
+    /** The person only views the team, on every account. */
+    viewer: false,
     /** What the key routes answer instead. */
     refuses: null as { readonly status: number; readonly error: string } | null,
     retryAfter: "" as string,
@@ -3673,6 +3675,8 @@ function companyConsole() {
   };
   const keyAnswer = (path: string, body: string) => {
     const headers = { date: isoAt(console.time) };
+    if (console.viewer)
+      return Response.json({ code: "viewer_read_only", message: "Refused." }, { status: 403 });
     if (console.refuses !== null)
       return Response.json(
         { error: console.refuses.error, message: "Refused." },
@@ -3718,10 +3722,10 @@ function companyConsole() {
           account_id: own ? "tenant-acme" : "acc_other",
           // As its accounts page words it, which needn't be how the sign-in did.
           name: own ? "Acme Inc" : "Other team",
-          role: "member",
-          kind: "member",
+          role: console.viewer ? "viewer" : "member",
+          kind: console.viewer ? "viewer" : "member",
           billing_only: false,
-          can_use_models: true,
+          can_use_models: !console.viewer,
           plan: "Team",
           status: "ok",
         },
@@ -4620,6 +4624,10 @@ it.effect(
       assert.strictEqual((yield* gateway.status).account?.accountId, "acc_other");
       assert.deepStrictEqual(yield* companyGateway, NEEDS_SIGN_IN);
       assert.isNull(engine.held);
+      assert.lengthOf(
+        cloud.filter((r) => r.url === "/v1/device/sign-out"),
+        1,
+      );
 
       assert.isTrue(Exit.isSuccess(yield* signIn()));
       assert.strictEqual((yield* gateway.status).account?.accountId, "acc_other");
@@ -4630,6 +4638,22 @@ it.effect(
     }).pipe(Effect.provide(layer));
   },
 );
+
+it.effect("a Viewer of a team, who gets no key there, is asked for no sign-in (core#2188)", () => {
+  const { console, engine, layer } = companySetup();
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    yield* signIn();
+    console.viewer = true;
+    yield* gateway.switchTeam("acc_other");
+    assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+    // Nor does one who signs in as a Viewer wait for a key that never comes.
+    yield* gateway.disconnect;
+    yield* signIn();
+    assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+    assert.isNull(engine.held);
+  }).pipe(Effect.provide(layer));
+});
 
 it.effect(
   "a sign-in still waiting for a team ends once the team is switched again (core#2188)",
