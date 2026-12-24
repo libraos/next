@@ -645,6 +645,9 @@ const signInAttempt = Atom.family((environmentId: EnvironmentId) =>
 const noSignInAttempt = Atom.make<LibraosSignInAttempt>({ phase: "idle", ended: null }).pipe(
   Atom.withLabel("environment-data:libraos-gateway:sign-in-attempt:none"),
 );
+const noAnsweredAccount = Atom.make<AnsweredAccount | null>(null).pipe(
+  Atom.withLabel("environment-data:libraos-gateway:answered-account:none"),
+);
 let lastSignInAttempt = 0;
 const nextSignInAttempt = () => ++lastSignInAttempt;
 const signInWaits = new Map<EnvironmentId, number>();
@@ -677,6 +680,9 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
     useLibraosGatewayCommands(environmentId);
   const attempt = useAtomValue(
     environmentId === null ? noSignInAttempt : signInAttempt(environmentId),
+  );
+  const answered = useAtomValue(
+    environmentId === null ? noAnsweredAccount : answeredAccount(environmentId),
   );
   const pending = gateway.data?.signIn ?? null;
   const view = libraosSignInView(attempt, pending);
@@ -761,6 +767,8 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
     canChange,
     view,
     signedIn: attempt.phase === "signedIn",
+    /** Approved here since the status was read, which still asks to sign in; a switch has a role. */
+    statusBehind: answered !== null && answered.account !== null && answered.role === null,
     start,
     follow,
     cancel,

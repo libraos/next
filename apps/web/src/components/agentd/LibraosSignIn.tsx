@@ -14,7 +14,8 @@ const focusOnMount = (node: HTMLElement | null) => node?.focus({ preventScroll: 
 
 /**
  * While a LibraOS sign-in runs, the page shows only its waiting view in place of `children`: the
- * code to check, Open LibraOS again and Cancel. Once approved it calls `onFinished`.
+ * code to check, Open LibraOS again and Cancel. Once approved `children` are back, and `onFinished`
+ * is called for a page that also has to move on.
  */
 export function LibraosSignInGate({
   environmentId,
@@ -22,7 +23,7 @@ export function LibraosSignInGate({
   children,
 }: {
   readonly environmentId: EnvironmentId | null | undefined;
-  readonly onFinished: () => void;
+  readonly onFinished?: (() => void) | undefined;
   readonly children: ReactNode;
 }) {
   const signIn = useLibraosSignIn(environmentId);
@@ -35,7 +36,7 @@ function LibraosSignInView({
   onFinished,
 }: {
   readonly signIn: ReturnType<typeof useLibraosSignIn>;
-  readonly onFinished: () => void;
+  readonly onFinished?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const headingId = useId();
@@ -45,7 +46,7 @@ function LibraosSignInView({
   const handBack = useEffectEvent(() => {
     toastManager.add({ type: "success", title: gt`Signed in to LibraOS` });
     signIn.finish();
-    onFinished();
+    onFinished?.();
   });
   const follow = useEffectEvent(() => {
     if (view?.kind === "waiting" && !view.opened) signIn.follow(view.signIn);
