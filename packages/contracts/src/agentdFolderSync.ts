@@ -17,7 +17,7 @@ import {
 export const AgentdFolderSyncId = TrimmedNonEmptyString.pipe(Schema.brand("AgentdFolderSyncId"));
 export type AgentdFolderSyncId = typeof AgentdFolderSyncId.Type;
 
-/** At most this much is copied at first, and moves in one sync later. */
+/** At most this much is copied at first. Later it is the most of one file, and of one new folder. */
 export const AGENTD_FOLDER_SYNC_MAX_BYTES = 50 * 1024 * 1024;
 export const AGENTD_FOLDER_SYNC_MAX_FILES = 10_000;
 
@@ -52,7 +52,7 @@ export const AgentdFolderSyncStays = Schema.Struct({
     "link",
     /** A name not every computer can hold, or one that differs from another only in case. */
     "name",
-    /** Over the limit for one file, or for one sync: the latter goes along with a later one. */
+    /** A file, or a new folder as a whole, over the limit. */
     "large",
     "unreadable",
   ]),
@@ -61,8 +61,10 @@ export type AgentdFolderSyncStays = typeof AgentdFolderSyncStays.Type;
 
 /** The first of them; `staysTotal` beside it counts all. */
 export const AGENTD_FOLDER_SYNC_MAX_LISTED = 100;
-/** The first files of one save; `filesTotal` counts all. */
+/** The first files of one save; `filesTotal` and `totals` count all. */
 export const AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED = 20;
+/** Far more than people have; it bounds what each change of a folder sends. */
+export const AGENTD_FOLDER_SYNC_MAX_LISTED_CONFLICTS = 1_000;
 
 /** The project here whose folder it is. */
 export const AgentdFolderSyncCheckInput = Schema.Struct({ projectId: ProjectId });
@@ -93,7 +95,10 @@ export const AgentdFolderSyncStartInput = Schema.Struct({
 });
 export type AgentdFolderSyncStartInput = typeof AgentdFolderSyncStartInput.Type;
 
-/** The copy is whole when this answers. New threads go into `projectId` on `environmentId`. */
+/**
+ * The copy is there when this answers, and new threads go into `projectId` on `environmentId`. A
+ * file that couldn't be read isn't in it yet: `bringUpToDate` before the first message says which.
+ */
 export const AgentdFolderSyncStarted = Schema.Struct({
   folderId: AgentdFolderSyncId,
   environmentId: EnvironmentId,
@@ -127,7 +132,7 @@ export const AgentdFolderSyncWaitReason = Schema.Literals([
   "folder_missing",
   /** One of the sides has more files than can be compared. */
   "too_many_files",
-  /** `files` changed here and are too much for one sync: the copy has older versions of them. */
+  /** `files` grew over the limit for one file here: the copy has older versions of them. */
   "too_large",
   "signed_out",
   "failed",
@@ -146,7 +151,10 @@ export const AgentdFolderSyncStatus = Schema.Union([
   Schema.Struct({
     state: Schema.Literal("waiting"),
     reason: AgentdFolderSyncWaitReason,
-    /** The files it is about, when it is about some. The others are in step. */
+    /**
+     * The files it is about, when it is about some; for `turn_running` those changed here. Files
+     * that wait for another reason are named once these are through.
+     */
     files: Schema.Array(Schema.String),
     since: Schema.DateTimeUtc,
   }),
@@ -175,6 +183,22 @@ export const AgentdFolderSyncSave = Schema.Struct({
   turns: Schema.Array(AgentdFolderSyncTurn),
   files: Schema.Array(AgentdFolderSyncSavedFile),
   filesTotal: NonNegativeInt,
+  /** How many files of each kind, those not listed too. Absent from an older server. */
+  totals: Schema.optionalKey(
+    Schema.Struct({
+      new: NonNegativeInt,
+      changed: NonNegativeInt,
+      beside: NonNegativeInt,
+      deleted: NonNegativeInt,
+    }),
+  ),
+  /**
+   * The files changed on both sides, also those `files` doesn't list: `path` is the cloud's version
+   * of `of`. Absent when there are none, and from an older server.
+   */
+  conflicts: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ path: Schema.String, of: Schema.String })),
+  ),
   /** `expired`: the old versions are no longer kept. */
   undo: Schema.Literals(["available", "undone", "expired"]),
 });
@@ -237,9 +261,9 @@ export type AgentdFolderSyncFolderInput = typeof AgentdFolderSyncFolderInput.Typ
 
 /**
  * Before a message: sends what changed here, and saves what is waiting there. `ready` when the
- * copy has the newest version of every file that can go; while an agent works there, when nothing
- * changed here. Otherwise `folder.status` has the reason, and the message can go all the same, to
- * an agent that may see an older version of the files named there.
+ * copy has the newest version of every file but new ones that stay here; while an agent works
+ * there, when nothing changed here. Otherwise `folder.status` has the reason, and the message can go
+ * all the same, to an agent that may miss the files named there or see an older version of them.
  */
 export const AgentdFolderSyncBroughtUpToDate = Schema.Struct({
   ready: Schema.Boolean,
