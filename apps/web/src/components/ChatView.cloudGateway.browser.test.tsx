@@ -3383,7 +3383,7 @@ it("a project in Git on a computer without Git runs there and says why, and goes
 it("the project's settings offer a copy in Cloud for a folder outside Git, and not for a repository this computer can't read (core#2185, core#2187)", async () => {
   using _server = copyingServer();
   using _git = answerRpc(WS_METHODS.agentdFolderGit, () => Effect.succeed({ needsGit: true }));
-  const folder = DOCUMENTS.none;
+  const folder = DOCUMENTS["a remote"];
   // An earlier test's answer for this folder is still fresh.
   const input = { cwd: `/workspace/${folder.title}` };
   await act(() =>
