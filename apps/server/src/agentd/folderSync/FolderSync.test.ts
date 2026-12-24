@@ -880,7 +880,7 @@ it.live("keeps the turn of what it can't compare while a file is locked, on eith
     faults.fail = (move, path) =>
       move === "read" && path.startsWith(root) && path.endsWith(".xlsx") ? "EBUSY" : null;
     workspace.faults.fail = (move, path) =>
-      move === "read" && path.endsWith("Data.db") ? "EBUSY" : null;
+      move === "read" && path.endsWith(".db") ? "EBUSY" : null;
     const first = yield* workspace.turn(
       "a",
       1,
@@ -888,6 +888,7 @@ it.live("keeps the turn of what it can't compare while a file is locked, on eith
         there.put("Budget.xlsx", "2"),
         there.remove("Old.xlsx"),
         there.put("Data.db", "2"),
+        there.put("New.db", "1"),
       ]),
     );
     const waiting = yield* until(
@@ -895,19 +896,19 @@ it.live("keeps the turn of what it can't compare while a file is locked, on eith
     );
     expect(waiting).toMatchObject({
       status: { files: ["Budget.xlsx", "Old.xlsx"] },
-      notBack: { files: ["Budget.xlsx", "Data.db"] },
+      notBack: { files: ["Budget.xlsx", "Data.db", "New.db"] },
       deletions: [{ path: "Old.xlsx", turns: [first] }],
     });
     yield* workspace.turn("a", 2, Effect.void);
     yield* bring(folderId);
     faults.fail = () => null;
-    const there2 = yield* until(
+    const behind = yield* until(
       ({ status }) => status.state === "waiting" && status.reason === "failed",
     );
-    expect(there2.status).toMatchObject({ files: ["Data.db"] });
+    expect(behind.status).toMatchObject({ files: ["Data.db", "New.db"] });
     workspace.faults.fail = () => null;
     const saved = yield* until(hasSaves(1));
-    expect(savedFiles(saved)).toEqual([["changed Budget.xlsx", "changed Data.db"]]);
+    expect(savedFiles(saved)).toEqual([["changed Budget.xlsx", "changed Data.db", "new New.db"]]);
     expect(saved).toMatchObject({
       saves: [{ turns: [first] }],
       deletions: [{ path: "Old.xlsx", turns: [first] }],

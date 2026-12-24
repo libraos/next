@@ -452,7 +452,19 @@ it.layer(layerNode)("folderDisk", (it) => {
       });
       faults.fail = (move, path) => (move === "read" && path.endsWith("a.txt") ? "EBUSY" : null);
       const scan = yield* disk.scan(root, { maxFiles: 2 });
-      expect(scan).toMatchObject({ stays: [{ path: "a.txt", reason: "unreadable" }] });
+      expect(scan).toMatchObject({
+        stays: [{ path: "a.txt", reason: "unreadable" }],
+        unread: new Map([["a.txt", "open"]]),
+      });
+      // Without the rules of a folder, what they leave out could go, so all of it is held.
+      yield* put("sub/.gitignore", "secret.txt");
+      yield* put("sub/secret.txt", "x");
+      faults.fail = (move, path) => (move === "read" && path.endsWith("ignore") ? "EBUSY" : null);
+      const held = yield* disk.scan(root, { maxFiles: 9 });
+      expect(held).toMatchObject({
+        stays: [{ path: "sub", reason: "unreadable" }],
+        unread: new Map([["sub", "open"]]),
+      });
     }).pipe(Effect.scoped),
   );
 
