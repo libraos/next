@@ -317,7 +317,11 @@ const make = Effect.gen(function* () {
   signedIn = yield* access.account;
   const accountChanged = yield* access.accountChanges;
   yield* forkParked(
-    followAccount.pipe(
+    // The person's own files, so also those of an account that isn't signed in.
+    Effect.forEach([...folders.values()], (folder) => alone(folder, run.giveBack(folder)), {
+      discard: true,
+    }).pipe(
+      Effect.andThen(followAccount),
       Effect.andThen(Effect.forever(accountChanged.pipe(Effect.andThen(followAccount)))),
     ),
   );
@@ -480,13 +484,9 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const undo: FolderSync["Service"]["undo"] = Effect.fn("FolderSync.undo")(function* ({
-    folderId,
-    saveId,
-    edited,
-  }) {
-    const folder = yield* folderOf(folderId);
-    const result = yield* alone(folder, run.undo(folder, { saveId, edited })).pipe(
+  const undo: FolderSync["Service"]["undo"] = Effect.fn("FolderSync.undo")(function* (input) {
+    const folder = yield* folderOf(input.folderId);
+    const result = yield* alone(folder, run.undo(folder, input)).pipe(
       Effect.mapError(({ reason }) => fault(reason === "disk_full" ? "disk_full" : "failed")),
     );
     switch (result.kind) {

@@ -184,8 +184,22 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     yield* store.dropUnneeded(folder.record);
   });
 
+  /** Gives back the file a crash left out of its place: it is a file of the save it cut short. */
+  const giveBack = Effect.fn("FolderSyncRun.giveBack")(
+    function* (folder: OpenFolder) {
+      const { root, saves } = folder.record;
+      const files = saves.flatMap((save) => (save.state === "writing" ? save.files : []));
+      if (files.length === 0) return;
+      yield* rootIdOf(root);
+      const above = new Set(files.map(({ path }) => foldersAbove(path).at(-1) ?? ""));
+      for (const each of above) yield* disk.tidy(root, each).pipe(Effect.ignore);
+    },
+    (effect) => Effect.ignore(effect),
+  );
+
   /** A save that a crash cut short holds the files it got to. */
   const settleWriting = Effect.fn("FolderSyncRun.settleWriting")(function* (folder: OpenFolder) {
+    yield* giveBack(folder);
     for (const save of folder.record.saves) {
       if (save.state !== "writing") continue;
       const files: Array<StoredFile> = [];
@@ -679,7 +693,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
 
   const undo = Effect.fn("FolderSyncRun.undo")(function* (
     folder: OpenFolder,
-    input: Pick<AgentdFolderSyncUndoInput, "saveId" | "edited">,
+    input: AgentdFolderSyncUndoInput,
   ) {
     const { root, folderId } = folder.record;
     yield* rootIdOf(root);
@@ -698,6 +712,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     const back: Array<string> = [];
     const waiting: Array<string> = [];
     const edited: Array<string> = [];
+    const versions: Array<string> = [];
     const files: Array<StoredFile> = [];
     const sizes = new Map<string, number>();
     for (const file of open) {
@@ -714,6 +729,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       }
       if (here !== file.after) {
         edited.push(file.path);
+        versions.push(`${here} ${file.path}`);
         if (input.edited !== "replace") continue;
       }
       sizes.set(file.path, file.beforeSize);
@@ -725,7 +741,10 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
         after: file.before,
       });
     }
-    if (edited.length > 0 && input.edited === "ask") return { kind: "asks", edited } as const;
+    // The answer holds for what the question showed: an edit made since is asked about again.
+    const asked = yield* disk.hashOf(new TextEncoder().encode(versions.join("\n")));
+    if (edited.length > 0 && (input.edited === "ask" || input.asked !== asked))
+      return { kind: "asks", edited, asked } as const;
 
     const applied = yield* applySave(
       folder,
@@ -814,5 +833,5 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     return { deleted, kept, waiting: asked.filter((path) => !gone.has(path)) };
   });
 
-  return { sync, noteRunning, waitFor, undo, answerDeletion, commit, rootIdOf };
+  return { sync, giveBack, noteRunning, waitFor, undo, answerDeletion, commit, rootIdOf };
 });
