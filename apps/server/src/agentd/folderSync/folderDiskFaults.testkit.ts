@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 
+import { OpenFiles } from "./openFiles.ts";
 import { RenameNew } from "./renameNew.ts";
 
 const TAGS: Readonly<Record<string, PlatformError.SystemErrorTag>> = {
@@ -25,7 +26,7 @@ export const diskError = (code: string, method: string, path: string) =>
     cause: Object.assign(new Error(code), { code }),
   });
 
-type Move = "rename" | "link" | "remove" | "write" | "read" | "makeDirectory";
+type Move = "rename" | "link" | "remove" | "write" | "read" | "makeDirectory" | "isClosed";
 
 /** What a test makes a disk do. Each is asked right before the real call. */
 export interface DiskFaults {
@@ -43,6 +44,7 @@ export const layerFaultyDisk = (faults: DiskFaults) =>
     Effect.gen(function* () {
       const real = yield* FileSystem.FileSystem;
       const renameNew = yield* RenameNew;
+      const openFiles = yield* OpenFiles;
       const through = <A>(
         move: Move,
         path: string,
@@ -104,6 +106,13 @@ export const layerFaultyDisk = (faults: DiskFaults) =>
       });
       return Context.make(FileSystem.FileSystem, faulty).pipe(
         Context.add(RenameNew, renaming(renameNew)),
+        Context.add(OpenFiles, {
+          ...openFiles,
+          isClosed: (file) =>
+            through("isClosed", file, openFiles.isClosed(file)).pipe(
+              Effect.orElseSucceed(() => false),
+            ),
+        }),
       );
     }),
   );

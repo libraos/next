@@ -5,12 +5,14 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
+import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 
 import { makeFolderDisk } from "./folderDisk.ts";
@@ -22,10 +24,13 @@ import {
   noFaults,
 } from "./folderDiskFaults.testkit.ts";
 import { HeldRest } from "./folderHeld.ts";
+import { OpenFiles } from "./openFiles.ts";
 import { RenameNew } from "./renameNew.ts";
 
 const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const text = (content: string) => new TextEncoder().encode(content);
+/** macOS tells no app whether a file is open elsewhere, so there a held file stays. */
+const tellsUse = HostProcess.Platform.defaultValue() !== "darwin";
 
 /** A folder with a neighbour outside it, on a disk a test can break. */
 const setup = Effect.gen(function* () {
@@ -387,7 +392,7 @@ it.layer(layerNode)("folderDisk", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("lets an old file go only once it is old, and only if it still is the old one", () =>
+  it.effect.skipIf(!tellsUse)("lets an old file go only once it is old, and unchanged", () =>
     Effect.gen(function* () {
       const { fs, app, paths, put, replace, later, disk, root, contentOf, namesIn } = yield* setup;
       const heldFiles = fs.readDirectory(app, { recursive: true }).pipe(
@@ -417,33 +422,139 @@ it.layer(layerNode)("folderDisk", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("holds a file in the folder itself when the app's data is on another disk", () =>
+  it.effect.skipIf(!tellsUse)(
+    "never lets a file go that a program can still write to, however old it is",
+    () =>
+      Effect.gen(function* () {
+        const { fs, at, app, put, replace, remove, later, disk, root, faults, contentOf } =
+          yield* setup;
+        const heldFiles = fs
+          .readDirectory(app, { recursive: true })
+          .pipe(Effect.map((names) => names.filter((name) => name.endsWith(".txt"))));
+        const lost: Array<string> = [];
+        for (const op of ["replace", "delete"])
+          for (const then of ["closes it", "keeps it open"])
+            for (const code of [null, "ENOSPC"])
+              // One save before each of the disk's calls, and at last one after all of them.
+              for (let call = 1, reached = true; reached; call += 1) {
+                const stem = `${op}, ${then}, ${code}, ${call}`;
+                const path = `${stem}.txt`;
+                yield* put(path, "old");
+                const program = yield* Scope.make();
+                const editor = yield* fs
+                  .open(at(path), { flag: "r+" })
+                  .pipe(Scope.provide(program));
+                yield* op === "replace" ? replace(path, "cloud", "old", []) : remove(path, "old");
+                yield* later;
+                yield* TestClock.adjust(Duration.days(31));
+                const save = editor
+                  .writeAll(text("new"))
+                  .pipe(
+                    Effect.andThen(editor.sync),
+                    Effect.andThen(
+                      then === "closes it" ? Scope.close(program, Exit.void) : Effect.void,
+                    ),
+                    Effect.orDie,
+                  );
+                let calls = 0;
+                faults.before = () => (++calls === call ? save : Effect.void);
+                faults.fail = () => (calls >= call ? code : null);
+                yield* disk.held.revisit(root);
+                faults.before = () => Effect.void;
+                faults.fail = () => null;
+                reached = calls >= call;
+                if (!reached) yield* save;
+                yield* later;
+                yield* later;
+                yield* Scope.close(program, Exit.void);
+                if ((yield* contentOf(`${stem} (recovered).txt`)) !== "new") lost.push(stem);
+              }
+        expect(lost).toEqual([]);
+
+        // Nothing was written to this one, so it goes once the program lets go of it.
+        yield* put("Same.txt", "old");
+        const reader = yield* Scope.make();
+        yield* fs.open(at("Same.txt"), { flag: "r" }).pipe(Scope.provide(reader));
+        yield* remove("Same.txt", "old");
+        yield* later;
+        yield* TestClock.adjust(Duration.days(31));
+        yield* later;
+        expect((yield* heldFiles).length).toBe(1);
+        yield* Scope.close(reader, Exit.void);
+        yield* later;
+        expect(yield* heldFiles).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("waits for a restart of the computer where the system can't tell what is open", () =>
     Effect.gen(function* () {
-      const { fs, at, app, put, replace, remove, later, disk, root, faults, contentOf, namesIn } =
-        yield* setup;
-      const isHeld = (path: string) => path.includes("/files/");
+      const { fs, app, put, later, disk, root, start, faults, namesIn } = yield* setup;
+      const heldFiles = Effect.map(fs.readDirectory(app, { recursive: true }), (names) =>
+        names.filter((name) => name.endsWith(".txt")).map((name) => name.split("/").at(-1)),
+      );
+      const during = (session: string | null) =>
+        start.pipe(
+          Effect.provideService(OpenFiles, {
+            isClosed: () => Effect.succeed(false),
+            session: Effect.succeed(session),
+          }),
+        );
+      const hash = yield* disk.hashOf(text("old"));
+      for (const [path, session] of [
+        ["Known.txt", "first"],
+        ["Unknown.txt", null],
+      ] as const) {
+        yield* put(path, "old");
+        yield* (yield* during(session)).remove(root, path, hash);
+      }
+      // On another disk, which another computer may have open too.
       faults.fail = (move, path) =>
-        move === "link" || (move === "rename" && path.startsWith(`${app}/`) && isHeld(path))
+        move === "link" || (move === "rename" && path.startsWith(app) && path.includes("/files/"))
           ? "EXDEV"
           : null;
-      yield* put("sub/Plan.txt", "old");
-      yield* put("sub/Old.txt", "old");
-      const editor = yield* fs.open(at("sub/Plan.txt"), { flag: "r+" });
-      expect(yield* replace("sub/Plan.txt", "cloud", "old", [])).toBe("done");
-      expect(yield* remove("sub/Old.txt", "old")).toBe("done");
-      yield* editor.writeAll(text("new"));
-      expect(yield* namesIn()).toEqual([HELD_FOLDER, "sub"]);
-      const scan = yield* disk.scan(root, { maxFiles: 9, clearPartials: true });
-      expect(scan).toMatchObject({ emptyFolders: [], stays: [] });
-      expect(typeof scan === "string" ? scan : [...scan.files.keys()]).toEqual(["sub/Plan.txt"]);
+      yield* put("Shared.txt", "old");
+      yield* (yield* during("first")).remove(root, "Shared.txt", hash);
+      faults.fail = () => null;
+      expect(yield* namesIn()).toEqual([HELD_FOLDER]);
       yield* later;
-      yield* later;
-      expect(yield* contentOf("sub/Plan (recovered).txt")).toBe("new");
       yield* TestClock.adjust(Duration.days(31));
-      yield* disk.held.revisit(root);
-      expect(yield* namesIn()).toEqual(["sub"]);
-      expect(yield* namesIn("sub")).toEqual(["Plan (recovered).txt", "Plan.txt"]);
+      for (const session of ["first", null]) yield* (yield* during(session)).held.revisit(root);
+      expect((yield* heldFiles).sort()).toEqual(["Known.txt", "Unknown.txt"]);
+      yield* (yield* during("second")).held.revisit(root);
+      expect(yield* heldFiles).toEqual(["Unknown.txt"]);
+      expect(yield* namesIn()).toEqual([HELD_FOLDER]);
     }).pipe(Effect.scoped),
+  );
+
+  it.effect.skipIf(!tellsUse)(
+    "holds a file in the folder itself when the app's data is on another disk",
+    () =>
+      Effect.gen(function* () {
+        const { fs, at, app, put, replace, remove, later, disk, root, faults, contentOf, namesIn } =
+          yield* setup;
+        const isHeld = (path: string) => path.includes("/files/");
+        faults.fail = (move, path) =>
+          move === "link" || (move === "rename" && path.startsWith(`${app}/`) && isHeld(path))
+            ? "EXDEV"
+            : null;
+        yield* put("sub/Plan.txt", "old");
+        yield* put("sub/Old.txt", "old");
+        const editor = yield* fs.open(at("sub/Plan.txt"), { flag: "r+" });
+        expect(yield* replace("sub/Plan.txt", "cloud", "old", [])).toBe("done");
+        expect(yield* remove("sub/Old.txt", "old")).toBe("done");
+        yield* editor.writeAll(text("new"));
+        expect(yield* namesIn()).toEqual([HELD_FOLDER, "sub"]);
+        const scan = yield* disk.scan(root, { maxFiles: 9, clearPartials: true });
+        expect(scan).toMatchObject({ emptyFolders: [], stays: [] });
+        expect(typeof scan === "string" ? scan : [...scan.files.keys()]).toEqual(["sub/Plan.txt"]);
+        yield* later;
+        yield* later;
+        expect(yield* contentOf("sub/Plan (recovered).txt")).toBe("new");
+        yield* TestClock.adjust(Duration.days(31));
+        yield* disk.held.revisit(root);
+        expect(yield* namesIn()).toEqual(["sub"]);
+        expect(yield* namesIn("sub")).toEqual(["Plan (recovered).txt", "Plan.txt"]);
+      }).pipe(Effect.scoped),
   );
 
   it.effect("gives a file back that a crash left out of its place", () =>

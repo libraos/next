@@ -13,11 +13,12 @@ import * as Schema from "effect/Schema";
 import type { FolderDiskError } from "./folderDisk.ts";
 import { besidePath, foldersAbove, HELD_FOLDER, RECOVERED } from "./folderNames.ts";
 import { MAX_OLD_AGE, MAX_OLD_BYTES } from "./folderStore.ts";
+import { OpenFiles } from "./openFiles.ts";
 
 // Files taken out of their place, to be replaced or deleted. A program that has one open can write to
-// it at any time, so no look is ever the last: the file itself is kept, neither read back nor deleted
-// by what took it. A later look brings one that changed since back beside the file in its place, and
-// lets one that didn't go when it is old. Whatever fails leaves it for the next look.
+// it at any time, so the file itself is kept. A later look brings one that changed back beside the
+// file in its place, and lets an old one go that didn't: only once no program has it open, and it was
+// read after that. Whatever fails, or can't be told, leaves it for the next look.
 
 /** How long a file is left alone before it is looked at, and must stay the same to come back. */
 export const HeldRest = Context.Reference<Duration.Duration>("t3/agentd/folderSync/HeldRest", {
@@ -27,7 +28,7 @@ export const HeldRest = Context.Reference<Duration.Duration>("t3/agentd/folderSy
 /** For one folder, beside the bounds of the versions Undo needs. */
 const MAX_FILES = 1_000;
 const MAX_AGE = Duration.toMillis(MAX_OLD_AGE);
-/** Over the bounds the oldest go, but none before this: a program may still have it open. */
+/** Over the bounds the oldest go, but none before this. */
 const MIN_AGE = Duration.toMillis(Duration.days(1));
 
 const Note = Schema.Struct({
@@ -40,6 +41,8 @@ const Note = Schema.Struct({
   at: Schema.Number,
   /** The folder in `root` that holds it, when the app's data is on another disk. */
   within: Schema.NullOr(Schema.String),
+  /** The time since the computer was started, as `OpenFiles` names it. */
+  session: Schema.optionalKey(Schema.String),
   /** What it held when it was last read; no hash for what isn't a file that travels. */
   seen: Schema.NullOr(
     Schema.Struct({ stamp: Schema.String, hash: Schema.NullOr(Schema.String), at: Schema.Number }),
@@ -110,6 +113,7 @@ export const makeFolderHeld = Effect.fn("FolderHeld.make")(function* (
   const paths = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
   const rest = Duration.toMillis(yield* HeldRest);
+  const openFiles = yield* OpenFiles;
 
   /** By folder, the files with an edit that isn't back yet, as the last look saw them. */
   const edited = new Map<string, ReadonlyArray<string>>();
@@ -220,10 +224,21 @@ export const makeFolderHeld = Effect.fn("FolderHeld.make")(function* (
     const home = yield* homeOf(root);
     const id = yield* random.uuidV4();
     const now = yield* Clock.currentTimeMillis;
+    const session = yield* openFiles.session;
+    const known = session === null ? {} : { session };
     let failure = disk.failed(path, "denied");
     // A file is moved on one disk only: the app's, the folder's, or one that begins further down.
     for (const within of new Set([null, "", foldersAbove(path).at(-1) ?? ""])) {
-      const held = heldFile(home, id, { root, real, path, hash, at: now, within, seen: null });
+      const held = heldFile(home, id, {
+        root,
+        real,
+        path,
+        hash,
+        at: now,
+        within,
+        ...known,
+        seen: null,
+      });
       const made = yield* makePlace(held).pipe(Effect.result);
       if (made._tag === "Failure") {
         failure = disk.failed(path, made.failure.reason, made.failure.cause);
@@ -307,6 +322,18 @@ export const makeFolderHeld = Effect.fn("FolderHeld.make")(function* (
     yield* drop(held, "held");
   }, Effect.uninterruptible);
 
+  /**
+   * Whether no program can write to the file any more: none has it open, and in the place where it is
+   * held none will open it.
+   */
+  const isLetGo = Effect.fn("FolderHeld.isLetGo")(function* ({ file, note }: HeldFile) {
+    if (yield* openFiles.isClosed(file)) return true;
+    // One on another disk may be open on another computer, which wasn't started again.
+    if (note.session === undefined || note.within !== null) return false;
+    const session = yield* openFiles.session;
+    return session !== null && session !== note.session;
+  });
+
   const visit = Effect.fn("FolderHeld.visit")(function* (
     held: HeldFile,
     info: FileSystem.File.Info,
@@ -330,8 +357,8 @@ export const makeFolderHeld = Effect.fn("FolderHeld.make")(function* (
       yield* bringBeside(held);
       return "back";
     }
-    if (!isOver || now - seen.at < rest) return "same";
-    // Some disks tell the time of a change too roughly to go by.
+    if (!isOver || now - seen.at < rest || !(yield* isLetGo(held))) return "same";
+    // Read only now that it can't change any more: before, a save could follow any look.
     if ((yield* read) === "edited") return "edited";
     yield* fs.remove(held.file).pipe(Effect.mapError(fromPlatform(path)));
     yield* drop(held, "held");
