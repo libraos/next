@@ -11308,6 +11308,11 @@
   "2dc9aa6d357cd5bd": "Remover mensagem da fila",
   "c40dd083ef2241c1": "Mostrar menos",
   "8eded60ca3b5f435": ["Não excluído: ", ["files"], ". Feche em outros programas e tente de novo."],
+  "2ebd38b81210ff99": [
+    "Ainda não feito: ",
+    ["files"],
+    ". O Cloud mudou e excluiu de novo enquanto você decidia. Confira e escolha de novo."
+  ],
   "3c9055e3be0e9366": [
     [
       "count",

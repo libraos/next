@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type {
   AgentdFolderSync,
+  AgentdFolderSyncDeletion,
   AgentdFolderSyncSave,
   EnvironmentId,
   RunId,
@@ -8,7 +9,7 @@ import type {
 } from "@t3tools/contracts";
 import { part, plural, useGT, T, useLocale } from "gt-react";
 import { FolderCheckIcon, FolderClockIcon, FolderXIcon, XIcon } from "lucide-react";
-import { type ReactNode, use, useState } from "react";
+import { Fragment, type ReactNode, use, useState } from "react";
 
 import { useFileContextMenu } from "../../fileContextMenu";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -195,7 +196,7 @@ function SavedLine({
     readonly asked: string;
   } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  const { saved, savedTotal, beside, deleted } = partsOfSave(save);
+  const { saved, savedTotal, beside, deleted, deletedTotal } = partsOfSave(save);
   const { name } = folder;
 
   const undo = async (
@@ -235,7 +236,15 @@ function SavedLine({
   };
 
   const files = [...saved.map((file) => file.path), ...deleted];
+  const total = savedTotal + deletedTotal;
   const shown = open ? [] : files.slice(0, LISTED);
+  const more = Math.max(0, total - LISTED) + Math.max(0, beside.length - LISTED);
+  const fileHere = (path: string) =>
+    deleted.includes(path) ? (
+      <span className="wrap-anywhere">{path}</span>
+    ) : (
+      <FileHere engine={engine} folder={folder} path={path} />
+    );
   const undone = save.undo === "undone";
   const title = undone
     ? gt`Undone: ${{ name }} has its earlier files again.`
@@ -247,12 +256,12 @@ function SavedLine({
             other: part`Saved ${{ count: savedTotal }} files to ${{ name }}`,
           },
         )}`
-      : deleted.length > 0
+      : deletedTotal > 0
         ? gt`${plural(
-            { count: deleted.length },
+            { count: deletedTotal },
             {
-              one: part`Deleted ${{ count: deleted.length }} file from ${{ name }}`,
-              other: part`Deleted ${{ count: deleted.length }} files from ${{ name }}`,
+              one: part`Deleted ${{ count: deletedTotal }} file from ${{ name }}`,
+              other: part`Deleted ${{ count: deletedTotal }} files from ${{ name }}`,
             },
           )}`
         : gt`Both versions are kept in ${{ name }}`;
@@ -264,23 +273,23 @@ function SavedLine({
           {open && !undone ? (
             <ul className="space-y-0.5">
               {files.map((path) => (
-                <li key={path}>
-                  <FileHere engine={engine} folder={folder} path={path} />
-                </li>
+                <li key={path}>{fileHere(path)}</li>
               ))}
-              {savedTotal + deleted.length > files.length ? (
-                <li>{gt`and ${{ count: savedTotal + deleted.length - files.length }} more`}</li>
+              {total > files.length ? (
+                <li>{gt`and ${{ count: total - files.length }} more`}</li>
               ) : null}
             </ul>
           ) : null}
-          {undone
-            ? null
-            : beside.map(({ path, of }) => (
+          {undone || beside.length === 0 ? null : (
+            <div className="max-h-60 space-y-1 overflow-y-auto">
+              {(open ? beside : beside.slice(0, LISTED)).map(({ path, of }) => (
                 <p key={path} className="wrap-anywhere">
                   {gt`${{ file: of }} was changed here and in Cloud, so yours is untouched. Cloud’s version is beside it:`}{" "}
                   <FileHere engine={engine} folder={folder} path={path} />
                 </p>
               ))}
+            </div>
+          )}
           {question !== null ? (
             <div role="group" aria-label={gt`Undo`} className="space-y-1">
               {/* Names every file, as the answer is for each of them. */}
@@ -331,13 +340,11 @@ function SavedLine({
       {undone ? null : (
         <>
           {shown.map((path) => (
-            <FileHere key={path} engine={engine} folder={folder} path={path} />
+            <Fragment key={path}>{fileHere(path)}</Fragment>
           ))}
-          {savedTotal + deleted.length > LISTED ? (
+          {more > 0 ? (
             <Button size="xs" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open
-                ? gt`Show fewer`
-                : gt`and ${{ count: savedTotal + deleted.length - LISTED }} more`}
+              {open ? gt`Show fewer` : gt`and ${{ count: more }} more`}
             </Button>
           ) : null}
           {save.undo === "available" && allowed && question === null ? (
@@ -375,47 +382,72 @@ export function FolderSavedTimelineRow({ runId }: { readonly runId: RunId }) {
 function DeletionLine({
   engine,
   folder,
-  paths,
+  deletions,
 }: {
   readonly engine: EnvironmentId;
   readonly folder: AgentdFolderSync;
-  readonly paths: ReadonlyArray<string>;
+  readonly deletions: ReadonlyArray<AgentdFolderSyncDeletion>;
 }) {
   const gt = useGT();
   const names = useFileNames();
   const allowed = useAtomValue(agentdEnvironment.folderSyncAnswerDeletion.permissionAtom(engine));
   const [running, setRunning] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
+  const [said, setSaid] = useState<ReadonlyArray<string>>([]);
+  const paths = deletions.map((deletion) => deletion.path);
   const answer = async (choice: "delete" | "keep") => {
     setRunning(true);
-    setSaid(null);
+    setSaid([]);
     try {
-      const { waiting } = await answerDeletion(engine, {
+      const { waiting, newer = [] } = await answerDeletion(engine, {
         folderId: folder.folderId,
         paths,
         answer: choice,
+        // The answer is about what this line showed, not about what was deleted since.
+        versions: Object.fromEntries(
+          deletions.flatMap(({ path, version }) =>
+            version === undefined ? [] : [[path, version]],
+          ),
+        ),
       });
-      if (waiting.length > 0)
-        setSaid(
-          gt`Not deleted: ${{ files: names(waiting) }}. Close it in other programs, then try again.`,
-        );
+      setSaid([
+        ...(waiting.length > 0
+          ? [
+              gt`Not deleted: ${{ files: names(waiting) }}. Close it in other programs, then try again.`,
+            ]
+          : []),
+        ...(newer.length > 0
+          ? [
+              gt`Not done yet: ${{ files: names(newer) }}. Cloud changed and deleted it again while you were deciding. Check it, then choose again.`,
+            ]
+          : []),
+      ]);
     } catch (cause) {
-      setSaid(folderProblem(cause));
+      setSaid([folderProblem(cause)]);
     }
     setRunning(false);
   };
   const { name } = folder;
+  // Every one of them, as the answer is for each.
+  const files = names(paths, paths.length, Infinity);
   return (
     <Line
       icon={<FolderXIcon aria-hidden className="size-4" />}
-      below={said === null ? null : <p role="alert">{said}</p>}
+      below={
+        said.length === 0
+          ? null
+          : said.map((each) => (
+              <p key={each} role="alert">
+                {each}
+              </p>
+            ))
+      }
     >
-      <span className="wrap-anywhere">
+      <span className="max-h-40 overflow-y-auto wrap-anywhere">
         {gt`${plural(
           { count: paths.length },
           {
-            one: part`${{ files: names(paths) }} was deleted in Cloud and is still in ${{ name }}. Delete it here too?`,
-            other: part`${{ files: names(paths) }} were deleted in Cloud and are still in ${{ name }}. Delete them here too?`,
+            one: part`${{ files }} was deleted in Cloud and is still in ${{ name }}. Delete it here too?`,
+            other: part`${{ files }} were deleted in Cloud and are still in ${{ name }}. Delete them here too?`,
           },
         )}`}
       </span>
@@ -554,7 +586,7 @@ export function useFolderChatEnd(thread: ScopedThreadRef | null): ReactNode {
         <SavedLine key={nobodys.saveId} engine={engine} folder={folder} save={nobodys} />
       )}
       {deleted.length === 0 ? null : (
-        <DeletionLine engine={engine} folder={folder} paths={deleted} />
+        <DeletionLine engine={engine} folder={folder} deletions={deleted} />
       )}
       {notice === null ? null : (
         <Line icon={<FolderClockIcon aria-hidden className="size-4" />}>

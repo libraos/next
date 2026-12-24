@@ -252,23 +252,83 @@ it("says under a reply what it saved into the folder, and Undo asks before it ta
 
 it("asks before it deletes a file here that was deleted in Cloud, and names a file that is open elsewhere (core#2185)", async () => {
   await using chat = await folderChat("folder-deleted");
+  const deleted = (version: string) => (path: string) => ({
+    path,
+    version,
+    turns: [chat.turn(1)],
+  });
   await act(() =>
     chat.server.set({
       ...chat.state,
-      deletions: [{ path: "old.txt", turns: [chat.turn(1)] }],
+      deletions: ["old.txt", "a.txt", "b.txt", "c.txt"].map(deleted("1")),
       status: folderWaiting("file_open", ["quote.docx"]),
     }),
   );
+  // Each file it would delete is named.
+  await expect
+    .element(
+      page.getByText(
+        /^old\.txt, a\.txt, b\.txt, and c\.txt were deleted in Cloud and are still in client-docs/,
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText(/^quote\.docx is open in another program/)).toBeVisible();
+  // One of them was edited and deleted anew while the person decided.
+  chat.server.control.answered = ({ paths }) => {
+    chat.server.set({ ...chat.state, deletions: ["old.txt"].map(deleted("2")) });
+    return { deleted: paths.slice(1), kept: [], waiting: [], newer: ["old.txt"] };
+  };
+  await page.getByRole("button", { name: "Delete here too" }).click();
+  await expect.element(page.getByText(/^Not done yet: old\.txt\. Cloud changed/)).toBeVisible();
   await expect
     .element(page.getByText(/^old\.txt was deleted in Cloud and is still in client-docs/))
     .toBeVisible();
-  await expect.element(page.getByText(/^quote\.docx is open in another program/)).toBeVisible();
   await page.getByRole("button", { name: "Delete here too" }).click();
+  const answer = { folderId: chat.state.folderId, answer: "delete" };
   await vi.waitFor(() =>
     expect(chat.server.deletions).toEqual([
-      { folderId: chat.state.folderId, paths: ["old.txt"], answer: "delete" },
+      {
+        ...answer,
+        paths: ["old.txt", "a.txt", "b.txt", "c.txt"],
+        versions: { "old.txt": "1", "a.txt": "1", "b.txt": "1", "c.txt": "1" },
+      },
+      { ...answer, paths: ["old.txt"], versions: { "old.txt": "2" } },
     ]),
   );
+});
+
+it("counts each kind of a long save, and shows every file that was changed on both sides (core#2185)", async () => {
+  await using chat = await folderChat("folder-long-save");
+  const conflicts = [1, 2, 3, 4].map((n) => ({ path: `${n} (from Cloud).csv`, of: `${n}.csv` }));
+  await act(() =>
+    chat.server.set({
+      ...chat.state,
+      saves: [
+        folderSave("long", {
+          turns: [chat.turn(0)],
+          filesTotal: 25,
+          totals: { new: 20, changed: 1, beside: 4, deleted: 0 },
+          conflicts,
+        }),
+        folderSave("agreed", {
+          turns: [chat.turn(1)],
+          files: [{ path: "old.txt", change: "deleted" }],
+          filesTotal: 21,
+          totals: { new: 0, changed: 0, beside: 0, deleted: 21 },
+        }),
+      ],
+    }),
+  );
+  await expect.element(page.getByText("Saved 21 files to client-docs")).toBeVisible();
+  await expect.element(page.getByText("Deleted 21 files from client-docs")).toBeVisible();
+  // There is no such file any more to open.
+  expect(page.getByRole("button", { name: "Open old.txt on this computer" }).elements()).toEqual(
+    [],
+  );
+  const last = page.getByText(/^4\.csv was changed here and in Cloud/);
+  expect(last.elements()).toEqual([]);
+  await page.getByRole("button", { name: "and 19 more" }).click();
+  await expect.element(last).toBeVisible();
 });
 
 it("takes the folder's changes to its copy before a message goes, and keeps the message when they can't (core#2185)", async () => {

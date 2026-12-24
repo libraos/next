@@ -1726,6 +1726,27 @@ it("a message held for a folder's copy isn't sent once another account signed in
   await staysInTheBox(chat, "Only for the first");
 });
 
+it("a Browser annotation waits until the folder's changes are in its copy, as any message does (core#2185)", async () => {
+  const machine = EnvironmentId.make("environment-cloud-folder-annotation");
+  await using chat = await firstPersonsChat({ machine, signedIn: FIRST });
+  using folder = fakeFolderSync([
+    folderState(ProjectId.make("project-client-docs"), scopeProjectRef(machine, PROJECT_ID)),
+  ]);
+  folder.control.ready = false;
+  const thread = scopeThreadRef(machine, SAVED_THREAD.id);
+  await act(() => useRightPanelStore.getState().openBrowser(thread, "tab"));
+  await type("Take the price from quote.txt");
+  await page.getByRole("button", { name: "Send annotation" }).click();
+  const sendAnyway = page.getByRole("button", { name: "Send anyway" });
+  await expect.element(sendAnyway).toBeVisible();
+  await staysInTheBox(chat, "Take the price from quote.txt");
+  await sendAnyway.click();
+  await vi.waitFor(() => expect(sentTexts()).toContain("Take the price from quote.txt"));
+  const { previewAnnotations = [] } =
+    useComposerDraftStore.getState().getComposerDraft(thread) ?? {};
+  expect(previewAnnotations).toEqual([]);
+});
+
 it("a yes to copying a folder to Cloud doesn't count for the account just switched to, also before who is signed in is read again (core#2181, core#2185)", async () => {
   const machine = EnvironmentId.make("environment-cloud-folder-answer");
   await using chat = await firstPersonsChat({ machine, signedIn: FIRST });

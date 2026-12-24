@@ -67,6 +67,7 @@ import {
   setThreadHandoff,
   threadWithHistory,
   type FakeDriver,
+  publishFolderSyncs,
 } from "../../test/fakeEnvironment";
 import { fakeFolderSync, folderState } from "../../test/fakeFolderSync";
 import { act, render, stubGlobal } from "../../test/render";
@@ -2203,6 +2204,75 @@ it.for([
   },
 );
 
+// The same where that project is the copy of a folder on this computer (core#2185).
+
+/** A new chat in the copy of `home` in the first person's workspace, and what its server copies. */
+async function chatInFirstCopy(name: string) {
+  await using stack = new AsyncDisposableStack();
+  const server = stack.use(fakeFolderSync());
+  const copied = (workspace: string, machine: EnvironmentId) =>
+    folderState(HOME, scopeProjectRef(machine, HOME), { workspace });
+  server.control.start = ({ workspace }) => {
+    const machine = workspace === "cloud" ? CLOUD : SECOND_CLOUD;
+    const folder = copied(workspace, machine);
+    server.set(folder);
+    return { folderId: folder.folderId, environmentId: machine, projectId: HOME };
+  };
+  const chat = stack.use(await chatOnFirstCloud(name, undefined, undefined, HOME));
+  await act(() => server.set(copied("cloud", CLOUD)));
+  stack.use(await addMachine(SECOND_CLOUD, "Another Cloud"));
+  const opened = stack.move();
+  return { ...chat, server, [Symbol.asyncDispose]: () => opened.disposeAsync() };
+}
+const place = (draftId: DraftId) =>
+  useComposerDraftStore.getState().getDraftSession(draftId)?.environmentId;
+
+it("another account's copy of a folder gets nothing of this one: a chat in it isn't sent, and one in the folder goes to a copy of its own once the person agrees (core#2185, core#2191)", async () => {
+  await using chat = await chatInFirstCopy("folder-others-copy");
+  const { cloud, people, draftId, server } = chat;
+  await people.signIn(SECOND);
+  // The server lists only the folders of who is signed in.
+  await act(() => publishFolderSyncs([]));
+  await type("Change the price");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByText("Not sent yet: this project is in another account’s cloud workspace"))
+    .toBeVisible();
+  expect(people.commands()).toEqual([]);
+
+  await act(() =>
+    useComposerDraftStore.getState().setDraftThreadContext(draftId, {
+      projectRef: scopeProjectRef(ENVIRONMENT_ID, HOME),
+      environmentSelection: "manual",
+      loadBalancedEnvironmentId: null,
+    }),
+  );
+  await page.getByRole("button", { name: "Submit message", exact: true }).click();
+  await page.getByRole("button", { name: "Copy to Cloud", exact: true }).click();
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(server.starts).toEqual([{ projectId: HOME, workspace: "cloud-2" }]);
+  expect(people.commands()).toEqual(["open cloud-2"]);
+  expect(place(draftId)).toBe(SECOND_CLOUD);
+});
+
+it.for([
+  ["runs in that copy, though Cloud last ran in another workspace", "own"],
+  ["gets a new copy of the folder once the workspace was removed", "removed"],
+] as const)("a new chat in the person's own copy of a folder %s (core#2185)", async ([, copy]) => {
+  await using chat = await chatInFirstCopy(`folder-own-copy-${copy}`);
+  const { cloud, people, draftId, server } = chat;
+  if (copy === "own") await people.openAnother("cloud-2");
+  else await people.remove("cloud");
+  await type("Change the price");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ projectId: HOME });
+  expect(people.commands()).toEqual(copy === "own" ? [] : ["open cloud-2"]);
+  expect(server.starts).toEqual(copy === "own" ? [] : [{ projectId: HOME, workspace: "cloud-2" }]);
+  expect(place(draftId)).toBe(copy === "own" ? CLOUD : SECOND_CLOUD);
+  expect(server.calls.at(-1)).toBe("up to date");
+});
+
 /** What the server answers after a switch: nothing is set up for that team (core#2188). */
 async function switchedToOther(name: string) {
   await using stack = new AsyncDisposableStack();
@@ -3073,14 +3143,18 @@ it("asks the same of an account without a company gateway (core#2183)", async ()
 // The same folder where this computer's server can copy it to the workspace (core#2185).
 
 const DOCS_COPY = scopeProjectRef(CLOUD, HOME);
-/** The server copies the draft's folder to the workspace's `home` project, unless it says why not. */
-function copyingServer(refuse?: () => AgentdFolderSyncError | null) {
+/**
+ * The server copies the draft's folder to the workspace's `home` project, unless it says why not.
+ * `listedAfter`: its list of copies reaches the app this many milliseconds after the answer.
+ */
+function copyingServer(refuse?: () => AgentdFolderSyncError | null, listedAfter = 0) {
   const server = fakeFolderSync();
   server.control.start = ({ projectId }) => {
     const refused = refuse?.() ?? null;
     if (refused !== null) return refused;
     const folder = folderState(projectId, DOCS_COPY);
-    server.set(folder);
+    if (listedAfter === 0) server.set(folder);
+    else window.setTimeout(() => server.set(folder), listedAfter);
     return { folderId: folder.folderId, ...DOCS_COPY };
   };
   return server;
@@ -3088,7 +3162,8 @@ function copyingServer(refuse?: () => AgentdFolderSyncError | null) {
 const copyDialog = () => page.getByRole("dialog", { name: "Copy client-docs to Cloud?" });
 
 it("a folder outside Git goes to Cloud as a copy: it asks once and says what stays, then sends there with the folder up to date (core#2185)", async () => {
-  using server = copyingServer();
+  // Longer than a message takes that waits for nothing.
+  using server = copyingServer(undefined, 400);
   await using chat = await companyDraft("folder-copy", "connected", { remote: false });
   await vi.waitFor(() => expect(pickerLabel()).toContain("Opus 5.6"));
   expect(page.getByText(FILES_STAY).elements()).toHaveLength(0);
@@ -3770,8 +3845,18 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
   "takes a folder outside Git along as a copy, and moves the chat into the copy's project (core#2185)":
     async (chats) => {
       using server = copyingServer();
+      const checked = Promise.withResolvers<void>();
+      server.control.checked = checked.promise;
       await chats.open("no-remote");
+      // Chosen before it was known what goes: the person sees that first.
+      await confirm();
+      await expect
+        .element(dialog().getByText("Checking whether Cloud can open the files in this folder…"))
+        .toBeVisible();
+      checked.resolve();
       await expect.element(dialog().getByText("12 files, 3.24 MB")).toBeVisible();
+      expect(server.starts).toEqual([]);
+      expect(chats.steps).toEqual([]);
       await confirm();
       await moved(chats, HAIKU_THERE);
       expect(chats.moves.at(-1)).toMatchObject({ projectId: DOCS_COPY.projectId });

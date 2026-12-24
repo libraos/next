@@ -162,7 +162,7 @@ it("asks about a deletion in the chat that made it, and about nobody's in each",
       { path: "nobodys.txt", turns: [] },
     ],
   };
-  expect(deletionsToAsk(folder, CHAT)).toEqual(["mine.txt", "nobodys.txt"]);
+  expect(deletionsToAsk(folder, CHAT).map(({ path }) => path)).toEqual(["mine.txt", "nobodys.txt"]);
 });
 
 it("counts the saved files a long save doesn't list, and keeps both-sided ones apart", () => {

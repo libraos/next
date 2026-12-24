@@ -4,6 +4,7 @@ import {
   type AgentdFolderSync,
   type AgentdFolderSyncAnswerDeletionInput,
   type AgentdFolderSyncCheck,
+  type AgentdFolderSyncDeletionAnswered,
   AgentdFolderSyncError,
   AgentdFolderSyncId,
   type AgentdFolderSyncSave,
@@ -82,8 +83,11 @@ export function fakeFolderSync(first: ReadonlyArray<AgentdFolderSync> = []) {
   const calls: string[] = [];
   const undos: AgentdFolderSyncUndoInput[] = [];
   const deletions: AgentdFolderSyncAnswerDeletionInput[] = [];
+  const starts: AgentdFolderSyncStartInput[] = [];
   const control = {
     check: FOLDER_CHECK as AgentdFolderSyncCheck,
+    /** Holds the answer to whether the folder can be copied. */
+    checked: Promise.resolve(),
     /** Holds the answer to the step before a message. */
     upToDate: Promise.resolve(),
     ready: true,
@@ -91,6 +95,11 @@ export function fakeFolderSync(first: ReadonlyArray<AgentdFolderSync> = []) {
       kind: "undone",
       files: ["quote.txt"],
       left: [],
+      waiting: [],
+    }),
+    answered: (input: AgentdFolderSyncAnswerDeletionInput): AgentdFolderSyncDeletionAnswered => ({
+      deleted: input.paths,
+      kept: [],
       waiting: [],
     }),
     start: (_input: AgentdFolderSyncStartInput): AgentdFolderSyncStarted | AgentdFolderSyncError =>
@@ -117,8 +126,11 @@ export function fakeFolderSync(first: ReadonlyArray<AgentdFolderSync> = []) {
         }),
       ),
     );
-  answer(WS_METHODS.agentdFolderSyncCheck, "check", () => Effect.succeed(control.check));
+  answer(WS_METHODS.agentdFolderSyncCheck, "check", () =>
+    Effect.promise(() => control.checked).pipe(Effect.map(() => control.check)),
+  );
   answer(WS_METHODS.agentdFolderSyncStart, "start", (input: AgentdFolderSyncStartInput) => {
+    starts.push(input);
     const started = control.start(input);
     return "folderId" in started ? Effect.succeed(started) : Effect.fail(started);
   });
@@ -139,7 +151,7 @@ export function fakeFolderSync(first: ReadonlyArray<AgentdFolderSync> = []) {
     "deletion",
     (input: AgentdFolderSyncAnswerDeletionInput) => {
       deletions.push(input);
-      return Effect.succeed({ deleted: input.paths, kept: [], waiting: [] });
+      return Effect.sync(() => control.answered(input));
     },
   );
   answer(
@@ -163,6 +175,7 @@ export function fakeFolderSync(first: ReadonlyArray<AgentdFolderSync> = []) {
     calls,
     undos,
     deletions,
+    starts,
     set,
     [Symbol.dispose]: () => stack.dispose(),
   };

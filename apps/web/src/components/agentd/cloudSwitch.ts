@@ -128,6 +128,8 @@ export interface CloudSwitchChoice {
   readonly agent: string | null;
   /** The workspace's account they chose to go on with, though this computer uses another. */
   readonly account: string | null;
+  /** They saw that the chat's folder is copied, and what of it goes (core#2185). */
+  readonly copyShown: boolean;
 }
 
 interface CloudSwitch {
@@ -141,6 +143,7 @@ export const COMPANY_MODELS: CloudSwitchChoice = {
   picked: null,
   agent: null,
   account: null,
+  copyShown: false,
 };
 
 export const useCloudSwitchStore = create<{ readonly open: CloudSwitch | null }>(() => ({
@@ -394,6 +397,8 @@ export async function continueInCloud(
       if (!wanted()) return;
       if (plan.kind === "here") throw new Error(folderStaysReason(plan.why));
       if (plan.kind === "unread") throw new Error(cloudFilesUnread());
+      // Chosen while that was still being checked: they see first what would go.
+      if (plan.ask !== null && !choice.copyShown) return step({ kind: "confirm" });
     }
     const settle = () =>
       settleCompanyCloud(

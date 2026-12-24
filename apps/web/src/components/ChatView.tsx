@@ -4058,7 +4058,7 @@ export default function ChatView(props: ChatViewProps) {
     image: ComposerImageAttachment | null,
   ) => {
     // The Browser panel put both in the draft, which goes out with them later (core#2181).
-    if (holdsForTarget()) return;
+    if (holdsForTarget() || folderOnSend.intercept()) return;
     void onSend(undefined, "auto", "foreground", { annotation, image });
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);

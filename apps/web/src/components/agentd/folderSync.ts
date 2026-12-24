@@ -350,6 +350,14 @@ export async function copyFolderTo(
   const { environmentId, projectId } = await startFolder(folder, workspace);
   const copy = { environmentId, projectId };
   await waitForProject(copy, COPY_SHOWN_MS);
+  // The step before the message goes by it: a copy made earlier can lack what changed here since.
+  const listed = await waitForAtomValue({
+    registry: appAtomRegistry,
+    atom: folderOfCopyAtom(copyKey(copy)),
+    predicate: (known) => known !== null,
+    timeoutMs: COPY_SHOWN_MS,
+  });
+  if (!listed) throw new Error(m(msg("The project did not appear in the desktop app.")));
   return copy;
 }
 

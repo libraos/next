@@ -226,7 +226,7 @@ function ContinueInCloudDialog({
     );
   const moving = phase.kind === "running" && phase.step === "move";
   const confirming = phase.kind === "running" && phase.step === "confirm";
-  const company = () => start(COMPANY_MODELS);
+  const company = () => start({ ...COMPANY_MODELS, copyShown: choice.copyShown });
   // Also when that was found only after they chose to continue: there is nothing to retry.
   const asks = phase.kind === "confirm" || phase.kind === "failed";
   // Asked for now, whatever was said about the folder's new chats before (core#2185).
@@ -370,12 +370,20 @@ const Cancel = () => (
   </Button>
 );
 
-/** A folder without a Git remote: what is copied, and that changes come back to it (core#2185). */
-function FolderGoesAlong({ shell }: { readonly shell: EnvironmentThreadShell }) {
+/** The copy that the chat's folder goes along as; null when it has none, or that isn't known yet. */
+function useFolderCopy(shell: EnvironmentThreadShell) {
   const folder = scopeProjectRef(shell.environmentId, shell.projectId);
   const files = useCloudFiles(folder);
   const plan = useAtomValue(folderPlanAtom(folder, true));
-  if (files === "go" || files === "unread" || plan.kind !== "copy") return null;
+  return (files === "stay" || files === "copy") && plan.kind === "copy" ? plan : null;
+}
+
+/** A folder without a Git remote: what is copied, and that changes come back to it (core#2185). */
+function FolderGoesAlong({
+  plan,
+}: {
+  readonly plan: NonNullable<ReturnType<typeof useFolderCopy>>;
+}) {
   return (
     <div className="space-y-2">
       <p>
@@ -424,6 +432,7 @@ function Confirmation({
   const goesOnWith = plan?.kind === "missing" ? picked : shell.modelSelection;
   const running = shell.runtime?.activeRunId != null;
   const filesStay = useFilesStay();
+  const copy = useFolderCopy(shell);
   const stays = useEnvironmentQuery(
     threadHandoffEnvironment.stays({
       environmentId: shell.environmentId,
@@ -435,7 +444,7 @@ function Confirmation({
     <>
       <DialogPanel>
         <div className="space-y-3 text-sm">
-          <FolderGoesAlong shell={shell} />
+          {copy === null ? null : <FolderGoesAlong plan={copy} />}
           {own ? (
             <RadioGroup
               aria-label={gt`Models to go on with`}
@@ -514,6 +523,7 @@ function Confirmation({
               picked,
               agent: plan?.kind === "same" ? plan.agent : null,
               account: null,
+              copyShown: copy !== null,
             })
           }
         >

@@ -11127,6 +11127,11 @@
   "2dc9aa6d357cd5bd": "Remove queued message",
   "c40dd083ef2241c1": "Show fewer",
   "8eded60ca3b5f435": ["Not deleted: ", ["files"], ". Close it in other programs, then try again."],
+  "2ebd38b81210ff99": [
+    "Not done yet: ",
+    ["files"],
+    ". Cloud changed and deleted it again while you were deciding. Check it, then choose again."
+  ],
   "3c9055e3be0e9366": [
     [
       "count",

@@ -116,24 +116,24 @@ export function saveOfNobody(folder: AgentdFolderSync): AgentdFolderSyncSave | n
 export const deletionsToAsk = (
   folder: AgentdFolderSync,
   threadId: ThreadId,
-): ReadonlyArray<string> =>
-  folder.deletions
-    .filter(
-      (deletion) =>
-        deletion.turns.length === 0 || deletion.turns.some((turn) => turn.threadId === threadId),
-    )
-    .map((deletion) => deletion.path);
+): ReadonlyArray<AgentdFolderSyncDeletion> =>
+  folder.deletions.filter(
+    (deletion) =>
+      deletion.turns.length === 0 || deletion.turns.some((turn) => turn.threadId === threadId),
+  );
 
 export interface SaveParts {
-  /** New and changed files; `savedTotal` counts those the save doesn't list too. */
+  /** New and changed files. The totals count what the save doesn't list too. */
   readonly saved: ReadonlyArray<AgentdFolderSyncSavedFile>;
   readonly savedTotal: number;
   /** Cloud's versions saved beside files changed on both sides. */
   readonly beside: ReadonlyArray<{ readonly path: string; readonly of: string }>;
   readonly deleted: ReadonlyArray<string>;
+  readonly deletedTotal: number;
 }
 
 export function partsOfSave(save: AgentdFolderSyncSave): SaveParts {
+  const { totals } = save;
   const saved = save.files.filter((file) => file.change === "new" || file.change === "changed");
   const beside = save.files.flatMap((file) =>
     file.change === "beside" ? [{ path: file.path, of: file.of ?? file.path }] : [],
@@ -141,9 +141,12 @@ export function partsOfSave(save: AgentdFolderSyncSave): SaveParts {
   const deleted = save.files.flatMap((file) => (file.change === "deleted" ? [file.path] : []));
   return {
     saved,
-    savedTotal: saved.length + Math.max(0, save.filesTotal - save.files.length),
-    beside,
+    savedTotal: totals
+      ? totals.new + totals.changed
+      : saved.length + Math.max(0, save.filesTotal - save.files.length),
+    beside: save.conflicts ?? beside,
     deleted,
+    deletedTotal: totals?.deleted ?? deleted.length,
   };
 }
 
