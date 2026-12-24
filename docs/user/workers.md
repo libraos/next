@@ -28,7 +28,8 @@ In a cloud workspace the line reads **Optional** when only a Git name and email 
 work without them, and workers there need them before they start.
 If the field you chose on the [Welcome page](./welcome-page.md) isn't **Engineer or developer**, the
 line also reads **Optional** while LibraOS Engine isn't set up on your computer, or while all that is
-missing there is Claude Code, Codex, Git, or a name and email for Git: chats work without them. Any
+missing there is what only workers need: Claude Code, Codex, Git, a name and email for Git, or the
+service that starts workers. Chats work without them. Any
 other check that stops workers still reads **Setup failed**.
 
 For a worker on your machine, the working directory must be a Git repository on a named branch.

@@ -331,6 +331,9 @@ describe("onlyToolsNotSetUp (core#2202)", () => {
   const codex = fail("codex", "not found, and neither is claude; agentd needs at least one");
   const git = fail("git", "git not found; workers commit their work with it");
   const noName = fail("git", "git has no user.name or user.email; a commit fails");
+  const never = "handoffs offered with --worker never start";
+  const noAgent = fail("watchdog", `no LaunchAgent /Users/me/watchdog.plist; ${never}`);
+  const noTask = fail("watchdog", `no task watchdog (this root's watchdog); ${never}`);
   const others = [
     { id: "binary", status: "pass", detail: null, fix: null },
     { id: "claude-login", status: "optional", detail: "claude is not installed", fix: null },
@@ -341,6 +344,8 @@ describe("onlyToolsNotSetUp (core#2202)", () => {
     ["no Git", [git]],
     ["neither", [claude, codex, git]],
     ["a Git with no name, as a Mac's stub reads", [claude, codex, noName]],
+    ["no service on a Mac", [claude, codex, noName, noAgent]],
+    ["no service on Windows", [claude, codex, git, noTask]],
   ])("holds with %s", (_what, failing) => {
     expect(onlyToolsNotSetUp([...others, ...failing])).toBe(true);
   });
@@ -349,6 +354,7 @@ describe("onlyToolsNotSetUp (core#2202)", () => {
     ["nothing fails", []],
     ["a tool is there but doesn't run", [fail("claude", "/bin/claude --version failed: exit 1")]],
     ["the other tool is there but broken", [claude, fail("codex", "/bin/codex is outside PATH")]],
+    ["the service was set up and stopped", [fail("watchdog", `watchdog is not loaded; ${never}`)]],
     ["Git doesn't run", [claude, codex, fail("git", "/usr/bin/git --version failed: exit 1")]],
     ["a tool's check says nothing", [fail("claude", null)]],
     ["another check fails too", [claude, codex, fail("config", "invalid config")]],

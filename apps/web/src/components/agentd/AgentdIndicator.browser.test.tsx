@@ -299,10 +299,13 @@ const noTools = status([
   },
 ]);
 
-it("calls workers optional for a field not offered them on a Mac whose Git has no name", async () => {
+it("calls workers optional for a field not offered them on a Mac where nothing for them was set up", async () => {
   using _role = storedRole("operations");
   const detail = "git has no user.name or user.email; a commit fails";
-  const checks = noTools.checks.map((check) => (check.id === "git" ? { ...check, detail } : check));
+  const checks = [
+    ...noTools.checks.map((check) => (check.id === "git" ? { ...check, detail } : check)),
+    { id: "watchdog", status: "fail", detail: "no LaunchAgent /Users/me/a.plist", fix: "install" },
+  ];
   engine.state.read = { status: status(checks), account: null };
   await using screen = await render(
     <TooltipProvider>

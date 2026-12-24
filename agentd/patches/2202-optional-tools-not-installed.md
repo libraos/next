@@ -6,6 +6,8 @@ The row's existing "not offered" case now covers this too. When the person's fie
 
 **Engine gives only text for this**, as in [2170](2170-workspace-git-identity.md). The app matches the start of the detail in one place (`NOT_SET_UP`): `not found` for `claude` and `codex`, `git not found` for `git` (`checkClient` and `checkGit` in Engine, v0.1.36 to v0.1.42). A tool that is there but doesn't run starts with its path instead. If Engine rewords these, the row goes back to **Setup failed**.
 
+**Background workers' service counts too when it was never installed.** Connecting a Cloud workspace writes Engine's config, and Engine then says it is set up although its setup never ran, so its `watchdog` check fails: `no LaunchAgent …` on macOS, `no task …` on Windows. A service that is there but stopped stays **Setup failed**. So does a missing one on Linux, where Engine's text doesn't tell the two apart.
+
 **A Git without a name counts too.** A Mac without Apple's command line tools has a stub at `/usr/bin/git`, so Engine finds a Git and reports `git has no user.name or user.email`, the same text as a real Git without a name. Only commits need either, so for these fields that reads **Optional** as well.
 
 The readiness itself is unchanged: **Hand to a worker** still starts nothing on such a computer and names the missing tool, and the Machines page and the LibraOS Engine page still show the failing checks.
