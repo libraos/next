@@ -10305,6 +10305,7 @@
   "9c29ef19c4e54e24": "Nie udało się odczytać danych obrazu.",
   "8569960e816d2e9b": "Nie udało się odczytać obrazu.",
   "f89ede21e095c553": "Could not reach this environment.",
+  "90602410c30d5295": "Zatwierdzono logowanie dla innego zespołu. W LibraOS Console przełącz się na zespół, którego używasz tutaj, i spróbuj ponownie.",
   "6396761b504d2203": "Jesteś Obserwatorem tego zespołu. Zmiany może wprowadzać tylko jego właściciel.",
   "2620240ab702696a": "Może to zrobić tylko właściciel zespołu.",
   "9bc0b639c5799f82": "Nie należysz już do tego zespołu. Wybierz inny z listy.",
@@ -10777,6 +10778,7 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "credits",
   "2813f630e041e436": "plan allowance",
+  "cb58f26283fd8928": "LibraOS Engine nadal działa dla konta, które było zalogowane wcześniej, więc nie otwarto żadnego obszaru roboczego. Spróbuj ponownie za chwilę.",
   "48777e8009838922": [
     ["folder"],
     " has uncommitted changes there, so branch ",
@@ -11993,6 +11995,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Zatwierdź w przeglądarce logowanie dla ", ["team"]],
+  "4a4240bf52a022c6": ["Zatwierdzono inny zespół, a nie ", ["team"]],
+  "7ec079ff047c2ab4": ["Nie udało się zalogować dla ", ["team"]],
+  "dd34c1b8715892a0": ["Jeszcze nie wysłano: Cloud wymaga zalogowania dla ", ["team"]],
+  "60340faf051cfe02": ["Cloud wymaga zalogowania dla ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Zmień zespół w LibraOS Console i spróbuj ponownie.",
+  "ebc4ac8c74352f34": "Zaloguj się do LibraOS z tym zespołem albo wybierz inne miejsce w „Uruchom na”.",
+  "72bea13e6acb9852": "Wiadomość zostanie wysłana, gdy tylko się zalogujesz.",
+  "2f0c539883485d22": "Czat będzie kontynuowany, gdy tylko się zalogujesz.",
   "54dcb763f6f150f4": [
     "Czat będzie tam kontynuowany z kontem ",
     ["account"],
@@ -12399,6 +12410,7 @@
     { "i": 1, "v": "v" },
     ". Zaloguj się na to konto, aby go używać."
   ],
+  "43e8b203c685db50": "LibraOS Engine nie ma teraz do niego klucza. Zaloguj się na konto LibraOS, które go otworzyło, albo ustaw ponownie jego bramę w Ustawienia → Przestrzenie robocze.",
   "ab56f6ac9fed7b11": "Otwarta przez sesję AI.",
   "76e1e3b9349e773e": "Zapisz",
   "4d82b54adad6e8b5": "Wybudzanie…",
@@ -14049,8 +14061,10 @@
   "3e2ada040b4a2890": "Zapisano po osiągnięciu limitu wydatków",
   "d146dd35471a9cf6": "Zapisano z powodu bezczynności",
   "7aa41efecac55c1a": "Twoje pliki są zachowane. Wyślij wiadomość lub kliknij Obudź, aby kontynuować.",
+  "6dbe743b5201e7bd": "Twój obszar roboczy w chmurze nie jest jeszcze gotowy",
   "ebee51d16ab8313d": "Obszaru roboczego w chmurze tego czatu nie można teraz stąd używać",
   "90bb03ef9a9679f8": "Ten czat jest w obszarze roboczym w chmurze innego konta",
+  "d92237f494e06103": "Połączy się ponownie, gdy LibraOS Engine zostanie skonfigurowany dla Twojego konta.",
   "627ab0184a8d3524": "Został usunięty albo należy do kogoś innego. Twoje obszary robocze w chmurze są w Ustawienia → Przestrzenie robocze.",
   "486226b7b6f80909": "Zaloguj się do LibraOS na to konto, aby kontynuować.",
   "036d64f1c3c75514": ["Zaloguj się jako ", ["email"], ", aby kontynuować."],
@@ -27777,9 +27791,22 @@
   "ddb140423fd85454": "See plans",
   "0e540d1d2d351599": "Zalogowano do LibraOS",
   "b6f62e873a169293": "Opening LibraOS in your browser…",
+  "31f7b106418d2b1c": [
+    "Kod ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". Podczas zatwierdzania LibraOS Console musi być ustawione na ten zespół."
+  ],
   "07bb1ddfe1f91c94": "LibraOS is open in your browser. Sign in there and click Approve.",
   "f8b3e60ec1ab4ecf": "Continue in your browser: sign in to LibraOS and click Approve.",
   "2a4454ffbdf7a266": "Zalogowano do LibraOS",
+  "c2e331098d39cb18": "Otwórz LibraOS Console",
   "1d489e6296d9c42a": "Oczekiwanie na zatwierdzenie…",
   "d476260d2c20888f": [
     "Check that the page shows",

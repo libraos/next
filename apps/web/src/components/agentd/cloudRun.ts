@@ -59,6 +59,7 @@ import { draftFanoutSelectionsAtom } from "../chat/chatViewSend";
 import { carryFanoutSelections } from "../chat/useDraftEnvironmentRouting";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
 import {
+  ACCOUNT_CHANGING,
   AgreementNeededError,
   CLOUD_ACCOUNTS_KEY,
   CloudAccounts,
@@ -96,13 +97,14 @@ import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
 import { updateCloudServer } from "./cloudServer";
 import {
   companyCloudProblem,
+  companySignedIn,
   readCompanyCloud,
   readCompanyCloudAgain,
   readSignedIn,
   settleCompanyCloud,
   useCompanyCloud,
 } from "./companyCloud";
-import type { CompanyCloud } from "./companyCloud.logic";
+import { type CompanyCloud, isOnCompanyGateway } from "./companyCloud.logic";
 import { readModelsThere, waitForModelsThere } from "./companyModel";
 import { cloudFilesUnread, readCloudFiles, settleCloudFiles, useCloudFiles } from "./cloudFiles";
 import type { QueuedSendEnd } from "./cloudWake";
@@ -160,13 +162,17 @@ export function writeCloudAccount(
 }
 
 export interface CloudRunProgress {
-  /** `files`: asks the person what to do about files that Cloud can't open. */
+  /**
+   * `files`: asks the person what to do about files that Cloud can't open. `signIn`: waits for them
+   * to sign in to LibraOS with the team in use (core#2188).
+   */
   readonly step:
     | CloudRunStep
     | "folder"
     | "files"
     | "account"
     | "company"
+    | "signIn"
     | "models"
     | "github"
     | "send";
@@ -303,7 +309,7 @@ export function useRunOnTarget(draftId: DraftId | null): {
     company,
     files,
     filesStay:
-      (company.state === "here" || company.state === "pending") &&
+      isOnCompanyGateway(company) &&
       target === undefined &&
       chosen === undefined &&
       choice !== undefined &&
@@ -365,7 +371,7 @@ interface PendingSend {
   readonly cloud: boolean;
   /** Who was signed in as the steps started, null when not read yet: another's isn't sent. */
   readonly signedIn: string | null;
-  /** The steps wait for the person: the agreement, or a GitHub sign-in. This lets them go on. */
+  /** The steps wait for the person: the agreement, or a sign-in. This lets them go on. */
   agreed: (() => void) | null;
   /** Ends the watch, during that wait, for the draft being discarded. */
   unwatchDraft: (() => void) | null;
@@ -414,7 +420,7 @@ export const leaveFilesHere = (draftId: DraftId) =>
 export function chooseCloud(draftId: DraftId, account: string) {
   const company = readCompanyCloud();
   // The company gateway's limits are the company's: nothing to confirm (core#2155).
-  if (company.state === "here" || company.state === "pending")
+  if (company.account !== null && isOnCompanyGateway(company))
     setRunOnTarget(draftId, { kind: "cloud", account: company.account, company: true });
   // Whose limits isn't known yet: the Send waits for that, and asks then if they are the person's.
   else if (company.state === "unread") setRunOnTarget(draftId, { kind: "cloud", account });
@@ -712,6 +718,7 @@ async function workspaceAction(engine: EnvironmentId, input: AgentdWorkspaceActi
   if (result._tag === "Failure") throw failure(result);
   if (result.value.kind === "error") {
     const { code, message } = result.value.error;
+    if (code === "account_changing") throw new Error(m(ACCOUNT_CHANGING));
     // Engine's words for it name commands to type in a terminal.
     if (code === "eula_not_accepted")
       throw new AgreementNeededError({
@@ -1053,10 +1060,19 @@ export async function startRunOn(input: {
     }
     if (target.kind === "cloud" && target.company) {
       const unread = readCompanyCloud().state === "unread";
-      const company = await settleCompanyCloud(
-        (now) => progress({ step: now.state === "unread" ? "account" : "company" }),
-        current,
-      );
+      const settle = () =>
+        settleCompanyCloud(
+          (now) => progress({ step: now.state === "unread" ? "account" : "company" }),
+          current,
+        );
+      let company = await settle();
+      while (current() && company.state === "signIn") {
+        progress({ step: "signIn" });
+        await person(companySignedIn());
+        // Switched to yet another team instead: this message was for the one before it.
+        endIfSwitched(pending.signedIn);
+        company = await settle();
+      }
       if (!current()) return;
       if ((accountUnread || unread) && company.state === "none") {
         // Not on a company gateway after all: it goes where Run on shows it, Cloud if picked there.

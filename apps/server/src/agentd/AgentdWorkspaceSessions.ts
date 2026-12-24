@@ -679,16 +679,28 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     machineError({ code: "failed", message: error.message });
 
   /** The LibraOS account this computer is signed in to; null when it isn't, or can't be read. */
-  const signedInAccount = Effect.suspend(() => secrets.get(ACCOUNT_SECRET_NAME)).pipe(
-    Effect.map((raw) => {
-      const account = Option.isNone(raw)
-        ? null
-        : parseStoredAccount(new TextDecoder().decode(raw.value));
-      return !account?.tenantId || account.email === ""
-        ? null
-        : { email: account.email, tenantId: account.tenantId, workspace: account.workspace };
-    }),
+  const storedAccount = Effect.suspend(() => secrets.get(ACCOUNT_SECRET_NAME)).pipe(
+    Effect.map((raw) =>
+      Option.isNone(raw) ? null : parseStoredAccount(new TextDecoder().decode(raw.value)),
+    ),
     Effect.orElseSucceed(() => null),
+  );
+  // Only the account this computer signed in to itself can connect or change a workspace.
+  const signedInAccount = storedAccount.pipe(
+    Effect.map((account) =>
+      !account?.tenantId || account.email === ""
+        ? null
+        : { email: account.email, tenantId: account.tenantId, workspace: account.workspace },
+    ),
+  );
+  /** Also a team switched to, whose own workspaces are its all the same (core#2188). */
+  const accountInUse = storedAccount.pipe(
+    Effect.map((account) => {
+      const tenantId = account?.tenantId ?? account?.accountId;
+      return account === null || tenantId === undefined
+        ? null
+        : { email: account.email, tenantId, workspace: account.workspace };
+    }),
   );
 
   const notSignedIn = machineError({
@@ -2072,7 +2084,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     list: Effect.fn("AgentdWorkspaceSessions.list")(function* () {
       const listed = yield* bridge.workspaces();
       if (listed.state !== "listed") return listed;
-      const account = yield* signedInAccount;
+      const account = yield* accountInUse;
       const leaving = yield* libraosGateway.companyKeyLeaving;
       const workspaces = yield* Effect.forEach(listed.workspaces, (entry) => {
         const workspace = withoutLeavingKey(entry, leaving);
@@ -2100,9 +2112,9 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         return {
           kind: "error",
           error: {
-            code: "failed",
+            code: "account_changing",
             message:
-              "LibraOS Engine still works for the account that was signed in before, so no workspace was opened. Try again in a moment, or set your own gateway in Settings → Workspaces.",
+              "LibraOS Engine still works for the account that was signed in before, so no workspace was opened. Try again in a moment.",
           },
         } satisfies AgentdWorkspaceActionResult;
       const result = yield* bridge.workspaceAction(input);

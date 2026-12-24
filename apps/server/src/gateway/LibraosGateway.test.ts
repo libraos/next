@@ -3662,6 +3662,8 @@ function companyConsole() {
     made: 0,
     /** The one live key of this sign-in. */
     live: null as { readonly id: string; readonly made: number; readonly ends: number } | null,
+    /** The person only views the team, on every account. */
+    viewer: false,
     /** What the key routes answer instead. */
     refuses: null as { readonly status: number; readonly error: string } | null,
     retryAfter: "" as string,
@@ -3673,6 +3675,8 @@ function companyConsole() {
   };
   const keyAnswer = (path: string, body: string) => {
     const headers = { date: isoAt(console.time) };
+    if (console.viewer)
+      return Response.json({ code: "viewer_read_only", message: "Refused." }, { status: 403 });
     if (console.refuses !== null)
       return Response.json(
         { error: console.refuses.error, message: "Refused." },
@@ -3718,10 +3722,10 @@ function companyConsole() {
           account_id: own ? "tenant-acme" : "acc_other",
           // As its accounts page words it, which needn't be how the sign-in did.
           name: own ? "Acme Inc" : "Other team",
-          role: "member",
-          kind: "member",
+          role: console.viewer ? "viewer" : "member",
+          kind: console.viewer ? "viewer" : "member",
           billing_only: false,
-          can_use_models: true,
+          can_use_models: !console.viewer,
           plan: "Team",
           status: "ok",
         },
@@ -3785,11 +3789,14 @@ const companySetup = (
 
 /** Where the credits answer says the company gateway stands on this computer. */
 const companyGateway = Effect.gen(function* () {
-  const credits = yield* (yield* LibraosGateway.LibraosGateway).credits;
-  return { setUp: credits?.gateway?.setUp, limits: credits?.gateway?.workspaceLimits };
+  const { gateway } = (yield* (yield* LibraosGateway.LibraosGateway).credits) ?? {};
+  const setUp = gateway?.needsSignIn === true ? ("needs a sign-in" as const) : gateway?.setUp;
+  return { setUp, limits: gateway?.workspaceLimits };
 });
 const HERE = { setUp: "here" as const, limits: { perDay: 50, perMonth: 400 } };
 const NOT_HERE = { setUp: undefined, limits: undefined };
+/** This computer's own sign-in is another account's than the one connected. */
+const NEEDS_SIGN_IN = { ...HERE, setUp: "needs a sign-in" as const };
 /** The key requests Console got, as `new` or the id renewed. */
 const keyRequests = (cloud: ReadonlyArray<CloudRequest>) =>
   cloud.flatMap(({ url, body }) =>
@@ -4581,7 +4588,7 @@ it.effect("signing out or switching teams removes the company gateway's key", ()
     // This computer's sign-in would get the first team's key for the other team.
     const before = keyRequests(cloud).length;
     yield* gateway.switchTeam("acc_other");
-    assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+    assert.deepStrictEqual(yield* companyGateway, NEEDS_SIGN_IN);
     assert.isNull(engine.held);
     assert.strictEqual(keyRequests(cloud).length, before);
     // Back on the account it signed in to.
@@ -4590,6 +4597,104 @@ it.effect("signing out or switching teams removes the company gateway's key", ()
     assert.strictEqual(engine.held?.["url"], COMPANY_GATEWAY);
   }).pipe(Effect.provide(layer));
 });
+
+it.effect(
+  "the team switched to gets the company gateway's key with a sign-in for it, and only for it (core#2188)",
+  () => {
+    const token = "session-token-of-the-other-team";
+    const other = {
+      ...granted,
+      // The sign-in words the team's name in its own way.
+      body: { ...granted.body, access_token: token, workspace: "Other", tenant_id: "acc_other" },
+    };
+    const { engine, cloud, layer } = companySetup(undefined, {
+      tokenScript: [granted, granted, other],
+    });
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* signIn();
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      yield* gateway.switchTeam("acc_other");
+
+      // Approved in the browser for the team it was before.
+      const refused = yield* signIn();
+      assert.isTrue(Exit.isFailure(refused));
+      if (Exit.isFailure(refused))
+        assert.deepInclude(Cause.squash(refused.cause), { code: "other_account" });
+      assert.strictEqual((yield* gateway.status).account?.accountId, "acc_other");
+      assert.deepStrictEqual(yield* companyGateway, NEEDS_SIGN_IN);
+      assert.isNull(engine.held);
+      assert.lengthOf(
+        cloud.filter((r) => r.url === "/v1/device/sign-out"),
+        1,
+      );
+
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      assert.strictEqual((yield* gateway.status).account?.accountId, "acc_other");
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      assert.strictEqual(engine.held?.["url"], COMPANY_GATEWAY);
+      const asked = cloud.filter((r) => r.url === "/v1/enterprise-gateway-key");
+      assert.strictEqual(asked.at(-1)?.authorization, `Bearer ${token}`);
+      // The switch's key, which this one replaced, doesn't stay behind on the team.
+      const revoked = cloud.filter((r) => r.url === "/v1/gateway-keys/key_2");
+      assert.deepStrictEqual(
+        revoked.map((r) => [r.method, r.authorization]),
+        [["DELETE", `Bearer ${token}`]],
+      );
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("a Viewer of a team, who gets no key there, is asked for no sign-in (core#2188)", () => {
+  const { console, engine, layer } = companySetup();
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    yield* signIn();
+    console.viewer = true;
+    yield* gateway.switchTeam("acc_other");
+    assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+    // Nor does one who signs in as a Viewer wait for a key that never comes.
+    yield* gateway.disconnect;
+    yield* signIn();
+    assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+    assert.isNull(engine.held);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect(
+  "a sign-in still waiting for a team ends once the team is switched again (core#2188)",
+  () => {
+    const { engine, layer } = companySetup(undefined, { tokenScript: [granted, pending] });
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* signIn();
+      yield* gateway.switchTeam("acc_other");
+      yield* gateway.signInStart("connect");
+      const wait = yield* Effect.forkChild(gateway.signInWait);
+      yield* TestClock.adjust("1 second");
+      yield* gateway.switchTeam("tenant-acme");
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(Fiber.join(wait))));
+      assert.isNull((yield* gateway.status).signIn);
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      assert.strictEqual(engine.held?.["url"], COMPANY_GATEWAY);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "a team switched to needs no sign-in for a gateway of the person's own (core#2188)",
+  () => {
+    const own = { url: "https://own.example.com", key: "own-key" };
+    const { engine, layer } = companySetup(engineGateway(own));
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* signIn();
+      yield* gateway.switchTeam("acc_other");
+      assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+      assert.deepStrictEqual(engine.held, own);
+    }).pipe(Effect.provide(layer));
+  },
+);
 
 it.effect(
   "a credits read without the gateway removes the key; a failed one changes nothing",

@@ -1877,6 +1877,11 @@ describe("AgentdWorkspaceSessions machine", () => {
         expect(yield* listed).toEqual({ ...theirs, signedIn: false });
         signIn({ tenantId: "tenant-other-team" });
         expect(yield* listed).toEqual({ ...theirs, signedIn: false });
+        // Switched to from another team, which leaves this computer's sign-in there (core#2188).
+        signIn({ tenantId: undefined, accountId, workspace: "Acme" });
+        expect(yield* listed).toEqual({ email, accountId, signedIn: true, workspace: "Acme" });
+        signIn({ tenantId: undefined, accountId: "tenant-other-team" });
+        expect(yield* listed).toEqual({ ...theirs, signedIn: false });
         secrets.set(ACCOUNT_SECRET_NAME, first);
         expect(yield* listed).toEqual({ email, accountId, signedIn: true, workspace: "" });
         // Nothing of the first one's connection was removed by any of that.
@@ -1899,7 +1904,7 @@ describe("AgentdWorkspaceSessions machine", () => {
         expect(yield* listed).toBeUndefined();
         onOwnGateway(null);
         expect(yield* listed).toBe("no_key");
-        expect(yield* open()).toMatchObject({ kind: "error" });
+        expect(yield* open()).toMatchObject({ error: { code: "account_changing" } });
         expect(actions).toEqual([]);
         companyKeyLeaves(null);
         expect(yield* listed).toBeUndefined();

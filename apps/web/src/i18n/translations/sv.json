@@ -9242,6 +9242,7 @@
   "9c29ef19c4e54e24": "Kunde inte läsa bilddata.",
   "8569960e816d2e9b": "Det gick inte att läsa bilden.",
   "f89ede21e095c553": "Could not reach this environment.",
+  "90602410c30d5295": "Du godkände inloggningen för ett annat team. Byt i LibraOS Console till det team du använder här och försök igen.",
   "6396761b504d2203": "Du är Läsare i det här teamet. Bara ägaren kan göra ändringar.",
   "2620240ab702696a": "Bara teamets ägare kan göra det här.",
   "9bc0b639c5799f82": "Du är inte längre med i det teamet. Välj ett annat i din lista.",
@@ -9706,6 +9707,7 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "krediter",
   "2813f630e041e436": "planens kvot",
+  "cb58f26283fd8928": "LibraOS Engine arbetar fortfarande för kontot som var inloggat tidigare, så ingen arbetsyta öppnades. Försök igen om en stund.",
   "48777e8009838922": [
     ["folder"],
     " has uncommitted changes there, so branch ",
@@ -10897,6 +10899,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Godkänn inloggningen för ", ["team"], " i webbläsaren"],
+  "4a4240bf52a022c6": ["Du godkände ett annat team, inte ", ["team"]],
+  "7ec079ff047c2ab4": ["Det gick inte att logga in för ", ["team"]],
+  "dd34c1b8715892a0": ["Inte skickat än: Cloud behöver en inloggning för ", ["team"]],
+  "60340faf051cfe02": ["Cloud behöver en inloggning för ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Byt team i LibraOS Console och försök igen.",
+  "ebc4ac8c74352f34": "Logga in på LibraOS med det här teamet eller välj en annan plats under ”Kör på”.",
+  "72bea13e6acb9852": "Ditt meddelande skickas när du har loggat in.",
+  "2f0c539883485d22": "Chatten fortsätter när du har loggat in.",
   "54dcb763f6f150f4": [
     "Chatten fortsätter där med det ",
     ["account"],
@@ -11295,6 +11306,7 @@
     { "i": 1, "v": "v" },
     ". Logga in på det kontot för att använda den."
   ],
+  "43e8b203c685db50": "LibraOS Engine har ingen nyckel för den just nu. Logga in på LibraOS-kontot som öppnade den, eller ange dess gateway igen i Inställningar → Arbetsytor.",
   "ab56f6ac9fed7b11": "Öppnad av en AI-session.",
   "76e1e3b9349e773e": "Spara",
   "4d82b54adad6e8b5": "Väcks …",
@@ -12932,8 +12944,10 @@
   "3e2ada040b4a2890": "Sparad vid sin utgiftsgräns",
   "d146dd35471a9cf6": "Sparad vid inaktivitet",
   "7aa41efecac55c1a": "Dina filer finns kvar. Skicka ett meddelande eller tryck på Väck för att fortsätta.",
+  "6dbe743b5201e7bd": "Din molnarbetsyta är inte klar än",
   "ebee51d16ab8313d": "Den här chattens molnarbetsyta kan inte användas härifrån just nu",
   "90bb03ef9a9679f8": "Den här chatten finns i ett annat kontos molnarbetsyta",
+  "d92237f494e06103": "Den ansluter igen när LibraOS Engine är konfigurerat för ditt konto.",
   "627ab0184a8d3524": "Den har tagits bort eller tillhör någon annan. Dina molnarbetsytor finns i Inställningar → Arbetsytor.",
   "486226b7b6f80909": "Logga in på LibraOS med det kontot för att fortsätta.",
   "036d64f1c3c75514": ["Logga in som ", ["email"], " för att fortsätta."],
@@ -25915,9 +25929,22 @@
   "ddb140423fd85454": "Visa planer",
   "0e540d1d2d351599": "Inloggad på LibraOS",
   "b6f62e873a169293": "Öppnar LibraOS i webbläsaren…",
+  "31f7b106418d2b1c": [
+    "Kod ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". LibraOS Console måste vara på det här teamet när du godkänner."
+  ],
   "07bb1ddfe1f91c94": "LibraOS är öppet i din webbläsare. Logga in där och klicka på Godkänn.",
   "f8b3e60ec1ab4ecf": "Fortsätt i webbläsaren: logga in på LibraOS och klicka på Godkänn.",
   "2a4454ffbdf7a266": "Inloggad på LibraOS",
+  "c2e331098d39cb18": "Öppna LibraOS Console",
   "1d489e6296d9c42a": "Väntar på godkännande…",
   "d476260d2c20888f": [
     "Kontrollera att sidan visar",

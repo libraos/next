@@ -9377,6 +9377,7 @@
   "9c29ef19c4e54e24": "Bilddaten konnten nicht gelesen werden.",
   "8569960e816d2e9b": "Bild konnte nicht gelesen werden.",
   "f89ede21e095c553": "Could not reach this environment.",
+  "90602410c30d5295": "Du hast die Anmeldung für ein anderes Team bestätigt. Wechsle in der LibraOS Console zu dem Team, das du hier verwendest, und versuche es dann erneut.",
   "6396761b504d2203": "Du bist Betrachter dieses Teams. Nur der Inhaber kann Änderungen vornehmen.",
   "2620240ab702696a": "Das kann nur der Inhaber des Teams.",
   "9bc0b639c5799f82": "Du bist nicht mehr in diesem Team. Wähle ein anderes aus deiner Liste.",
@@ -9840,6 +9841,7 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "Guthaben",
   "2813f630e041e436": "Kontingent des Plans",
+  "cb58f26283fd8928": "LibraOS Engine arbeitet noch für das zuvor angemeldete Konto, daher wurde kein Workspace geöffnet. Versuche es gleich noch einmal.",
   "48777e8009838922": [
     ["folder"],
     " has uncommitted changes there, so branch ",
@@ -11034,6 +11036,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Bestätige die Anmeldung für ", ["team"], " im Browser"],
+  "4a4240bf52a022c6": ["Du hast ein anderes Team bestätigt, nicht ", ["team"]],
+  "7ec079ff047c2ab4": ["Anmeldung für ", ["team"], " nicht möglich"],
+  "dd34c1b8715892a0": ["Noch nicht gesendet: Cloud braucht eine Anmeldung für ", ["team"]],
+  "60340faf051cfe02": ["Cloud braucht eine Anmeldung für ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Wechsle in der LibraOS Console das Team und versuche es dann erneut.",
+  "ebc4ac8c74352f34": "Melde dich mit diesem Team bei LibraOS an oder wähle unter „Ausführen auf“ einen anderen Ort.",
+  "72bea13e6acb9852": "Deine Nachricht wird gesendet, sobald du angemeldet bist.",
+  "2f0c539883485d22": "Der Chat geht weiter, sobald du angemeldet bist.",
   "54dcb763f6f150f4": [
     "Der Chat geht dort mit dem ",
     ["account"],
@@ -11443,6 +11454,7 @@
     { "i": 1, "v": "v" },
     ". Melde dich mit diesem Konto an, um ihn zu nutzen."
   ],
+  "43e8b203c685db50": "LibraOS Engine hat dafür derzeit keinen Schlüssel. Melde dich mit dem LibraOS-Konto an, das ihn geöffnet hat, oder lege sein Gateway unter Einstellungen → Workspaces erneut fest.",
   "ab56f6ac9fed7b11": "Von einer KI-Sitzung geöffnet.",
   "76e1e3b9349e773e": "Speichern",
   "4d82b54adad6e8b5": "Wacht auf …",
@@ -13103,8 +13115,10 @@
   "3e2ada040b4a2890": "Bei seinem Ausgabenlimit gesichert",
   "d146dd35471a9cf6": "Im Leerlauf gesichert",
   "7aa41efecac55c1a": "Deine Dateien bleiben erhalten. Sende eine Nachricht oder tippe auf Aufwecken, um weiterzumachen.",
+  "6dbe743b5201e7bd": "Dein Cloud-Workspace ist noch nicht bereit",
   "ebee51d16ab8313d": "Der Cloud-Workspace dieses Chats kann von hier aus gerade nicht genutzt werden",
   "90bb03ef9a9679f8": "Dieser Chat ist im Cloud-Workspace eines anderen Kontos",
+  "d92237f494e06103": "Er verbindet sich wieder, sobald LibraOS Engine für dein Konto eingerichtet ist.",
   "627ab0184a8d3524": "Er wurde entfernt oder gehört jemand anderem. Deine Cloud-Workspaces findest du unter Einstellungen → Workspaces.",
   "486226b7b6f80909": "Melde dich mit diesem Konto bei LibraOS an, um hier weiterzumachen.",
   "036d64f1c3c75514": ["Melde dich als ", ["email"], " an, um weiterzumachen."],
@@ -26130,9 +26144,22 @@
   "ddb140423fd85454": "Pläne ansehen",
   "0e540d1d2d351599": "Bei LibraOS angemeldet",
   "b6f62e873a169293": "LibraOS wird im Browser geöffnet…",
+  "31f7b106418d2b1c": [
+    "Code ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". Die LibraOS Console muss beim Bestätigen auf dieses Team eingestellt sein."
+  ],
   "07bb1ddfe1f91c94": "LibraOS ist in deinem Browser geöffnet. Melde dich dort an und klicke auf Genehmigen.",
   "f8b3e60ec1ab4ecf": "Im Browser fortfahren: Melde dich bei LibraOS an und klicke auf Genehmigen.",
   "2a4454ffbdf7a266": "Bei LibraOS angemeldet",
+  "c2e331098d39cb18": "LibraOS Console öffnen",
   "1d489e6296d9c42a": "Warte auf Bestätigung…",
   "d476260d2c20888f": [
     "Prüfe, ob die Seite",
