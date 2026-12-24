@@ -45,6 +45,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Spinner } from "../ui/spinner";
 import { useReasonText } from "./amounts";
 import { CloudAgreement } from "./CloudAgreement";
+import { cloudEnvironmentAtom } from "./cloudAccounts";
 import { cloudMachinesAtom } from "./cloudMachines";
 import type { GitHubSignInNeededError } from "./cloudRun.logic";
 import { CHAT_STAYS, useCloudFiles } from "./cloudFiles";
@@ -137,7 +138,8 @@ export function ContinueInCloudHost() {
 /** The workspace the chat goes to, as far as it is known before the steps. */
 function useCloudEnvironment() {
   const machines = useAtomValue(cloudMachinesAtom);
-  return [...machines].find(([, machine]) => machine.cloud && machine.guessed !== true)?.[0];
+  const cloud = useAtomValue(cloudEnvironmentAtom);
+  return cloud === null || machines.get(cloud)?.guessed === true ? undefined : cloud;
 }
 
 /**

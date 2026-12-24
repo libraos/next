@@ -95,6 +95,39 @@ describe("workspacesOf", () => {
     ).toEqual({ origin: "https://old.example.com" });
   });
 
+  it("tells a workspace the key held now can't manage from one it couldn't ask about (core#2181)", () => {
+    const listed = (entry: Record<string, unknown>) => {
+      const read = workspacesOf(
+        ok(JSON.stringify({ workspaces: [{ ...DEV, state: "unreachable", ...entry }] })),
+      );
+      return read.state === "listed" ? read.workspaces[0]?.unmanaged : "unread";
+    };
+    const unknown = (problem: string) => listed({ state_detail: "unknown", problem });
+    // As Engine lists it after another person signed in: the owner is still the first one's.
+    expect(listed({ state_detail: "missing" })).toBe("missing");
+    expect(
+      unknown(
+        "[gateway] url is not set, so no gateway workspace can be managed; set [gateway] url and key_file to the computing gateway",
+      ),
+    ).toBe("no_key");
+    expect(
+      unknown(
+        "this Engine is not signed in to LibraOS Cloud and has no [gateway] key_file, so no workspace can be managed; sign in with libraos-engine cloud setup (or the desktop app), or set [gateway] url and key_file",
+      ),
+    ).toBe("no_key");
+    expect(
+      unknown(
+        'workspace "dev" was started on the computing gateway https://old.example.com, and [gateway] url now names https://gateway.example.com',
+      ),
+    ).toBe("no_key");
+    // An outage and a key that ran out say nothing of whose it is.
+    expect(
+      unknown("the computing gateway did not answer GET /workspaces/v1/workspaces/ID"),
+    ).toBeUndefined();
+    expect(unknown("the computing gateway answered HTTP 401 (unauthorized)")).toBeUndefined();
+    expect(listed({ state: "running", state_detail: "running" })).toBeUndefined();
+  });
+
   it("keeps a figure the gateway did not name as null, never zero", () => {
     const quiet = {
       ...DEV,

@@ -19,14 +19,17 @@ import {
   type PlaceProjectDeps,
   type WorkspacePlace,
   agreementNeeded,
+  cloudWorkspaceName,
   ensureRunOnTarget,
   githubRepositoryOf,
   isCompanyPlace,
+  isUnsaid,
   lastUsedThere,
   offersCloud,
   pickCloudWorkspace,
   placeProject,
   sameTerms,
+  standingOf,
   withLastUsed,
   workspacePlace,
 } from "./cloudRun.logic";
@@ -352,6 +355,61 @@ describe("pickCloudWorkspace", () => {
     const named = (origin: string) => [onGateway("dev", "running", origin)];
     expect(pick(named("https://gateway.example.com/v1"), null, GATEWAY)).toBe("dev");
     expect(pick(named("https://other.example.com"), "dev", GATEWAY)).toBeNull();
+  });
+
+  it("takes none the key LibraOS Engine holds now can't manage, and keeps its name free of the new one (core#2181)", () => {
+    const first = { email: "first@example.com", workspace: null };
+    const missing = (name: string, signedIn: boolean): CloudWorkspace => ({
+      ...onGateway(name, "unreachable"),
+      unmanaged: "missing",
+      connectedWith: { ...first, signedIn },
+    });
+    const place = GATEWAY;
+    const opens = (workspaces: readonly CloudWorkspace[]) =>
+      cloudWorkspaceName({ workspaces, place });
+    const second = [missing("cloud", false)];
+    expect(pick(second, "cloud", place)).toBeNull();
+    expect(opens(second)).toBe("cloud-2");
+    // Once theirs is open it is found, also by a Retry; the first person's is after they are back.
+    expect(pick([...second, onGateway("cloud-2")], null, place)).toBe("cloud-2");
+    expect(pick([onGateway("cloud"), missing("cloud-2", false)], "cloud", place)).toBe("cloud");
+    // The gateway's word counts for the same account too: another person's key was set by hand.
+    expect(pick([missing("cloud", true)], "cloud", place)).toBeNull();
+    expect(pick([{ ...workspace("cloud"), unmanaged: "missing" }], "cloud")).toBeNull();
+    // One Engine can manage is theirs whoever connected it, as with a gateway key set by hand.
+    const connectedWith = { ...first, signedIn: false };
+    expect(pick([{ ...onGateway("cloud"), connectedWith }], null, place)).toBe("cloud");
+  });
+
+  it("in an outage takes the account's own, and neither takes nor replaces one another account connected (core#2181)", () => {
+    const place = GATEWAY;
+    const own = onGateway("cloud", "unreachable");
+    const other: CloudWorkspace = {
+      ...own,
+      connectedWith: { email: "first@example.com", workspace: null, signedIn: false },
+    };
+    expect(pick([own], "cloud", place)).toBe("cloud");
+    expect(isUnsaid({ workspaces: [own], place })).toBe(false);
+    expect(pick([other], "cloud", place)).toBeNull();
+    expect(isUnsaid({ workspaces: [other], place })).toBe(true);
+    // Their own beside it is used all the same.
+    expect(isUnsaid({ workspaces: [other, onGateway("cloud-2")], place })).toBe(false);
+  });
+
+  it("goes by LibraOS Engine's answer for one connected before the app kept accounts (core#2181)", () => {
+    const place = GATEWAY;
+    const older: CloudWorkspace = { ...onGateway("cloud"), environmentId: "environment-cloud" };
+    // As with a gateway key set by hand, which Engine can still manage it with.
+    expect(standingOf(older)).toBe("ours");
+    expect(pick([older], "cloud", place)).toBe("cloud");
+    // Signed out, or on another account: Engine holds no key for it.
+    const noKey: CloudWorkspace = { ...older, unmanaged: "no_key" };
+    expect(standingOf(noKey)).toBe("others");
+    expect(pick([noKey, onGateway("cloud-2")], "cloud", place)).toBe("cloud-2");
+    // The gateway didn't answer, and nothing else says whose it is.
+    const outage: CloudWorkspace = { ...older, state: "unreachable" };
+    expect(standingOf(outage)).toBe("unsaid");
+    expect(isUnsaid({ workspaces: [outage], place })).toBe(true);
   });
 
   it("without an own gateway takes none on a gateway", () => {

@@ -43,11 +43,13 @@ import {
   settleFolderPlan,
   workspaceOfCopy,
 } from "./folderSync";
+import { readSignedInKey } from "./cloudAccounts";
 import { cloudFilesUnread, readCloudFiles, settleCloudFiles } from "./cloudFiles";
 import {
   type CloudRunProgress,
   cloudRunDeps,
   companyWorkspaces,
+  endIfSwitched,
   recordAgreement,
   termsStand,
   workspaceLastUsed,
@@ -353,6 +355,7 @@ export async function continueInCloud(
   const run: Run = { answer: null };
   running = run;
   const wanted = () => running === run;
+  const signedIn = readSignedInKey();
   const step = (phase: CloudSwitchPhase) => {
     if (!wanted()) throw new Cancelled();
     setPhase(phase);
@@ -400,6 +403,7 @@ export async function continueInCloud(
       <A extends ReadonlyArray<unknown>, B>(effect: (...args: A) => Promise<B>) =>
       (...args: A) => {
         if (!wanted()) throw new Cancelled();
+        endIfSwitched(signedIn);
         return effect(...args);
       };
     const readWorkspaces = companyWorkspaces(deps, { origin });
@@ -549,6 +553,7 @@ export async function continueInCloud(
       if (agreedOn.picked === null) return;
     }
 
+    endIfSwitched(signedIn);
     progress("link");
     const linked = await runAtomCommand(
       appAtomRegistry,
@@ -564,6 +569,7 @@ export async function continueInCloud(
       );
 
     // From here the server owns the move, and the chat stays here if it fails.
+    endIfSwitched(signedIn);
     progress("move");
     const earlier = readThreadShell(threadRef)?.handoff?.handoffId;
     const moved = await runAtomCommand(

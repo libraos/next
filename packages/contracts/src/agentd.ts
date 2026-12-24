@@ -1111,6 +1111,25 @@ export const AgentdWorkspace = Schema.Struct({
    * LibraOS Cloud workspace, or when Engine can't say.
    */
   ownGateway: Schema.optionalKey(Schema.Struct({ origin: Schema.NullOr(Schema.String) })),
+  /**
+   * LibraOS Engine can't manage it with what it holds now (core#2181). `missing`: the gateway, or
+   * LibraOS Cloud, was asked and has no such workspace for that key. `no_key`: Engine holds no key
+   * for the place it is on. Absent when it can, and when it couldn't ask.
+   */
+  unmanaged: Schema.optionalKey(Schema.Literals(["missing", "no_key"])),
+  /**
+   * The LibraOS account that connected it as a machine. `signedIn`: it is the one signed in here
+   * now, and only then `workspace` is that account's name, as `LibraosGatewayAccount` gives it.
+   * Absent for a machine connected by a build that kept no account with it.
+   */
+  connectedWith: Schema.optionalKey(
+    Schema.Struct({
+      email: Schema.String,
+      accountId: Schema.optionalKey(Schema.String),
+      signedIn: Schema.Boolean,
+      workspace: Schema.NullOr(Schema.String),
+    }),
+  ),
 });
 export type AgentdWorkspace = typeof AgentdWorkspace.Type;
 

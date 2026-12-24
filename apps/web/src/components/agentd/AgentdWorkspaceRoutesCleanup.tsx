@@ -8,6 +8,7 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
 import { useLibraosGateway } from "../../lib/libraosGatewayState";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { CloudAccountKeeper } from "./cloudAccounts";
 import { CloudGatewayKeeper } from "./cloudGateway";
 import { noteCloudMachine } from "./cloudMachines";
 import { workspaceRoute } from "./workspaceConnect";
@@ -28,6 +29,7 @@ export function AgentdWorkspaceRoutesCleanup() {
       <RoutesCleanup environmentId={environmentId} />
       <CloudMachinesRead environmentId={environmentId} />
       <CloudGatewayKeeper engine={environmentId} />
+      <CloudAccountKeeper engine={environmentId} />
     </>
   );
 }

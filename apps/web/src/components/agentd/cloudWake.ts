@@ -17,6 +17,7 @@ import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   type ComposerThreadTarget,
+  type DraftId,
   composerDraftHasUserContent,
   composerTargetKey,
   useComposerDraftStore,
@@ -24,6 +25,7 @@ import {
 import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
 import { readEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
+import { isInDoubt, mayBeAnothers, maySendTo, sendOnceKnown, useKeptApart } from "./cloudAccounts";
 import {
   draftPlace,
   modelsKey,
@@ -124,7 +126,8 @@ export function useReplacesUnavailableBanner(machine: CloudMachine | null): bool
   const wake = useCloudWakeStore((state) =>
     machine === null ? undefined : state.wakes[machine.environmentId],
   );
-  return replacesUnavailableBanner(machine, wake);
+  const keptApart = useKeptApart(machine?.environmentId ?? null) !== null;
+  return keptApart || replacesUnavailableBanner(machine, wake);
 }
 
 export const clearWakeError = (environmentId: EnvironmentId) =>
@@ -254,6 +257,22 @@ export function queuedDraftSend(
       };
 }
 
+const useHeldModelStore = create<Readonly<Record<string, ModelSelection>>>(() => ({}));
+
+/**
+ * The model a queued Send of a new thread was shown with, when nobody picked it. It stays shown,
+ * and goes out, also when what its default goes by is only read meanwhile, as after a sign-in.
+ */
+export const useHeldModel = (draftId: DraftId | null) =>
+  useHeldModelStore((held) => (draftId === null ? undefined : held[composerTargetKey(draftId)]));
+
+function holdModel(target: ComposerThreadTarget, model: ModelSelection | undefined) {
+  const key = composerTargetKey(target);
+  const { [key]: before, ...rest } = useHeldModelStore.getState();
+  if (before !== model)
+    useHeldModelStore.setState(model === undefined ? rest : { ...rest, [key]: model }, true);
+}
+
 /**
  * Watches a Send queued while its machine gets ready (a wake, its LibraOS models): ready only when
  * the draft, its models (`sendsTo`, which falls back when a provider comes back unavailable) and a
@@ -269,7 +288,9 @@ export function watchQueuedSend(
   const place = placeOf(target);
   const models = modelsKey(sendsTo());
   const sent = queuedDraftSend(target, selections, sendsTo);
+  const machine = typeof target === "string" ? sent?.from : target.environmentId;
   const unpicked = unpickedDraftProject(target, selections);
+  holdModel(target, sent === null || sent.picked ? undefined : sent.models[0]);
   const finishEdits = watchComposerSendEdits(target);
   let chosen = appAtomRegistry.get(selections);
   let rechosen = false;
@@ -289,9 +310,12 @@ export function watchQueuedSend(
     stopWatchingRunOn();
   };
   return () => {
+    holdModel(target, undefined);
     stopWatchingPlace();
     stopWatchingChoice();
     if (finishEdits() !== "ready" || rechosen || placeOf(target) !== place) return "edited";
+    // Another account signed in after LibraOS Engine was asked, while the composer wasn't ready.
+    if (machine !== undefined && mayBeAnothers(machine)) return "edited";
     const now = modelsKey(sendsTo());
     // Back on a gateway, the composer shows the same models as that gateway has them.
     const there = sent === null ? null : readModelsThere(sent.from, sent);
@@ -307,15 +331,17 @@ export function watchQueuedSend(
 const watching = new Map<string, () => QueuedSendEnd>();
 
 /**
- * Send in a thread whose workspace is saved: the draft stays in the composer, shown as queued,
- * while the workspace wakes. A failed wake leaves it there, with the reason on the banner.
- * False when there is nothing to send.
+ * Send in a chat whose workspace is saved, or may be another account's (core#2181): the draft stays
+ * in the composer, shown as queued, while LibraOS Engine is asked and the workspace wakes. One that
+ * may not go out, or a failed wake, leaves it there, with the reason on the banner. `saved` is null
+ * when there is nothing to wake. False when there is nothing to send.
  */
-export function queueSendOnWake(
+export function queueSend(
   target: ComposerThreadTarget,
   selections: ModelSelections,
   sendsTo: SendsTo,
-  machine: CloudMachine,
+  environmentId: EnvironmentId,
+  saved: CloudMachine | null,
 ): boolean {
   const draft = useComposerDraftStore.getState().getComposerDraft(target);
   if (!composerDraftHasUserContent(draft)) return false;
@@ -323,22 +349,46 @@ export function queueSendOnWake(
   dropQueuedSend(key);
   const finishWatching = watchQueuedSend(target, selections, sendsTo, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
-  setKeyed("queued", key, { environmentId: machine.environmentId, back: false });
+  setKeyed("queued", key, { environmentId, back: false });
   const unpicked = unpickedDraftProject(target, selections);
   const sent = queuedDraftSend(target, selections, sendsTo);
-  void wakeCloudMachine(machine).then(async (error) => {
+  const mayGo = async () => {
+    // Whose it is comes first: another account's workspace is neither woken nor asked for models.
+    if (!(await maySendTo(environmentId))) return false;
+    if (saved !== null && (await wakeCloudMachine(saved)) !== null) return false;
     // Its server lists the default's agent as unavailable while it loads it on startup.
-    if (error === null && unpicked !== null && ownDefaultLoads(unpicked))
-      await waitForOwnGateway(unpicked);
-    if (error === null && sent !== null && listsOwnGateway(sent.from))
-      await waitForModelsThere(sent.from, sent);
+    if (unpicked !== null && ownDefaultLoads(unpicked)) await waitForOwnGateway(unpicked);
+    if (sent !== null && listsOwnGateway(sent.from)) await waitForModelsThere(sent.from, sent);
+    // Those can take minutes, and another account can be signed in by then.
+    return maySendTo(environmentId);
+  };
+  void mayGo().then((ready) => {
     if (watching.get(key) !== finishWatching) return;
-    if (error === null)
-      setKeyed("queued", key, { environmentId: machine.environmentId, back: true });
+    if (ready) setKeyed("queued", key, { environmentId, back: true });
     else dropQueuedSend(key);
   });
   return true;
 }
+
+/**
+ * A dictated Send, which goes out after its chat was left (core#2181): held for whose workspace it
+ * is as any other, and not sent when its draft changed meanwhile. The draft keeps the text.
+ */
+export const dictatedSend =
+  <Args extends ReadonlyArray<unknown>>(
+    target: ComposerThreadTarget,
+    environmentId: EnvironmentId,
+    send: (...args: Args) => unknown,
+  ) =>
+  (...args: Args): void => {
+    if (!isInDoubt(environmentId)) return void send(...args);
+    const finishEdits = watchComposerSendEdits(target);
+    sendOnceKnown(
+      environmentId,
+      () => send(...args),
+      () => finishEdits() === "ready",
+    );
+  };
 
 export function dropQueuedSend(key: string) {
   watching.get(key)?.();

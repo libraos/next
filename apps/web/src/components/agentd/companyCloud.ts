@@ -10,6 +10,7 @@ import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readLocalStorageValue, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { libraosGatewayQueries } from "../../lib/libraosGatewayState";
+import { libraosAccountKey } from "../../lib/libraosGatewayState.logic";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import {
   COMPANY_ACCOUNTS_KEY,
@@ -33,21 +34,27 @@ const companyCloudAtom = Atom.make((get): CompanyCloud => {
   if (engine === null) return NONE;
   const accounts = readLocalStorageValue(COMPANY_ACCOUNTS_KEY, NO_ACCOUNTS, CompanyAccounts);
   const status = Option.getOrNull(AsyncResult.value(get(libraosGatewayQueries.status(engine))));
+  // Another account signed in here a moment ago: what was read before says nothing of its gateway.
+  const now = get(libraosGatewayQueries.answeredAccount(engine))?.account;
+  if (now !== undefined && libraosAccountKey(now) !== libraosAccountKey(status?.account ?? null))
+    return now === null ? NONE : { state: "unread", account: companyAccount(now) };
   const last = status === null ? rememberedCompany(accounts) : null;
   if (last !== null) return { state: "unread", account: last };
   if (status === null || status.account === null) return NONE;
   const account = companyAccount(status.account);
   const credits = get(libraosGatewayQueries.credits(engine));
   const previous = Option.getOrNull(get.self<CompanyCloud>());
-  // While read again after a sign-in or a switch, the last answer can be another account's.
-  const answered =
-    !AsyncResult.isInitial(credits) && (!credits.waiting || previous?.account === account);
+  // Read again after a sign-in or a switch, the last answer is still the account's before it. Nor
+  // does what is remembered of this one count then: Engine can still hold the other one's key.
+  const known = previous?.account === account && previous.state !== "unread";
+  const answered = !AsyncResult.isInitial(credits) && (!credits.waiting || known);
+  const switched = !AsyncResult.isInitial(credits) && previous !== null && !answered;
   const next = companyCloudOf({
     account,
     expected: status.enterprise === true || status.enterpriseUnread === true,
     credits: answered && AsyncResult.isSuccess(credits) ? credits.value : undefined,
     reading: !answered || (credits.waiting && AsyncResult.isSuccess(credits)),
-    remembered: accounts[account],
+    remembered: switched ? undefined : accounts[account],
   });
   return previous !== null && sameCompanyCloud(previous, next) ? previous : next;
 }).pipe(Atom.withLabel("agentd-company-cloud"));
@@ -97,8 +104,7 @@ export async function readCompanyCloudAgain(company: boolean): Promise<CompanyCl
 export function readSignedIn(): string | null {
   const engine = appAtomRegistry.get(primaryEnvironmentIdAtom);
   if (engine === null) return null;
-  const status = AsyncResult.value(appAtomRegistry.get(libraosGatewayQueries.status(engine)));
-  return Option.getOrNull(status)?.account?.email ?? null;
+  return appAtomRegistry.get(libraosGatewayQueries.signedIn(engine))?.email ?? null;
 }
 
 const POLL_MS = 2_000;
