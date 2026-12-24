@@ -6,6 +6,8 @@ import {
   ModelSelection,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import { parseGitRemoteRepository } from "@t3tools/shared/git";
 import * as Schema from "effect/Schema";
 
@@ -181,6 +183,13 @@ export class GitHubSignInNeededError extends Schema.TaggedError<GitHubSignInNeed
 ) {}
 const isGitHubSignInNeeded = Schema.is(GitHubSignInNeededError);
 
+/** Cloud can't get the project's files, and nobody said to go on without them (core#2191). */
+export class ProjectElsewhereError extends Schema.TaggedError<ProjectElsewhereError>()(
+  "ProjectElsewhereError",
+  { message: Schema.String },
+) {}
+export const isProjectElsewhere = Schema.is(ProjectElsewhereError);
+
 export const originOf = (address: string) => {
   try {
     return new URL(address).origin;
@@ -290,6 +299,40 @@ export function githubRepositoryOf(remoteUrl: string): string | null {
   return remote?.host === "github.com" && isRepository(remote.path) ? remote.path : null;
 }
 
+export const remoteUrlOf = ({
+  repositoryIdentity,
+}: Pick<EnvironmentProject, "repositoryIdentity">): string =>
+  withoutRemoteUrlCredentials(
+    repositoryIdentity?.origin?.remoteUrl ?? repositoryIdentity?.locator.remoteUrl ?? "",
+  );
+
+/** Where a workspace's `checkout` puts OWNER/REPO, below its home folder. */
+export const checkoutFolder = (repo: string) => `/src/${repo.slice(repo.indexOf("/") + 1)}`;
+
+/**
+ * The project on this computer that one in a workspace was checked out from, told by what the
+ * checkout keeps: the repository's name as its folder, and the title. Null when projects of several
+ * repositories fit: another one's files are worse than none.
+ */
+export function checkedOutFrom<
+  TProject extends Pick<
+    EnvironmentProject,
+    "environmentId" | "title" | "workspaceRoot" | "repositoryIdentity"
+  >,
+>(
+  copy: Pick<TProject, "title" | "workspaceRoot">,
+  projects: ReadonlyArray<TProject>,
+  computer: EnvironmentId,
+): TProject | null {
+  const from = new Map<string, TProject>();
+  for (const project of projects) {
+    if (project.environmentId !== computer || project.title !== copy.title) continue;
+    const repo = githubRepositoryOf(remoteUrlOf(project));
+    if (repo !== null && copy.workspaceRoot.endsWith(checkoutFolder(repo))) from.set(repo, project);
+  }
+  return from.size === 1 ? [...from.values()][0]! : null;
+}
+
 /** Only a workspace this computer holds the key of can be woken and connected from here. */
 const reachableThere = ({ workspaces, place }: CloudWorkspaces) =>
   workspaces.filter((workspace) => workspace.localKey && isAt(place, workspace));
@@ -346,6 +389,11 @@ export interface CloudRunDeps {
   readonly askAgreement: () => Promise<void>;
   /** Done once the workspace is signed in to GitHub, or the person asks to try again. */
   readonly askGitHub: (needed: GitHubSignInNeededError) => Promise<void>;
+  /**
+   * Before anything is opened or woken: throws `ProjectElsewhereError` when the project's files
+   * can't get to that workspace; null for one still to be opened.
+   */
+  readonly checkProject: (workspace: string | null) => void;
   /** After such a wait: throws when the terms are no longer those of the Send, at `place`. */
   readonly checkTerms: (place: WorkspacePlace) => Promise<void>;
   readonly wakeWorkspace: (name: string) => Promise<CloudWorkspace>;
@@ -383,6 +431,7 @@ export async function ensureRunOnTarget(
     onStep("workspace");
     const there = await deps.readWorkspaces();
     let picked = pickCloudWorkspace(there, lastUsed(there));
+    deps.checkProject(picked?.name ?? null);
     if (picked === null) {
       const open = () => {
         onStep("open");

@@ -1,6 +1,6 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ModelSelection } from "@t3tools/contracts";
-import { CircleAlertIcon, FileTextIcon, FolderIcon } from "lucide-react";
+import { CircleAlertIcon, CloudIcon, FileTextIcon, FolderIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { useEffect } from "react";
 
@@ -16,6 +16,7 @@ import { CloudAgreement } from "./CloudAgreement";
 import {
   acceptAgreement,
   type CloudRunProgress,
+  draftPlace,
   finishRunOn,
   goOn,
   holdRunOnSend,
@@ -120,6 +121,43 @@ export function useRunOnSend(input: {
           }
         : null,
     };
+  if (progress.elsewhere !== undefined) {
+    const { place, workspace } = progress.elsewhere;
+    // Moved to another project, or its workspace can be used again: nothing to ask any more.
+    if (pending?.kind !== "cloud" || place !== draftPlace(draftId))
+      return { intercept, bannerItem: null };
+    return {
+      intercept,
+      bannerItem: {
+        id: "run-on-elsewhere",
+        variant: "info",
+        icon: <CloudIcon className="size-4" aria-hidden="true" />,
+        title: (
+          <span aria-live="polite">
+            {workspace === "anothers"
+              ? gt`Not sent yet: this project is in another account’s cloud workspace`
+              : workspace === "own"
+                ? gt`Not sent yet: this project is in another of your cloud workspaces`
+                : gt`Not sent yet: this project’s cloud workspace can’t be used from here now`}
+          </span>
+        ),
+        actions: (
+          <Button
+            size="xs"
+            variant="outline"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => {
+              leaveFilesHere(draftId);
+              const sentTo = sentNow();
+              start({ selection: sentTo.models[0] ?? null, sentTo });
+            }}
+          >
+            <T>Send without a project</T>
+          </Button>
+        ),
+      },
+    };
+  }
   if (progress.step === "files") {
     // Moved to a project Cloud can open, or published meanwhile: there is nothing to ask any more.
     if (files !== "stay") return { intercept, bannerItem: null };
