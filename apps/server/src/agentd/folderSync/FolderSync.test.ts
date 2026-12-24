@@ -477,19 +477,40 @@ it.live("puts nothing in place that a workspace has no business to send", () =>
 
 it.live("keeps apart names that a disk here takes for the same one", () =>
   Effect.gen(function* () {
-    const world = yield* makeWorld({ disk: layerIgnoringCase });
-    const { here, there, workspace } = world;
+    // The disk under a test can be such a one as well, so the workspace only says it has these.
+    const made = new Map(
+      ["plan.txt", "New.txt", "new.txt"].map((path) => {
+        const bytes = new TextEncoder().encode(path);
+        const hash = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
+        return [path, { head: { path, hash, size: bytes.length }, bytes }] as const;
+      }),
+    );
+    let ended = false;
+    const world = yield* makeWorld({
+      disk: layerIgnoringCase,
+      copies: (real) => ({
+        ...real,
+        manifest: (copy) =>
+          real.manifest(copy).pipe(
+            Effect.map((manifest) => ({
+              ...manifest,
+              files: [
+                ...manifest.files,
+                ...(ended ? [...made.values()] : []).map(({ head }) => head),
+              ],
+            })),
+          ),
+        read: (_copy, files) => Effect.succeed(files.map(({ path }) => made.get(path)!)),
+      }),
+    });
+    const { here, workspace } = world;
     yield* here.put("Plan.txt", "1");
     const { start, until } = yield* world.boot;
     yield* start;
     yield* workspace.turn(
       "a",
       1,
-      Effect.all([
-        there.put("plan.txt", "other"),
-        there.put("New.txt", "one"),
-        there.put("new.txt", "two"),
-      ]),
+      Effect.sync(() => void (ended = true)),
     );
     const saved = yield* until(hasSaves(1));
     expect(savedFiles(saved)).toEqual([["new New.txt"]]);
@@ -497,8 +518,7 @@ it.live("keeps apart names that a disk here takes for the same one", () =>
       { path: "new.txt", reason: "name" },
       { path: "plan.txt", reason: "name" },
     ]);
-    expect(yield* here.tree).toEqual({ "Plan.txt": "1", "New.txt": "one" });
-    expect(yield* there.tree).toMatchObject({ "Plan.txt": "1", "plan.txt": "other" });
+    expect(yield* here.tree).toEqual({ "Plan.txt": "1", "New.txt": "New.txt" });
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );
 

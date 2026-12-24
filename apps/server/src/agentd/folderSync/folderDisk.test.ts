@@ -17,6 +17,8 @@ import { layerFaultyDisk, layerIgnoringCase, noFaults } from "./folderDiskFaults
 
 const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const text = (content: string) => new TextEncoder().encode(content);
+const PLATFORM = HostProcess.Platform.defaultValue();
+const ON_WINDOWS = PLATFORM === "win32";
 
 /** A folder with a neighbour outside it, on a disk a test can break. */
 const setup = Effect.gen(function* () {
@@ -334,8 +336,10 @@ it.layer(layerNode)("folderDisk", (it) => {
       yield* put("Quarterly.docx", "old");
       const kept: Array<string> = [];
       faults.fail = (move) => (move === "rename" || move === "remove" ? "EBUSY" : null);
-      expect(yield* replace("Quarterly.docx", "new", "old", kept)).toBe("open");
-      expect(yield* remove("Quarterly.docx", "old")).toBe("open");
+      // Live, as a lock on Windows is waited out.
+      const locked = TestClock.withLive(replace("Quarterly.docx", "new", "old", kept));
+      expect(yield* locked).toBe("open");
+      expect(yield* TestClock.withLive(remove("Quarterly.docx", "old"))).toBe("open");
       faults.fail = () => null;
       yield* put("~$arterly.docx", "who has it open");
       expect(yield* replace("Quarterly.docx", "new", "old", kept)).toBe("open");
@@ -380,7 +384,8 @@ it.layer(layerNode)("folderDisk", (it) => {
         "~$Plan.docx": "x",
         ".DS_Store": "x",
         "Thumbs.db": "x",
-        "what?.txt": "x",
+        // Windows can't make one.
+        ...(ON_WINDOWS ? {} : { "what?.txt": "x" }),
         [partial]: "half",
         [`${PARTIAL_PREFIX}mine`]: "x",
       }))
@@ -407,7 +412,7 @@ it.layer(layerNode)("folderDisk", (it) => {
         hash: yield* disk.hashOf(text("plan")),
         size: 4,
       });
-      expect(scan.files.get("run.sh")?.executable).toBe(true);
+      expect(scan.files.get("run.sh")?.executable).toBe(ON_WINDOWS ? undefined : true);
       expect(scan.emptyFolders.toSorted()).toEqual(["empty", "only-junk"]);
       expect(scan.stays).toEqual([
         { path: ".env", reason: "credentials" },
@@ -418,7 +423,7 @@ it.layer(layerNode)("folderDisk", (it) => {
         { path: "node_modules", reason: "packages" },
         { path: "sub/.env.local", reason: "credentials" },
         { path: "sub/private.txt", reason: "ignored" },
-        { path: "what?.txt", reason: "name" },
+        ...(ON_WINDOWS ? [] : [{ path: "what?.txt", reason: "name" }]),
       ]);
       expect(yield* namesIn()).not.toContain(partial);
       expect(yield* namesIn()).toContain(`${PARTIAL_PREFIX}mine`);
@@ -455,7 +460,9 @@ it.layer(layerNode)("folderDisk", (it) => {
     Effect.gen(function* () {
       const { put, disk, root, at, fs } = yield* setup;
       yield* put("Plan.txt", "here");
-      expect(yield* disk.ignoresCase(root, ["Plan.txt"])).toBe(false);
+      // As the temporary folder's own disk is.
+      const folds = ON_WINDOWS || PLATFORM === "darwin";
+      expect(yield* disk.ignoresCase(root, ["Plan.txt"])).toBe(folds);
       const folding = yield* makeFolderDisk.pipe(Effect.provide(layerIgnoringCase));
       expect(yield* folding.ignoresCase(root, ["Plan.txt"])).toBe(true);
       const bytes = text("there");

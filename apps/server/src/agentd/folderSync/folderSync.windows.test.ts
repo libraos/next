@@ -58,7 +58,9 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
         yield* start;
         const holder = yield* holdOpen(yield* here.at(NAME), share);
         const turn = yield* workspace.turn("a", 1, there.put(NAME, "2"));
-        const waiting = yield* until(({ status }) => status.state === "waiting");
+        const waiting = yield* until(
+          ({ status }) => status.state === "waiting" && status.reason === "file_open",
+        );
         expect(waiting).toMatchObject({ status: open, notBack: { files: [NAME] }, saves: [] });
         yield* holder.close;
         const saved = yield* until(({ status }) => status.state === "in_step");
