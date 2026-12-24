@@ -18,6 +18,7 @@ import { useReasonText } from "./amounts";
 import { CloudAgreement } from "./CloudAgreement";
 import {
   acceptAgreement,
+  chooseOwnCloud,
   type CloudRunProgress,
   draftPlace,
   finishRunOn,
@@ -40,6 +41,7 @@ import { pickedModel } from "./ownGatewayDefault";
 import { FolderCopyCount, FolderCopyQuestion } from "./FolderCopyDialog";
 import { folderPlanAtom, folderStaysLine, keepFolderAnswer } from "./folderSync";
 import type { FolderPlan } from "./folderSync.logic";
+import { OwnChoiceButtons, OwnChoiceTitle } from "./CompanyOwnChoice";
 import {
   CompanySignInButtons,
   CompanySignInDescription,
@@ -118,7 +120,7 @@ export function useRunOnSend(input: {
     // A new Send replaces the one that waits for the person, who may have done it by now.
     const waits =
       progress !== undefined &&
-      ["agreement", "github", "files", "copyAsk", "signIn"].includes(progress.step);
+      ["agreement", "github", "files", "copyAsk", "signIn", "ownChoice"].includes(progress.step);
     if (progress !== undefined && progress.error === undefined && !waits) {
       holdRunOnSend(draftId, send);
       return true;
@@ -199,6 +201,29 @@ export function useRunOnSend(input: {
           : null,
     };
   }
+  if (progress.step === "ownChoice" && engine !== null)
+    return {
+      intercept,
+      bannerItem: {
+        id: "run-on-own-choice",
+        variant: "info",
+        icon: <CloudIcon className="size-4" aria-hidden="true" />,
+        title: (
+          <span aria-live="polite">
+            <OwnChoiceTitle environmentId={engine} />
+          </span>
+        ),
+        actions: (
+          <OwnChoiceButtons
+            environmentId={engine}
+            onOwnCloud={() => {
+              if (chooseOwnCloud(draftId)) sendShown();
+            }}
+            runHere={runHereButton}
+          />
+        ),
+      },
+    };
   if (progress.step === "copyAsk" && project !== null)
     return {
       intercept,
@@ -463,6 +488,7 @@ function stepTitle(
     progress.step === "copyAsk" ||
     progress.step === "github" ||
     progress.step === "signIn" ||
+    progress.step === "ownChoice" ||
     progress.step === "send"
   )
     return gt`Sending…`;
@@ -473,7 +499,7 @@ function stepTitle(
 export function cloudStepTitle(
   step: Exclude<
     CloudRunProgress["step"],
-    "agreement" | "files" | "copyAsk" | "github" | "signIn" | "send"
+    "agreement" | "files" | "copyAsk" | "github" | "signIn" | "ownChoice" | "send"
   >,
   gt: ReturnType<typeof useGT>,
 ): string {

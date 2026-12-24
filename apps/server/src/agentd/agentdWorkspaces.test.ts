@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 
 import {
   gatewayOriginOf,
@@ -864,7 +865,7 @@ describe("makeWorkspaces gatewayKey", () => {
     Effect.gen(function* () {
       const calls: Array<Call> = [];
       const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
-      yield* engine(calls).gatewayKey(key, true);
+      yield* engine(calls).gatewayKey(key, { last: null });
       yield* engine(calls).gatewayKey(key);
       const sets = calls.filter(({ args }) => args[1] === "credential");
       expect(sets.map(({ args }) => args.includes("--account"))).toEqual([true, false]);
@@ -892,8 +893,8 @@ describe("makeWorkspaces gatewayKey", () => {
         [null, [ours], null],
         [[older], null, null],
       ] as const) {
-        const reads = [before, after];
-        const { gatewayKey } = makeWorkspaces({
+        const reads = [before, before, after];
+        const { gatewayKey, gatewayChange } = makeWorkspaces({
           binary: Effect.succeed("/opt/engine"),
           runProcess: ({ args }) =>
             Effect.sync(() => {
@@ -903,8 +904,44 @@ describe("makeWorkspaces gatewayKey", () => {
             }),
         });
         const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
-        expect(yield* gatewayKey(key, true)).toEqual({ kind: "done", change: expected });
+        const last = yield* gatewayChange;
+        expect(yield* gatewayKey(key, { last })).toEqual({ kind: "done", change: expected });
         expect(reads).toEqual([]);
+      }
+    }),
+  );
+
+  it.effect("sets no sign-in's key over a change it wasn't told of (core#2211)", () =>
+    Effect.gen(function* () {
+      const change = (id: string, state = "applied") => ({ id, key: "gateway.url", state });
+      const [theirs, older] = [change("cfg-2"), change("cfg-1")];
+      const saving = change("cfg-2", "pending");
+      for (const [seen, now] of [
+        [[older], [theirs, older]],
+        [[], [theirs]],
+        [null, [theirs]],
+        // It is still being made, so nobody can have judged the key by it.
+        [[saving], [saving]],
+        // Engine doesn't say any more, so there can be one.
+        [[older], null],
+        [[], null],
+      ]) {
+        const reads = [seen, now];
+        const told: Array<string | undefined> = [];
+        const { gatewayKey, gatewayChange } = makeWorkspaces({
+          binary: Effect.succeed("/opt/engine"),
+          runProcess: ({ args }) =>
+            Effect.sync(() => {
+              if (args[1] !== "history") told.push(args[1]);
+              const shown = args[1] === "history" ? reads.shift() : {};
+              const code = shown === null ? 1 : 0;
+              return { stdout: JSON.stringify(shown), stderr: "", code } as never;
+            }),
+        });
+        const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
+        const last = yield* gatewayChange;
+        expect(yield* gatewayKey(key, { last })).toMatchObject({ kind: "error", moved: true });
+        expect(told).toEqual([]);
       }
     }),
   );
@@ -1030,6 +1067,16 @@ describe("makeWorkspaces gatewayHeld and gatewayChange", () => {
       expect(yield* last(history.slice(3))).toEqual({ id: "cfg-2", origin: GATEWAY });
       const other = change("cfg-6", "dispatch.claude_model", "opus");
       expect(yield* last([other])).toEqual({ id: null, origin: null });
+      // Named before it is made, and left so when Engine is stopped at it.
+      const saving = {
+        ...change("cfg-7", "gateway.url", `${GATEWAY}/v1 (key changed)`, "pending"),
+        created: "1970-01-01T00:00:00+00:00",
+      };
+      const pending = { id: "cfg-7", origin: GATEWAY, pending: true };
+      expect(yield* last([saving, ...history])).toEqual(pending);
+      yield* TestClock.adjust("6 minutes");
+      expect(yield* last([saving, ...history])).toBeNull();
+      expect(yield* last([...history, saving])).toEqual({ id: "cfg-5", origin: null });
       // It goes back 50 changes: the gateway's may be older.
       expect(yield* last(Array.from({ length: 50 }, () => other))).toBeNull();
       // Shown to the owner only.

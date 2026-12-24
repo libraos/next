@@ -289,7 +289,8 @@ export const LibraosCompanyGateway = Schema.Struct({
   /**
    * The person's key for the gateway in LibraOS Engine here, which this server sets from their
    * sign-in and renews (core#2155): there, on its way, or refused by Engine, which is asked again.
-   * Absent when Console can get no key for them, or they set or cleared the gateway themselves.
+   * Absent when Console can get no key for them, or they set or cleared the gateway themselves,
+   * which `ownChoice` then says.
    */
   setUp: Schema.optionalKey(
     Schema.Union([Schema.Literals(["here", "pending"]), Schema.Struct({ problem: Schema.String })]),
@@ -300,6 +301,12 @@ export const LibraosCompanyGateway = Schema.Struct({
    * without `setUp`.
    */
   needsSignIn: Schema.optionalKey(Schema.Literal(true)),
+  /**
+   * The person's own choice stands on this computer instead (core#2211): LibraOS Engine holds a
+   * gateway key of theirs, or they took the gateway out in Settings. Theirs to change, with
+   * `agentd.workspaceGatewayKey` and its `company`. Then without `setUp`.
+   */
+  ownChoice: Schema.optionalKey(Schema.Literal(true)),
   /**
    * What the company lets a cloud workspace of theirs spend, in US dollars; comes with `setUp` or
    * `needsSignIn`.

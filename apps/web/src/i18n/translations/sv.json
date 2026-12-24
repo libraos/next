@@ -15790,7 +15790,17 @@
   "9f3003b6e419db64": "Workers i din molnarbetsyta fick inte LibraOS-nyckeln. Försök igen om en minut.",
   "14a4081f7a59632d": "LibraOS Engine kunde inte avgöra om workers i din molnarbetsyta har en modell. Försök igen om en minut.",
   "270a6f0b7b5dd1a1": "LibraOS har inte sagt ännu var dina chattar körs. Du kan också välja en plats under ”Kör på”.",
+  "3ee2cd4e35700149": "Du har själv ställt in eller tagit bort gatewayen på den här datorn, så ditt företags gateway används inte. Du kan få tillbaka den i Inställningar → Arbetsytor.",
   "90a21f9e097805ab": ["LibraOS Engine kunde inte använda ditt företags gateway: ", ["reason"]],
+  "a9611f0c5d1937b9": "LibraOS-inloggningen på den här datorn gäller ett annat team. Logga ut, logga in igen med det här teamet och försök sedan igen.",
+  "50d1cbdbd61490a0": "Ditt företags gateway kunde inte konfigureras just nu, och inget har ändrats. Försök igen om en stund.",
+  "64e288936e89aa61": "Inte skickat än: din egen gateway-nyckel är inställd på den här datorn",
+  "50afc71c1b141d56": "Inte skickat än: ditt företags gateway har tagits bort från den här datorn",
+  "7d1173bfb0017ac0": "Gateway-nyckeln på den här datorn ändrades efter frågan, så ingenting ersattes. Bekräfta igen om den nuvarande nyckeln får ersättas.",
+  "31e123f067e299d6": "Använd ditt företags gateway",
+  "485a7ba04e86e039": "Ersätta din egen gateway-nyckel?",
+  "54d97fe5ad6e434a": "Din nyckel tas bort från LibraOS Engine på den här datorn, och nya arbetsytor öppnas på ditt företags gateway. Spara en kopia av nyckeln om du fortfarande behöver den.",
+  "7309360052694cc0": "Använd LibraOS Cloud",
   "7877cccef034ca1e": "Ditt företags gateway är inte konfigurerad på den här datorn ännu. Du kan också välja en annan plats under ”Kör på”.",
   "16ade089dd931f53": "Den här filen finns inte i mappen på den här datorn.",
   "cbec718baa50ee24": [
@@ -26739,6 +26749,7 @@
   "ccb394d24f9776f6": "Logga in på LibraOS eller använd en egen gateway.",
   "85ca12ce5003cc4d": "LibraOS Cloud, när inloggningen har slutförts på den här datorn.",
   "0bbc687eeff5c4b5": "Använd din egen gateway",
+  "5f4f03c6bc872783": "Du har själv ställt in eller tagit bort gatewayen på den här datorn, så ditt företags gateway används inte.",
   "a7cada74ffde72c4": [
     [
       "count",

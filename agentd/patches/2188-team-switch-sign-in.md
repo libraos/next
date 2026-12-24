@@ -7,7 +7,7 @@ What to know before changing it:
 - **The browser decides which team is signed in to.** Console approves for the team it is on there, and has no way to be told which one the app wants. So the server compares, and refuses an approval for another team (`other_account`): it would take the person back to the team they left. That sign-in is signed out again.
 - **A sign-in that waits ends on a switch.** It was for the team before.
 - **A Viewer is never asked.** Console gives them no key by any sign-in.
-- **Nor is someone with a gateway key of their own in Engine**, which works for every team. Engine is asked for that once per credits read, not at every look.
+- **Nor is someone with a gateway key of their own in Engine**, which works for every team. A chat they put on Cloud asks about that key instead ([2211](2211-own-key-blocks-company-gateway.md)). Engine is asked for that once per credits read, not at every look.
 - **The notice goes by an answer from after the sign-in.** The one read before it still says that a sign-in is needed, so `companyCloudAtom` drops it by its time. A read that fails leaves the notice up.
 - **A sign-in from the notice hands back to no page** (`"stay"` in `libraosGatewayState.ts`). Otherwise the next visit to Settings would announce it, and a person's first sign-in opens All teams, away from the waiting message.
 - **`unready` is the account's own workspace that Engine has no key for.** One this app disconnected stays offline until Engine has the key. One that is connected stays so: the person can have taken their own gateway out in Settings.

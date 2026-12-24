@@ -18,6 +18,7 @@ import {
   type CompanyCloud,
   companyAccount,
   companyCloudOf,
+  isOwnChoice,
   NO_ACCOUNTS,
   rememberedCompany,
   sameCompanyCloud,
@@ -147,11 +148,10 @@ export async function settleCompanyCloud(
   }
 }
 
-/** Done once the person signed in for the account in use, or another one is. */
-export const companySignedIn = () =>
+const companyLeaves = (waits: (company: CompanyCloud) => boolean) =>
   new Promise<void>((resolve) => {
     const settle = (company: CompanyCloud) => {
-      if (company.state === "signIn") return;
+      if (waits(company)) return;
       stop();
       resolve();
     };
@@ -159,14 +159,26 @@ export const companySignedIn = () =>
     settle(readCompanyCloud());
   });
 
+/** Done once the person signed in for the account in use, or another one is. */
+export const companySignedIn = () => companyLeaves(({ state }) => state === "signIn");
+
+/** Done once this computer no longer keeps to the person's own gateway, or another account is in use. */
+export const ownChoiceLeft = () => companyLeaves(isOwnChoice);
+
 /** Why a chat for the company gateway can't start yet. */
 export const companyCloudProblem = (company: CompanyCloud) =>
   company.state === "unread"
     ? m(msg("LibraOS hasn’t said yet where your chats run. You can also choose a place in Run on."))
     : company.state === "pending" && company.problem !== null
       ? m(msg`LibraOS Engine couldn’t take your company gateway: ${{ reason: company.problem }}`)
-      : m(
-          msg(
-            "Your company gateway isn’t set up on this computer yet. You can also choose another place in Run on.",
-          ),
-        );
+      : isOwnChoice(company)
+        ? m(
+            msg(
+              "You set or removed the gateway on this computer yourself, so your company gateway isn’t used. You can bring it back in Settings → Workspaces.",
+            ),
+          )
+        : m(
+            msg(
+              "Your company gateway isn’t set up on this computer yet. You can also choose another place in Run on.",
+            ),
+          );

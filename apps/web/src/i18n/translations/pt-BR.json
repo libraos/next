@@ -15895,10 +15895,20 @@
   "9f3003b6e419db64": "Os workers do seu workspace na nuvem não receberam a chave do LibraOS. Tente de novo em um minuto.",
   "14a4081f7a59632d": "O LibraOS Engine não conseguiu saber se os workers do seu workspace na nuvem têm um modelo. Tente de novo em um minuto.",
   "270a6f0b7b5dd1a1": "O LibraOS ainda não informou onde seus chats são executados. Você também pode escolher um local em “Executar em”.",
+  "3ee2cd4e35700149": "O gateway neste computador foi definido ou removido por você, por isso o gateway da sua empresa não é usado. Você pode restaurá-lo em Configurações → Workspaces.",
   "90a21f9e097805ab": [
     "O LibraOS Engine não conseguiu usar o gateway da sua empresa: ",
     ["reason"]
   ],
+  "a9611f0c5d1937b9": "O login do LibraOS neste computador é de outra equipe. Saia, entre novamente com esta equipe e tente de novo.",
+  "50d1cbdbd61490a0": "Não foi possível configurar o gateway da sua empresa agora, e nada foi alterado. Tente novamente em instantes.",
+  "64e288936e89aa61": "Ainda não enviada: sua própria chave de gateway está definida neste computador",
+  "50afc71c1b141d56": "Ainda não enviada: o gateway da sua empresa foi removido deste computador",
+  "7d1173bfb0017ac0": "A chave do gateway neste computador mudou depois da pergunta, então nada foi substituído. Confirme de novo se a chave atual pode ser substituída.",
+  "31e123f067e299d6": "Usar o gateway da sua empresa",
+  "485a7ba04e86e039": "Substituir sua própria chave de gateway?",
+  "54d97fe5ad6e434a": "Sua chave é removida do LibraOS Engine neste computador, e os novos workspaces abrem no gateway da sua empresa. Guarde uma cópia da chave se ainda precisar dela.",
+  "7309360052694cc0": "Usar o LibraOS Cloud",
   "7877cccef034ca1e": "O gateway da sua empresa ainda não está configurado neste computador. Você também pode escolher outro local em “Executar em”.",
   "16ade089dd931f53": "Este arquivo não está na pasta deste computador.",
   "cbec718baa50ee24": [
@@ -26926,6 +26936,7 @@
   "ccb394d24f9776f6": "Entre no LibraOS ou use um gateway próprio.",
   "85ca12ce5003cc4d": "LibraOS Cloud, assim que o login for concluído neste computador.",
   "0bbc687eeff5c4b5": "Usar seu próprio gateway",
+  "5f4f03c6bc872783": "O gateway neste computador foi definido ou removido por você, por isso o gateway da sua empresa não é usado.",
   "a7cada74ffde72c4": [
     [
       "count",

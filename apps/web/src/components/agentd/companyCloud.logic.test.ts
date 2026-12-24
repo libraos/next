@@ -72,6 +72,17 @@ describe("where the company gateway stands", () => {
     expect(read().state).toBe("none");
   });
 
+  it("says that the person's own choice keeps it off this computer, and expects no Cloud then (core#2211)", () => {
+    const own = credits({ ownChoice: true });
+    const OWN = { state: "none", account: ACCOUNT, ownChoice: true };
+    expect(cloudOf({ credits: own })).toEqual(OWN);
+    // Also when only the balance says that there is a company gateway, and while it is read again.
+    expect(cloudOf({ credits: own, expected: false })).toEqual(OWN);
+    expect(cloudOf({ credits: own, reading: true, remembered: null })).toEqual(OWN);
+    // A sign-in sets the gateway again: that answer was from before it.
+    expect(stateOf({ credits: own, reading: true })).toBe("unread");
+  });
+
   it("goes by the balance alone when the plans didn't say Enterprise (core#2165)", () => {
     const here = credits({ setUp: "here", workspaceLimits: LIMITS });
     expect(stateOf({ expected: false, credits: here })).toBe("here");
@@ -165,6 +176,18 @@ describe("what a new chat runs on", () => {
     for (const company of [UNREAD, PENDING])
       expect(target({ target: chosen, company })).toEqual(COMPANY);
     expect(target({ target: chosen, company: NONE })).toEqual(chosen);
+  });
+
+  it("stays here by default where the person's own choice stands, and asks once put on Cloud (core#2211)", () => {
+    const company: CompanyCloud = { state: "none", account: ACCOUNT, ownChoice: true };
+    const chosen = { kind: "cloud", account: "jo@example.com" } as const;
+    expect(target({ company })).toBeUndefined();
+    expect(target({ company, target: machine })).toEqual(machine);
+    expect(target({ company, target: chosen })).toEqual(COMPANY);
+    // They answered that this chat goes where they set it themselves.
+    const own = { ...chosen, company: false };
+    expect(target({ company, target: own })).toEqual(own);
+    expect(target({ company: HERE, target: own })).toEqual(COMPANY);
   });
 
   it("is as before for everyone not on a company gateway", () => {

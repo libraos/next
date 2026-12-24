@@ -26,8 +26,9 @@ import {
   type AgentdWorkspaceTaskInput,
   type AgentdWorkspaceTasks,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Option from "effect/Option";
-import type * as Duration from "effect/Duration";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -232,11 +233,30 @@ export function savedGatewayKeyInput(
   return { action: "set", url: saved.base, key: saved.key };
 }
 
-/** `change`: the id of an account key's own change in Engine's history, null when it can't be told. */
-export type GatewayKeyChanged = AgentdWorkspaceGatewayKey & { readonly change?: string | null };
+/** What Engine itself takes; the company gateway's key is got first (companyGatewayKey.ts). */
+export type GatewayKeyInput = Exclude<
+  AgentdWorkspaceGatewayKeyInput,
+  { readonly action: "company" }
+>;
+
+/** Engine's own answer to it. */
+type GatewayKeyAnswer = Exclude<AgentdWorkspaceGatewayKey, { readonly kind: "held" }>;
+
+export type GatewayKeyChanged = GatewayKeyAnswer & {
+  /** The id of an account key's own change in Engine's history, null when it can't be told. */
+  readonly change?: string | null;
+  /** The gateway's last change isn't the expected one, or isn't made yet: Engine was told nothing. */
+  readonly moved?: true;
+};
+
+/** A sign-in's key, which Engine then tells from one the person set. */
+export interface AccountKey {
+  /** The gateway's last change it may follow, as `gatewayChange` gave it: a later one can be theirs. */
+  readonly last: GatewayChange | null;
+}
 
 /** `workspace credential set|clear --json`: exit 0 is done; else Engine's reason, never the key. */
-function workspaceGatewayKeyOf(output: Output, secret: string): AgentdWorkspaceGatewayKey {
+function workspaceGatewayKeyOf(output: Output, secret: string): GatewayKeyAnswer {
   const refusal = lines(output.stdout)
     .map((line) => workspaceErrorOf(line.error, KEY_FAILED))
     .find((error) => error !== null);
@@ -307,10 +327,15 @@ export interface GatewayChange {
   readonly id: string | null;
   /** The gateway a person or this app saved; null for a clear, and for `init --model-key`. */
   readonly origin: string | null;
+  /** Engine is still at it, so it can hold the key from before or the new one. The id stays. */
+  readonly pending?: true;
 }
 
 // Engine shows its newest 50 changes.
 const HISTORY_SHOWN = 50;
+// Engine makes a change within seconds of naming it. One pending for longer was cut short: it stays
+// so for good, made or not.
+const PENDING_FOR = Duration.toMillis("5 minutes");
 
 /** `config history`, newest first; null when Engine doesn't say. */
 function settingsHistoryOf(output: Output) {
@@ -323,15 +348,18 @@ const changedGateway = (change: Record<string, unknown> | null) =>
   (change?.key === "gateway.url" || change?.key === "gateway+dispatch") &&
   change.state !== "failed";
 
-/** The gateway's last change, null when Engine doesn't say. */
-function gatewayChangeOf(history: SettingsHistory): GatewayChange | null {
+/** The gateway's last change, null when Engine doesn't say, also not whether it was made. */
+function gatewayChangeOf(history: SettingsHistory, now: number): GatewayChange | null {
   if (history === null) return null;
   const last = history.find(changedGateway);
   if (last === undefined) return history.length < HISTORY_SHOWN ? { id: null, origin: null } : null;
   const id = text(last?.id);
+  const pending = last?.state === "pending";
+  if (pending && now - Date.parse(text(last.created) ?? "") > PENDING_FOR) return null;
   // "https://gateway.example.com/v1 (key changed …)", "(cleared …)" or "init --model-key".
   const [address = ""] = (text(last?.new_value) ?? "").split(" ");
-  return id === null ? null : { id, origin: gatewayOriginOf(address) };
+  if (id === null) return null;
+  return { id, origin: gatewayOriginOf(address), ...(pending ? { pending } : {}) };
 }
 
 /**
@@ -638,6 +666,8 @@ export const makeWorkspaces = ({
   const history = engine(["config", "history", "--json"], "30 seconds").pipe(
     Effect.map(settingsHistoryOf),
   );
+  const lastGatewayChange = (shown: SettingsHistory) =>
+    Clock.currentTimeMillis.pipe(Effect.map((now) => gatewayChangeOf(shown, now)));
   return {
     list,
     /** Every workspace this computer holds the key of; a saved one answers from Engine's record. */
@@ -688,13 +718,12 @@ export const makeWorkspaces = ({
       };
       return held;
     }).pipe(Effect.withSpan("AgentdWorkspaces.gatewayHeld")),
-    gatewayChange: history.pipe(Effect.map(gatewayChangeOf)),
-    /** `account`: a sign-in's key, which Engine then tells from one the person set. */
+    gatewayChange: history.pipe(Effect.flatMap(lastGatewayChange)),
     gatewayKey: Effect.fn("AgentdWorkspaces.gatewayKey")(function* (
-      input: AgentdWorkspaceGatewayKeyInput,
-      account = false,
+      input: GatewayKeyInput,
+      account?: AccountKey,
     ): Effect.fn.Return<GatewayKeyChanged, AgentdError> {
-      const refused = (message: string): AgentdWorkspaceGatewayKey => ({
+      const refused = (message: string): GatewayKeyAnswer => ({
         kind: "error",
         error: { code: "failed", message },
       });
@@ -710,7 +739,11 @@ export const makeWorkspaces = ({
       const secret = input.key.trim();
       if (secret === "" || /[\r\n\0]/.test(secret))
         return refused("Paste the gateway key on one line.");
-      const before = account ? yield* history : null;
+      const before = account === undefined ? null : yield* history;
+      // Engine has no compare-and-set, so this is the last look at what the key would replace.
+      const last = yield* lastGatewayChange(before);
+      if (account !== undefined && (last?.pending === true || last?.id !== account.last?.id))
+        return { ...refused("LibraOS Engine’s gateway key changed just now."), moved: true };
       const answer = workspaceGatewayKeyOf(
         yield* engine(
           [
@@ -719,7 +752,7 @@ export const makeWorkspaces = ({
             "set",
             "--url",
             origin,
-            ...(account ? ["--account"] : []),
+            ...(account === undefined ? [] : ["--account"]),
             "--json",
           ],
           "1 minute",
@@ -727,7 +760,7 @@ export const makeWorkspaces = ({
         ),
         secret,
       );
-      if (!account || answer.kind !== "done") return answer;
+      if (account === undefined || answer.kind !== "done") return answer;
       return { ...answer, change: onlyGatewayChange(before, yield* history) };
     }),
     /** Engine asks the gateway which keys still work, and goes inside only to put a new one in. */

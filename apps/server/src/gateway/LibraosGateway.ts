@@ -192,7 +192,8 @@ export class LibraosGateway extends Context.Service<
     readonly credits: Effect.Effect<LibraosGatewayCredits | null, LibraosGatewayError>;
     /**
      * The person's own gateway for workspaces, set or cleared in Settings: one their LibraOS
-     * account had set here is theirs to replace, and isn't set again (core#2155).
+     * account had set here is theirs to replace, and isn't set again (core#2155) before they ask for
+     * it, with `company` (core#2211).
      */
     readonly workspaceGatewayKey: (
       input: AgentdWorkspaceGatewayKeyInput,
@@ -1906,6 +1907,28 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     return yield* status;
   });
 
+  // An approval for Cloud Workers, as Settings asks for one to finish a sign-in, is a sign-in of the
+  // account too: a company gateway the person had set aside is set again (core#2211).
+  const finishWithToken = Effect.fn("LibraosGateway.finishWithToken")(function* (
+    signedIn: Extract<TokenAnswer, { readonly _tag: "Token" }>,
+  ) {
+    yield* turnOnCloudWorkers(signedIn.token);
+    const account = yield* readAccount;
+    const enterprises = yield* Effect.all([Ref.get(enterprise), Ref.get(enterpriseUnread)]);
+    if (
+      enterprises.includes(true) &&
+      account?.tenantId !== undefined &&
+      account.tenantId === signedIn.account.tenantId
+    ) {
+      yield* company.signedIn;
+      yield* credits.pipe(Effect.ignore);
+      // That read waits a few seconds for the key at most, and Settings reads where workspaces open
+      // right after this.
+      yield* company.follow(null);
+    }
+    return yield* status;
+  });
+
   const turnOnRelay = (token: string) =>
     FiberHandle.clear(relayRegistration).pipe(
       Effect.andThen(registerRelay(token, false)),
@@ -2010,7 +2033,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         purpose === "connect"
           ? connectWithToken(signedIn)
           : purpose === "cloud"
-            ? turnOnCloudWorkers(signedIn.token).pipe(Effect.andThen(status))
+            ? finishWithToken(signedIn)
             : purpose === "relay"
               ? turnOnRelay(signedIn.token)
               : revokeWithToken(signedIn.token),

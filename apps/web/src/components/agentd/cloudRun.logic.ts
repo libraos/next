@@ -16,8 +16,11 @@ import type { CompanyCloud } from "./companyCloud.logic";
 
 /** What a new thread runs on when it isn't a machine that has the project yet. */
 export type RunOnTarget =
-  /** `company`: on the company gateway their LibraOS account set up here (core#2155). */
-  | { readonly kind: "cloud"; readonly account: string; readonly company?: true }
+  /**
+   * `company`: on the company gateway their LibraOS account set up here (core#2155). False: they
+   * are on one, and chose what they set on this computer themselves for this chat (core#2211).
+   */
+  | { readonly kind: "cloud"; readonly account: string; readonly company?: boolean }
   /** A connected machine without the project: the project is cloned there on send. */
   | { readonly kind: "machine"; readonly environmentId: EnvironmentId };
 
@@ -87,7 +90,10 @@ export function runOnTargetOf(input: {
   readonly placed: boolean;
 }): RunOnTarget | undefined {
   const { target, choice, company, placed } = input;
-  if (company.state === "none" || target?.kind === "machine") return target;
+  if (target?.kind === "machine") return target;
+  // The person's own choice keeps chats off the company gateway, until they put one on Cloud.
+  const asks = company.state === "none" && company.ownChoice === true && target !== undefined;
+  if (company.state === "none" && (!asks || target.company === false)) return target;
   // Cloud, picked before LibraOS named a company gateway, waits for the same answer: whose limits.
   if (target === undefined) {
     if (choice?.kind === "machine") return choice;
