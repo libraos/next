@@ -78,6 +78,7 @@ import {
   agreementNeeded,
   choiceFor,
   ensureRunOnTarget,
+  filesStayThere,
   GitHubSignInNeededError,
   githubRepositoryOf,
   isCompanyPlace,
@@ -992,6 +993,8 @@ export async function startRunOn(input: {
   let { source } = input;
   const chosen = readRunOnTarget(draftId);
   const cloud = chosen?.kind === "cloud";
+  // As it was sent: LibraOS can answer while the steps wait for something else.
+  const accountUnread = readCompanyCloud().state === "unread";
   dropPendingSend(draftId);
   const pending: PendingSend = {
     place: draftPlace(draftId),
@@ -1030,7 +1033,7 @@ export async function startRunOn(input: {
     if (cloud) {
       const folder = scopeProjectRef(source.environmentId, source.id);
       let files = readCloudFiles(folder);
-      if (files === "unread") {
+      if (files === "unread" || files === "needsGit") {
         progress({ step: "folder" });
         files = await settleCloudFiles(folder);
         if (!current()) return;
@@ -1038,7 +1041,7 @@ export async function startRunOn(input: {
         // With the repository found for it.
         source = readProject(folder) ?? source;
       }
-      if (files === "stay") {
+      if (filesStayThere(files)) {
         if (!readRunOnTarget(draftId)) return await sendWhereItIs(draftId, pending, current);
         const choice = useRunOnStore.getState().choices[draftId];
         if (choice?.kind !== "cloud" || choice.withoutFiles !== pending.place) {
@@ -1055,7 +1058,7 @@ export async function startRunOn(input: {
         current,
       );
       if (!current()) return;
-      if (unread && company.state === "none") {
+      if ((accountUnread || unread) && company.state === "none") {
         // Not on a company gateway after all: it goes where Run on shows it, Cloud if picked there.
         const picked = useRunOnStore.getState().targets[draftId];
         if (picked === undefined) return await sendWhereItIs(draftId, pending, current);

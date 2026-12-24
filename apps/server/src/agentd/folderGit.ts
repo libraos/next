@@ -1,22 +1,12 @@
 import type { AgentdFolderGit } from "@t3tools/contracts";
+import { CommandResolutionCache } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
-import * as PlatformError from "effect/PlatformError";
-import * as Schema from "effect/Schema";
 
-import { ProcessSpawnError } from "../processRunner.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { BundledGit } from "./BundledGit.ts";
-
-const isSpawnError = Schema.is(ProcessSpawnError);
-
-const isWithoutGit = ({
-  cause,
-}: RepositoryIdentityResolver.RepositoryIdentityUnavailableError): boolean =>
-  isSpawnError(cause) &&
-  PlatformError.isPlatformError(cause.cause) &&
-  cause.cause.reason._tag === "NotFound";
 
 /**
  * Looks at a project's folder again, now: the shell stream names only the folders whose lookup
@@ -27,7 +17,16 @@ export const makeFolderGit = Effect.gen(function* () {
   const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const enrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
   const projects = yield* ProjectStore.ProjectStoreV2;
+  const processRunner = yield* ProcessRunner.ProcessRunner;
   const bundledGit = yield* BundledGit;
+  const resolutions = yield* CommandResolutionCache;
+  const gitWorks = processRunner
+    .run({ command: "git", args: ["--version"], timeout: "10 seconds" })
+    .pipe(
+      Effect.map((result) => result.code === 0),
+      // Too slow to answer is not missing.
+      Effect.catch((error) => Effect.succeed(error._tag === "ProcessTimeoutError")),
+    );
   return Effect.fn("agentd.folderGit")(function* (cwd: string) {
     const known = yield* projects
       .listShells({ workspaceRoots: [cwd] })
@@ -35,9 +34,11 @@ export const makeFolderGit = Effect.gen(function* () {
     if (known.length === 0) return { needsGit: false } satisfies AgentdFolderGit;
     // On Windows the app's own Git may still be unpacking.
     yield* bundledGit.settled;
+    // A Git installed a moment ago counts now, not once the remembered lookup is old.
+    resolutions.clear();
     const needsGit = yield* resolver.resolve(cwd).pipe(
       Effect.as(false),
-      Effect.catch((error) => Effect.succeed(isWithoutGit(error))),
+      Effect.catch(() => Effect.map(gitWorks, (works) => !works)),
     );
     if (!needsGit) yield* enrichment.request(cwd);
     return { needsGit } satisfies AgentdFolderGit;

@@ -368,11 +368,12 @@ export async function continueInCloud(
     const folder = shell === null ? null : scopeProjectRef(engine, shell.projectId);
     if (shell === null || folder === null || readProject(folder) === null)
       throw new Error(m(msg("This chat couldn’t be read. Close this and try again.")));
-    if (readCloudFiles(folder) === "unread") progress("folder");
+    if (readCloudFiles(folder) !== "go") progress("folder");
     const files = await settleCloudFiles(folder);
     // Read after the wait, which can have found its repository.
     const project = readProject(folder)!;
-    if (files !== "go") throw new Error(files === "stay" ? m(CHAT_STAYS) : cloudFilesUnread());
+    if (files !== "go")
+      throw new Error(files === "unread" ? cloudFilesUnread() : m(CHAT_STAYS[files]));
     const company = await settleCompanyCloud(
       (now) => wanted() && progress(now.state === "unread" ? "account" : "company"),
       wanted,

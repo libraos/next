@@ -1,6 +1,7 @@
 import {
   type AgentdCloudEstimateInput,
   type AgentdCloudReposInput,
+  type AgentdFolderGitInput,
   type AgentdWorkspaceTaskInput,
   type AgentdTaskProgress,
   WS_METHODS,
@@ -496,10 +497,13 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdTaskDefaults,
       staleTimeMs: 60_000,
     }),
-    folderGit: createEnvironmentRpcQueryAtomFamily(runtime, {
+    folderGit: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:agentd:folder-git",
-      tag: WS_METHODS.agentdFolderGit,
       staleTimeMs: 5_000,
+      execute: (input: AgentdFolderGitInput) =>
+        request(WS_METHODS.agentdFolderGit, input).pipe(
+          whenUnknownRequest(WS_METHODS.agentdFolderGit, { needsGit: false }),
+        ),
     }),
     gitIdentity: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:agentd:git-identity",

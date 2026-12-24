@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 /** The real resolver, enrichment and process runner, with what `computer` has for Git on PATH. */
-const setUp = Effect.fnUntraced(function* (computer: "no-git" | "mac-stub") {
+const setUp = Effect.fnUntraced(function* (computer: "no-git" | "mac-stub" | "broken-git") {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* fs.makeTempDirectoryScoped({ prefix: "folder-git-" });
@@ -54,9 +54,14 @@ const setUp = Effect.fnUntraced(function* (computer: "no-git" | "mac-stub") {
     const stub = `#!/bin/sh\necho "$@" >> '${installer}'\nexit 1\n`;
     yield* fs.writeFileString(path.join(bin, "git"), stub, { mode: 0o755 });
   }
+  if (computer === "broken-git") {
+    // As Xcode's Git before its licence is accepted.
+    const refuses = "#!/bin/sh\necho 'You have not agreed to the Xcode license.' >&2\nexit 69\n";
+    yield* fs.writeFileString(path.join(bin, "git"), refuses, { mode: 0o755 });
+  }
   vi.stubEnv("PATH", bin);
 
-  const runner = yield* ProcessRunner.make();
+  const spawner = yield* ProcessRunner.make();
   const on = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     computer === "mac-stub"
       ? effect.pipe(
@@ -68,8 +73,9 @@ const setUp = Effect.fnUntraced(function* (computer: "no-git" | "mac-stub") {
           Effect.provideService(XcodeGitLocation, () => null),
         )
       : effect;
+  const runner = ProcessRunner.ProcessRunner.of({ run: (input) => on(spawner.run(input)) });
   const resolver = yield* RepositoryIdentityResolver.make().pipe(
-    Effect.provideService(ProcessRunner.ProcessRunner, { run: (input) => on(runner.run(input)) }),
+    Effect.provideService(ProcessRunner.ProcessRunner, runner),
   );
   const enrichment = yield* ProjectEnrichmentService.make().pipe(
     Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, resolver),
@@ -107,6 +113,7 @@ const setUp = Effect.fnUntraced(function* (computer: "no-git" | "mac-stub") {
   const folderGit = yield* makeFolderGit.pipe(
     Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, resolver),
     Effect.provideService(ProjectEnrichmentService.ProjectEnrichmentService, enrichment),
+    Effect.provideService(ProcessRunner.ProcessRunner, runner),
   );
   const changes = yield* enrichment.subscribeChanges;
   return {
@@ -139,7 +146,7 @@ const layer = ProjectStore.layer.pipe(
 );
 
 it.layer(layer)("a computer without a working Git", (it) => {
-  it.effect.each(["no-git", "mac-stub"] as const)(
+  it.effect.each(["no-git", "mac-stub", "broken-git"] as const)(
     "says at once that an ordinary folder has no remote, and what needs Git (%s)",
     (computer) =>
       Effect.gen(function* () {

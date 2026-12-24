@@ -358,6 +358,10 @@ const resolveRepositoryIdentityCacheKey = Effect.fn("RepositoryIdentityResolver.
         : null;
     }
 
+    // agentd: Git's own refusals exit 128. Any other code is a Git that can't run, such as Xcode's
+    // before its licence is accepted, and says nothing of the folder (core#2187).
+    if (topLevelResult.code !== 128) return yield* new RepositoryIdentityUnavailableError({ cwd });
+
     // Explicit Git directories preserve safe.bareRepository=explicit for both layouts.
     for (const [gitDir, entry] of [
       [".", "HEAD"],

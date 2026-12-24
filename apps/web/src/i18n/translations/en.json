@@ -9542,6 +9542,7 @@
   "c58a61e49d99399e": "Not verified: no check ran",
   "92efd5d82af2d5fc": "LibraOS Next couldn’t check yet whether Cloud can open the files in this folder. Try again in a moment, or keep the chat on this computer.",
   "23c72dee5f8dbe74": "This chat works on the files in this folder, and Cloud can’t open them, so it stays on this computer. If you use Git, publish the folder first, for example to GitHub.",
+  "664ddcb34697aa70": "Cloud needs Git for this project, and Git isn’t installed on this computer, so the chat stays here. Install Git first, then continue in Cloud.",
   "7fd9e35ccc47e108": [
     "LibraOS didn’t give ",
     ["machine"],
@@ -25097,11 +25098,23 @@
     ["machine"],
     ", because Cloud can’t open the files in this folder."
   ],
+  "5d80c478452bd332": "Not sent yet: Cloud needs Git for this project, and it isn’t installed on this computer",
+  "666585a5db331b01": [
+    "Not sent yet: Cloud needs Git for this project, and it isn’t installed on ",
+    ["machine"]
+  ],
   "153d095c815071fd": "Not sent yet: this folder’s files stay on this computer",
   "deb4bcd2b60c8060": ["Not sent yet: this folder’s files stay on ", ["machine"]],
+  "e1c261e1f86744e5": "Install Git, then send your message again.",
   "af0855abf3d7f306": "Cloud can’t open them.",
   "2ff1149c36eb04b0": "Run on this computer",
   "52a9e566676cab87": ["Run on ", ["machine"]],
+  "c7850ef8e620846f": "Runs on this computer, because Cloud needs Git for this project and Git isn’t installed here.",
+  "db6fd03195e37612": [
+    "Runs on ",
+    ["machine"],
+    ", because Cloud needs Git for this project and Git isn’t installed there."
+  ],
   "b77e8702ae6a3191": "Your message wasn’t sent. Choose Retry, then press Send again once your workspace is ready.",
   "78c8d375ef65b5fe": "Your message wasn’t sent. Choose Retry, then press Send again once the project is there.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
