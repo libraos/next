@@ -417,6 +417,7 @@ export async function continueInCloud(
         wakeWorkspace: guarded(deps.wakeWorkspace),
         connectMachine: guarded(deps.connectMachine),
         ensureProject: guarded(deps.ensureProject),
+        checkProject: deps.checkProject,
         askAgreement: () => ask({ kind: "agreement" }).then(() => {}),
         askGitHub: async (needed) => {
           await Promise.race([

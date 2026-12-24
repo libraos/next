@@ -62,6 +62,18 @@ const machineAccountsAtom = Atom.make((get) => {
   return readLocalStorageValue(MACHINE_ACCOUNTS_KEY, NO_ACCOUNTS, MachineAccounts);
 }).pipe(Atom.withLabel("agentd-cloud-machine-accounts"));
 
+/**
+ * Whether that machine is a Cloud workspace, or was one: removed, or its name taken by a new one, it
+ * is no longer in `cloudMachinesAtom`, while its projects stay listed (core#2191).
+ */
+export const workspaceMachineAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get) =>
+      get(cloudMachinesAtom).has(environmentId) ||
+      get(machineAccountsAtom)[environmentId] !== undefined,
+  ).pipe(Atom.withLabel(`agentd-workspace-machine:${environmentId}`)),
+);
+
 function rememberAccount(environmentId: EnvironmentId, account: LibraosGatewayAccount) {
   const known = appAtomRegistry.get(machineAccountsAtom)[environmentId];
   if (known && libraosAccountKey(known) === libraosAccountKey(account)) return;

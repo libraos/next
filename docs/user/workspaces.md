@@ -284,6 +284,13 @@ account to sign in to. Once you do and LibraOS Engine is set up for that account
 workspace is connected again and its chats go on. A workspace on a gateway whose key you entered
 yourself stays connected, because it goes by that key and not by your LibraOS account.
 
+A project of the other account's workspace stays in the list too. When you start a new thread from
+it, **Cloud** gets the project's repository in your own workspace, and asks for a
+[GitHub sign-in](#sign-a-workspace-in-to-github) if it needs one. If Next doesn't know the project's
+repository, your message isn't sent. A line by the message box says that the project is in another
+account's cloud workspace, and **Send without a project** starts the thread in your own workspace
+without the project's files. The same goes for a project whose workspace was removed.
+
 ## Continue a chat in the cloud
 
 If your company runs your models on its own gateway, a chat you already have on this computer can

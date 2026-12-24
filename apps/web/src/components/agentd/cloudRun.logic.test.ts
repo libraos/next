@@ -4,6 +4,7 @@ import {
   ProjectId,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -17,8 +18,10 @@ import {
   GitHubSignInNeededError,
   type OpenedWorkspace,
   type PlaceProjectDeps,
+  ProjectElsewhereError,
   type WorkspacePlace,
   agreementNeeded,
+  checkedOutFrom,
   cloudWorkspaceName,
   ensureRunOnTarget,
   githubRepositoryOf,
@@ -65,6 +68,8 @@ function setup(
   /** What GitHub refuses the project's step, one for each try. */
   const refusals: GitHubSignInNeededError[] = [];
   let missing = agreement !== "accepted";
+  /** The only workspace that has the project's files, which can't get to another one. */
+  const files = { onlyIn: null as string | null };
   const steps: CloudRunStep[] = [];
   const draft = { prompt: "fix the login bug", projectRef: null as ScopedProjectRef | null };
   const run =
@@ -87,6 +92,10 @@ function setup(
       );
       if (missing) throw new AgreementNeededError({ message: "agreement" });
       return answer;
+    },
+    checkProject: (name) => {
+      if (files.onlyIn !== null && files.onlyIn !== name)
+        throw new ProjectElsewhereError({ message: "elsewhere" });
     },
     askAgreement: async () => {
       await run("askAgreement", null)();
@@ -124,6 +133,7 @@ function setup(
     calls,
     steps,
     draft,
+    files,
     refusals,
     asked: asked.promise,
     accept: accepted.resolve,
@@ -556,6 +566,20 @@ describe("ensureRunOnTarget", () => {
     expect(run.draft.projectRef).toBeNull();
   });
 
+  it.each([
+    ["one still to be opened", []],
+    ["another, saved one", [workspace("dev", "saved")]],
+  ] as const)(
+    "opens and wakes nothing for a project whose files can't get to %s (core#2191)",
+    async (_which, listed) => {
+      const run = setup(listed);
+      run.files.onlyIn = "first";
+      await expect(run.go(CLOUD)).rejects.toBeInstanceOf(ProjectElsewhereError);
+      expect(run.calls).toEqual(["readWorkspaces"]);
+      expect(run.draft.projectRef).toBeNull();
+    },
+  );
+
   it("adds the project to a connected machine without touching workspaces", async () => {
     const run = setup([]);
     await run.go({ kind: "machine", environmentId: MACHINE });
@@ -583,6 +607,46 @@ describe("githubRepositoryOf", () => {
     expect(githubRepositoryOf("https://github.com/acme/widgets")).toBe("acme/widgets");
     expect(githubRepositoryOf("https://gitlab.com/acme/widgets.git")).toBeNull();
     expect(githubRepositoryOf("https://github.com/acme/widgets/extra")).toBeNull();
+  });
+});
+
+describe("the project on this computer a workspace's copy was checked out from (core#2191)", () => {
+  const HERE = EnvironmentId.make("env-here");
+  const project = (
+    repo: string,
+    title = "widget",
+    environmentId = HERE,
+  ): Pick<
+    EnvironmentProject,
+    "environmentId" | "title" | "workspaceRoot" | "repositoryIdentity"
+  > => ({
+    environmentId,
+    title,
+    workspaceRoot: `/home/me/code/${title}`,
+    repositoryIdentity: {
+      canonicalKey: `github.com/${repo}`,
+      locator: {
+        source: "git-remote",
+        remoteName: "origin",
+        remoteUrl: `https://github.com/${repo}.git`,
+      },
+    },
+  });
+  const ALICE = project("alice/widget");
+  const copy = { title: "widget", workspaceRoot: "/home/dev/src/widget" };
+
+  it("has its repository's name as the folder and its title", () => {
+    expect(checkedOutFrom(copy, [project("alice/gadget", "gadget"), ALICE], HERE)).toBe(ALICE);
+  });
+
+  it.each([
+    ["another title", { ...copy, title: "home" }, [ALICE]],
+    ["another folder", { ...copy, workspaceRoot: "/home/dev/widget" }, [ALICE]],
+    ["a project of another machine", copy, [project("alice/widget", "widget", MACHINE)]],
+    ["a project with no remote", copy, [{ ...ALICE, repositoryIdentity: null }]],
+    ["projects of two repositories", copy, [ALICE, project("bob/widget")]],
+  ])("isn't guessed from %s", (_what, from, projects) => {
+    expect(checkedOutFrom(from, projects, HERE)).toBeNull();
   });
 });
 

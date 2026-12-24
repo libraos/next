@@ -14,7 +14,7 @@ import { environmentProjects } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
 import { waitForAtomValue } from "../../state/waitForAtomValue";
-import { cloudMachinesAtom } from "./cloudMachines";
+import { workspaceMachineAtom } from "./cloudAccounts";
 import type { CloudFiles } from "./cloudRun.logic";
 
 const NONE: ReadonlyMap<ProjectId, string> = new Map();
@@ -38,8 +38,8 @@ const cloudFilesAtom = Atom.family((key: string) => {
     const project = ref && get(environmentProjects.projectAtom(ref));
     if (!project) return "unread";
     if (project.repositoryIdentity != null || project.isScratch) return "go";
-    // Not a folder of the person's: a new chat beside one in a workspace starts in Cloud as before.
-    if (get(cloudMachinesAtom).has(project.environmentId)) return "go";
+    // On no computer of the person's: the steps to Cloud say when they can't get there (core#2191).
+    if (get(workspaceMachineAtom(project.environmentId))) return "go";
     // Which project is No project is in its server's settings.
     if (get(serverEnvironment.configValueAtom(project.environmentId)) === null) return "unread";
     if (get(withoutRemoteAtom(project.environmentId)).get(project.id) === project.workspaceRoot)
