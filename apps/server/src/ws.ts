@@ -314,6 +314,7 @@ import * as RpcInstrumentation from "./observability/RpcInstrumentation.ts";
 import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import { agentdBackupsDir } from "./agentd/agentdBackup.ts";
+import { makeFolderGit } from "./agentd/folderGit.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdSelfcheckReports from "./agentd/AgentdSelfcheckReports.ts";
 import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
@@ -3460,6 +3461,7 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
       const secretPaths = yield* Path.Path;
       const workerGatewayFiles = yield* FileSystem.FileSystem;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
+      const folderGit = yield* makeFolderGit;
       const workerGatewayRecordPath = secretPaths.join(
         config.stateDir,
         "agentd-worker-gateways.json",
@@ -3567,6 +3569,7 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
         [WS_METHODS.agentdCloudKeyFileFix]: (input) => agentd.cloudKeyFile(input, true),
         [WS_METHODS.agentdRepairServices]: (input) => agentd.repairServices(input),
         [WS_METHODS.agentdTaskDefaults]: (input) => agentd.taskDefaults(input),
+        [WS_METHODS.agentdFolderGit]: (input) => folderGit(input.cwd),
         [WS_METHODS.agentdGitIdentity]: (input) => agentd.gitIdentity(input),
         [WS_METHODS.agentdCheckProgram]: (input) =>
           projectStore.list().pipe(

@@ -156,6 +156,8 @@ export const ACCOUNT_SECRET_NAME = "libraos-gateway-account";
 export interface DeviceAccount extends LibraosGatewayAccount {
   /** Only of the account this computer signed in to; one switched to has just its `accountId`. */
   readonly tenantId?: string;
+  /** Switched to as a Viewer, who gets no company gateway key by any sign-in. */
+  readonly viewer?: true;
 }
 
 /** The account as clients are told it. */
@@ -179,6 +181,7 @@ export function serializeStoredAccount(account: StoredAccount): string {
     workspace: account.workspace,
     tenantId: account.tenantId,
     accountId: account.accountId,
+    viewer: account.viewer,
   });
 }
 
@@ -194,6 +197,7 @@ export function parseStoredAccount(raw: string): StoredAccount | null {
       workspace: text(value.workspace),
       ...(tenantId === "" ? {} : { tenantId }),
       ...(accountId === "" ? {} : { accountId }),
+      ...(value.viewer === true ? { viewer: true } : {}),
     };
   } catch {
     return null;

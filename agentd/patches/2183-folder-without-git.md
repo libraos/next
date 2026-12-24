@@ -4,13 +4,13 @@ libraos/core#2183: for an account on its company gateway, a new chat in a folder
 
 What a reader of the code would not guess:
 
-- A project without a `repositoryIdentity` has no remote, or its server hasn't looked yet: the server sends `null` for both. Only `resolvedRepositoryIdentityRoots` of the shell stream tells them apart, and the shell state dropped it. It now keeps the folders found without a remote (`withoutRemote`). The server names them again at every connection, so nothing about them is stored.
+- A project without a `repositoryIdentity` has no remote, or its server hasn't looked yet: the server sends `null` for both. Only `resolvedRepositoryIdentityRoots` of the shell stream tells them apart, and the shell state dropped it. It now keeps the projects whose folder was found without a remote (`withoutRemote`). The server names them again at every connection, so nothing about them is stored.
 - While that isn't known, a Send waits (20 seconds at most) and Run on shows this computer, as while LibraOS hasn't said whether the account is on a company gateway. The model shown is this computer's then, and a Send goes out with that one on either side.
 - A local-path remote is no remote here, as for the rest of the app: a workspace can't reach it.
-- A chat beside a project of a cloud workspace, which can be its home folder, does what it did before.
+- A project of a cloud workspace is on no computer of the person's, so this question isn't asked of it. Its own is in [2191](2191-other-account-project.md).
 - The question holds no message. Its two buttons are a new Send of what the box shows then.
 - A picked Cloud is kept with the draft (`libraos:run-on-choices:v1`), as it is no longer the default everywhere. "Send without the files" is kept with the folder it was said of: the draft moved to another folder asks again.
-- "Run on this computer" goes out with the model the composer shows once it is back here. When this computer has no agent for it, the message goes back to the box.
+- "Run on this computer" goes out with the model that was shown as it was chosen, picked or not (core#2187). When this computer has no agent for it, the message goes back to the box.
 
 Ours (no upstream counterpart):
 

@@ -329,9 +329,12 @@ export function folderStaysLine(why: StaysWhy): string | null {
 export const checkFolderAgain = (project: ScopedProjectRef) =>
   appAtomRegistry.refresh(checkAtom(copyKey(project)));
 
-/** The workspace that has the folder's copy, while it is among `there`: a second one isn't made. */
-export function workspaceOfCopy(folder: ScopedProjectRef, there: CloudWorkspaces): string | null {
-  const copied = appAtomRegistry.get(folderHereAtom(copyKey(folder)));
+/**
+ * The workspace that has the copy of a folder, or that the project is a copy in, while it is among
+ * `there`: a second one isn't made.
+ */
+export function workspaceOfCopy(project: ScopedProjectRef, there: CloudWorkspaces): string | null {
+  const copied = appAtomRegistry.get(folderHereAtom(copyKey(project))) ?? readFolderOfCopy(project);
   return copied !== null && there.workspaces.some((each) => each.name === copied.workspace)
     ? copied.workspace
     : null;

@@ -726,6 +726,46 @@ it("names the account of another one's workspace, and offers nothing that could 
   await expect.element(page.getByRole("button", { name: "Remove" })).toBeVisible();
 });
 
+it("offers nothing on a workspace LibraOS Engine has no key for, running or not, and names the team it is of (core#2188)", async () => {
+  const stored = "libraos:cloud-machine-accounts:v1";
+  const theirs = { email: "first@example.com", accountId: "acc_acme" };
+  localStorage.setItem(stored, JSON.stringify({ "env-cloud": { ...theirs, workspace: "Acme" } }));
+  window.dispatchEvent(new StorageEvent("storage", { key: stored }));
+  onTestFinished(() => localStorage.removeItem(stored));
+  const running = (more: Partial<AgentdWorkspace>): AgentdWorkspace => ({
+    ...ELSEWHERE,
+    name: "cloud",
+    problem: null,
+    localKey: true,
+    state: "running",
+    environmentId: "env-cloud",
+    ...more,
+  });
+  const nothing = async () => {
+    for (const name of ["Save", "Wake", "Remove", "cloud", "Set cloud GitHub"])
+      expect(page.getByRole("button", { name, exact: true }).elements()).toHaveLength(0);
+  };
+  await using _screen = await setup(READ, [running({})]);
+  await expect.element(page.getByRole("button", { name: "Remove" })).toBeVisible();
+  await page.getByRole("button", { name: "cloud", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Set cloud GitHub" })).toBeVisible();
+
+  // The company key of the account before is still being taken out.
+  const connectedWith = { ...theirs, workspace: null, signedIn: false };
+  act(() => fake.list([running({ unmanaged: "no_key", connectedWith })]));
+  await expect
+    .element(page.getByText(/another LibraOS account, first@example.com \(Acme\)/))
+    .toBeVisible();
+  await nothing();
+  // Connected by a version that kept no account, and one of the account signed in now.
+  for (const more of [{}, { connectedWith: { ...connectedWith, signedIn: true } }])
+    for (const state of ["running", "unreachable"] as const) {
+      act(() => fake.list([running({ state, unmanaged: "no_key", ...more })]));
+      await expect.element(page.getByText(/has no key for it now/)).toBeVisible();
+      await nothing();
+    }
+});
+
 it("reads the list again on its own, so a change made elsewhere shows", async () => {
   using _timers = fakeTimers();
   await using _screen = await setup(READ, [ELSEWHERE]);

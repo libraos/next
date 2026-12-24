@@ -5,13 +5,16 @@ import {
   executeAtomQuery,
   runAtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
-import { EnvironmentId, type LibraosGatewayAccount } from "@t3tools/contracts";
+import {
+  type AgentdWorkspace,
+  EnvironmentId,
+  type LibraosGatewayAccount,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 import { useEffect, useRef } from "react";
-import { create } from "zustand";
 
 import { connectionAtomRuntime } from "~/connection/runtime";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -34,6 +37,7 @@ import {
 } from "./cloudMachines";
 import { standingOf } from "./cloudRun.logic";
 import { useCompanyCloud } from "./companyCloud";
+import { libraosWorkspace } from "./libraosAccount.logic";
 
 // A Cloud workspace belongs to the LibraOS account that opened it (core#2181). While another one is
 // signed in here its machine is kept apart: disconnected, its chats listed as offline, and nothing
@@ -57,6 +61,18 @@ const machineAccountsAtom = Atom.make((get) => {
   get.addFinalizer(subscribeLocalStorageKey(MACHINE_ACCOUNTS_KEY, () => get.refreshSelf()));
   return readLocalStorageValue(MACHINE_ACCOUNTS_KEY, NO_ACCOUNTS, MachineAccounts);
 }).pipe(Atom.withLabel("agentd-cloud-machine-accounts"));
+
+/**
+ * Whether that machine is a Cloud workspace, or was one: removed, or its name taken by a new one, it
+ * is no longer in `cloudMachinesAtom`, while its projects stay listed (core#2191).
+ */
+export const workspaceMachineAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get) =>
+      get(cloudMachinesAtom).has(environmentId) ||
+      get(machineAccountsAtom)[environmentId] !== undefined,
+  ).pipe(Atom.withLabel(`agentd-workspace-machine:${environmentId}`)),
+);
 
 function rememberAccount(environmentId: EnvironmentId, account: LibraosGatewayAccount) {
   const known = appAtomRegistry.get(machineAccountsAtom)[environmentId];
@@ -97,10 +113,25 @@ export interface MachineInDoubt {
    * is the one signed in, or nothing says which.
    */
   readonly account: { readonly email: string; readonly workspace: string } | null;
+  /** It is theirs, and connects again once LibraOS Engine has its key (core#2188). */
+  readonly theirs?: true;
 }
 
 /** Nothing says whose it is. */
 const UNTOLD: MachineInDoubt = { known: false, account: null };
+
+interface KeptApart {
+  /** Machines a Send was kept back from, until LibraOS Engine says that they may be used. */
+  readonly refused: ReadonlySet<EnvironmentId>;
+  /** Machines this app disconnected, which come back with their account. */
+  readonly apart: ReadonlySet<EnvironmentId>;
+}
+
+const NONE_KEPT: KeptApart = { refused: new Set(), apart: new Set() };
+const keptApartAtom = Atom.make(NONE_KEPT).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("agentd-cloud-machines-kept-apart"),
+);
 
 /** By machine: the sign-in LibraOS Engine said may use it, whoever connected it. */
 const clearedAtom = Atom.make<ReadonlyMap<EnvironmentId, string>>(new Map()).pipe(
@@ -172,6 +203,8 @@ export const machinesInDoubtAtom = Atom.make((get): ReadonlyMap<EnvironmentId, M
         known: standing !== "unsaid",
         account: email === undefined ? null : { email, workspace: name ?? "" },
       });
+    } else if (standing === "unready" && get(keptApartAtom).apart.has(environmentId)) {
+      inDoubt.set(environmentId, { ...UNTOLD, theirs: true });
     } else if (cleared || get(isTheirsAtom(environmentId))) {
       continue;
     } else if (account !== undefined && key !== undefined && key !== libraosAccountKey(account)) {
@@ -221,23 +254,15 @@ const untoldMachinesAtom = Atom.make((get): ReadonlySet<EnvironmentId> => {
 export const isInDoubt = (environmentId: EnvironmentId): boolean =>
   mayBeAnothers(environmentId) || appAtomRegistry.get(untoldMachinesAtom).has(environmentId);
 
-interface KeptApart {
-  /** Machines a Send was kept back from, until LibraOS Engine says that they may be used. */
-  readonly refused: ReadonlySet<EnvironmentId>;
-  /** Machines this app disconnected, which come back with their account. */
-  readonly apart: ReadonlySet<EnvironmentId>;
-}
-
-const useKeptApartStore = create<KeptApart>(() => ({ refused: new Set(), apart: new Set() }));
-
 /** True when that changed it. */
 function note(key: keyof KeptApart, environmentId: EnvironmentId, on: boolean): boolean {
-  const before = useKeptApartStore.getState()[key];
+  const kept = appAtomRegistry.get(keptApartAtom);
+  const before = kept[key];
   if (before.has(environmentId) === on) return false;
   const next = new Set(before);
   if (on) next.add(environmentId);
   else next.delete(environmentId);
-  useKeptApartStore.setState({ [key]: next });
+  appAtomRegistry.set(keptApartAtom, { ...kept, [key]: next });
   return true;
 }
 
@@ -245,7 +270,7 @@ function note(key: keyof KeptApart, environmentId: EnvironmentId, on: boolean): 
 export function useKeptApart(environmentId: EnvironmentId | null): MachineInDoubt | null {
   const inDoubt = useAtomValue(machinesInDoubtAtom);
   const untold = useAtomValue(untoldMachinesAtom);
-  const { refused, apart } = useKeptApartStore();
+  const { refused, apart } = useAtomValue(keptApartAtom);
   if (environmentId === null) return null;
   const machine = inDoubt.get(environmentId) ?? (untold.has(environmentId) ? UNTOLD : undefined);
   if (machine === undefined) return null;
@@ -272,11 +297,13 @@ export async function maySendTo(environmentId: EnvironmentId): Promise<boolean> 
     list?.state === "listed"
       ? list.workspaces.find((each) => each.environmentId === environmentId)
       : undefined;
-  // One that isn't on Engine's list can be used unless something says it is another's.
+  const standing = workspace === undefined ? null : standingOf(workspace);
+  // One that isn't on Engine's list can be used unless something says it is another's, and theirs
+  // that Engine has no key for unless this app keeps it apart until it has.
   const theirs =
-    workspace === undefined
+    standing === null || standing === "unready"
       ? list !== null && doubted?.known !== true && !mayBeAnothers(environmentId)
-      : standingOf(workspace) === "ours";
+      : standing === "ours";
   // Another sign-in while Engine was asked: its answer can be of before that.
   const may = theirs && !signedInChanged(asker);
   note("refused", environmentId, !may);
@@ -339,6 +366,19 @@ const readMachinesAtom = Atom.make((get) =>
     .join("\n"),
 ).pipe(Atom.withLabel("agentd-cloud-machines-read"));
 
+const RECHECK_MS = 5_000;
+
+/** What the owner's account is called, when this app saw it signed in here; null when not. */
+export function useMachineOwnerName(workspace: AgentdWorkspace): string | null {
+  const accounts = useAtomValue(machineAccountsAtom);
+  const { environmentId, connectedWith } = workspace;
+  const account = environmentId === undefined ? undefined : accounts[environmentId];
+  if (account?.email.toLowerCase() !== connectedWith?.email.toLowerCase()) return null;
+  // The same person on another of their teams.
+  if (account?.accountId !== connectedWith?.accountId) return null;
+  return account === undefined ? null : libraosWorkspace(account);
+}
+
 /**
  * Follows who is signed in: another account's Cloud machine is disconnected, and connected again
  * once its own account is back. LibraOS Engine is read again after each change of either.
@@ -370,6 +410,21 @@ export function CloudAccountKeeper({ engine }: { readonly engine: EnvironmentId 
     appAtomRegistry.refresh(agentdEnvironment.workspaceDefaults(target));
   }, [engine, now]);
 
+  const { apart } = useAtomValue(keptApartAtom);
+  const unready = workspaces.some(
+    (workspace) =>
+      workspace.environmentId !== undefined &&
+      apart.has(EnvironmentId.make(workspace.environmentId)) &&
+      standingOf(workspace) === "unready",
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- LibraOS Engine doesn't announce that it has the key of a machine this app keeps apart
+  useEffect(() => {
+    if (!unready) return;
+    const target = agentdEnvironment.workspaces({ environmentId: engine, input: {} });
+    const timer = window.setInterval(() => appAtomRegistry.refresh(target), RECHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [engine, unready]);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- brings this app's connections in line with whose workspaces LibraOS Engine says they are
   useEffect(() => {
     for (const workspace of workspaces) {
@@ -377,7 +432,8 @@ export function CloudAccountKeeper({ engine }: { readonly engine: EnvironmentId 
       const environmentId = EnvironmentId.make(workspace.environmentId);
       const presentation = presentations.get(environmentId);
       const standing = standingOf(workspace);
-      if (presentation === undefined || environmentId === engine || standing === "unsaid") continue;
+      if (presentation === undefined || environmentId === engine) continue;
+      if (standing === "unsaid" || standing === "unready") continue;
       const reach = (reached: boolean) =>
         void runAtomCommand(
           appAtomRegistry,

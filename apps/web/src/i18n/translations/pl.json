@@ -10305,6 +10305,7 @@
   "9c29ef19c4e54e24": "Nie udało się odczytać danych obrazu.",
   "8569960e816d2e9b": "Nie udało się odczytać obrazu.",
   "f89ede21e095c553": "Could not reach this environment.",
+  "90602410c30d5295": "Zatwierdzono logowanie dla innego zespołu. W LibraOS Console przełącz się na zespół, którego używasz tutaj, i spróbuj ponownie.",
   "6396761b504d2203": "Jesteś Obserwatorem tego zespołu. Zmiany może wprowadzać tylko jego właściciel.",
   "2620240ab702696a": "Może to zrobić tylko właściciel zespołu.",
   "9bc0b639c5799f82": "Nie należysz już do tego zespołu. Wybierz inny z listy.",
@@ -10706,6 +10707,7 @@
   "c58a61e49d99399e": "Not verified: no check ran",
   "92efd5d82af2d5fc": "LibraOS Next nie mógł jeszcze sprawdzić, czy Cloud może otworzyć pliki z tego folderu. Spróbuj ponownie za chwilę albo zostaw czat na tym komputerze.",
   "23c72dee5f8dbe74": "Ten czat pracuje na plikach z tego folderu, a chmura nie może ich otworzyć, więc zostaje na tym komputerze. Jeśli używasz Gita, najpierw opublikuj folder, na przykład na GitHubie.",
+  "664ddcb34697aa70": "Cloud potrzebuje Gita do tego projektu, a Git nie jest zainstalowany na tym komputerze, więc czat zostaje tutaj. Najpierw zainstaluj Gita, a potem kontynuuj w Cloud.",
   "7fd9e35ccc47e108": [
     "LibraOS nie dało ",
     ["machine"],
@@ -10779,6 +10781,7 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "credits",
   "2813f630e041e436": "plan allowance",
+  "cb58f26283fd8928": "LibraOS Engine nadal działa dla konta, które było zalogowane wcześniej, więc nie otwarto żadnego obszaru roboczego. Spróbuj ponownie za chwilę.",
   "48777e8009838922": [
     ["folder"],
     " has uncommitted changes there, so branch ",
@@ -11995,6 +11998,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Zatwierdź w przeglądarce logowanie dla ", ["team"]],
+  "4a4240bf52a022c6": ["Zatwierdzono inny zespół, a nie ", ["team"]],
+  "7ec079ff047c2ab4": ["Nie udało się zalogować dla ", ["team"]],
+  "dd34c1b8715892a0": ["Jeszcze nie wysłano: Cloud wymaga zalogowania dla ", ["team"]],
+  "60340faf051cfe02": ["Cloud wymaga zalogowania dla ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Zmień zespół w LibraOS Console i spróbuj ponownie.",
+  "ebc4ac8c74352f34": "Zaloguj się do LibraOS z tym zespołem albo wybierz inne miejsce w „Uruchom na”.",
+  "72bea13e6acb9852": "Wiadomość zostanie wysłana, gdy tylko się zalogujesz.",
+  "2f0c539883485d22": "Czat będzie kontynuowany, gdy tylko się zalogujesz.",
   "54dcb763f6f150f4": [
     "Czat będzie tam kontynuowany z kontem ",
     ["account"],
@@ -12464,6 +12476,7 @@
     { "i": 1, "v": "v" },
     ". Zaloguj się na to konto, aby go używać."
   ],
+  "43e8b203c685db50": "LibraOS Engine nie ma teraz do niego klucza. Zaloguj się na konto LibraOS, które go otworzyło, albo ustaw ponownie jego bramę w Ustawienia → Przestrzenie robocze.",
   "ab56f6ac9fed7b11": "Otwarta przez sesję AI.",
   "76e1e3b9349e773e": "Zapisz",
   "4d82b54adad6e8b5": "Wybudzanie…",
@@ -14105,6 +14118,7 @@
   "ed41217140d59b44": "Uśpij do resetu",
   "114274f13a0c0d40": "Ten kontekst nie jest już dostępny.",
   "d709f5b9ca38b7d9": "Wysyłanie…",
+  "5cca8fc6825a99e0": "Wyślij bez projektu",
   "2b58a8acce44490e": "Wyślij bez plików",
   "0a839ec20c1432b9": "Budzenie…",
   "99f5ea777019f38e": "Twoja wiadomość czeka w kolejce i zostanie wysłana, gdy obszar roboczy wróci.",
@@ -14114,8 +14128,10 @@
   "3e2ada040b4a2890": "Zapisano po osiągnięciu limitu wydatków",
   "d146dd35471a9cf6": "Zapisano z powodu bezczynności",
   "7aa41efecac55c1a": "Twoje pliki są zachowane. Wyślij wiadomość lub kliknij Obudź, aby kontynuować.",
+  "6dbe743b5201e7bd": "Twój obszar roboczy w chmurze nie jest jeszcze gotowy",
   "ebee51d16ab8313d": "Obszaru roboczego w chmurze tego czatu nie można teraz stąd używać",
   "90bb03ef9a9679f8": "Ten czat jest w obszarze roboczym w chmurze innego konta",
+  "d92237f494e06103": "Połączy się ponownie, gdy LibraOS Engine zostanie skonfigurowany dla Twojego konta.",
   "627ab0184a8d3524": "Został usunięty albo należy do kogoś innego. Twoje obszary robocze w chmurze są w Ustawienia → Przestrzenie robocze.",
   "486226b7b6f80909": "Zaloguj się do LibraOS na to konto, aby kontynuować.",
   "036d64f1c3c75514": ["Zaloguj się jako ", ["email"], ", aby kontynuować."],
@@ -16969,6 +16985,7 @@
   "4b20f4873b1cf837": "Żaden z Twoich komputerów nie może teraz rozpocząć wątku bez projektu.",
   "62ce785929d09ef4": "Ten komputer nie może klonować z linku. Zaktualizuj na nim LibraOS Next lub sklonuj repozytorium z palety poleceń.",
   "d15324f768b3e25e": "Klonowanie rozpoczęło się, ale projekt się nie pojawił.",
+  "58e18c6e8743b851": "Twój obszar roboczy w chmurze nie może pobrać plików tego projektu.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "Umowa LibraOS Engine nadal wymaga akceptacji na tym komputerze.",
@@ -27203,13 +27220,29 @@
   ],
   "b170ca7da0f29e7d": "Jeszcze nie wysłano: czekamy na Twoją odpowiedź",
   "54909aa9263be4be": "Jeszcze nie wysłano: nie udało się skopiować tego folderu do Cloud",
+  "7b53ac6bf64f54a4": "Jeszcze nie wysłano: Cloud potrzebuje Gita do tego projektu",
   "153d095c815071fd": "Jeszcze nie wysłano: pliki z tego folderu zostają na tym komputerze",
   "deb4bcd2b60c8060": ["Jeszcze nie wysłano: pliki z tego folderu zostają na: ", ["machine"]],
+  "856d4290f87fa2fa": "Git nie jest zainstalowany na tym komputerze. Zainstaluj go, a potem wyślij wiadomość ponownie.",
+  "560b7bc11916ba16": [
+    "Git nie jest zainstalowany na ",
+    ["machine"],
+    ". Zainstaluj go tam, a potem wyślij wiadomość ponownie."
+  ],
   "af0855abf3d7f306": "Cloud nie może ich otworzyć.",
   "2ff1149c36eb04b0": "Uruchom na tym komputerze",
   "52a9e566676cab87": ["Uruchom na: ", ["machine"]],
+  "c7850ef8e620846f": "Działa na tym komputerze, bo Cloud potrzebuje Gita do tego projektu, a Git nie jest tu zainstalowany.",
+  "db6fd03195e37612": [
+    "Działa na ",
+    ["machine"],
+    ", bo Cloud potrzebuje Gita do tego projektu, a Git nie jest tam zainstalowany."
+  ],
   "b77e8702ae6a3191": "Wiadomość nie została wysłana. Wybierz Ponów, a gdy obszar roboczy będzie gotowy, ponownie naciśnij Wyślij.",
   "78c8d375ef65b5fe": "Wiadomość nie została wysłana. Wybierz Ponów, a gdy projekt tam będzie, ponownie naciśnij Wyślij.",
+  "e5a07cd83abb7f4f": "Jeszcze nie wysłano: ten projekt jest w obszarze roboczym w chmurze innego konta",
+  "28c27733cf1305ff": "Jeszcze nie wysłano: ten projekt jest w innym z Twoich obszarów roboczych w chmurze",
+  "a84e94affc763de7": "Jeszcze nie wysłano: obszaru roboczego w chmurze tego projektu nie można teraz stąd używać",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "6a805b23ce4dbf06": "Pytanie LibraOS, gdzie działają Twoje czaty…",
@@ -27939,9 +27972,22 @@
   "ddb140423fd85454": "See plans",
   "0e540d1d2d351599": "Zalogowano do LibraOS",
   "b6f62e873a169293": "Opening LibraOS in your browser…",
+  "31f7b106418d2b1c": [
+    "Kod ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". Podczas zatwierdzania LibraOS Console musi być ustawione na ten zespół."
+  ],
   "07bb1ddfe1f91c94": "LibraOS is open in your browser. Sign in there and click Approve.",
   "f8b3e60ec1ab4ecf": "Continue in your browser: sign in to LibraOS and click Approve.",
   "2a4454ffbdf7a266": "Zalogowano do LibraOS",
+  "c2e331098d39cb18": "Otwórz LibraOS Console",
   "1d489e6296d9c42a": "Oczekiwanie na zatwierdzenie…",
   "d476260d2c20888f": [
     "Check that the page shows",

@@ -67,7 +67,7 @@ export function LibraosAccountCard({
   if (environmentId === null) return null;
   const creditsSetting = searchableSetting("libraos-credits");
   const plansSetting = searchableSetting("libraos-plans");
-  const connection = libraosConnection(gateway);
+  const connection = libraosConnection(signIn.statusBehind ? { ...gateway, data: null } : gateway);
   const companyGateway = libraosCompanyGateway(credits.data, plans.data);
   const plan = libraosPlan(credits.data, plans);
   const balance = libraosBalance(credits, plan.kind === "named" || plan.kind === "active");

@@ -28,7 +28,6 @@ import {
   type ModelSelection,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
-import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -60,6 +59,7 @@ import { draftFanoutSelectionsAtom } from "../chat/chatViewSend";
 import { carryFanoutSelections } from "../chat/useDraftEnvironmentRouting";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
 import {
+  ACCOUNT_CHANGING,
   AgreementNeededError,
   CLOUD_ACCOUNTS_KEY,
   CloudAccounts,
@@ -77,14 +77,19 @@ import {
   type RunOnTarget,
   type UsedWorkspace,
   agreementNeeded,
+  checkedOutFrom,
+  checkoutFolder,
   choiceFor,
   ensureRunOnTarget,
   GitHubSignInNeededError,
   githubRepositoryOf,
   isCompanyPlace,
+  isProjectElsewhere,
   isUnsaid,
   lastUsedThere,
   placeProject,
+  ProjectElsewhereError,
+  remoteUrlOf,
   runOnTargetOf,
   sameTerms,
   withLastUsed,
@@ -96,22 +101,30 @@ import {
   folderPlanAtom,
   folderProblem,
   folderStaysReason,
+  readFolderOfCopy,
   settleFolderPlan,
   workspaceOfCopy,
 } from "./folderSync";
-import { machinesInDoubtAtom, maySendTo, readSignedInKey, signedInChanged } from "./cloudAccounts";
+import {
+  machinesInDoubtAtom,
+  maySendTo,
+  readSignedInKey,
+  signedInChanged,
+  workspaceMachineAtom,
+} from "./cloudAccounts";
 import { hasLibraosGateway } from "./cloudGateway.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
 import { updateCloudServer } from "./cloudServer";
 import {
   companyCloudProblem,
+  companySignedIn,
   readCompanyCloud,
   readCompanyCloudAgain,
   readSignedIn,
   settleCompanyCloud,
   useCompanyCloud,
 } from "./companyCloud";
-import type { CompanyCloud } from "./companyCloud.logic";
+import { type CompanyCloud, isOnCompanyGateway } from "./companyCloud.logic";
 import { readModelsThere, waitForModelsThere } from "./companyModel";
 import { cloudFilesUnread, readCloudFiles, settleCloudFiles, useCloudFiles } from "./cloudFiles";
 import type { QueuedSendEnd } from "./cloudWake";
@@ -169,7 +182,10 @@ export function writeCloudAccount(
 }
 
 export interface CloudRunProgress {
-  /** `files`: asks the person what to do about files that Cloud can't open. */
+  /**
+   * `files`: asks the person what to do about files that Cloud can't open. `signIn`: waits for them
+   * to sign in to LibraOS with the team in use (core#2188).
+   */
   readonly step:
     | CloudRunStep
     | "folder"
@@ -178,6 +194,7 @@ export interface CloudRunProgress {
     | "copy"
     | "account"
     | "company"
+    | "signIn"
     | "models"
     | "github"
     | "send";
@@ -189,6 +206,8 @@ export interface CloudRunProgress {
   readonly error?: string;
   /** At `files`: why, when it is known. `failed`: the copy couldn't be made, which can be tried again. */
   readonly why?: { readonly text: string; readonly failed: boolean };
+  /** At `files`: they are in a workspace that Cloud isn't now. `place` is where the draft was. */
+  readonly elsewhere?: { readonly place: string; readonly workspace: "anothers" | "own" | "gone" };
   /** At `github`: what the steps wait for the person to sign the workspace in for. */
   readonly needed?: GitHubSignInNeededError;
 }
@@ -316,7 +335,7 @@ export function useRunOnTarget(draftId: DraftId | null): {
     company,
     files,
     filesStay:
-      (company.state === "here" || company.state === "pending") &&
+      isOnCompanyGateway(company) &&
       target === undefined &&
       chosen === undefined &&
       choice !== undefined &&
@@ -378,7 +397,7 @@ interface PendingSend {
   readonly cloud: boolean;
   /** Who was signed in as the steps started, null when not read yet: another's isn't sent. */
   readonly signedIn: string | null;
-  /** The steps wait for the person: the agreement, or a GitHub sign-in. This lets them go on. */
+  /** The steps wait for the person: the agreement, or a sign-in. This lets them go on. */
   agreed: (() => void) | null;
   /** Ends the watch, during that wait, for the draft being discarded. */
   unwatchDraft: (() => void) | null;
@@ -419,7 +438,7 @@ export function setRunOnTarget(draftId: DraftId, target: RunOnTarget | null) {
   else keepChoice(draftId, chosen?.kind === "cloud" ? chosen : { kind: "cloud" });
 }
 
-/** The person sends the chat to Cloud, which can't open the files of the folder it is in. */
+/** The person sends the chat to Cloud, which can't open the files of the project it is in. */
 export const leaveFilesHere = (draftId: DraftId) =>
   keepChoice(draftId, { kind: "cloud", withoutFiles: draftPlace(draftId) });
 
@@ -427,7 +446,7 @@ export const leaveFilesHere = (draftId: DraftId) =>
 export function chooseCloud(draftId: DraftId, account: string) {
   const company = readCompanyCloud();
   // The company gateway's limits are the company's: nothing to confirm (core#2155).
-  if (company.state === "here" || company.state === "pending")
+  if (company.account !== null && isOnCompanyGateway(company))
     setRunOnTarget(draftId, { kind: "cloud", account: company.account, company: true });
   // Whose limits isn't known yet: the Send waits for that, and asks then if they are the person's.
   else if (company.state === "unread") setRunOnTarget(draftId, { kind: "cloud", account });
@@ -508,12 +527,30 @@ export function waitForEnvironment(
   });
 }
 
-function remoteUrlOf(project: EnvironmentProject) {
-  return withoutRemoteUrlCredentials(
-    project.repositoryIdentity?.origin?.remoteUrl ??
-      project.repositoryIdentity?.locator.remoteUrl ??
-      "",
-  );
+const inWorkspace = (project: EnvironmentProject) =>
+  appAtomRegistry.get(workspaceMachineAtom(project.environmentId));
+
+const refOf = (project: EnvironmentProject) => scopeProjectRef(project.environmentId, project.id);
+
+/**
+ * The project whose repository Cloud gets: itself, or for a workspace's with no known remote the
+ * one on this computer that it was checked out from (core#2191).
+ */
+function repositoryProject(source: EnvironmentProject, engine: EnvironmentId): EnvironmentProject {
+  if (remoteUrlOf(source) !== "" || !inWorkspace(source)) return source;
+  return checkedOutFrom(source, readProjects(), engine) ?? source;
+}
+
+/**
+ * The folder on this computer that a workspace's project is the copy of, while the account signed in
+ * now has its new chats there on a copy: another workspace gets one of its own (core#2185).
+ */
+function copiedFolder(project: EnvironmentProject, engine: EnvironmentId): ScopedProjectRef | null {
+  const copied = readFolderOfCopy(refOf(project));
+  if (copied === null) return null;
+  const folder = scopeProjectRef(engine, copied.projectId);
+  const plan = appAtomRegistry.get(folderPlanAtom(folder, false));
+  return plan.kind === "copy" && plan.ask === null ? folder : null;
 }
 
 async function homeOf(environmentId: EnvironmentId): Promise<string> {
@@ -575,15 +612,21 @@ const scratchRootOf = (environmentId: EnvironmentId) =>
   readEnvironment(environmentId)?.serverConfig?.scratchWorkspaceRoot;
 
 /**
+ * Why a chat may start in Cloud with no files of a project: it has no project, or the person sent it
+ * without the files of the folder it is in (core#2183).
+ */
+type WithoutFiles = "no-project" | "left-behind";
+
+/**
  * Cloud with no repository: the thread starts in the workspace's home folder, and a No project chat
  * stays one there.
  */
 async function homeProjectOn(
   environmentId: EnvironmentId,
-  noProject: boolean,
+  without: WithoutFiles,
 ): Promise<ScopedProjectRef> {
   // An older LibraOS Next inside has no such folder.
-  if (noProject && scratchRootOf(environmentId) !== undefined) {
+  if (without === "no-project" && scratchRootOf(environmentId) !== undefined) {
     const opened = await runAtomCommand(
       appAtomRegistry,
       projectEnvironment.openScratch,
@@ -664,27 +707,63 @@ async function cloneProjectOn(
   return { ref, cwd: project.workspaceRoot };
 }
 
-/** The project on the machine: the one of the same repository there, else brought there. */
+/** The folder's copy couldn't be made: the person decides where the chat runs. */
+class FolderNotCopied extends Schema.TaggedError<FolderNotCopied>()("FolderNotCopied", {
+  message: Schema.String,
+}) {}
+const isFolderNotCopied = Schema.is(FolderNotCopied);
+
+/**
+ * How a project's files get to Cloud: through Git, or as a copy of a folder without a Git remote,
+ * which the person agreed to (core#2185). `left-behind`: they said to go on without them.
+ */
+type FilesToCloud = "git" | "copy" | "left-behind";
+
+const projectElsewhere = () =>
+  new ProjectElsewhereError({
+    message: m(msg("Your cloud workspace can’t get this project’s files.")),
+  });
+
+/**
+ * The project on the machine: the copy of its folder, or the one of the same repository there, else
+ * brought there. Only here is it decided that a chat starts in the home folder, and only for a
+ * reason named in `without`: any other project that can't get there throws (core#2191).
+ */
 async function ensureProjectOn(
-  source: EnvironmentProject,
+  project: EnvironmentProject,
   environmentId: EnvironmentId,
   engine: EnvironmentId,
-  options: { readonly cloud: CloudCheckout | null; readonly branch: string | null },
+  options: {
+    readonly cloud: CloudCheckout | null;
+    readonly branch: string | null;
+    readonly without: WithoutFiles | null;
+    readonly copies: boolean;
+  },
 ): Promise<ScopedProjectRef> {
+  const { cloud } = options;
+  if (options.copies && cloud !== null)
+    return copyFolderTo(refOf(project), cloud.workspace).catch((cause: unknown) => {
+      throw new FolderNotCopied({ message: folderProblem(cause) });
+    });
   if (!(await waitForEnvironment(environmentId)))
     throw new Error(
       m(
         msg`${{ machine: readEnvironment(environmentId)?.label ?? environmentId }} didn’t answer. Check that it is on, then retry.`,
       ),
     );
+  const source = cloud === null ? project : repositoryProject(project, engine);
   const remoteUrl = remoteUrlOf(source);
   if (remoteUrl === "") {
-    if (options.cloud !== null)
-      return homeProjectOn(
-        environmentId,
-        isScratchProject(source, scratchRootOf(source.environmentId)),
-      );
-    throw new Error(m(msg("This project has no Git remote to clone on another machine.")));
+    if (cloud === null)
+      throw new Error(m(msg("This project has no Git remote to clone on another machine.")));
+    if (options.without !== null) return homeProjectOn(environmentId, options.without);
+    // On that very workspace already.
+    if (project.environmentId === environmentId) return scopeProjectRef(environmentId, project.id);
+    const folder = copiedFolder(project, engine);
+    if (folder === null) throw projectElsewhere();
+    return copyFolderTo(folder, cloud.workspace).catch((cause: unknown) => {
+      throw new Error(folderProblem(cause));
+    });
   }
   const key = source.repositoryIdentity?.canonicalKey;
   const there = key
@@ -695,14 +774,14 @@ async function ensureProjectOn(
       )
     : undefined;
   if (there) return scopeProjectRef(environmentId, there.id);
-  return placeProject(options.cloud, githubRepositoryOf(remoteUrl), options.branch, {
+  return placeProject(cloud, githubRepositoryOf(remoteUrl), options.branch, {
     checkOut: async (name, repo) => {
       const answer = await workspaceAction(engine, { name, action: "checkout", repo });
       if (answer.kind !== "checked_out") throw unfinished();
     },
     // Where the checkout puts it, as the Machines page's command names it.
     register: async (repo) => {
-      const cwd = `${await homeOf(environmentId)}/src/${repo.slice(repo.indexOf("/") + 1)}`;
+      const cwd = `${await homeOf(environmentId)}${checkoutFolder(repo)}`;
       return { ref: await projectAt(environmentId, cwd, source.title), cwd };
     },
     clone: () => cloneProjectOn(source, environmentId, remoteUrl),
@@ -725,6 +804,7 @@ async function workspaceAction(engine: EnvironmentId, input: AgentdWorkspaceActi
   if (result._tag === "Failure") throw failure(result);
   if (result.value.kind === "error") {
     const { code, message } = result.value.error;
+    if (code === "account_changing") throw new Error(m(ACCOUNT_CHANGING));
     // Engine's words for it name commands to type in a terminal.
     if (code === "eula_not_accepted")
       throw new AgreementNeededError({
@@ -753,21 +833,29 @@ export async function wakeCloudWorkspace(engine: EnvironmentId, name: string) {
   return (await workspaceOf(engine, { name, action: "wake" })).workspace;
 }
 
-/** The folder's copy couldn't be made: the person decides where the chat runs. */
-class FolderNotCopied extends Schema.TaggedError<FolderNotCopied>()("FolderNotCopied", {
-  message: Schema.String,
-}) {}
-const isFolderNotCopied = Schema.is(FolderNotCopied);
-
 /** The steps, through LibraOS Engine on `engine` (the primary environment) and this app. */
 export function cloudRunDeps(
   engine: EnvironmentId,
   source: EnvironmentProject,
   limits: CloudLimits,
   branch: string | null,
+  files: FilesToCloud,
 ): Omit<CloudRunDeps, "askAgreement" | "askGitHub" | "checkTerms" | "start"> {
-  const repo = githubRepositoryOf(remoteUrlOf(source));
+  const remoteUrl = remoteUrlOf(repositoryProject(source, engine));
+  const repo = githubRepositoryOf(remoteUrl);
+  const copies = files === "copy";
+  const leavesFiles = files === "left-behind";
+  const noProject =
+    isScratchProject(source, scratchRootOf(source.environmentId)) ||
+    (leavesFiles && inWorkspace(source));
+  const without = noProject ? "no-project" : leavesFiles ? "left-behind" : null;
   return {
+    checkProject: (workspace) => {
+      if (copies || remoteUrl !== "" || without !== null) return;
+      if (copiedFolder(source, engine) !== null) return;
+      const own = appAtomRegistry.get(cloudMachinesAtom).get(source.environmentId)?.workspace;
+      if (workspace === null || workspace !== own) throw projectElsewhere();
+    },
     readWorkspaces: async () => {
       const target = { environmentId: engine, input: {} };
       const [result, defaults] = await Promise.all([
@@ -875,7 +963,7 @@ export function cloudRunDeps(
       );
     },
     ensureProject: (environmentId, cloud) =>
-      ensureProjectOn(source, environmentId, engine, { cloud, branch }),
+      ensureProjectOn(source, environmentId, engine, { cloud, branch, without, copies }),
   };
 }
 
@@ -1012,6 +1100,8 @@ export async function startRunOn(input: {
   let { source } = input;
   const chosen = readRunOnTarget(draftId);
   const cloud = chosen?.kind === "cloud";
+  // As it was sent: LibraOS can answer while the steps wait for something else.
+  const accountUnread = readCompanyCloud().state === "unread";
   dropPendingSend(draftId);
   const pending: PendingSend = {
     place: draftPlace(draftId),
@@ -1046,7 +1136,7 @@ export async function startRunOn(input: {
     });
   /** The company gateway it is for, whose limits a workspace gets. */
   let gateway: { readonly origin: string | null } | null = null;
-  const folder = scopeProjectRef(source.environmentId, source.id);
+  const folder = refOf(source);
   /** A folder without a Git remote goes to Cloud as a copy, kept in step with it (core#2185). */
   let copies = false;
   /** Their answer sends the message, as the box shows it then. */
@@ -1057,7 +1147,7 @@ export async function startRunOn(input: {
   try {
     if (cloud) {
       let files = readCloudFiles(folder);
-      if (files === "unread") {
+      if (files === "unread" || files === "needsGit") {
         progress({ step: "folder" });
         files = await settleCloudFiles(folder);
         if (!current()) return;
@@ -1070,6 +1160,8 @@ export async function startRunOn(input: {
       const choice = useRunOnStore.getState().choices[draftId];
       const picked = choice?.kind === "cloud";
       if (files !== "go" && !(picked && choice.withoutFiles === pending.place)) {
+        // In a Git repository, so it isn't a folder to copy (core#2187).
+        if (files === "needsGit") return askAboutFiles(null);
         let plan = appAtomRegistry.get(folderPlanAtom(folder, picked));
         // Where the folder itself decides, it is looked at again: what the question says would go
         // has to be what goes, and what stood in the way can be gone.
@@ -1095,12 +1187,21 @@ export async function startRunOn(input: {
     }
     if (target.kind === "cloud" && target.company) {
       const unread = readCompanyCloud().state === "unread";
-      const company = await settleCompanyCloud(
-        (now) => progress({ step: now.state === "unread" ? "account" : "company" }),
-        current,
-      );
+      const settle = () =>
+        settleCompanyCloud(
+          (now) => progress({ step: now.state === "unread" ? "account" : "company" }),
+          current,
+        );
+      let company = await settle();
+      while (current() && company.state === "signIn") {
+        progress({ step: "signIn" });
+        await person(companySignedIn());
+        // Switched to yet another team instead: this message was for the one before it.
+        endIfSwitched(pending.signedIn);
+        company = await settle();
+      }
       if (!current()) return;
-      if (unread && company.state === "none") {
+      if ((accountUnread || unread) && company.state === "none") {
         // Not on a company gateway after all: it goes where Run on shows it, Cloud if picked there.
         const picked = useRunOnStore.getState().targets[draftId];
         if (picked === undefined) return await sendWhereItIs(draftId, pending, current);
@@ -1124,17 +1225,20 @@ export async function startRunOn(input: {
         throw new Error(m(msg("Sign in to LibraOS on this computer to run threads in the cloud.")));
       sent = { account: target.account, limits: account };
     }
+    const choice = useRunOnStore.getState().choices[draftId];
+    const leaves = choice?.kind === "cloud" && choice.withoutFiles === pending.place;
     const deps = cloudRunDeps(
       engine ?? source.environmentId,
       source,
       account ?? DEFAULT_CLOUD_LIMITS,
       useComposerDraftStore.getState().getDraftSession(draftId)?.branch ?? null,
+      copies ? "copy" : leaves ? "left-behind" : "git",
     );
     await ensureRunOnTarget(
       target,
       (there) =>
         target.kind === "cloud"
-          ? ((copies ? workspaceOfCopy(folder, there) : null) ??
+          ? ((leaves ? null : workspaceOfCopy(folder, there)) ??
             workspaceLastUsed(target.account, there))
           : null,
       {
@@ -1157,13 +1261,8 @@ export async function startRunOn(input: {
         // Send with no model picked, or with one of LibraOS's, needs them (core#2138), as does
         // every Send to the company gateway (core#2179).
         ensureProject: async (environmentId, cloud) => {
-          if (copies && cloud !== null) progress({ step: "copy" });
-          const projectRef =
-            copies && cloud !== null
-              ? await copyFolderTo(folder, cloud.workspace).catch((cause: unknown) => {
-                  throw new FolderNotCopied({ message: folderProblem(cause) });
-                })
-              : await deps.ensureProject(environmentId, cloud);
+          if (copies) progress({ step: "copy" });
+          const projectRef = await deps.ensureProject(environmentId, cloud);
           const listed = listsOwnGateway(environmentId);
           if (cloud?.ownGateway !== true && !listed) return projectRef;
           const { send } = pending;
@@ -1197,7 +1296,10 @@ export async function startRunOn(input: {
           const drafts = useComposerDraftStore.getState();
           // A home folder with no repository has no branch to start from. Read from the source:
           // a new project's repository identity can reach this app after the project does.
-          const repository = remoteUrlOf(source) !== "";
+          const repository =
+            (projectRef.environmentId === source.environmentId &&
+              projectRef.projectId === source.id) ||
+            remoteUrlOf(repositoryProject(source, engine ?? source.environmentId)) !== "";
           const before = drafts.getDraftSession(draftId);
           if (before !== null) carryFanoutSelections(before, projectRef.environmentId);
           drafts.setDraftThreadContext(draftId, {
@@ -1263,6 +1365,14 @@ export async function startRunOn(input: {
     if (isFolderNotCopied(cause)) return askAboutFiles({ text: cause.message, failed: true });
     // The Send goes: Retry only gets the target ready, and a new Send goes out (core#2082).
     dropPendingSend(draftId);
+    if (isProjectElsewhere(cause)) {
+      const { environmentId } = source;
+      const inDoubt = appAtomRegistry.get(machinesInDoubtAtom).get(environmentId);
+      const known = appAtomRegistry.get(cloudMachinesAtom).has(environmentId);
+      const workspace = inDoubt?.account ? "anothers" : known && !inDoubt ? "own" : "gone";
+      const elsewhere = { place: pending.place, workspace } as const;
+      return setKeyed("progress", draftId, { step: "files", elsewhere });
+    }
     const step = useRunOnStore.getState().progress[draftId]?.step ?? "workspace";
     setKeyed("progress", draftId, {
       step,

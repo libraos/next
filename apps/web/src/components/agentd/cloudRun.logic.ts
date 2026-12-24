@@ -6,8 +6,11 @@ import {
   ModelSelection,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import { parseGitRemoteRepository } from "@t3tools/shared/git";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-react";
 
 import type { CompanyCloud } from "./companyCloud.logic";
 
@@ -44,9 +47,12 @@ export const CLOUD_WORKSPACE_NAME = "cloud";
 /**
  * Whether a project's files get to Cloud: through Git (`go`), or as a copy of a folder without a
  * Git remote (`copy`, core#2185). `stay`: neither, so the chat runs where they are (core#2183).
+ * `needsGit`: it is in a Git repository, on a computer without Git to read it (core#2187).
  * `unread`: its server hasn't said yet.
  */
-export type CloudFiles = "go" | "copy" | "stay" | "unread";
+export type CloudFiles = "go" | "copy" | "stay" | "needsGit" | "unread";
+
+export const filesStayThere = (files: CloudFiles) => files === "stay" || files === "needsGit";
 
 /** Where the person put one new chat in Run on, kept with its draft: a company's default yields. */
 const RunOnChoice = Schema.Union([
@@ -67,7 +73,7 @@ export type RunOnChoices = typeof RunOnChoices.Type;
 export const choiceFor = (
   chosen: RunOnChoice | undefined,
   files: CloudFiles,
-): RunOnChoice | undefined => chosen ?? (files === "stay" ? { kind: "here" } : undefined);
+): RunOnChoice | undefined => chosen ?? (filesStayThere(files) ? { kind: "here" } : undefined);
 
 /**
  * What a new chat runs on when it isn't the draft's own machine: what was picked, else Cloud for
@@ -105,10 +111,9 @@ export type CloudWorkspace = Pick<
 >;
 
 /**
- * Whose a workspace is, by what LibraOS Engine can manage with the key it holds now (core#2181),
- * whoever connected it: a gateway key set by hand stays through any sign-in. `gone`: connected by
- * the signed-in account, unknown to the gateway. `unsaid`: another's, or connected before accounts
- * were kept, and Engine couldn't ask.
+ * Whose a workspace is, by what Engine can manage with the key it holds now, whoever connected it.
+ * The signed-in account's own: `gone`, unknown to its gateway; `unready`, no key for it here yet.
+ * `unsaid`: another's, or connected before accounts were kept, and Engine couldn't ask.
  */
 export function standingOf({
   state,
@@ -119,12 +124,12 @@ export function standingOf({
   | "ours"
   | "others"
   | "gone"
+  | "unready"
   | "unsaid" {
   const signedIn = connectedWith?.signedIn;
   if (unmanaged === "missing") return signedIn === true ? "gone" : "others";
-  // With no key at all, it can be the person's own, whose gateway they took out in Settings.
+  if (unmanaged === "no_key") return signedIn === true ? "unready" : "others";
   if (signedIn === true) return "ours";
-  if (unmanaged === "no_key") return "others";
   // One that isn't connected as a machine here is asked about by the steps that connect it.
   const connected = signedIn === false || environmentId !== undefined;
   return connected && state === "unreachable" ? "unsaid" : "ours";
@@ -161,6 +166,11 @@ export const offersCloud = (defaults: AgentdWorkspaceDefaults): boolean =>
       defaults.credential !== "none" &&
       (defaults.availableUsd === null || defaults.availableUsd > 0)));
 
+/** Workspaces open with the key of the account before the one signed in now (core#2181). */
+export const ACCOUNT_CHANGING = msg(
+  "LibraOS Engine still works for the account that was signed in before, so no workspace was opened. Try again in a moment.",
+);
+
 /** Engine refused an open for its agreement, as when its defaults named another reason first. */
 export class AgreementNeededError extends Schema.TaggedError<AgreementNeededError>()(
   "AgreementNeededError",
@@ -181,6 +191,13 @@ export class GitHubSignInNeededError extends Schema.TaggedError<GitHubSignInNeed
   },
 ) {}
 const isGitHubSignInNeeded = Schema.is(GitHubSignInNeededError);
+
+/** Cloud can't get the project's files, and nobody said to go on without them (core#2191). */
+export class ProjectElsewhereError extends Schema.TaggedError<ProjectElsewhereError>()(
+  "ProjectElsewhereError",
+  { message: Schema.String },
+) {}
+export const isProjectElsewhere = Schema.is(ProjectElsewhereError);
 
 export const originOf = (address: string) => {
   try {
@@ -206,12 +223,11 @@ export function workspacePlace(defaults: AgentdWorkspaceDefaults): WorkspacePlac
 }
 
 /**
- * Whether a workspace is the person's, and where new ones open now. One on a gateway Engine doesn't
+ * Whether a workspace is where new ones open now, whosever it is. One on a gateway Engine doesn't
  * name (`origin` null) is on the gateway set now: Engine names it once another one is set, and never
  * sends a key to a gateway a workspace wasn't opened on.
  */
 function isAt(place: WorkspacePlace, workspace: CloudWorkspace | undefined): boolean {
-  if (workspace !== undefined && standingOf(workspace) !== "ours") return false;
   const ownGateway = workspace?.ownGateway;
   if (place.kind === "cloud") return ownGateway === undefined;
   if (ownGateway === undefined) return false;
@@ -220,14 +236,13 @@ function isAt(place: WorkspacePlace, workspace: CloudWorkspace | undefined): boo
 }
 
 /**
- * Whether this computer's workspace `name` is where new ones open now. One Engine doesn't list
- * counts as LibraOS Cloud's: nothing says it is on a gateway.
+ * Whether this computer's workspace `name` is the person's, and where new ones open now. One Engine
+ * doesn't list counts as LibraOS Cloud's: nothing says it is on a gateway.
  */
-export const isThere = ({ workspaces, place }: CloudWorkspaces, name: string) =>
-  isAt(
-    place,
-    workspaces.find((each) => each.localKey && each.name === name),
-  );
+export const isThere = ({ workspaces, place }: CloudWorkspaces, name: string) => {
+  const workspace = workspaces.find((each) => each.localKey && each.name === name);
+  return (workspace === undefined || standingOf(workspace) === "ours") && isAt(place, workspace);
+};
 
 /** What the person saw as they sent a chat to Cloud: whose it is, where, and what it may spend. */
 export interface CloudTerms {
@@ -291,17 +306,56 @@ export function githubRepositoryOf(remoteUrl: string): string | null {
   return remote?.host === "github.com" && isRepository(remote.path) ? remote.path : null;
 }
 
-/** Only a workspace this computer holds the key of can be woken and connected from here. */
-const reachableThere = ({ workspaces, place }: CloudWorkspaces) =>
-  workspaces.filter((workspace) => workspace.localKey && isAt(place, workspace));
+export const remoteUrlOf = ({
+  repositoryIdentity,
+}: Pick<EnvironmentProject, "repositoryIdentity">): string =>
+  withoutRemoteUrlCredentials(
+    repositoryIdentity?.origin?.remoteUrl ?? repositoryIdentity?.locator.remoteUrl ?? "",
+  );
+
+/** Where a workspace's `checkout` puts OWNER/REPO, below its home folder. */
+export const checkoutFolder = (repo: string) => `/src/${repo.slice(repo.indexOf("/") + 1)}`;
 
 /**
- * There is none to use, and one that may be theirs after all: opening another now could leave them
- * with two.
+ * The project on this computer that one in a workspace was checked out from, told by what the
+ * checkout keeps: the repository's name as its folder, and the title. Null when projects of several
+ * repositories fit: another one's files are worse than none.
+ */
+export function checkedOutFrom<
+  TProject extends Pick<
+    EnvironmentProject,
+    "environmentId" | "title" | "workspaceRoot" | "repositoryIdentity"
+  >,
+>(
+  copy: Pick<TProject, "title" | "workspaceRoot">,
+  projects: ReadonlyArray<TProject>,
+  computer: EnvironmentId,
+): TProject | null {
+  const from = new Map<string, TProject>();
+  for (const project of projects) {
+    if (project.environmentId !== computer || project.title !== copy.title) continue;
+    const repo = githubRepositoryOf(remoteUrlOf(project));
+    if (repo !== null && copy.workspaceRoot.endsWith(checkoutFolder(repo))) from.set(repo, project);
+  }
+  return from.size === 1 ? [...from.values()][0]! : null;
+}
+
+/** Only a workspace this computer holds the key of can be woken and connected from here. */
+const reachableThere = ({ workspaces, place }: CloudWorkspaces) =>
+  workspaces.filter(
+    (workspace) => workspace.localKey && standingOf(workspace) === "ours" && isAt(place, workspace),
+  );
+
+/**
+ * There is none to use, and one that may be theirs after all, or is but can't be used yet: opening
+ * another now could leave them with two. One on another service keeps nothing back (core#2188).
  */
 export const isUnsaid = (there: CloudWorkspaces): boolean =>
   reachableThere(there).length === 0 &&
-  there.workspaces.some((each) => each.localKey && standingOf(each) === "unsaid");
+  there.workspaces.some(
+    (each) =>
+      each.localKey && ["unsaid", "unready"].includes(standingOf(each)) && isAt(there.place, each),
+  );
 
 /**
  * The name of the workspace Cloud opens: "cloud", else "cloud-2" and so on while one elsewhere, or
@@ -347,6 +401,11 @@ export interface CloudRunDeps {
   readonly askAgreement: () => Promise<void>;
   /** Done once the workspace is signed in to GitHub, or the person asks to try again. */
   readonly askGitHub: (needed: GitHubSignInNeededError) => Promise<void>;
+  /**
+   * Before anything is opened or woken: throws `ProjectElsewhereError` when the project's files
+   * can't get to that workspace; null for one still to be opened.
+   */
+  readonly checkProject: (workspace: string | null) => void;
   /** After such a wait: throws when the terms are no longer those of the Send, at `place`. */
   readonly checkTerms: (place: WorkspacePlace) => Promise<void>;
   readonly wakeWorkspace: (name: string) => Promise<CloudWorkspace>;
@@ -384,6 +443,7 @@ export async function ensureRunOnTarget(
     onStep("workspace");
     const there = await deps.readWorkspaces();
     let picked = pickCloudWorkspace(there, lastUsed(there));
+    deps.checkProject(picked?.name ?? null);
     if (picked === null) {
       const open = () => {
         onStep("open");

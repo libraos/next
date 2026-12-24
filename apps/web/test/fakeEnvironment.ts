@@ -460,6 +460,15 @@ export function findRemote(repositoryIdentity: OrchestrationProjectShell["reposi
   unreadFolder = null;
   for (const subscriber of shellSubscribers) Effect.runSync(Queue.offer(subscriber, item));
 }
+/** The project was removed, and another added in its folder, where the server hasn't looked yet. */
+export function replaceProject(gone: ProjectId, added: ProjectId) {
+  const replaced = (each: OrchestrationProjectShell) => each.id === gone;
+  projects = projects.map((each) =>
+    replaced(each) ? { ...each, id: added, repositoryIdentity: null } : each,
+  );
+  unreadFolder = added;
+  publishSnapshots();
+}
 const publishSnapshots = () => {
   for (const subscriber of configSubscribers) {
     Effect.runSync(Queue.offer(subscriber, configSnapshot()));
@@ -614,6 +623,7 @@ const handlers: Record<string, (input: never) => unknown> = {
         : [],
     });
   },
+  [WS_METHODS.agentdFolderGit]: () => Effect.succeed({ needsGit: false }),
   [WS_METHODS.subscribeVcsStatus]: () =>
     subscribe<VcsStatusStreamEvent>([], (queue) => {
       vcsStatusSubscriber = queue;

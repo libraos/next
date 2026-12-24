@@ -295,6 +295,7 @@ export const RPC_REQUIRED_SCOPES = {
   // Reading a branch GitHub lacks from the checkout itself also takes filesystem:read (ws.ts).
   [WS_METHODS.agentdCloudReview]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdTaskDefaults]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentdFolderGit]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdGitIdentity]: AuthOrchestrationReadScope,
   // Runs agentd's read-only local self-check over this machine's ledger and the app's logs.
   [WS_METHODS.agentdSelfcheck]: AuthDiagnosticsReadScope,

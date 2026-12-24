@@ -13,6 +13,7 @@ import {
   type EnvironmentId,
   type LibraosGatewayAccount,
   type LibraosGatewayCheckout,
+  LibraosGatewayError,
   type LibraosCloudRouteSetting,
   type LibraosGatewaySignIn,
   type LibraosGatewayStatus,
@@ -23,6 +24,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -389,6 +391,13 @@ const libraosGatewayEnvironment = {
           account: { email, workspace: name, accountId },
           role,
         });
+        // The server ended a sign-in that still waited for the account before.
+        const attempt = registry.get(signInAttempt(environmentId));
+        if (attempt.phase === "waiting" || attempt.phase === "failed")
+          registry.set(signInAttempt(environmentId), {
+            phase: "idle",
+            ended: attempt.phase === "waiting" ? attempt.signIn.userCode : null,
+          });
       }).pipe(Effect.andThen(refreshStatus(target, registry))),
   }),
   // A dry run only prices the invite; one sent moves the Team.
@@ -645,9 +654,17 @@ const signInAttempt = Atom.family((environmentId: EnvironmentId) =>
 const noSignInAttempt = Atom.make<LibraosSignInAttempt>({ phase: "idle", ended: null }).pipe(
   Atom.withLabel("environment-data:libraos-gateway:sign-in-attempt:none"),
 );
+const noAnsweredAccount = Atom.make<AnsweredAccount | null>(null).pipe(
+  Atom.withLabel("environment-data:libraos-gateway:answered-account:none"),
+);
 let lastSignInAttempt = 0;
 const nextSignInAttempt = () => ++lastSignInAttempt;
 const signInWaits = new Map<EnvironmentId, number>();
+
+const isGatewayError = Schema.is(LibraosGatewayError);
+
+/** `stay`: the view a sign-in was started from has no page to hand back to, so its end is enough. */
+type AfterSignIn = "handBack" | "stay";
 
 const opensBrowserItself = () => typeof window !== "undefined" && Boolean(window.desktopBridge);
 
@@ -678,11 +695,21 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
   const attempt = useAtomValue(
     environmentId === null ? noSignInAttempt : signInAttempt(environmentId),
   );
+  const answered = useAtomValue(
+    environmentId === null ? noAnsweredAccount : answeredAccount(environmentId),
+  );
   const pending = gateway.data?.signIn ?? null;
   const view = libraosSignInView(attempt, pending);
-  const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
-    thrownErrorMessage(squashAtomCommandFailure(result), m) ||
-    gt`Could not reach this environment.`;
+  const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+    const cause = squashAtomCommandFailure(result);
+    const otherAccount = isGatewayError(cause) && cause.code === "other_account";
+    return {
+      error: otherAccount
+        ? gt`You approved the sign-in for another team. In LibraOS Console, switch to the team you use here, then try again.`
+        : thrownErrorMessage(cause, m) || gt`Could not reach this environment.`,
+      otherAccount,
+    };
+  };
 
   const set = (target: EnvironmentId, next: LibraosSignInAttempt, onlyId?: number) => {
     const atom = signInAttempt(target);
@@ -692,20 +719,27 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
     registry.set(atom, next);
   };
 
-  const wait = async (target: EnvironmentId, id: number, signIn: LibraosGatewaySignIn) => {
+  const wait = async (
+    target: EnvironmentId,
+    id: number,
+    signIn: LibraosGatewaySignIn,
+    after: AfterSignIn,
+  ) => {
     signInWaits.set(target, (signInWaits.get(target) ?? 0) + 1);
     const result = await signInWait({ environmentId: target, input: {} });
     signInWaits.set(target, (signInWaits.get(target) ?? 1) - 1);
     set(
       target,
       result._tag === "Failure"
-        ? { phase: "failed", id, error: failure(result), hadCode: true }
-        : { phase: "done", id, ended: signIn.userCode },
+        ? { phase: "failed", id, ...failure(result), hadCode: true }
+        : after === "stay"
+          ? { phase: "idle", ended: signIn.userCode }
+          : { phase: "done", id, ended: signIn.userCode },
       id,
     );
   };
 
-  const start = async () => {
+  const start = async (after: AfterSignIn = "handBack") => {
     if (environmentId === null || !canChange) return;
     const desktop = opensBrowserItself();
     const tab = desktop ? null : window.open("", "_blank");
@@ -715,7 +749,7 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
     const result = await signInStart({ environmentId, input: { purpose: "connect" } });
     if (result._tag === "Failure") {
       tab?.close();
-      set(environmentId, { phase: "failed", id, error: failure(result), hadCode: false }, id);
+      set(environmentId, { phase: "failed", id, ...failure(result), hadCode: false }, id);
       return;
     }
     const signIn = result.value;
@@ -731,15 +765,15 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
     if (tab !== null) tab.location.href = signIn.verificationUriComplete;
     else if (desktop) openLibraosSignInPage(signIn.verificationUriComplete);
     set(environmentId, { phase: "waiting", id, signIn, opened: tab !== null || desktop }, id);
-    void wait(environmentId, id, signIn);
+    void wait(environmentId, id, signIn, after);
   };
 
   /** Follows a sign-in the server is already running, as after a reload. */
-  const follow = (signIn: LibraosGatewaySignIn) => {
+  const follow = (signIn: LibraosGatewaySignIn, after: AfterSignIn = "handBack") => {
     if (environmentId === null || (signInWaits.get(environmentId) ?? 0) > 0) return;
     const id = nextSignInAttempt();
     set(environmentId, { phase: "waiting", id, signIn, opened: false });
-    void wait(environmentId, id, signIn);
+    void wait(environmentId, id, signIn, after);
   };
 
   const cancel = async () => {
@@ -761,6 +795,8 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
     canChange,
     view,
     signedIn: attempt.phase === "signedIn",
+    /** Approved here since the status was read, which still asks to sign in; a switch has a role. */
+    statusBehind: answered !== null && answered.account !== null && answered.role === null,
     start,
     follow,
     cancel,

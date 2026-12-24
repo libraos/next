@@ -36,8 +36,12 @@ describe("where the company gateway stands", () => {
     });
   const stateOf = (input: Parameters<typeof cloudOf>[0]) => cloudOf(input).state;
 
-  it("keeps an account apart by its email and team", () => {
-    expect(companyAccount({ email: "Jo@example.com", workspace: "Acme" })).toBe(ACCOUNT);
+  it("keeps an account apart by its email and team, whose id counts and not its name (core#2188)", () => {
+    const team = { email: "Jo@example.com", workspace: "Acme" };
+    expect(companyAccount(team)).toBe(ACCOUNT);
+    const first = companyAccount({ ...team, accountId: "acc_1" });
+    expect(companyAccount({ ...team, accountId: "acc_2" })).not.toBe(first);
+    expect(companyAccount({ ...team, workspace: "Acme Inc", accountId: "acc_1" })).toBe(first);
   });
 
   it("follows LibraOS's answer, with its limits and gateway", () => {
@@ -54,6 +58,14 @@ describe("where the company gateway stands", () => {
     expect(read({ setUp: { problem: "Busy." }, workspaceLimits: LIMITS })).toMatchObject({
       state: "pending",
       problem: "Busy.",
+    });
+    // This computer's sign-in is another team's, and nothing there can be used yet (core#2188).
+    expect(read({ needsSignIn: true, workspaceLimits: LIMITS })).toEqual({
+      state: "signIn",
+      account: ACCOUNT,
+      limits: LIMITS,
+      origin: null,
+      problem: null,
     });
     // The person's own gateway key, a company that gets no keys, and no company gateway at all.
     expect(read({}).state).toBe("none");
@@ -105,6 +117,7 @@ describe("what a new chat runs on", () => {
     problem: null,
   };
   const PENDING: CompanyCloud = { ...HERE, state: "pending" };
+  const SIGN_IN: CompanyCloud = { ...HERE, state: "signIn", origin: null };
   const UNREAD: CompanyCloud = { state: "unread", account: ACCOUNT };
   const NONE: CompanyCloud = { state: "none", account: null };
   const COMPANY = { kind: "cloud", account: ACCOUNT, company: true } as const;
@@ -119,11 +132,13 @@ describe("what a new chat runs on", () => {
     });
 
   it("is Cloud on the company gateway, also while that is being set up or isn't known", () => {
-    for (const company of [HERE, PENDING, UNREAD]) expect(target({ company })).toEqual(COMPANY);
+    for (const company of [HERE, PENDING, SIGN_IN, UNREAD])
+      expect(target({ company })).toEqual(COMPANY);
   });
 
   it("is what the person chose for that chat", () => {
-    expect(target({ choice: { kind: "here" } })).toBeUndefined();
+    for (const company of [HERE, SIGN_IN])
+      expect(target({ choice: { kind: "here" }, company })).toBeUndefined();
     expect(target({ choice: machine })).toEqual(machine);
     expect(target({ target: machine })).toEqual(machine);
   });
@@ -136,7 +151,8 @@ describe("what a new chat runs on", () => {
     const inFolder = (files: CloudFiles, chosen?: RunOnChoice, company: CompanyCloud = HERE) =>
       target({ choice: choiceFor(chosen, files), company });
     for (const company of [HERE, PENDING, UNREAD])
-      expect(inFolder("stay", undefined, company)).toBeUndefined();
+      for (const files of ["stay", "needsGit"] as const)
+        expect(inFolder(files, undefined, company)).toBeUndefined();
     for (const files of ["go", "unread"] as const) expect(inFolder(files)).toEqual(COMPANY);
     expect(inFolder("stay", { kind: "cloud" })).toEqual(COMPANY);
     expect(inFolder("stay", machine)).toEqual(machine);

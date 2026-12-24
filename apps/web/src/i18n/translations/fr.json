@@ -9373,6 +9373,7 @@
   "9c29ef19c4e54e24": "Impossible de lire les données de l’image.",
   "8569960e816d2e9b": "Échec de la lecture de l’image.",
   "f89ede21e095c553": "Could not reach this environment.",
+  "90602410c30d5295": "Vous avez approuvé la connexion pour une autre équipe. Dans LibraOS Console, passez à l’équipe que vous utilisez ici, puis réessayez.",
   "6396761b504d2203": "Vous êtes Observateur de cette équipe. Seul son propriétaire peut faire des modifications.",
   "2620240ab702696a": "Seul le propriétaire de l’équipe peut faire cela.",
   "9bc0b639c5799f82": "Vous ne faites plus partie de cette équipe. Choisissez-en une autre dans votre liste.",
@@ -9769,6 +9770,7 @@
   "c58a61e49d99399e": "Not verified: no check ran",
   "92efd5d82af2d5fc": "LibraOS Next n’a pas encore pu vérifier si Cloud peut ouvrir les fichiers de ce dossier. Réessayez dans un instant, ou gardez la discussion sur cet ordinateur.",
   "23c72dee5f8dbe74": "Cette discussion travaille sur les fichiers de ce dossier, et le cloud ne peut pas les ouvrir : elle reste donc sur cet ordinateur. Si vous utilisez Git, publiez d’abord le dossier, par exemple sur GitHub.",
+  "664ddcb34697aa70": "Cloud a besoin de Git pour ce projet, et Git n’est pas installé sur cet ordinateur : la discussion reste donc ici. Installez d’abord Git, puis continuez dans Cloud.",
   "7fd9e35ccc47e108": [
     "LibraOS n’a pas donné de clé à ",
     ["machine"],
@@ -9842,6 +9844,7 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "crédits",
   "2813f630e041e436": "quota du forfait",
+  "cb58f26283fd8928": "LibraOS Engine travaille encore pour le compte connecté auparavant, donc aucun espace de travail n’a été ouvert. Réessayez dans un instant.",
   "48777e8009838922": [
     ["folder"],
     " has uncommitted changes there, so branch ",
@@ -11037,6 +11040,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Approuvez la connexion pour ", ["team"], " dans votre navigateur"],
+  "4a4240bf52a022c6": ["Vous avez approuvé une autre équipe, pas ", ["team"]],
+  "7ec079ff047c2ab4": ["Impossible de se connecter pour ", ["team"]],
+  "dd34c1b8715892a0": ["Pas encore envoyé : Cloud nécessite une connexion pour ", ["team"]],
+  "60340faf051cfe02": ["Cloud nécessite une connexion pour ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Changez d’équipe dans LibraOS Console, puis réessayez.",
+  "ebc4ac8c74352f34": "Connectez-vous à LibraOS avec cette équipe, ou choisissez un autre emplacement dans « Exécuter sur ».",
+  "72bea13e6acb9852": "Votre message partira dès que vous serez connecté.",
+  "2f0c539883485d22": "La discussion reprendra dès que vous serez connecté.",
   "54dcb763f6f150f4": [
     "La discussion y continue avec le compte ",
     ["account"],
@@ -11490,6 +11502,7 @@
     { "i": 1, "v": "v" },
     ". Connectez-vous à ce compte pour l’utiliser."
   ],
+  "43e8b203c685db50": "LibraOS Engine n’a pas de clé pour lui en ce moment. Connectez-vous au compte LibraOS qui l’a ouvert, ou définissez à nouveau sa passerelle dans Paramètres → Espaces de travail.",
   "ab56f6ac9fed7b11": "Ouvert par une session d’IA.",
   "76e1e3b9349e773e": "Enregistrer",
   "4d82b54adad6e8b5": "Réveil…",
@@ -13128,6 +13141,7 @@
   "ed41217140d59b44": "Reporter jusqu’à la réinitialisation",
   "114274f13a0c0d40": "Ce contexte n’est plus disponible.",
   "d709f5b9ca38b7d9": "Envoi…",
+  "5cca8fc6825a99e0": "Envoyer sans projet",
   "2b58a8acce44490e": "Envoyer sans les fichiers",
   "0a839ec20c1432b9": "Réveil en cours…",
   "99f5ea777019f38e": "Votre message est en file d’attente et sera envoyé dès que votre espace de travail sera de retour.",
@@ -13137,8 +13151,10 @@
   "3e2ada040b4a2890": "Enregistré à sa limite de dépenses",
   "d146dd35471a9cf6": "Enregistré après inactivité",
   "7aa41efecac55c1a": "Vos fichiers sont conservés. Envoyez un message ou cliquez sur Réveiller pour continuer.",
+  "6dbe743b5201e7bd": "Votre espace de travail cloud n’est pas encore prêt",
   "ebee51d16ab8313d": "L’espace de travail cloud de cette discussion n’est pas utilisable d’ici pour le moment",
   "90bb03ef9a9679f8": "Cette discussion se trouve dans l’espace de travail cloud d’un autre compte",
+  "d92237f494e06103": "Il se reconnectera dès que LibraOS Engine sera configuré pour votre compte.",
   "627ab0184a8d3524": "Il a été supprimé ou appartient à quelqu’un d’autre. Vos espaces de travail cloud sont dans Paramètres → Espaces de travail.",
   "486226b7b6f80909": "Connectez-vous à LibraOS avec ce compte pour continuer.",
   "036d64f1c3c75514": ["Connectez-vous en tant que ", ["email"], " pour continuer."],
@@ -15882,6 +15898,7 @@
   "4b20f4873b1cf837": "Aucune de vos machines ne peut démarrer de fil sans projet pour le moment.",
   "62ce785929d09ef4": "Cette machine ne peut pas cloner depuis un lien. Mettez-y LibraOS Next à jour, ou clonez le dépôt depuis la palette de commandes.",
   "d15324f768b3e25e": "Le clonage a démarré, mais son projet n’est pas apparu.",
+  "58e18c6e8743b851": "Votre espace de travail cloud ne peut pas récupérer les fichiers de ce projet.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "L’accord de LibraOS Engine doit encore être accepté sur cet ordinateur.",
@@ -25694,13 +25711,29 @@
   ],
   "b170ca7da0f29e7d": "Pas encore envoyé : en attente de votre réponse",
   "54909aa9263be4be": "Pas encore envoyé : impossible de copier ce dossier vers Cloud",
+  "7b53ac6bf64f54a4": "Pas encore envoyé : Cloud a besoin de Git pour ce projet",
   "153d095c815071fd": "Pas encore envoyé : les fichiers de ce dossier restent sur cet ordinateur",
   "deb4bcd2b60c8060": ["Pas encore envoyé : les fichiers de ce dossier restent sur ", ["machine"]],
+  "856d4290f87fa2fa": "Git n’est pas installé sur cet ordinateur. Installez-le, puis renvoyez votre message.",
+  "560b7bc11916ba16": [
+    "Git n’est pas installé sur ",
+    ["machine"],
+    ". Installez-le là-bas, puis renvoyez votre message."
+  ],
   "af0855abf3d7f306": "Cloud ne peut pas les ouvrir.",
   "2ff1149c36eb04b0": "Exécuter sur cet ordinateur",
   "52a9e566676cab87": ["Exécuter sur ", ["machine"]],
+  "c7850ef8e620846f": "S’exécute sur cet ordinateur, car Cloud a besoin de Git pour ce projet et Git n’est pas installé ici.",
+  "db6fd03195e37612": [
+    "S’exécute sur ",
+    ["machine"],
+    ", car Cloud a besoin de Git pour ce projet et Git n’y est pas installé."
+  ],
   "b77e8702ae6a3191": "Votre message n’a pas été envoyé. Choisissez Réessayer, puis appuyez à nouveau sur Envoyer une fois votre espace de travail prêt.",
   "78c8d375ef65b5fe": "Votre message n’a pas été envoyé. Choisissez Réessayer, puis appuyez à nouveau sur Envoyer une fois le projet en place.",
+  "e5a07cd83abb7f4f": "Pas encore envoyé : ce projet se trouve dans l’espace de travail cloud d’un autre compte",
+  "28c27733cf1305ff": "Pas encore envoyé : ce projet se trouve dans un autre de vos espaces de travail cloud",
+  "a84e94affc763de7": "Pas encore envoyé : l’espace de travail cloud de ce projet n’est pas utilisable d’ici pour le moment",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "6a805b23ce4dbf06": "Demande à LibraOS où s’exécutent vos discussions…",
@@ -26356,9 +26389,22 @@
   "ddb140423fd85454": "Voir les forfaits",
   "0e540d1d2d351599": "Connecté à LibraOS",
   "b6f62e873a169293": "Ouverture de LibraOS dans votre navigateur…",
+  "31f7b106418d2b1c": [
+    "Code ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". LibraOS Console doit être sur cette équipe lorsque vous approuvez."
+  ],
   "07bb1ddfe1f91c94": "LibraOS est ouvert dans votre navigateur. Connectez-vous et cliquez sur Approuver.",
   "f8b3e60ec1ab4ecf": "Continuez dans votre navigateur : connectez-vous à LibraOS et cliquez sur Approuver.",
   "2a4454ffbdf7a266": "Connecté à LibraOS",
+  "c2e331098d39cb18": "Ouvrir LibraOS Console",
   "1d489e6296d9c42a": "En attente d’approbation…",
   "d476260d2c20888f": [
     "Vérifiez que la page affiche",

@@ -79,6 +79,11 @@ import {
   ownAccountThere,
   usesOwnAccount,
 } from "./cloudSwitch.logic";
+import {
+  CompanySignInButtons,
+  CompanySignInDescription,
+  CompanySignInTitle,
+} from "./CompanySignIn";
 import { ApproveWorkspaceSignIn, cloudStepTitle } from "./useRunOnSend";
 import {
   GitHubSignInOtherWays,
@@ -222,9 +227,17 @@ function ContinueInCloudDialog({
   const moving = phase.kind === "running" && phase.step === "move";
   const confirming = phase.kind === "running" && phase.step === "confirm";
   const company = () => start(COMPANY_MODELS);
+  // Also when that was found only after they chose to continue: there is nothing to retry.
+  const asks = phase.kind === "confirm" || phase.kind === "failed";
   // Asked for now, whatever was said about the folder's new chats before (core#2185).
   const stays = (files === "stay" || files === "copy") && plan.kind === "here" ? plan.why : null;
-  const refused = phase.kind === "confirm" && stays !== null;
+  const refused = !asks
+    ? null
+    : files === "needsGit"
+      ? messages(CHAT_STAYS.needsGit)
+      : stays === "unknown"
+        ? messages(CHAT_STAYS.stay)
+        : stays && folderStaysReason(stays);
 
   return (
     <Dialog
@@ -239,12 +252,8 @@ function ContinueInCloudDialog({
             <T>Continue in Cloud</T>
           </DialogTitle>
           <DialogDescription>
-            {refused && stays !== null ? (
-              stays === "unknown" ? (
-                messages(CHAT_STAYS)
-              ) : (
-                folderStaysReason(stays)
-              )
+            {refused !== null ? (
+              refused
             ) : phase.kind === "signIn" ? (
               gt`The chat goes on there with the ${{ account: phase.account }} account your workspace is signed in to.`
             ) : phase.kind === "failed" ? (
@@ -262,7 +271,7 @@ function ContinueInCloudDialog({
             )}
           </DialogDescription>
         </DialogHeader>
-        {refused ? (
+        {refused !== null ? (
           <DialogFooter>
             <Button size="sm" variant="outline" onClick={cancelCloudSwitch}>
               <T>Close</T>
@@ -274,6 +283,25 @@ function ContinueInCloudDialog({
           <ModelQuestion shell={shell} plan={phase.plan} />
         ) : phase.kind === "signIn" ? (
           <OwnAccount shell={shell} phase={phase} onCompany={company} />
+        ) : phase.kind === "teamSignIn" ? (
+          <>
+            <DialogPanel>
+              <div className="space-y-1 text-sm" aria-live="polite">
+                <p>
+                  <CompanySignInTitle waits="move" />
+                </p>
+                <p className="text-muted-foreground">
+                  <CompanySignInDescription waits="move" />
+                </p>
+              </div>
+            </DialogPanel>
+            <DialogFooter>
+              <Button size="sm" variant="outline" onClick={cancelCloudSwitch}>
+                <T>Close</T>
+              </Button>
+              <CompanySignInButtons size="sm" />
+            </DialogFooter>
+          </>
         ) : phase.kind === "github" ? (
           <GitHubNeeded engine={shell.environmentId} needed={phase.needed} />
         ) : phase.kind === "failed" ? (

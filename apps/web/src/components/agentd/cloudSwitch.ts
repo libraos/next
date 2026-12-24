@@ -36,15 +36,13 @@ import { environmentThreadShells } from "../../state/threads";
 import { registerThreadOverlay } from "../chat/threadOverlayRetention";
 import {
   bringFolderUpToDate,
-  copyFolderTo,
-  folderProblem,
   folderStaysReason,
   readFolderOfCopy,
   settleFolderPlan,
   workspaceOfCopy,
 } from "./folderSync";
 import { readSignedInKey } from "./cloudAccounts";
-import { cloudFilesUnread, readCloudFiles, settleCloudFiles } from "./cloudFiles";
+import { CHAT_STAYS, cloudFilesUnread, readCloudFiles, settleCloudFiles } from "./cloudFiles";
 import {
   type CloudRunProgress,
   cloudRunDeps,
@@ -74,6 +72,7 @@ import {
 } from "./cloudSwitch.logic";
 import {
   companyCloudProblem,
+  companySignedIn,
   readCompanyCloud,
   settleCompanyCloud,
   useCompanyCloud,
@@ -90,13 +89,18 @@ export type CloudSwitchPhase =
       readonly kind: "running";
       /** `confirm`: the move's answer was lost, and the server finds out whether the chat arrived. */
       readonly step:
-        | Exclude<CloudRunProgress["step"], "agreement" | "files" | "copyAsk" | "github" | "send">
+        | Exclude<
+            CloudRunProgress["step"],
+            "agreement" | "files" | "copyAsk" | "github" | "signIn" | "send"
+          >
         | "ownModels"
         | "link"
         | "move"
         | "confirm";
       readonly userCode?: string;
     }
+  /** Waits for the person to sign in to LibraOS with the team in use (core#2188). */
+  | { readonly kind: "teamSignIn" }
   /** Waits for the person to accept LibraOS Engine's agreement. */
   | { readonly kind: "agreement" }
   /** Waits for the workspace's sign-in to GitHub, which the project's code needs. */
@@ -377,28 +381,39 @@ export async function continueInCloud(
     const folder = shell === null ? null : scopeProjectRef(engine, shell.projectId);
     if (shell === null || folder === null || readProject(folder) === null)
       throw new Error(m(msg("This chat couldn’t be read. Close this and try again.")));
-    if (readCloudFiles(folder) === "unread") progress("folder");
+    if (readCloudFiles(folder) !== "go") progress("folder");
     const files = await settleCloudFiles(folder);
     // Read after the wait, which can have found its repository.
     const project = readProject(folder)!;
+    if (files === "unread") throw new Error(cloudFilesUnread());
+    if (files === "needsGit") throw new Error(m(CHAT_STAYS.needsGit));
     // A folder without a Git remote goes along as a copy, which its confirmation said (core#2185).
-    const copies = files !== "go" && files !== "unread";
+    const copies = files !== "go";
     if (copies) {
       const plan = await settleFolderPlan(folder, true);
       if (!wanted()) return;
       if (plan.kind === "here") throw new Error(folderStaysReason(plan.why));
       if (plan.kind === "unread") throw new Error(cloudFilesUnread());
-    } else if (files === "unread") throw new Error(cloudFilesUnread());
-    const company = await settleCompanyCloud(
-      (now) => wanted() && progress(now.state === "unread" ? "account" : "company"),
-      wanted,
-    );
+    }
+    const settle = () =>
+      settleCompanyCloud(
+        (now) => wanted() && progress(now.state === "unread" ? "account" : "company"),
+        wanted,
+      );
+    let company = await settle();
+    while (wanted() && company.state === "signIn") {
+      await Promise.race([ask({ kind: "teamSignIn" }), companySignedIn()]);
+      if (!wanted()) return;
+      endIfSwitched(signedIn);
+      progress("company");
+      company = await settle();
+    }
     if (!wanted()) return;
     if (company.state !== "here") throw new Error(companyCloudProblem(company));
     const { account, limits, origin } = company;
     writeCloudAccount(account, { limits });
 
-    const deps = cloudRunDeps(engine, project, limits, null);
+    const deps = cloudRunDeps(engine, project, limits, null, copies ? "copy" : "git");
     const guarded =
       <A extends ReadonlyArray<unknown>, B>(effect: (...args: A) => Promise<B>) =>
       (...args: A) => {
@@ -420,12 +435,11 @@ export async function continueInCloud(
         openWorkspace: guarded(deps.openWorkspace),
         wakeWorkspace: guarded(deps.wakeWorkspace),
         connectMachine: guarded(deps.connectMachine),
+        checkProject: deps.checkProject,
         ensureProject: guarded(async (environmentId, cloud) => {
-          if (!copies || cloud === null) return deps.ensureProject(environmentId, cloud);
+          if (!copies) return deps.ensureProject(environmentId, cloud);
           progress("copy");
-          const copy = await copyFolderTo(folder, cloud.workspace).catch((cause: unknown) => {
-            throw new Error(folderProblem(cause));
-          });
+          const copy = await deps.ensureProject(environmentId, cloud);
           // What can't go now is asked about before the next message there.
           const there = readFolderOfCopy(copy);
           if (there !== null) await bringFolderUpToDate(engine, there.folderId).catch(() => {});

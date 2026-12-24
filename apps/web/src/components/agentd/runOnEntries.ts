@@ -19,6 +19,7 @@ import { useEnvironmentsDenyingScope } from "../../state/session";
 import { cloudMachinesAtom } from "./cloudMachines";
 import { chooseCloud, setRunOnTarget, useRunOnTarget } from "./cloudRun";
 import { offersCloud } from "./cloudRun.logic";
+import { isOnCompanyGateway } from "./companyCloud.logic";
 
 /**
  * An entry of a new thread's Run on menu. With `target`, it is something the draft runs on (Cloud,
@@ -90,8 +91,7 @@ export function useRunOnEntries(
   const hasRemote = Boolean(project?.repositoryIdentity?.locator.remoteUrl);
   const entries: RunOnEntry[] = [];
   const canOpen =
-    company.state === "here" ||
-    company.state === "pending" ||
+    isOnCompanyGateway(company) ||
     (workspaces?.state === "listed" &&
       (workspaces.workspaces.some((workspace) => workspace.localKey) ||
         (defaults !== null && offersCloud(defaults))));

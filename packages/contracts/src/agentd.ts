@@ -1188,6 +1188,8 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "revoke_stuck",
   /** LibraOS didn't revoke the Gateway key a workspace was given: Console's API keys page can. */
   "gateway_key_left",
+  /** LibraOS Engine still holds the key of the account that was signed in before. */
+  "account_changing",
   "failed",
 ]);
 export type AgentdWorkspaceErrorCode = typeof AgentdWorkspaceErrorCode.Type;
@@ -2048,6 +2050,14 @@ export const AgentdCheckProgram = Schema.NullOr(
   }),
 );
 export type AgentdCheckProgram = typeof AgentdCheckProgram.Type;
+
+export const AgentdFolderGitInput = Schema.Struct({ cwd: AbsolutePath });
+export type AgentdFolderGitInput = typeof AgentdFolderGitInput.Type;
+export const AgentdFolderGit = Schema.Struct({
+  /** The folder is in a Git repository, and its machine has no working Git to read it with. */
+  needsGit: Schema.Boolean,
+});
+export type AgentdFolderGit = typeof AgentdFolderGit.Type;
 
 export const AgentdGitIdentityInput = Schema.Struct({ cwd: AbsolutePath });
 export type AgentdGitIdentityInput = typeof AgentdGitIdentityInput.Type;

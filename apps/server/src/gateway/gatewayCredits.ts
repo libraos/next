@@ -132,7 +132,10 @@ export function companyKeyOf(status: number, body: unknown): CompanyKeySaid | nu
 }
 
 /** Where the person's key for its company gateway stands here; `origin`, the gateway it is for. */
-export type CompanySetUp = Pick<LibraosCompanyGateway, "setUp" | "workspaceLimits"> & {
+export type CompanySetUp = Pick<
+  LibraosCompanyGateway,
+  "setUp" | "needsSignIn" | "workspaceLimits"
+> & {
   readonly origin?: string;
 };
 
@@ -187,6 +190,7 @@ export function readCompanyKeyAnswer(
   if (status === 409 && body.error === "key_ended") return { kind: "ended" };
   if (status === 409 && body.error === "not_on_gateway") return { kind: "none" };
   if (status === 403 && body.error === "gateway_account_disabled") return { kind: "none" };
+  if (status === 403 && body.code === "viewer_read_only") return { kind: "none" };
   const { key_id: keyId, url, key, expires_at: expiresAt } = body;
   if (status < 200 || status >= 300 || typeof keyId !== "string" || !isTime(expiresAt))
     return failed;

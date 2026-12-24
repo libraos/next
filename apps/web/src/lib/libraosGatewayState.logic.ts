@@ -21,12 +21,13 @@ export function gatewayUsageQuery<A, E>(query: EnvironmentQueryView<A, E>) {
 
 /**
  * Whose key is connected, as one text to compare; null is a pasted key, whose account nobody told.
- * With LibraOS's id of the account, as one person's teams can share a name (core#2181).
+ * By LibraOS's id of the account when it is known: one person's teams can share a name (core#2181),
+ * and a switch and a sign-in can word one team's name differently (core#2188).
  */
 export const libraosAccountKey = (account: LibraosGatewayAccount | null): string =>
   account === null
     ? "api-key"
-    : [account.email.toLowerCase(), account.workspace, account.accountId ?? []].flat().join("\n");
+    : `${account.email.toLowerCase()}\n${account.accountId ?? account.workspace}`;
 
 /** A key the Gateway refuses cannot pay for a worker, though it is still stored. */
 export function isLibraosGatewayUsable(
@@ -68,6 +69,8 @@ export type LibraosSignInAttempt =
       readonly id: number;
       readonly error: string;
       readonly hadCode: boolean;
+      /** Approved for another account than the one it was for: Console is on that one. */
+      readonly otherAccount?: boolean;
     }
   /** Approved; the view hands back to the page that showed it. */
   | { readonly phase: "done"; readonly id: number; readonly ended: string | null }
@@ -77,7 +80,12 @@ export type LibraosSignInAttempt =
 export type LibraosSignInView =
   | { readonly kind: "starting" }
   | { readonly kind: "waiting"; readonly signIn: LibraosGatewaySignIn; readonly opened: boolean }
-  | { readonly kind: "failed"; readonly error: string; readonly hadCode: boolean }
+  | {
+      readonly kind: "failed";
+      readonly error: string;
+      readonly hadCode: boolean;
+      readonly otherAccount: boolean;
+    }
   | { readonly kind: "done" };
 
 /**
@@ -94,7 +102,12 @@ export function libraosSignInView(
     case "waiting":
       return { kind: "waiting", signIn: attempt.signIn, opened: attempt.opened };
     case "failed":
-      return { kind: "failed", error: attempt.error, hadCode: attempt.hadCode };
+      return {
+        kind: "failed",
+        error: attempt.error,
+        hadCode: attempt.hadCode,
+        otherAccount: attempt.otherAccount === true,
+      };
     case "done":
       return { kind: "done" };
     case "idle":

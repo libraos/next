@@ -9149,6 +9149,7 @@
   "9c29ef19c4e54e24": "Could not read image data.",
   "8569960e816d2e9b": "Failed to read image.",
   "f89ede21e095c553": "Could not reach this environment.",
+  "90602410c30d5295": "You approved the sign-in for another team. In LibraOS Console, switch to the team you use here, then try again.",
   "6396761b504d2203": "You're a Viewer of this team. Only its owner can make changes.",
   "2620240ab702696a": "Only the team's owner can do this.",
   "9bc0b639c5799f82": "You're no longer in that team. Choose another from your list.",
@@ -9542,6 +9543,7 @@
   "c58a61e49d99399e": "Not verified: no check ran",
   "92efd5d82af2d5fc": "LibraOS Next couldn’t check yet whether Cloud can open the files in this folder. Try again in a moment, or keep the chat on this computer.",
   "23c72dee5f8dbe74": "This chat works on the files in this folder, and Cloud can’t open them, so it stays on this computer. If you use Git, publish the folder first, for example to GitHub.",
+  "664ddcb34697aa70": "Cloud needs Git for this project, and Git isn’t installed on this computer, so the chat stays here. Install Git first, then continue in Cloud.",
   "7fd9e35ccc47e108": [
     "LibraOS didn’t give ",
     ["machine"],
@@ -9615,6 +9617,7 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "credits",
   "2813f630e041e436": "plan allowance",
+  "cb58f26283fd8928": "LibraOS Engine still works for the account that was signed in before, so no workspace was opened. Try again in a moment.",
   "48777e8009838922": [
     ["folder"],
     " has uncommitted changes there, so branch ",
@@ -10803,6 +10806,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Approve the sign-in for ", ["team"], " in your browser"],
+  "4a4240bf52a022c6": ["You approved another team, not ", ["team"]],
+  "7ec079ff047c2ab4": ["Couldn’t sign in for ", ["team"]],
+  "dd34c1b8715892a0": ["Not sent yet: Cloud needs a sign-in for ", ["team"]],
+  "60340faf051cfe02": ["Cloud needs a sign-in for ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Switch teams in LibraOS Console, then try again.",
+  "ebc4ac8c74352f34": "Sign in to LibraOS with this team, or choose another place in Run on.",
+  "72bea13e6acb9852": "Your message goes out once you are signed in.",
+  "2f0c539883485d22": "The chat goes on once you are signed in.",
   "54dcb763f6f150f4": [
     "The chat goes on there with the ",
     ["account"],
@@ -11231,6 +11243,7 @@
     { "i": 1, "v": "v" },
     ". Sign in to that account to use it."
   ],
+  "43e8b203c685db50": "LibraOS Engine has no key for it now. Sign in to the LibraOS account that opened it, or set its gateway again in Settings → Workspaces.",
   "ab56f6ac9fed7b11": "Opened by an AI session.",
   "76e1e3b9349e773e": "Save",
   "4d82b54adad6e8b5": "Waking…",
@@ -12861,6 +12874,7 @@
   "ed41217140d59b44": "Snooze until reset",
   "114274f13a0c0d40": "This context is no longer available.",
   "d709f5b9ca38b7d9": "Sending…",
+  "5cca8fc6825a99e0": "Send without a project",
   "2b58a8acce44490e": "Send without the files",
   "0a839ec20c1432b9": "Waking…",
   "99f5ea777019f38e": "Your message is queued and sends once your workspace is back.",
@@ -12870,8 +12884,10 @@
   "3e2ada040b4a2890": "Saved at its spending limit",
   "d146dd35471a9cf6": "Saved while idle",
   "7aa41efecac55c1a": "Your files are kept. Send a message or Wake to continue.",
+  "6dbe743b5201e7bd": "Your cloud workspace isn’t ready yet",
   "ebee51d16ab8313d": "This chat’s cloud workspace can’t be used from here now",
   "90bb03ef9a9679f8": "This chat is in another account’s cloud workspace",
+  "d92237f494e06103": "It connects again once LibraOS Engine is set up for your account.",
   "627ab0184a8d3524": "It was removed, or it belongs to someone else. Your cloud workspaces are in Settings → Workspaces.",
   "486226b7b6f80909": "Sign in to LibraOS with that account to go on with it.",
   "036d64f1c3c75514": ["Sign in as ", ["email"], " to go on."],
@@ -15556,6 +15572,7 @@
   "4b20f4873b1cf837": "None of your machines can start a thread without a project right now.",
   "62ce785929d09ef4": "This machine cannot clone from a link. Update LibraOS Next on it, or clone the repository from the command palette.",
   "d15324f768b3e25e": "The clone started, but its project did not appear.",
+  "58e18c6e8743b851": "Your cloud workspace can’t get this project’s files.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "LibraOS Engine still needs its agreement accepted on this computer.",
@@ -25242,13 +25259,29 @@
   ],
   "b170ca7da0f29e7d": "Not sent yet: waiting for your answer",
   "54909aa9263be4be": "Not sent yet: couldn’t copy this folder to Cloud",
+  "7b53ac6bf64f54a4": "Not sent yet: Cloud needs Git for this project",
   "153d095c815071fd": "Not sent yet: this folder’s files stay on this computer",
   "deb4bcd2b60c8060": ["Not sent yet: this folder’s files stay on ", ["machine"]],
+  "856d4290f87fa2fa": "Git isn’t installed on this computer. Install it, then send your message again.",
+  "560b7bc11916ba16": [
+    "Git isn’t installed on ",
+    ["machine"],
+    ". Install it there, then send your message again."
+  ],
   "af0855abf3d7f306": "Cloud can’t open them.",
   "2ff1149c36eb04b0": "Run on this computer",
   "52a9e566676cab87": ["Run on ", ["machine"]],
+  "c7850ef8e620846f": "Runs on this computer, because Cloud needs Git for this project and Git isn’t installed here.",
+  "db6fd03195e37612": [
+    "Runs on ",
+    ["machine"],
+    ", because Cloud needs Git for this project and Git isn’t installed there."
+  ],
   "b77e8702ae6a3191": "Your message wasn’t sent. Choose Retry, then press Send again once your workspace is ready.",
   "78c8d375ef65b5fe": "Your message wasn’t sent. Choose Retry, then press Send again once the project is there.",
+  "e5a07cd83abb7f4f": "Not sent yet: this project is in another account’s cloud workspace",
+  "28c27733cf1305ff": "Not sent yet: this project is in another of your cloud workspaces",
+  "a84e94affc763de7": "Not sent yet: this project’s cloud workspace can’t be used from here now",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "6a805b23ce4dbf06": "Asking LibraOS where your chats run…",
@@ -25893,9 +25926,23 @@
   "ddb140423fd85454": "See plans",
   "0e540d1d2d351599": "Signed in to LibraOS",
   "b6f62e873a169293": "Opening LibraOS in your browser…",
+  "31f7b106418d2b1c": [
+    "Code",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". LibraOS Console must be on this team when you approve."
+  ],
   "07bb1ddfe1f91c94": "LibraOS is open in your browser. Sign in there and click Approve.",
   "f8b3e60ec1ab4ecf": "Continue in your browser: sign in to LibraOS and click Approve.",
   "2a4454ffbdf7a266": "Signed in to LibraOS",
+  "c2e331098d39cb18": "Open LibraOS Console",
   "1d489e6296d9c42a": "Waiting for approval…",
   "d476260d2c20888f": [
     "Check that the page shows",

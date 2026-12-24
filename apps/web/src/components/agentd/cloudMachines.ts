@@ -137,7 +137,9 @@ export const cloudMachinesAtom = Atom.make((get) => {
   const asks = Object.keys(marks).some((id) => saved(EnvironmentId.make(id)));
   const there = asks ? get(cloudWorkspacesAtom) : null;
   const others =
-    (asks ? get(listedWorkspacesAtom) : null)?.filter((each) => standingOf(each) !== "ours") ?? [];
+    (asks ? get(listedWorkspacesAtom) : null)?.filter(
+      (each) => !["ours", "unready"].includes(standingOf(each)),
+    ) ?? [];
   const lastUsed = new Set(
     Object.values(get(cloudAccountsAtom)).flatMap(
       (account) => (there === null ? account.workspace : lastUsedThere(account, there)) ?? [],

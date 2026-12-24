@@ -342,6 +342,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdCloudKeyFileFix]: "agentd",
   [WS_METHODS.agentdRepairServices]: "agentd",
   [WS_METHODS.agentdTaskDefaults]: "agentd",
+  [WS_METHODS.agentdFolderGit]: "agentd",
   [WS_METHODS.agentdGitIdentity]: "agentd",
   [WS_METHODS.agentdCheckProgram]: "agentd",
   [WS_METHODS.agentdSetGitIdentity]: "agentd",
