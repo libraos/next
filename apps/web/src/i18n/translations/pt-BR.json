@@ -9720,6 +9720,7 @@
   "c58a61e49d99399e": "Not verified: no check ran",
   "92efd5d82af2d5fc": "O LibraOS Next ainda não conseguiu verificar se o Cloud pode abrir os arquivos desta pasta. Tente de novo em instantes ou deixe o chat neste computador.",
   "23c72dee5f8dbe74": "Este chat trabalha com os arquivos desta pasta, e a nuvem não consegue abri-los, então ele fica neste computador. Se você usa Git, publique a pasta primeiro, por exemplo no GitHub.",
+  "664ddcb34697aa70": "O Cloud precisa do Git para este projeto, e o Git não está instalado neste computador, então o chat fica aqui. Instale o Git primeiro e depois continue no Cloud.",
   "7fd9e35ccc47e108": [
     "O LibraOS não deu a ",
     ["machine"],
@@ -25401,11 +25402,24 @@
     ["machine"],
     ", porque o Cloud não consegue abrir os arquivos desta pasta."
   ],
+  "7b53ac6bf64f54a4": "Ainda não enviada: o Cloud precisa do Git para este projeto",
   "153d095c815071fd": "Ainda não enviada: os arquivos desta pasta ficam neste computador",
   "deb4bcd2b60c8060": ["Ainda não enviada: os arquivos desta pasta ficam em ", ["machine"]],
+  "856d4290f87fa2fa": "O Git não está instalado neste computador. Instale-o e envie sua mensagem de novo.",
+  "560b7bc11916ba16": [
+    "O Git não está instalado em ",
+    ["machine"],
+    ". Instale-o lá e envie sua mensagem de novo."
+  ],
   "af0855abf3d7f306": "O Cloud não consegue abri-los.",
   "2ff1149c36eb04b0": "Executar neste computador",
   "52a9e566676cab87": ["Executar em ", ["machine"]],
+  "c7850ef8e620846f": "É executado neste computador, porque o Cloud precisa do Git para este projeto e o Git não está instalado aqui.",
+  "db6fd03195e37612": [
+    "É executado em ",
+    ["machine"],
+    ", porque o Cloud precisa do Git para este projeto e o Git não está instalado lá."
+  ],
   "b77e8702ae6a3191": "Sua mensagem não foi enviada. Escolha Tentar novamente e pressione Enviar de novo quando seu workspace estiver pronto.",
   "78c8d375ef65b5fe": "Sua mensagem não foi enviada. Escolha Tentar novamente e pressione Enviar de novo quando o projeto estiver lá.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",

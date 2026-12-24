@@ -223,7 +223,12 @@ function ContinueInCloudDialog({
   const moving = phase.kind === "running" && phase.step === "move";
   const confirming = phase.kind === "running" && phase.step === "confirm";
   const company = () => start(COMPANY_MODELS);
-  const refused = phase.kind === "confirm" && files === "stay";
+  // Also when that was found only after they chose to continue: there is nothing to retry.
+  const refused =
+    (phase.kind === "confirm" || phase.kind === "failed") &&
+    (files === "stay" || files === "needsGit")
+      ? files
+      : null;
 
   return (
     <Dialog
@@ -238,8 +243,8 @@ function ContinueInCloudDialog({
             <T>Continue in Cloud</T>
           </DialogTitle>
           <DialogDescription>
-            {refused ? (
-              messages(CHAT_STAYS)
+            {refused !== null ? (
+              messages(CHAT_STAYS[refused])
             ) : phase.kind === "signIn" ? (
               gt`The chat goes on there with the ${{ account: phase.account }} account your workspace is signed in to.`
             ) : phase.kind === "failed" ? (
@@ -257,7 +262,7 @@ function ContinueInCloudDialog({
             )}
           </DialogDescription>
         </DialogHeader>
-        {refused ? (
+        {refused !== null ? (
           <DialogFooter>
             <Button size="sm" variant="outline" onClick={cancelCloudSwitch}>
               <T>Close</T>

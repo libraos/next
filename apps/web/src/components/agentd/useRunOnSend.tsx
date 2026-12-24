@@ -5,7 +5,7 @@ import { T, useGT, Var } from "gt-react";
 import { useEffect } from "react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import type { DraftId } from "../../composerDraftStore";
+import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { useEnvironmentLabel, usePrimaryEnvironmentId } from "../../state/environments";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { GitHubIcon } from "../Icons";
@@ -29,7 +29,9 @@ import {
   useRunOnStore,
   useRunOnTarget,
 } from "./cloudRun";
+import { filesStayThere } from "./cloudRun.logic";
 import type { ModelSelections, SendsTo } from "./cloudWake";
+import { pickedModel } from "./ownGatewayDefault";
 import {
   CompanySignInButtons,
   CompanySignInDescription,
@@ -129,6 +131,27 @@ export function useRunOnSend(input: {
       },
     };
   }
+  const runHere = () => {
+    // A default that Cloud only showed is what the person saw as they chose: it goes back to this
+    // computer as a picked model does, never as this computer's own default.
+    const [shown] = sendsTo();
+    if (shown?.model && !pickedModel(draftId, appAtomRegistry.get(selections)))
+      useComposerDraftStore
+        .getState()
+        .setModelSelection(draftId, shown, { explicit: true, replaceOptions: true });
+    setRunOnTarget(draftId, null);
+    start(AS_SHOWN);
+  };
+  const runHereButton = (
+    <Button
+      size="xs"
+      variant="outline"
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={runHere}
+    >
+      {otherMachine === null ? gt`Run on this computer` : gt`Run on ${{ machine: otherMachine }}`}
+    </Button>
+  );
   if (progress === undefined)
     return {
       intercept,
@@ -138,15 +161,19 @@ export function useRunOnSend(input: {
             variant: "info",
             icon: <FolderIcon className="size-4" aria-hidden="true" />,
             title:
-              otherMachine === null
-                ? gt`Runs on this computer, because Cloud can’t open the files in this folder.`
-                : gt`Runs on ${{ machine: otherMachine }}, because Cloud can’t open the files in this folder.`,
+              files === "needsGit"
+                ? otherMachine === null
+                  ? gt`Runs on this computer, because Cloud needs Git for this project and Git isn’t installed here.`
+                  : gt`Runs on ${{ machine: otherMachine }}, because Cloud needs Git for this project and Git isn’t installed there.`
+                : otherMachine === null
+                  ? gt`Runs on this computer, because Cloud can’t open the files in this folder.`
+                  : gt`Runs on ${{ machine: otherMachine }}, because Cloud can’t open the files in this folder.`,
           }
         : null,
     };
   if (progress.step === "files") {
     // Moved to a project Cloud can open, or published meanwhile: there is nothing to ask any more.
-    if (files !== "stay") return { intercept, bannerItem: null };
+    if (!filesStayThere(files)) return { intercept, bannerItem: null };
     return {
       intercept,
       bannerItem: {
@@ -155,27 +182,22 @@ export function useRunOnSend(input: {
         icon: <FolderIcon className="size-4" aria-hidden="true" />,
         title: (
           <span aria-live="polite">
-            {otherMachine === null
-              ? gt`Not sent yet: this folder’s files stay on this computer`
-              : gt`Not sent yet: this folder’s files stay on ${{ machine: otherMachine }}`}
+            {files === "needsGit"
+              ? gt`Not sent yet: Cloud needs Git for this project`
+              : otherMachine === null
+                ? gt`Not sent yet: this folder’s files stay on this computer`
+                : gt`Not sent yet: this folder’s files stay on ${{ machine: otherMachine }}`}
           </span>
         ),
-        description: gt`Cloud can’t open them.`,
+        description:
+          files === "needsGit"
+            ? otherMachine === null
+              ? gt`Git isn’t installed on this computer. Install it, then send your message again.`
+              : gt`Git isn’t installed on ${{ machine: otherMachine }}. Install it there, then send your message again.`
+            : gt`Cloud can’t open them.`,
         actions: (
           <>
-            <Button
-              size="xs"
-              variant="outline"
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => {
-                setRunOnTarget(draftId, null);
-                start(AS_SHOWN);
-              }}
-            >
-              {otherMachine === null
-                ? gt`Run on this computer`
-                : gt`Run on ${{ machine: otherMachine }}`}
-            </Button>
+            {runHereButton}
             <Button
               size="xs"
               variant="outline"
@@ -278,14 +300,17 @@ export function useRunOnSend(input: {
       ...(failed
         ? {
             actions: (
-              <Button
-                size="xs"
-                variant="outline"
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => start(null)}
-              >
-                <T>Retry</T>
-              </Button>
+              <>
+                {progress.step === "folder" ? runHereButton : null}
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => start(null)}
+                >
+                  <T>Retry</T>
+                </Button>
+              </>
             ),
           }
         : {}),

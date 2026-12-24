@@ -151,7 +151,8 @@ describe("what a new chat runs on", () => {
     const inFolder = (files: CloudFiles, chosen?: RunOnChoice, company: CompanyCloud = HERE) =>
       target({ choice: choiceFor(chosen, files), company });
     for (const company of [HERE, PENDING, UNREAD])
-      expect(inFolder("stay", undefined, company)).toBeUndefined();
+      for (const files of ["stay", "needsGit"] as const)
+        expect(inFolder(files, undefined, company)).toBeUndefined();
     for (const files of ["go", "unread"] as const) expect(inFolder(files)).toEqual(COMPANY);
     expect(inFolder("stay", { kind: "cloud" })).toEqual(COMPANY);
     expect(inFolder("stay", machine)).toEqual(machine);

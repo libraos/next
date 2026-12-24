@@ -52,7 +52,11 @@ import {
   reuseUnchangedThreadShells,
   sameThreadPullRequests,
 } from "./shellReducer.ts";
-import { foldersWithoutRemote } from "../agentd/folderRemotes.ts";
+import {
+  type FoldersWithoutRemote,
+  foldersWithoutRemote,
+  withoutGoneFolders,
+} from "../agentd/folderRemotes.ts";
 import { followStreamInEnvironment } from "./runtime.ts";
 
 export type EnvironmentShellStatus = "empty" | "cached" | "synchronizing" | "live";
@@ -77,8 +81,8 @@ export interface EnvironmentShellState {
   };
   /** Sequences of the thread removals applied since the latest authoritative snapshot. */
   readonly removedAt: ReadonlyMap<ThreadId, number>;
-  /** agentd: the folders the server found no Git remote for (core#2183). */
-  readonly withoutRemote?: ReadonlySet<string>;
+  /** agentd: the projects whose folder the server found no Git remote for (core#2183). */
+  readonly withoutRemote?: FoldersWithoutRemote;
 }
 
 /** The event sequence an environment's shell has applied through; undefined before its snapshot. */
@@ -741,6 +745,12 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         Option.some({ snapshot: next.snapshot.value, origin: nextOrigin }),
       );
     }
+    const withoutRemote = withoutGoneFolders(
+      next.withoutRemote,
+      Option.getOrUndefined(initial.snapshot)?.projects,
+      Option.getOrUndefined(next.snapshot)?.projects,
+    );
+    next = { ...next, withoutRemote };
     yield* SubscriptionRef.set(state, next);
     if (next.snapshot !== initial.snapshot && Option.isSome(next.snapshot)) {
       yield* Queue.offer(persistence, next.snapshot.value);

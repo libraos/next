@@ -44,9 +44,12 @@ export const CLOUD_WORKSPACE_NAME = "cloud";
 
 /**
  * Whether a project's files get to Cloud, which takes them through Git (core#2183). `stay`: the
- * folder has no Git remote. `unread`: its server hasn't looked yet.
+ * folder has no Git remote. `needsGit`: it is in a Git repository, on a computer without Git to read
+ * it (core#2187). `unread`: its server hasn't looked yet.
  */
-export type CloudFiles = "go" | "stay" | "unread";
+export type CloudFiles = "go" | "stay" | "needsGit" | "unread";
+
+export const filesStayThere = (files: CloudFiles) => files === "stay" || files === "needsGit";
 
 /** Where the person put one new chat in Run on, kept with its draft: a company's default yields. */
 const RunOnChoice = Schema.Union([
@@ -67,7 +70,7 @@ export type RunOnChoices = typeof RunOnChoices.Type;
 export const choiceFor = (
   chosen: RunOnChoice | undefined,
   files: CloudFiles,
-): RunOnChoice | undefined => chosen ?? (files === "stay" ? { kind: "here" } : undefined);
+): RunOnChoice | undefined => chosen ?? (filesStayThere(files) ? { kind: "here" } : undefined);
 
 /**
  * What a new chat runs on when it isn't the draft's own machine: what was picked, else Cloud for

@@ -9770,6 +9770,7 @@
   "c58a61e49d99399e": "Not verified: no check ran",
   "92efd5d82af2d5fc": "LibraOS Next konnte noch nicht prüfen, ob die Cloud die Dateien in diesem Ordner öffnen kann. Versuche es gleich noch einmal oder lass den Chat auf diesem Computer.",
   "23c72dee5f8dbe74": "Dieser Chat arbeitet mit den Dateien in diesem Ordner, und die Cloud kann sie nicht öffnen. Deshalb bleibt er auf diesem Computer. Wenn du Git verwendest, veröffentliche den Ordner zuerst, zum Beispiel auf GitHub.",
+  "664ddcb34697aa70": "Die Cloud braucht für dieses Projekt Git, und Git ist auf diesem Computer nicht installiert, deshalb bleibt der Chat hier. Installiere zuerst Git und mach dann in der Cloud weiter.",
   "7fd9e35ccc47e108": [
     "LibraOS hat ",
     ["machine"],
@@ -25463,11 +25464,24 @@
     ["machine"],
     ", weil die Cloud die Dateien in diesem Ordner nicht öffnen kann."
   ],
+  "7b53ac6bf64f54a4": "Noch nicht gesendet: Die Cloud braucht für dieses Projekt Git",
   "153d095c815071fd": "Noch nicht gesendet: Die Dateien dieses Ordners bleiben auf diesem Computer",
   "deb4bcd2b60c8060": ["Noch nicht gesendet: Die Dateien dieses Ordners bleiben auf ", ["machine"]],
+  "856d4290f87fa2fa": "Git ist auf diesem Computer nicht installiert. Installiere es und sende deine Nachricht dann noch einmal.",
+  "560b7bc11916ba16": [
+    "Git ist auf ",
+    ["machine"],
+    " nicht installiert. Installiere es dort und sende deine Nachricht dann noch einmal."
+  ],
   "af0855abf3d7f306": "Die Cloud kann sie nicht öffnen.",
   "2ff1149c36eb04b0": "Auf diesem Computer ausführen",
   "52a9e566676cab87": ["Auf ", ["machine"], " ausführen"],
+  "c7850ef8e620846f": "Läuft auf diesem Computer, weil die Cloud für dieses Projekt Git braucht und Git hier nicht installiert ist.",
+  "db6fd03195e37612": [
+    "Läuft auf ",
+    ["machine"],
+    ", weil die Cloud für dieses Projekt Git braucht und Git dort nicht installiert ist."
+  ],
   "b77e8702ae6a3191": "Deine Nachricht wurde nicht gesendet. Wähle Wiederholen und drücke dann erneut auf Senden, sobald dein Workspace bereit ist.",
   "78c8d375ef65b5fe": "Deine Nachricht wurde nicht gesendet. Wähle Wiederholen und drücke dann erneut auf Senden, sobald das Projekt dort ist.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",

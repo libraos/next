@@ -9770,6 +9770,7 @@
   "c58a61e49d99399e": "Not verified: no check ran",
   "92efd5d82af2d5fc": "LibraOS Next n’a pas encore pu vérifier si Cloud peut ouvrir les fichiers de ce dossier. Réessayez dans un instant, ou gardez la discussion sur cet ordinateur.",
   "23c72dee5f8dbe74": "Cette discussion travaille sur les fichiers de ce dossier, et le cloud ne peut pas les ouvrir : elle reste donc sur cet ordinateur. Si vous utilisez Git, publiez d’abord le dossier, par exemple sur GitHub.",
+  "664ddcb34697aa70": "Cloud a besoin de Git pour ce projet, et Git n’est pas installé sur cet ordinateur : la discussion reste donc ici. Installez d’abord Git, puis continuez dans Cloud.",
   "7fd9e35ccc47e108": [
     "LibraOS n’a pas donné de clé à ",
     ["machine"],
@@ -25543,11 +25544,24 @@
     ["machine"],
     ", car Cloud ne peut pas ouvrir les fichiers de ce dossier."
   ],
+  "7b53ac6bf64f54a4": "Pas encore envoyé : Cloud a besoin de Git pour ce projet",
   "153d095c815071fd": "Pas encore envoyé : les fichiers de ce dossier restent sur cet ordinateur",
   "deb4bcd2b60c8060": ["Pas encore envoyé : les fichiers de ce dossier restent sur ", ["machine"]],
+  "856d4290f87fa2fa": "Git n’est pas installé sur cet ordinateur. Installez-le, puis renvoyez votre message.",
+  "560b7bc11916ba16": [
+    "Git n’est pas installé sur ",
+    ["machine"],
+    ". Installez-le là-bas, puis renvoyez votre message."
+  ],
   "af0855abf3d7f306": "Cloud ne peut pas les ouvrir.",
   "2ff1149c36eb04b0": "Exécuter sur cet ordinateur",
   "52a9e566676cab87": ["Exécuter sur ", ["machine"]],
+  "c7850ef8e620846f": "S’exécute sur cet ordinateur, car Cloud a besoin de Git pour ce projet et Git n’est pas installé ici.",
+  "db6fd03195e37612": [
+    "S’exécute sur ",
+    ["machine"],
+    ", car Cloud a besoin de Git pour ce projet et Git n’y est pas installé."
+  ],
   "b77e8702ae6a3191": "Votre message n’a pas été envoyé. Choisissez Réessayer, puis appuyez à nouveau sur Envoyer une fois votre espace de travail prêt.",
   "78c8d375ef65b5fe": "Votre message n’a pas été envoyé. Choisissez Réessayer, puis appuyez à nouveau sur Envoyer une fois le projet en place.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",

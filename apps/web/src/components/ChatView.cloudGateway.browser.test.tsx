@@ -61,6 +61,7 @@ import {
   answerRpc,
   findRemote,
   installFakeEnvironment,
+  replaceProject,
   setThreadBusy,
   setThreadHandoff,
   threadWithHistory,
@@ -2977,6 +2978,134 @@ it.for(["a remote", "none"] as const)(
   },
 );
 
+it("Run on this computer in that question sends with the model that was shown, also when nobody picked one (core#2187)", async () => {
+  await using chat = await companyDraft("company-folder-shown", "connected", { remote: false });
+  await act(() => chooseCloud(chat.draftId, ACCOUNT));
+  await vi.waitFor(() => expect(pickerLabel()).toContain("Opus 5.6"));
+  await chat.send("Change the price");
+  await button("Run on this computer").click();
+  // Not this computer's own default, Fable 5.2.
+  await chat.sent(OPUS);
+  expect(JSON.stringify(chat.cloud.launches[0])).toContain(PROJECT_ID);
+});
+
+it("a Send that waits for both the account and the folder goes out from here when there is no company gateway (core#2187)", async () => {
+  const folder = DOCUMENTS["a remote"];
+  using _environment = workspaceOnOwnGateway({ listed: true, there: COMPANY, unread: folder });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  const account = Promise.withResolvers<void>();
+  using _answered = { [Symbol.dispose]: () => account.resolve() };
+  await using _draft = await enterpriseDraft("company-both-unread", null, account.promise, {
+    projectId: folder.id,
+  });
+  expect(readCompanyCloud().state).toBe("unread");
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByText("Checking whether Cloud can open the files in this folder…"))
+    .toBeVisible();
+  await act(() => account.resolve());
+  await vi.waitFor(() => expect(readCompanyCloud().state).toBe("none"));
+  expect(cloud.launches).toHaveLength(0);
+  await act(() => findRemote(PRIVATE.repositoryIdentity));
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ modelSelection: FABLE });
+  expect(JSON.stringify(cloud.launches[0])).toContain(folder.id);
+  expect(cloud.actions).toEqual([]);
+});
+
+it("a project added where a folder's was removed waits for its own look at the folder (core#2187)", async () => {
+  const added = ProjectId.make("project-letters-clone");
+  await using chat = await companyDraft("company-folder-replaced", "none", {
+    unread: DOCUMENTS.none,
+    projectId: DOCUMENTS.none.id,
+  });
+  await act(() => findRemote(null));
+  await expect.element(page.getByText(FILES_STAY)).toBeVisible();
+  await act(() => replaceProject(DOCUMENTS.none.id, added));
+  await vi.waitFor(() => expect(readProject(scopeProjectRef(ENVIRONMENT_ID, added))).toBeTruthy());
+  const next = newDraft("company-folder-replaced-next", added);
+  await act(() => chat.router.navigate({ to: "/draft/$draftId", params: { draftId: next } }));
+  await expect.element(page.getByText(FILES_STAY)).not.toBeInTheDocument();
+  await chat.send("First message");
+  await expect
+    .element(page.getByText("Checking whether Cloud can open the files in this folder…"))
+    .toBeVisible();
+  expect(chat.cloud.launches).toHaveLength(0);
+  await act(() => findRemote(PRIVATE.repositoryIdentity));
+  await chat.sent(FABLE_THERE);
+  expect(chat.cloud.opens).toMatchObject([{ repo: "alice/private" }]);
+});
+
+const NEEDS_GIT =
+  "Runs on this computer, because Cloud needs Git for this project and Git isn’t installed here.";
+const ASKS_FOR_GIT = "Not sent yet: Cloud needs Git for this project";
+
+it("a project in Git on a computer without Git runs there and says why, and goes to Cloud once Git is installed (core#2187)", async () => {
+  const folder = DOCUMENTS["a remote"];
+  let needsGit = true;
+  const looks: unknown[] = [];
+  using _git = answerRpc(WS_METHODS.agentdFolderGit, (input) =>
+    Effect.sync(() => {
+      looks.push(input);
+      return { needsGit };
+    }),
+  );
+  // An earlier test's answer for this folder is still fresh.
+  const cwd = `/workspace/${folder.title}`;
+  await act(() =>
+    appAtomRegistry.refresh(
+      agentdEnvironment.folderGit({ environmentId: ENVIRONMENT_ID, input: { cwd } }),
+    ),
+  );
+  await using chat = await companyDraft("company-needs-git", "none", {
+    unread: folder,
+    projectId: folder.id,
+  });
+  await expect.element(page.getByText(NEEDS_GIT)).toBeVisible();
+  expect(looks[0]).toEqual({ cwd });
+  await chat.send("First message");
+  await chat.sent(FABLE);
+  expect(JSON.stringify(chat.cloud.launches[0])).toContain(folder.id);
+
+  // Cloud picked for the next one: it asks, and looks again at each Send.
+  const next = newDraft("company-needs-git-next", folder.id);
+  await act(() => chat.router.navigate({ to: "/draft/$draftId", params: { draftId: next } }));
+  await act(() => chooseCloud(next, ACCOUNT));
+  await chat.send("Second message");
+  await expect.element(page.getByText(ASKS_FOR_GIT)).toBeVisible();
+  await expect.element(button("Run on this computer")).toBeVisible();
+  expect(chat.cloud.launches).toHaveLength(1);
+  needsGit = false;
+  await button("Submit message").click();
+  await expect
+    .element(page.getByText("Checking whether Cloud can open the files in this folder…"))
+    .toBeVisible();
+  await act(() => findRemote(PRIVATE.repositoryIdentity));
+  await chat.sent(OPUS_THERE, 2);
+  expect(chat.cloud.opens).toMatchObject([{ repo: "alice/private" }]);
+});
+
+it("when nobody can say whether Cloud can open the folder, the message can still go out from here (core#2187)", async () => {
+  await using chat = await companyDraft("company-folder-unsaid", "none", {
+    unread: DOCUMENTS.none,
+    projectId: DOCUMENTS.none.id,
+  });
+  // The wait for its server ends at once.
+  const { setTimeout } = window;
+  using _timeouts = vi
+    .spyOn(window, "setTimeout")
+    .mockImplementation(((run: () => void, ms?: number) =>
+      setTimeout(run, ms === 20_000 ? 0 : ms)) as typeof window.setTimeout);
+  await chat.send("First message");
+  await expect.element(page.getByText(/couldn’t check yet whether Cloud can open/)).toBeVisible();
+  await expect.element(button("Retry")).toBeVisible();
+  await button("Run on this computer").click();
+  await chat.sent(FABLE);
+  expect(JSON.stringify(chat.cloud.launches[0])).toContain(DOCUMENTS.none.id);
+  expect(chat.cloud.actions).toEqual([]);
+});
+
 const PI_HERE = {
   ...CODEX_PROVIDER,
   instanceId: "libraosPi",
@@ -3037,6 +3166,7 @@ const CHATS: Readonly<Record<string, readonly [ModelSelection, ProjectId?]>> = {
   "no-project": [HAIKU_HERE],
   "no-remote": [HAIKU_HERE, HOME],
   private: [HAIKU_HERE, PRIVATE.id],
+  letters: [HAIKU_HERE, DOCUMENTS.none.id],
 };
 
 /**
@@ -3051,7 +3181,8 @@ async function companyChats() {
       ...(projectId === undefined ? {} : { projectId }),
     })),
     {
-      extraProjects: [{ id: HOME, title: "home" }, WIDGET, PRIVATE],
+      extraProjects: [{ id: HOME, title: "home" }, WIDGET, PRIVATE, DOCUMENTS.none],
+      unreadFolder: DOCUMENTS.none.id,
       scratchWorkspaceRoot: "/workspace/render",
       providers: [
         CODEX_PROVIDER,
@@ -3418,6 +3549,25 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
     expect(dialog().getByRole("button", { name: "Continue in Cloud" }).elements()).toHaveLength(0);
     expect(chats.steps).toEqual([]);
   },
+
+  "says the same, with nothing to retry, when that is found only after Continue (core#2187)":
+    async (chats) => {
+      await chats.open("letters");
+      await confirm();
+      await expect
+        .element(dialog().getByText("Checking whether Cloud can open the files in this folder…"))
+        .toBeVisible();
+      await act(() => findRemote(null));
+      await expect
+        .element(dialog().getByText(/^This chat works on the files in this folder/))
+        .toBeVisible();
+      await expect
+        .element(dialog().getByRole("button", { name: "Close", exact: true }).last())
+        .toBeVisible();
+      expect(dialog().getByRole("button", { name: "Retry" }).elements()).toHaveLength(0);
+      expect(dialog().getByRole("alert").elements()).toHaveLength(0);
+      expect(chats.steps).toEqual([]);
+    },
 
   "asks for the agreement before it opens a workspace, and leaves a waiting move to the chat's notice":
     async (chats) => {
