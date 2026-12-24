@@ -45,9 +45,9 @@ const LISTED = 3;
 export function useFileNames() {
   const gt = useGT();
   const locale = useLocale();
-  return (files: ReadonlyArray<string>, total = files.length, listed = LISTED) => {
+  return (files: ReadonlyArray<string>, total?: number, listed = LISTED) => {
     const shown = files.slice(0, listed);
-    const more = total - shown.length;
+    const more = (total ?? files.length) - shown.length;
     if (more <= 0) return new Intl.ListFormat(locale, { type: "conjunction" }).format(shown);
     const names = shown.join(", ");
     return gt`${{ names }} and ${{ count: more }} more`;
