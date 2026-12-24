@@ -156,15 +156,7 @@ export function useRunOnSend(input: {
         id: "run-on-elsewhere",
         variant: "info",
         icon: <CloudIcon className="size-4" aria-hidden="true" />,
-        title: (
-          <span aria-live="polite">
-            {workspace === "anothers"
-              ? gt`Not sent yet: this project is in another account’s cloud workspace`
-              : workspace === "own"
-                ? gt`Not sent yet: this project is in another of your cloud workspaces`
-                : gt`Not sent yet: this project’s cloud workspace can’t be used from here now`}
-          </span>
-        ),
+        title: <span aria-live="polite">{elsewhereTitle(workspace, gt)}</span>,
         actions: (
           <Button
             size="xs"
@@ -341,6 +333,20 @@ export function ApproveWorkspaceSignIn({ userCode }: { readonly userCode: string
       .
     </T>
   );
+}
+
+function elsewhereTitle(
+  workspace: NonNullable<CloudRunProgress["elsewhere"]>["workspace"],
+  gt: ReturnType<typeof useGT>,
+): string {
+  switch (workspace) {
+    case "anothers":
+      return gt`Not sent yet: this project is in another account’s cloud workspace`;
+    case "own":
+      return gt`Not sent yet: this project is in another of your cloud workspaces`;
+    case "gone":
+      return gt`Not sent yet: this project’s cloud workspace can’t be used from here now`;
+  }
 }
 
 function stepTitle(

@@ -25379,9 +25379,6 @@
     ["machine"],
     ", porque Cloud no puede abrir los archivos de esta carpeta."
   ],
-  "e5a07cd83abb7f4f": "Aún no se ha enviado: este proyecto está en el espacio de trabajo en la nube de otra cuenta",
-  "28c27733cf1305ff": "Aún no se ha enviado: este proyecto está en otro de tus espacios de trabajo en la nube",
-  "a84e94affc763de7": "Aún no se ha enviado: el espacio de trabajo en la nube de este proyecto no se puede usar desde aquí ahora",
   "153d095c815071fd": "Aún no se ha enviado: los archivos de esta carpeta se quedan en este ordenador",
   "deb4bcd2b60c8060": [
     "Aún no se ha enviado: los archivos de esta carpeta se quedan en ",
@@ -25392,6 +25389,9 @@
   "52a9e566676cab87": ["Ejecutar en ", ["machine"]],
   "b77e8702ae6a3191": "Tu mensaje no se envió. Elige Reintentar y vuelve a pulsar Enviar cuando tu espacio de trabajo esté listo.",
   "78c8d375ef65b5fe": "Tu mensaje no se envió. Elige Reintentar y vuelve a pulsar Enviar cuando el proyecto esté allí.",
+  "e5a07cd83abb7f4f": "Aún no se ha enviado: este proyecto está en el espacio de trabajo en la nube de otra cuenta",
+  "28c27733cf1305ff": "Aún no se ha enviado: este proyecto está en otro de tus espacios de trabajo en la nube",
+  "a84e94affc763de7": "Aún no se ha enviado: el espacio de trabajo en la nube de este proyecto no se puede usar desde aquí ahora",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "6a805b23ce4dbf06": "Preguntando a LibraOS dónde se ejecutan tus chats…",
