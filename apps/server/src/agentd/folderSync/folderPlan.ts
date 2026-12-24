@@ -56,8 +56,6 @@ export interface PlanBeside extends PlanFile {
   readonly path: string;
   /** Where the version there goes. */
   readonly place: string;
-  /** It is in that place already, as after a sync that was cut short. */
-  readonly made: boolean;
 }
 
 export interface Plan {
@@ -178,25 +176,21 @@ const placesOf = (side: PlanSide, ignoresCase: boolean) => {
 };
 
 /**
- * Names for versions saved beside another: ones nothing has. A file here that has the content is
- * as good only while neither this sync nor the answer to a deletion can take it away.
+ * Names for versions saved beside another: ones nothing has. A file here that has the content
+ * already is no such copy: it can change before the version there is replaced.
  */
-const besidePlaces = ({ here, there, base }: PlanInput) => {
+const besidePlaces = ({ here, there }: PlanInput) => {
   const taken = new Set(
     [here, there]
       .flatMap((side) => [...side.files.keys(), ...foldersOf(side), ...pathsOf(side.stays)])
       .map(foldCase),
   );
-  return (path: string, hash: string): Pick<PlanBeside, "place" | "made"> => {
-    for (let attempt = 1; ; attempt += 1) {
-      const place = besidePath(path, attempt);
-      const copy = there.files.get(place)?.hash;
-      const lasts = copy === hash || (copy === undefined && base.get(place) !== hash);
-      if (lasts && here.files.get(place)?.hash === hash) return { place, made: true };
-      if (taken.has(foldCase(place))) continue;
-      taken.add(foldCase(place));
-      return { place, made: false };
-    }
+  return (path: string) => {
+    let attempt = 1;
+    while (taken.has(foldCase(besidePath(path, attempt)))) attempt += 1;
+    const place = besidePath(path, attempt);
+    taken.add(foldCase(place));
+    return place;
   };
 };
 
@@ -236,7 +230,7 @@ export function planFolderSync(input: PlanInput): Plan {
     }
     const changedThere = theirs !== undefined && theirs.hash !== was;
     if (whyHere === "large") {
-      if (changedThere) beside.push({ path, ...theirs, ...placeFor(path, theirs.hash) });
+      if (changedThere) beside.push({ path, ...theirs, place: placeFor(path) });
       else if (theirs !== undefined) stuck.push({ path, reason: "too_large" });
     } else if (whyHere === "unread") {
       if (changedThere) heldHere.push({ path, hash: theirs.hash });
@@ -272,7 +266,7 @@ export function planFolderSync(input: PlanInput): Plan {
         else save.push({ path, ...theirs!, expected: mine?.hash ?? null });
         break;
       case "beside":
-        beside.push({ path, ...theirs!, ...placeFor(path, theirs!.hash) });
+        beside.push({ path, ...theirs!, place: placeFor(path) });
         break;
       case "ask":
         ask.push({ path, hash: mine!.hash });

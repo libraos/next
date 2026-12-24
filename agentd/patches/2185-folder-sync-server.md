@@ -30,4 +30,4 @@ What to know before changing it:
 - **Routes, not tools.** They take the session of a link with full access, so no agent's tool list holds them. A copy is asked for by an id only this computer knows, and every path is checked on both sides.
 - **The workspace is untrusted.** Its names and links are checked here again, whatever its server says it checked.
 - **The end of a turn is the workspace's word.** A run that waits for an answer still counts as working, and so does a background subagent. A server the agent left running doesn't: it might never end.
-- **After a conflict the copy gets both versions.** The cloud's version is saved here first as "NAME (from Cloud)", and only then does the person's version replace it there, so the agent sees the folder as the person does.
+- **After a conflict the copy gets both versions.** The cloud's version is saved here first as "NAME (from Cloud)", and only then does the person's version replace it there, so the agent sees the folder as the person does. That version always gets a new file: one that has the same content already can be edited before the sync is done, and would take it along.

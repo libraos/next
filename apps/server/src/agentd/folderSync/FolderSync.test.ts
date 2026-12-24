@@ -900,6 +900,56 @@ it.live("saves Cloud's version beside, also when an earlier one with that conten
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );
 
+it.live("never takes a file with the same content for the copy of a conflict", () =>
+  Effect.gen(function* () {
+    let meanwhile: Effect.Effect<void> = Effect.void;
+    const world = yield* makeWorld({
+      copies: (real) => ({
+        ...real,
+        read: (copy, files) => real.read(copy, files).pipe(Effect.tap(() => meanwhile)),
+      }),
+    });
+    const { here, there, workspace } = world;
+    yield* here.put("Plan.txt", "common");
+    yield* here.put("Plan (from Cloud).txt", "plan, cloud");
+    yield* here.put("Memo.txt", "common");
+    const { start, until, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    const { end } = yield* workspace.beginTurn("a");
+    yield* until(({ notBack }) => notBack.turnRunning);
+    for (const name of ["Plan", "Memo"]) {
+      yield* here.put(`${name}.txt`, "mine");
+      yield* there.put(`${name}.txt`, `${name.toLowerCase()}, cloud`);
+    }
+    // Both sides are compared by now. One such file changes, and another appears.
+    meanwhile = Effect.suspend(() => {
+      meanwhile = Effect.void;
+      return Effect.all([
+        here.put("Plan (from Cloud).txt", "edited"),
+        here.put("Memo (from Cloud).txt", "memo, cloud"),
+      ]);
+    });
+    yield* end;
+    const saved = yield* until(hasSaves(1));
+    expect(saved.saves[0]?.files).toEqual([
+      { path: "Plan (from Cloud 2).txt", change: "beside", of: "Plan.txt" },
+      { path: "Memo (from Cloud 2).txt", change: "beside", of: "Memo.txt" },
+    ]);
+    yield* here.put("Memo (from Cloud).txt", "edited");
+    expect((yield* bring(folderId)).ready).toBe(true);
+    const kept = {
+      "Plan.txt": "mine",
+      "Plan (from Cloud).txt": "edited",
+      "Plan (from Cloud 2).txt": "plan, cloud",
+      "Memo.txt": "mine",
+      "Memo (from Cloud).txt": "edited",
+      "Memo (from Cloud 2).txt": "memo, cloud",
+    };
+    expect(yield* here.tree).toEqual(kept);
+    expect(yield* there.tree).toEqual(kept);
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
 it.live("brings back everything a reply made, however much it is together", () =>
   Effect.gen(function* () {
     const world = yield* makeWorld();

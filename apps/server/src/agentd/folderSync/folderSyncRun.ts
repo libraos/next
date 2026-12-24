@@ -308,8 +308,13 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
                   keep,
                 )
           ).pipe(Effect.result);
-          if (made._tag === "Success") (made.success ? done : same).push(file);
-          else if (made.failure._tag === "FolderDiskError") failures.set(path, made.failure.reason);
+          if (made._tag === "Success") {
+            if (made.success) done.push(file);
+            // Another's file with this content took the place, and can change: it is no copy.
+            else if (file.change === "beside") failures.set(path, "changed");
+            else same.push(file);
+          } else if (made.failure._tag === "FolderDiskError")
+            failures.set(path, made.failure.reason);
           else if (made.failure.reason === "disk_full") failures.set(path, "disk_full");
           else return yield* made.failure;
           // Nothing larger will fit either, and what is on the disk is whole.
@@ -470,10 +475,6 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       }));
       for (const move of plan.save) from.set(move.path, move);
       for (const move of plan.beside) {
-        if (move.made) {
-          base.set(move.path, move.hash);
-          continue;
-        }
         from.set(move.place, move);
         files.push({
           path: move.place,

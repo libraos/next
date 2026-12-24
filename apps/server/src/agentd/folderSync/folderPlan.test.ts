@@ -90,7 +90,7 @@ const EMPTY: Plan = {
   stuck: [],
 };
 /** "f" of these tables goes beside under this name. */
-const BESIDE = { place: "f (from Cloud)", made: false };
+const BESIDE = { place: "f (from Cloud)" };
 
 // Every way the last version in step, the file here and the file there can relate to each other.
 // A is the last version; B, C are others.
@@ -185,18 +185,23 @@ const TABLE: ReadonlyArray<
 ];
 const only = (content: Content): Files => (content === undefined ? {} : { f: content });
 
-/** What a sync does with a plan, on plain maps. */
-const apply = (world: World, plan: Plan) => {
+/** What a sync does with a plan, on plain maps. `edited` was saved here after the plan was made. */
+const apply = (world: World, plan: Plan, edited?: string) => {
   const { here, there, base } = world;
+  // The disk looks again, and leaves what isn't as the plan has it to the next pass.
+  const stillHas = (path: string, expected: Content) => {
+    if (path !== edited) expect(here.get(path)).toBe(expected);
+    return here.get(path) === expected;
+  };
   for (const { path, hash } of plan.agree) base.set(path, hash);
   for (const path of plan.gone) base.delete(path);
   for (const { path, hash, expected } of plan.save) {
-    expect(here.get(path) ?? null).toBe(expected);
+    if (!stillHas(path, expected ?? undefined)) continue;
     here.set(path, hash);
     base.set(path, hash);
   }
-  for (const { path, hash, place, made } of plan.beside) {
-    expect(here.get(place)).toBe(made ? hash : undefined);
+  for (const { path, hash, place } of plan.beside) {
+    if (!stillHas(place, undefined)) continue;
     here.set(place, hash);
     base.set(path, hash);
   }
@@ -206,6 +211,7 @@ const apply = (world: World, plan: Plan) => {
     base.delete(path);
   }
   for (const { path, hash, expected } of plan.send) {
+    if (!stillHas(path, hash)) continue;
     expect(there.get(path) ?? null).toBe(expected);
     there.set(path, hash);
     base.set(path, hash);
@@ -247,6 +253,10 @@ describe("planFolderSync", () => {
     ["two files", "f.txt", "g.txt"],
     ["a file and an earlier version from Cloud", "f.txt", besidePath("f.txt", 1)],
   ])("ends in step without losing a version, from every state of %s", (_name, one, other) => {
+    // The person may save either of them while the first sync runs.
+    for (const edited of [undefined, one, other]) endsInStep(one, other, edited);
+  });
+  const endsInStep = (one: string, other: string, edited: string | undefined) => {
     const contents = [undefined, "A", "B", "C"];
     const states = contents.flatMap((base) =>
       contents.flatMap((here) => contents.map((there) => ({ base, here, there }))),
@@ -262,6 +272,9 @@ describe("planFolderSync", () => {
         const world: World = { here: pick("here"), there: pick("there"), base: pick("base") };
         const before = { here: new Map(world.here), there: new Map(world.there) };
         const lastInStep = new Map(world.base);
+        const plan = planOf(world);
+        if (edited !== undefined) world.here.set(edited, "D");
+        apply(world, plan, edited);
         for (let pass = 0; pass < 3; pass += 1) apply(world, planOf(world));
 
         const left = planOf(world);
@@ -271,17 +284,20 @@ describe("planFolderSync", () => {
           expect(world.here.get(path)).toBe(lastInStep.get(path));
           expect(world.there.has(path)).toBe(false);
         }
+        if (edited !== undefined) expect(world.here.get(edited)).toBe("D");
         const asked = new Set(left.ask.map(({ path }) => path));
         expect(new Map([...world.here].filter(([path]) => !asked.has(path)))).toEqual(world.there);
         // A version somebody made since is still in the folder, under its name or beside it.
         for (const side of [before.here, before.there])
           for (const [path, content] of side) {
             if (content === lastInStep.get(path)) continue;
+            // The person had this one and saved over it.
+            if (path === edited && content === before.here.get(path)) continue;
             const names = [path, besidePath(path, 1), besidePath(path, 2)];
             expect(names.map((name) => world.here.get(name))).toContain(content);
           }
       }
-  });
+  };
 
   it("moves nothing a side has without its content, and says what is behind for it", () => {
     const heldHere = [{ path: "f", hash: "B" }];
