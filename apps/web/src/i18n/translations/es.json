@@ -12976,6 +12976,7 @@
   "ed41217140d59b44": "Posponer hasta que se restablezca",
   "114274f13a0c0d40": "Este contexto ya no está disponible.",
   "d709f5b9ca38b7d9": "Enviando…",
+  "5cca8fc6825a99e0": "Enviar sin proyecto",
   "2b58a8acce44490e": "Enviar sin los archivos",
   "0a839ec20c1432b9": "Reactivando…",
   "99f5ea777019f38e": "Tu mensaje está en cola y se envía cuando tu espacio de trabajo vuelva.",
@@ -15689,6 +15690,7 @@
   "4b20f4873b1cf837": "Ninguna de tus máquinas puede iniciar ahora un hilo sin proyecto.",
   "62ce785929d09ef4": "Esta máquina no puede clonar desde un enlace. Actualiza LibraOS Next en ella o clona el repositorio desde la paleta de comandos.",
   "d15324f768b3e25e": "La clonación empezó, pero su proyecto no apareció.",
+  "58e18c6e8743b851": "Tu espacio de trabajo en la nube no puede obtener los archivos de este proyecto.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "Todavía hay que aceptar el acuerdo de LibraOS Engine en este ordenador.",
@@ -25377,6 +25379,9 @@
     ["machine"],
     ", porque Cloud no puede abrir los archivos de esta carpeta."
   ],
+  "e5a07cd83abb7f4f": "Aún no se ha enviado: este proyecto está en el espacio de trabajo en la nube de otra cuenta",
+  "28c27733cf1305ff": "Aún no se ha enviado: este proyecto está en otro de tus espacios de trabajo en la nube",
+  "a84e94affc763de7": "Aún no se ha enviado: el espacio de trabajo en la nube de este proyecto no se puede usar desde aquí ahora",
   "153d095c815071fd": "Aún no se ha enviado: los archivos de esta carpeta se quedan en este ordenador",
   "deb4bcd2b60c8060": [
     "Aún no se ha enviado: los archivos de esta carpeta se quedan en ",
