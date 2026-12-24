@@ -80,6 +80,7 @@ interface ThreadDetailsPanelProps extends Pick<
   keybindings: ResolvedKeybindingsConfig;
   availableEditors: ReadonlyArray<EditorId>;
   showOpenInPicker: boolean;
+  openIn: { readonly environmentId: EnvironmentId; readonly cwd: string | null };
   openInShortcutEnabled: boolean;
   gitCwd: string | null;
   workspaceMutationId: string | null;
@@ -253,9 +254,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 props.keybindings,
                 "editor.openFavorite",
               )}
-              environmentId={props.environmentId}
+              environmentId={props.openIn.environmentId}
               availableEditors={props.availableEditors}
-              openInCwd={props.gitCwd}
+              openInCwd={props.openIn.cwd}
               enableShortcut={props.openInShortcutEnabled}
               displayMode="panel"
             />

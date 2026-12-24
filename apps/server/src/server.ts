@@ -261,6 +261,9 @@ import * as AgentdConnectors from "./agentd/AgentdConnectors.ts";
 import * as HostedKnowledge from "./agentd/HostedKnowledge.ts";
 import * as GatewayMcp from "./agentd/GatewayMcp.ts";
 import * as AgentdCustomizeSkills from "./agentd/AgentdCustomizeSkills.ts";
+import * as FolderCopyHttp from "./agentd/folderSync/folderCopyHttp.ts";
+import * as FolderSync from "./agentd/folderSync/FolderSync.ts";
+import * as FolderSyncAccess from "./agentd/folderSync/FolderSyncAccess.ts";
 import * as PlaceholderCleanup from "./agentd/placeholderCleanup.ts";
 import * as LibraosGateway from "./gateway/LibraosGateway.ts";
 import * as LibraosModelRelay from "./gateway/libraosModelRelay.ts";
@@ -422,21 +425,26 @@ const layerLibraosGateway = LibraosGateway.layer.pipe(
   Layer.provide(Layer.suspend(() => layerAuth)),
 );
 
+const layerWorkspaceLinks = layerPeerLinks.pipe(
+  Layer.provide(layerServerSettings),
+  Layer.provide(Layer.suspend(() => layerServerEnvironment)),
+);
+// The secret store keeps each workspace's own LibraOS sign-in, so Disconnect can revoke its host.
+const layerWorkspaceSessions = AgentdWorkspaceSessions.layer.pipe(
+  Layer.provide(WorkspacePeerLink.layer.pipe(Layer.provide(layerWorkspaceLinks))),
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provide(layerLibraosGateway),
+);
+
 const layerAgentd = Layer.mergeAll(
   AgentdTeamNode.layer,
   AgentdSelfcheckReports.layer.pipe(Layer.provide(layerServerSettings)),
-  // The secret store keeps each workspace's own LibraOS sign-in, so Disconnect can revoke its host.
-  AgentdWorkspaceSessions.layer.pipe(
-    Layer.provide(
-      WorkspacePeerLink.layer.pipe(
-        Layer.provide(
-          layerPeerLinks.pipe(
-            Layer.provide(layerServerSettings),
-            Layer.provide(Layer.suspend(() => layerServerEnvironment)),
-          ),
-        ),
-      ),
-    ),
+  layerWorkspaceSessions,
+  // Folders of this computer and their copies in a workspace. A chat's move asks it too.
+  FolderSync.layer.pipe(
+    Layer.provide(FolderSyncAccess.layer.pipe(Layer.provide(layerWorkspaceSessions))),
+    Layer.provide(layerWorkspaceLinks),
+    Layer.provide(ProjectStore.layer),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(layerLibraosGateway),
   ),
@@ -1152,6 +1160,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerAttachmentUploadRoute,
     GuestHttp.layer,
     LinkThreadHttp.layer,
+    FolderCopyHttp.layer.pipe(Layer.provide(RuntimeLayer.layerEventSink)),
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,

@@ -15,6 +15,8 @@ import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
 import { waitForAtomValue } from "../../state/waitForAtomValue";
 import { workspaceMachineAtom } from "./cloudAccounts";
+import { companyCloudHere } from "./companyCloud";
+import { folderPlanAtom } from "./folderSync";
 import type { CloudFiles } from "./cloudRun.logic";
 
 const NONE: ReadonlyMap<ProjectId, string> = new Map();
@@ -42,10 +44,16 @@ const cloudFilesAtom = Atom.family((key: string) => {
     if (get(workspaceMachineAtom(project.environmentId))) return "go";
     // Which project is No project is in its server's settings.
     if (get(serverEnvironment.configValueAtom(project.environmentId)) === null) return "unread";
-    if (get(withoutRemoteAtom(project.environmentId)).get(project.id) === project.workspaceRoot)
-      return "stay";
-    const looked = get(folderGitAtom(project));
-    return AsyncResult.isSuccess(looked) && looked.value.needsGit ? "needsGit" : "unread";
+    if (get(withoutRemoteAtom(project.environmentId)).get(project.id) !== project.workspaceRoot) {
+      const looked = get(folderGitAtom(project));
+      return AsyncResult.isSuccess(looked) && looked.value.needsGit ? "needsGit" : "unread";
+    }
+    // Only a company's default reads this for a new chat; a picked Cloud asks as it is sent.
+    if (get(companyCloudHere()).state === "none") return "stay";
+    const plan = get(
+      folderPlanAtom({ environmentId: project.environmentId, projectId: project.id }, false),
+    );
+    return plan.kind === "copy" ? "copy" : plan.kind === "here" ? "stay" : "unread";
   }).pipe(Atom.withLabel(`agentd-cloud-files:${key}`));
 });
 const noFolderAtom = Atom.make<CloudFiles>("unread").pipe(Atom.withLabel("agentd-cloud-files:off"));
@@ -66,7 +74,7 @@ const WAIT_MS = 20_000;
 export async function settleCloudFiles(ref: ScopedProjectRef): Promise<CloudFiles> {
   const files = readCloudFiles(ref);
   const project = readProject(ref);
-  if (files === "go" || files === "stay" || project === null) return files;
+  if ((files !== "unread" && files !== "needsGit") || project === null) return files;
   const looked = executeAtomQuery(appAtomRegistry, folderGitAtom(project), {
     refresh: true,
     reportFailure: false,

@@ -83,13 +83,14 @@ function remember(company: CompanyCloud) {
 }
 
 // As Run on → Cloud: only the desktop app connects a workspace.
-const atomHere = () => (window.desktopBridge ? companyCloudAtom : noCompanyCloudAtom);
+export const companyCloudHere = () =>
+  window.desktopBridge ? companyCloudAtom : noCompanyCloudAtom;
 
-export const readCompanyCloud = () => appAtomRegistry.get(atomHere());
+export const readCompanyCloud = () => appAtomRegistry.get(companyCloudHere());
 
 /** Read only while `enabled`, as for a new thread's draft. */
 export function useCompanyCloud(enabled: boolean): CompanyCloud {
-  const company = useAtomValue(enabled ? atomHere() : noCompanyCloudAtom);
+  const company = useAtomValue(enabled ? companyCloudHere() : noCompanyCloudAtom);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps LibraOS's last answer for the next start, whose first chat can be sent before it answers
   useEffect(() => remember(company), [company]);
   return company;
@@ -154,7 +155,7 @@ export const companySignedIn = () =>
       stop();
       resolve();
     };
-    const stop = appAtomRegistry.subscribe(atomHere(), settle);
+    const stop = appAtomRegistry.subscribe(companyCloudHere(), settle);
     settle(readCompanyCloud());
   });
 

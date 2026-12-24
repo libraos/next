@@ -68,6 +68,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
+import { fakeFolderSync, folderState } from "../../test/fakeFolderSync";
 import { act, render, stubGlobal } from "../../test/render";
 import {
   chooseCloud,
@@ -81,6 +82,7 @@ import { CloudAccountKeeper, readSignedInKey } from "./agentd/cloudAccounts";
 import { useCloudGatewayStore } from "./agentd/cloudGateway";
 import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
 import { dictatedSend, useCloudWakeStore, watchQueuedSend } from "./agentd/cloudWake";
+import { keepFolderAnswer, settleFolderPlan } from "./agentd/folderSync";
 import { setGitHubSignIn } from "./agentd/workspaceGitHub";
 
 // Machines a test took offline, as a saved workspace's is: its session ends and connecting fails.
@@ -1148,7 +1150,7 @@ async function mountSavedThread({
   stack.use(await addMachine(machine, label));
   await expect.element(page.getByText("Answer 0 for thread-on-cloud.")).toBeVisible();
   await whileConnected();
-  if (!goesOffline) return stack.move();
+  if (!goesOffline) return Object.assign(stack.move(), { router });
   machines.offline.add(machine);
   machines.drop.get(machine)?.();
   await vi.waitFor(() => expect(readEnvironment(machine)?.connection.phase).not.toBe("connected"));
@@ -1158,7 +1160,7 @@ async function mountSavedThread({
       agentdEnvironment.workspaces({ environmentId: ENVIRONMENT_ID, input: {} }),
     ),
   );
-  return stack.move();
+  return Object.assign(stack.move(), { router });
 }
 
 const sentTexts = () => JSON.stringify(dispatchedCommands());
@@ -1377,7 +1379,7 @@ async function firstPersonsChat({
     window.dispatchEvent(new StorageEvent("storage", { key: "libraos:cloud-machine-accounts:v1" }));
     useCloudWakeStore.setState({ wakes: {}, queued: {} });
   });
-  stack.use(
+  const { router } = stack.use(
     await mountSavedThread({
       machine,
       whileConnected: async () => {
@@ -1416,6 +1418,7 @@ async function firstPersonsChat({
         input: { accountId: now.team.accountId },
       }),
     remembered,
+    router,
     phase: () => readEnvironment(machine)?.connection.phase,
     send: page.getByRole("button", { name: "Submit message", exact: true }),
     whose: page.getByText("This chat is in another account’s cloud workspace"),
@@ -1677,6 +1680,88 @@ it("Resume and a dictated message wait too until it is known whose the workspace
   await vi.waitFor(() => expect(dictated).toEqual(["once it is known"]));
   await resume.click();
   await vi.waitFor(() => expect(resumed()).toBe(true));
+});
+
+it("a message held for a folder's copy isn't sent once another account signed in, neither with Send anyway nor from a chat the person left (core#2181, core#2185)", async () => {
+  const machine = EnvironmentId.make("environment-cloud-folder");
+  await using chat = await firstPersonsChat({ machine, signedIn: FIRST });
+  const { now, send } = chat;
+  const elsewhere = newDraft("folder-elsewhere");
+  using folder = fakeFolderSync([
+    folderState(ProjectId.make("project-client-docs"), scopeProjectRef(machine, PROJECT_ID)),
+  ]);
+  const othersSignIn = async () => {
+    now.outage = true;
+    await chat.signIn(SECOND);
+    await vi.waitFor(() => expect(readSignedInKey()).toBe(libraosAccountKey(SECOND)));
+  };
+  await vi.waitFor(() => expect(chat.remembered()).toContain(FIRST.email));
+  folder.control.ready = false;
+  await type("Only for the first");
+  await send.click();
+  const sendAnyway = page.getByRole("button", { name: "Send anyway" });
+  await expect.element(sendAnyway).toBeVisible();
+  await othersSignIn();
+  await sendAnyway.click();
+  await expect.element(chat.whose).toBeVisible();
+  await staysInTheBox(chat, "Only for the first");
+
+  now.outage = false;
+  await chat.signIn(FIRST);
+  await expect.element(chat.whose).not.toBeInTheDocument();
+  const upToDate = Promise.withResolvers<void>();
+  Object.assign(folder.control, { ready: true, upToDate: upToDate.promise });
+  const steps = folder.calls.length;
+  await send.click();
+  await vi.waitFor(() => expect(folder.calls).toHaveLength(steps + 1));
+  await act(() => chat.router.navigate({ to: "/draft/$draftId", params: { draftId: elsewhere } }));
+  const answer = page.getByText("Answer 0 for thread-on-cloud.");
+  await expect.element(answer).not.toBeInTheDocument();
+  await othersSignIn();
+  const asked = now.lists;
+  upToDate.resolve();
+  await vi.waitFor(() => expect(now.lists).toBeGreaterThan(asked));
+  await act(() => chat.router.history.back());
+  await expect.element(chat.whose).toBeVisible();
+  await staysInTheBox(chat, "Only for the first");
+});
+
+it("a Browser annotation waits until the folder's changes are in its copy, as any message does (core#2185)", async () => {
+  const machine = EnvironmentId.make("environment-cloud-folder-annotation");
+  await using chat = await firstPersonsChat({ machine, signedIn: FIRST });
+  using folder = fakeFolderSync([
+    folderState(ProjectId.make("project-client-docs"), scopeProjectRef(machine, PROJECT_ID)),
+  ]);
+  folder.control.ready = false;
+  const thread = scopeThreadRef(machine, SAVED_THREAD.id);
+  await act(() => useRightPanelStore.getState().openBrowser(thread, "tab"));
+  await type("Take the price from quote.txt");
+  await page.getByRole("button", { name: "Send annotation" }).click();
+  const sendAnyway = page.getByRole("button", { name: "Send anyway" });
+  await expect.element(sendAnyway).toBeVisible();
+  await staysInTheBox(chat, "Take the price from quote.txt");
+  await sendAnyway.click();
+  await vi.waitFor(() => expect(sentTexts()).toContain("Take the price from quote.txt"));
+  const { previewAnnotations = [] } =
+    useComposerDraftStore.getState().getComposerDraft(thread) ?? {};
+  expect(previewAnnotations).toEqual([]);
+});
+
+it("a yes to copying a folder to Cloud doesn't count for the account just switched to, also before who is signed in is read again (core#2181, core#2185)", async () => {
+  const machine = EnvironmentId.make("environment-cloud-folder-answer");
+  await using chat = await firstPersonsChat({ machine, signedIn: FIRST });
+  using _folders = fakeFolderSync();
+  const project = scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID);
+  keepFolderAnswer(readProject(project)!, "copy");
+  expect(await settleFolderPlan(project, false)).toEqual({ kind: "copy", ask: null });
+  const read = Promise.withResolvers<void>();
+  using _answered = { [Symbol.dispose]: () => read.resolve() };
+  chat.now.read = read.promise;
+  expect((await chat.switchTeam())._tag).toBe("Success");
+  expect(await settleFolderPlan(project, false)).toMatchObject({
+    kind: "copy",
+    ask: { allowed: true },
+  });
 });
 
 // Saved workspaces this app hasn't heard from since it started: no earlier test used their ids.

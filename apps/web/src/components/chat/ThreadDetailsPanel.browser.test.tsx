@@ -429,6 +429,7 @@ function Panel({
           keybindings={[]}
           availableEditors={[]}
           showOpenInPicker={false}
+          openIn={{ environmentId: threadRef.environmentId, cwd: null }}
           openInShortcutEnabled={false}
           gitCwd={state.folder}
           workspaceMutationId={null}

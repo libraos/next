@@ -186,7 +186,7 @@ function deriveRepositoryScopedKey(
 function deriveLogicalProjectKey(
   project: Pick<
     EnvironmentProject,
-    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch" | "copyOf"
   >,
   options?: {
     readonly groupingMode?: SidebarProjectGroupingMode;
@@ -198,6 +198,7 @@ function deriveLogicalProjectKey(
   if (groupingMode === "separate") {
     return derivePhysicalProjectKey(project);
   }
+  if (project.copyOf) return deriveLogicalProjectKey(project.copyOf, { groupingMode });
 
   return (
     deriveRepositoryScopedKey(project, groupingMode) ??
@@ -209,7 +210,7 @@ function deriveLogicalProjectKey(
 export function deriveLogicalProjectKeyFromSettings(
   project: Pick<
     EnvironmentProject,
-    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+    "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch" | "copyOf"
   >,
   settings: ProjectGroupingSettings,
   options?: { readonly groupScratchProjects?: boolean },
@@ -242,7 +243,7 @@ export function resolveScratchProjectScopeKey(
   projects: ReadonlyArray<
     Pick<
       EnvironmentProject,
-      "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch"
+      "environmentId" | "id" | "workspaceRoot" | "repositoryIdentity" | "isScratch" | "copyOf"
     >
   >,
   settings: ProjectGroupingSettings = {

@@ -114,6 +114,9 @@ import {
   useListedModelSettings,
 } from "./agentd/useCompanyModels";
 import { useWakeOnSend } from "./agentd/useWakeOnSend";
+import { useFolderOnSend } from "./agentd/useFolderOnSend";
+import { useFolderChatEnd, useFolderNotBack } from "./agentd/FolderSyncLines";
+import { useFolderHere, useFolderOfCopy } from "./agentd/folderSync";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -1641,7 +1644,13 @@ export default function ChatView(props: ChatViewProps) {
     activeProjectIsScratch && draftId !== null,
   );
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
-  const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsScratch;
+  // agentd: a folder's copy is opened as the folder on this computer (core#2185).
+  const folderHere = useFolderOfCopy(activeProjectRef);
+  // Where a folder's chats run is what the person said for it, never the machine with less to do.
+  const folderOfProject = useFolderHere(activeProjectRef);
+  const folderIsCopied = folderOfProject !== null || folderHere !== null;
+  const canAutoBalanceEnvironments =
+    hasMultipleEnvironments && !activeProjectIsScratch && !folderIsCopied;
   const activeEnvironmentOption =
     logicalProjectEnvironments.find(
       (environment) => environment.environmentId === activeThread?.environmentId,
@@ -2229,7 +2238,11 @@ export default function ChatView(props: ChatViewProps) {
   const ownerDocument = view.document;
   const scriptKeybindings =
     environmentById.get(environmentId)?.serverConfig?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
-  const openInEnvironmentId = activeThread?.environmentId ?? environmentId;
+  const openInEnvironmentId =
+    (folderHere === null ? null : primaryEnvironment?.environmentId) ??
+    activeThread?.environmentId ??
+    environmentId;
+  const openInCwd = folderHere?.folder ?? gitCwd;
   const availableEditors =
     environmentById.get(openInEnvironmentId)?.serverConfig?.availableEditors ?? [];
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
@@ -2246,7 +2259,7 @@ export default function ChatView(props: ChatViewProps) {
     environmentId: openInEnvironmentId,
     keybindings,
     availableEditors,
-    openInCwd: gitCwd,
+    openInCwd,
   });
   const manualCompactionProviderAvailable = hasAvailableCompactionProvider({
     providers: providerInstanceEntries,
@@ -3362,10 +3375,10 @@ export default function ChatView(props: ChatViewProps) {
           ? (composerRef.current?.getSendContext().selectedModelSelection ?? null)
           : null,
     });
-  const sendNow = () => {
+  const sendNow = (args: Parameters<typeof onSend> = []) => {
     noteThreadSend(activeThreadRef, isWorking);
     noteModelSent();
-    void onSend();
+    void onSend(...args);
   };
   const draftChangedWhilePreparing = (end: Exclude<RunOnEnd, "ready"> = "edited") => {
     const missing = typeof end === "string" ? null : end.missing;
@@ -3387,6 +3400,35 @@ export default function ChatView(props: ChatViewProps) {
       ? []
       : (context.multipleModelSelections ?? [context.selectedModelSelection]);
   };
+  // agentd: a chat in a folder's copy first gets what changed on this computer (core#2185).
+  const folderNotBack = useFolderNotBack(isServerThread ? null : folderOfProject);
+  const folderOnSend = useFolderOnSend({
+    engine: primaryEnvironment?.environmentId ?? null,
+    project: activeProjectRef,
+    draftTarget: composerDraftTarget,
+    selections: fanoutSelectionsAtom,
+    sendsTo: composerSendsTo,
+    working:
+      isWorking ||
+      activeRuntime?.activeRunId != null ||
+      activePendingUserInput !== null ||
+      pendingApprovals.length > 0 ||
+      queuedRunEdit.isEditing,
+    ready: machineSendReady,
+    send: sendNow,
+    captureSend: (args) => {
+      const sendContext = composerRef.current?.getSendContext();
+      if (sendContext === undefined) return null;
+      const prompt = promptRef.current;
+      const detached = captureDetachedSend();
+      return () =>
+        void detached(undefined, args?.[1], args?.[2], undefined, { prompt, sendContext });
+    },
+    changed: draftChangedWhilePreparing,
+  });
+  const sendWithFolder = () => {
+    if (!folderOnSend.intercept()) sendNow();
+  };
   const gatewayOnSend = useGatewayOnSend({
     environmentId: providerEnvironmentId ?? null,
     label:
@@ -3401,7 +3443,7 @@ export default function ChatView(props: ChatViewProps) {
     selections: fanoutSelectionsAtom,
     sendsTo: composerSendsTo,
     ready: machineSendReady,
-    send: sendNow,
+    send: sendWithFolder,
     changed: draftChangedWhilePreparing,
   });
   // A send a target got ready for still gets a Cloud workspace its LibraOS models first. A host's
@@ -3409,7 +3451,7 @@ export default function ChatView(props: ChatViewProps) {
   const sendThroughGateway = () => {
     if (operateScopeDenied) return;
     const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
-    if (!gatewayOnSend.intercept(sentWith)) sendNow();
+    if (!gatewayOnSend.intercept(sentWith)) sendWithFolder();
   };
   const runOnSend = useRunOnSend({
     draftId,
@@ -3509,6 +3551,8 @@ export default function ChatView(props: ChatViewProps) {
       gatewayOnSend.explained ? null : missingProviderBanner,
       gatewayOnSend.bannerItem,
       wakeOnSend.bannerItem,
+      folderOnSend.bannerItem,
+      folderNotBack,
     ].filter((item) => item !== null);
     const heldSendItems = composerSendHeld
       ? [
@@ -4001,7 +4045,7 @@ export default function ChatView(props: ChatViewProps) {
     return prepareCloudTargetForSend(sentWith) || gatewayOnSend.intercept(sentWith);
   };
   const onComposerSendStable = useStableCallback((...args: Parameters<typeof onSend>) => {
-    if (holdsForTarget()) return args[0]?.preventDefault();
+    if (holdsForTarget() || folderOnSend.intercept(args)) return args[0]?.preventDefault();
     noteThreadSend(activeThreadRef, isWorking);
     noteModelSent();
     return onSend(...args);
@@ -4014,7 +4058,7 @@ export default function ChatView(props: ChatViewProps) {
     image: ComposerImageAttachment | null,
   ) => {
     // The Browser panel put both in the draft, which goes out with them later (core#2181).
-    if (holdsForTarget()) return;
+    if (holdsForTarget() || folderOnSend.intercept()) return;
     void onSend(undefined, "auto", "foreground", { annotation, image });
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
@@ -4225,7 +4269,9 @@ export default function ChatView(props: ChatViewProps) {
       .join(" · ") || null;
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
+  const folderChatEnd = useFolderChatEnd(isServerThread ? activeThreadRef : null);
   const timelineFooter =
+    folderChatEnd === null &&
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
@@ -4234,6 +4280,7 @@ export default function ChatView(props: ChatViewProps) {
       pendingHandoff
     ) : (
       <>
+        {folderChatEnd}
         {pendingHandoff}
         <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
         {threadStatusLine}
@@ -5109,6 +5156,7 @@ export default function ChatView(props: ChatViewProps) {
                     keybindings={keybindings}
                     availableEditors={availableEditors}
                     showOpenInPicker={showOpenInPicker}
+                    openIn={{ environmentId: openInEnvironmentId, cwd: openInCwd }}
                     openInShortcutEnabled={
                       !(
                         rightPanelOpen &&

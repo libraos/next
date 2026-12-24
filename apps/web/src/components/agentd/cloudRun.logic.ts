@@ -45,11 +45,12 @@ export const CLOUD_ACCOUNTS_KEY = "libraos:run-on-cloud:v1";
 export const CLOUD_WORKSPACE_NAME = "cloud";
 
 /**
- * Whether a project's files get to Cloud, which takes them through Git (core#2183). `stay`: the
- * folder has no Git remote. `needsGit`: it is in a Git repository, on a computer without Git to read
- * it (core#2187). `unread`: its server hasn't looked yet.
+ * Whether a project's files get to Cloud: through Git (`go`), or as a copy of a folder without a
+ * Git remote (`copy`, core#2185). `stay`: neither, so the chat runs where they are (core#2183).
+ * `needsGit`: it is in a Git repository, on a computer without Git to read it (core#2187).
+ * `unread`: its server hasn't said yet.
  */
-export type CloudFiles = "go" | "stay" | "needsGit" | "unread";
+export type CloudFiles = "go" | "copy" | "stay" | "needsGit" | "unread";
 
 export const filesStayThere = (files: CloudFiles) => files === "stay" || files === "needsGit";
 

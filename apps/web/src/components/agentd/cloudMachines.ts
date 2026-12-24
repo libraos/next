@@ -6,11 +6,7 @@ import { msg } from "gt-react";
 
 import { environmentCatalog } from "~/connection/catalog";
 import { m, onMessagesChange } from "~/i18n/messages";
-import {
-  readLocalStorageValue,
-  subscribeLocalStorageKey,
-  writeLocalStorageValue,
-} from "../../hooks/useLocalStorage";
+import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { agentdEnvironment } from "../../lib/agentdEnvironment";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import {
@@ -28,6 +24,7 @@ import {
   standingOf,
   workspacePlace,
 } from "./cloudRun.logic";
+import { storedAtom } from "./storedAtom";
 
 /**
  * The environment each LibraOS Cloud workspace was connected as here, by environment id, written
@@ -67,14 +64,6 @@ export function noteCloudMachine(status: {
   if (status.environmentId !== null && status.disconnecting === undefined)
     markCloudMachine(status.environmentId, status.name);
   else if (status.environmentId === null) forgetCloudMachine(status.name);
-}
-
-function storedAtom<T, E>(key: string, initial: T, schema: Schema.Codec<T, E>) {
-  return Atom.make((get) => {
-    if (typeof window !== "undefined")
-      get.addFinalizer(subscribeLocalStorageKey(key, () => get.refreshSelf()));
-    return readLocalStorageValue(key, initial, schema);
-  }).pipe(Atom.withLabel(`agentd-stored:${key}`));
 }
 
 const marksAtom = storedAtom(CLOUD_MACHINES_KEY, NO_MARKS, CloudMachineMarks);

@@ -10737,6 +10737,8 @@
   "c57ffbf106351b9c": "Twój obszar roboczy w chmurze nie odpowiedział, więc czat może już tam być. Możesz zamknąć to okno: czat otworzy się w chmurze, gdy będzie to wiadomo.",
   "381179f058eee9df": "Ten czat będzie kontynuowany w chmurze razem z wiadomościami i plikami. Na razie nie można przenieść go z powrotem na ten komputer.",
   "049a205453b9f83e": "Użyj modeli firmowych",
+  "dee39d3ee306dc9d": "Czat jest kontynuowany w kopii tego folderu w Cloud. To, co agent tam zmieni, jest zapisywane w folderze na tym komputerze.",
+  "cfe9158e013cf832": "Ten folder zostanie skopiowany do Twojego obszaru roboczego w chmurze, gdzie pracuje na nim agent. To, co zmieni, samo zapisze się w folderze na tym komputerze.",
   "4552217de7cf1f5d": "Zużywa mniej z Twojego planu niż na tym komputerze.",
   "34a8f3048017313c": "Od tej pory używa modeli firmowych i planu Twojego zespołu.",
   "b184d18b761defda": "Ten czat jest długi, więc przeniosą się tylko najnowsze wiadomości. Starsze zostaną na tym komputerze.",
@@ -10756,6 +10758,7 @@
   "d8e90bdc36644028": ["Zaloguj się na ", ["machine"]],
   "cf90ee426e291357": "Otwórz Maszyny",
   "dc2a6d999d0f1c18": "Cloud",
+  "5ac2f8e151ea8c4d": "Kopiowanie folderu do Cloud…",
   "c7e2e7428595c86a": "Sprawdzanie, czy Cloud może otworzyć pliki z tego folderu…",
   "d6fdebed98611422": "Cloud Workers aren’t set up",
   "965b03380415b554": "couldn’t check your LibraOS account",
@@ -12334,6 +12337,74 @@
   "d636ea8968d17cf4": "Edytuj wiadomość w kolejce",
   "2dc9aa6d357cd5bd": "Usuń wiadomość z kolejki",
   "c40dd083ef2241c1": "Pokaż mniej",
+  "8eded60ca3b5f435": [
+    "Nie usunięto: ",
+    ["files"],
+    ". Zamknij w innych programach, a potem spróbuj ponownie."
+  ],
+  "2ebd38b81210ff99": [
+    "Jeszcze nie zrobiono: ",
+    ["files"],
+    ". W trakcie podejmowania decyzji Cloud ponownie to zmienił i usunął. Sprawdź to, a potem wybierz ponownie."
+  ],
+  "3c9055e3be0e9366": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Pliki ",
+          ["files"],
+          " usunięto w Cloud, ale nadal są w ",
+          ["name"],
+          ". Usunąć je też tutaj?"
+        ],
+        "many": [
+          "Pliki ",
+          ["files"],
+          " usunięto w Cloud, ale nadal są w ",
+          ["name"],
+          ". Usunąć je też tutaj?"
+        ],
+        "one": [
+          "Plik ",
+          ["files"],
+          " usunięto w Cloud, ale nadal jest w ",
+          ["name"],
+          ". Usunąć go też tutaj?"
+        ],
+        "other": [
+          "Pliki ",
+          ["files"],
+          " usunięto w Cloud, ale nadal są w ",
+          ["name"],
+          ". Usunąć je też tutaj?"
+        ]
+      }
+    ]
+  ],
+  "9429e24f395ac41d": "Skopiuj ponownie",
+  "d0b8119c4d8e5215": "Zaktualizuj obszar roboczy",
+  "22c0e712ce7bfd0e": "Może brakować niektórych zmian z Cloud",
+  "326fdcfd4da1562d": [
+    "Za duże, by zapisać w ",
+    ["name"],
+    ", więc zostaje w Twoim obszarze roboczym w chmurze: ",
+    ["files"],
+    "."
+  ],
+  "5f0313b0d75e3867": [
+    "Nie można zapisać w ",
+    ["name"],
+    ", więc zostaje w Twoim obszarze roboczym w chmurze: ",
+    ["files"],
+    "."
+  ],
+  "8f2b3152cd1a0a98": "Przywróć",
+  "32e721215ccd7bba": "Cofnij tylko pozostałe",
+  "f510356291976f4f": "Cofnij",
+  "2a7d9f35050591fd": "Usuń też tutaj",
+  "f81370897dcc6703": "Zachowaj",
   "a65ef296dab81f1b": [
     [
       "count",
@@ -16234,6 +16305,22 @@
   "b1a79c34c506e6e7": "Ollama w tym środowisku lub na innym hoście.",
   "06cb9f4ddcd11373": ["For ", ["agents"]],
   "9bfb06fb47f757bb": ["i ", ["count"], " więcej"],
+  "d3e96d5011c63305": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " pliki, ", ["size"]],
+        "many": [["count"], " plików, ", ["size"]],
+        "one": [["count"], " plik, ", ["size"]],
+        "other": [["count"], " pliku, ", ["size"]]
+      }
+    ]
+  ],
+  "2a990bc1ecf0b959": [["done"], " z ", ["files"], " plików"],
+  "c7363e531c8cf145": ["Skopiować ", ["name"], " do Cloud?"],
+  "938e614110f230ea": "To zostaje na tym komputerze:",
+  "a555d5c9d4489310": "LibraOS Next zapamięta to dla tego folderu. Możesz to zmienić w ustawieniach projektu.",
   "9daf0145b7cd1da9": "Use an API key or gateway",
   "f1a5c27467f9bc88": "LibraOS Gateway selected.",
   "a0477f9b76b7c129": "Requires a LibraOS account.",
@@ -16781,6 +16868,29 @@
   "44a1fc45caa3f78e": "Otwórz w przeglądarce środowiska",
   "22c2d1815cdc19fc": ["Otwórz w przeglądarce środowiska ", ["environment"]],
   "c0c5d11e62f78c5a": "Otwórz na tym komputerze",
+  "19bbc841079a6024": "Najpierw zaloguj się do LibraOS na tym komputerze.",
+  "c963b20cf05d4b80": "Tylko aplikacja na komputerze z tym folderem może skopiować go do Cloud.",
+  "fdf497a9e62f8945": "Twój obszar roboczy nadal używa starszej wersji LibraOS Next.",
+  "7fcc258e3ae27d5a": "W Twoim obszarze roboczym w chmurze nie ma już miejsca.",
+  "ff5cb9c81c92c931": "Dysk tego komputera jest pełny.",
+  "a3e3634b8a99dd83": "Wcześniejsze wersje tych plików nie są już przechowywane.",
+  "53628c333b4f29a8": "Ten folder przekracza 50 MB, które Cloud może przyjąć.",
+  "f10afd0eb6d24687": "Ten folder ma więcej niż 10 000 plików, które Cloud może przyjąć.",
+  "2ab48fae86a14035": "To cały Twój folder domowy. Dodaj tylko folder, w którym pracujesz.",
+  "5dcdb0c970289488": "To cały dysk. Dodaj tylko folder, w którym pracujesz.",
+  "831bc6eef4ab5b4d": "To cały folder taki jak Dokumenty. Dodaj tylko folder, w którym pracujesz.",
+  "5afcdf5a7c25d044": "Ten folder należy do systemu lub do LibraOS Next.",
+  "c5e35b53241670a3": "Tego folderu nie ma już na swoim miejscu na tym komputerze.",
+  "a1cfc941c157dd2d": "LibraOS Next nie ma uprawnień do odczytu tego folderu.",
+  "0d09fce4d4075fa9": "Cloud nie może otworzyć plików z tego folderu.",
+  "78711ec1e4e8d035": "Działa na tym komputerze, bo ten folder przekracza 50 MB, które Cloud może przyjąć.",
+  "9701d0c2f6455b65": "Działa na tym komputerze, bo ten folder ma ponad 10 000 plików.",
+  "b559b30555a9ef39": "Działa na tym komputerze, bo to cały Twój folder domowy.",
+  "9f267efd80ea0615": "Działa na tym komputerze, bo to cały dysk.",
+  "4493faec378093d4": "Działa na tym komputerze, bo to cały folder taki jak Dokumenty.",
+  "4cc9b21a24e1567d": "Działa na tym komputerze, bo ten folder należy do systemu.",
+  "1c78e8221adf512d": "Działa na tym komputerze, bo tego folderu nie ma na swoim miejscu.",
+  "c3b4071ab8aaafcd": "Działa na tym komputerze, bo LibraOS Next nie może odczytać tego folderu.",
   "210dff9981bcb3dc": "Nie udało się przenieść karty przeglądarki",
   "bf90eca789f2918e": "Nie udało się zaktualizować odpiętego podglądu",
   "6cd4cbdabd812ae0": "Otwórz czat, z którego pochodzi ten zrzut ekranu lub nagranie, i spróbuj ponownie.",
@@ -16900,6 +17010,51 @@
   "c18e1933c2c586b5": "Ten komputer nie jest już zalogowany do LibraOS. Zaloguj się ponownie i spróbuj jeszcze raz.",
   "81b6ef45fa4f1d11": "Twój obszar roboczy w chmurze nie jest połączony na tym komputerze. Połącz go w sekcji Maszyny i spróbuj ponownie.",
   "4e0691780685f4ad": "Twój obszar roboczy w chmurze nie odpowiedział. Spróbuj ponownie za chwilę.",
+  "f75a53aa669f4646": "Niektóre z Twoich ostatnich zmian nie trafiły jeszcze do Cloud.",
+  "4bb9fe1c6610e918": ["Otwórz ", ["file"], " na tym komputerze"],
+  "55c92db3aeef6fe9": "Nic jeszcze nie cofnięto: plik zmienił się w trakcie podejmowania decyzji. Sprawdź pliki, a potem wybierz ponownie.",
+  "1cc4138bf9ab1c55": [
+    "Nie cofnięto: ",
+    ["files"],
+    ". Zamknij w innych programach, a potem ponownie wybierz Cofnij."
+  ],
+  "095560e2513e9645": ["Pozostawiono po Twojej edycji: ", ["files"], "."],
+  "aa5264cccb52e82a": ["Cofnięto: ", ["name"], " znów ma wcześniejsze pliki."],
+  "f72af31724ec04fd": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zapisano ", ["count"], " pliki w ", ["name"]],
+        "many": ["Zapisano ", ["count"], " plików w ", ["name"]],
+        "one": ["Zapisano ", ["count"], " plik w ", ["name"]],
+        "other": ["Zapisano ", ["count"], " pliku w ", ["name"]]
+      }
+    ]
+  ],
+  "9165e430ce363e88": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Usunięto ", ["count"], " pliki z ", ["name"]],
+        "many": ["Usunięto ", ["count"], " plików z ", ["name"]],
+        "one": ["Usunięto ", ["count"], " plik z ", ["name"]],
+        "other": ["Usunięto ", ["count"], " pliku z ", ["name"]]
+      }
+    ]
+  ],
+  "b6ace076b35d60fd": ["Obie wersje są zachowane w ", ["name"]],
+  "2be171f1c26812c2": [
+    "Plik ",
+    ["file"],
+    " zmieniono tutaj i w Cloud, więc Twój pozostał bez zmian. Wersja z Cloud jest obok:"
+  ],
+  "52822419f6b13ce9": [
+    "Od tego czasu zmieniono ",
+    ["files"],
+    ". Mimo to przywrócić wcześniejszą wersję?"
+  ],
   "3eadfe8077beaa80": [
     "Nie udało się połączyć tego komputera z Twoim obszarem roboczym w chmurze: ",
     ["reason"]
@@ -16916,6 +17071,7 @@
   "270a6f0b7b5dd1a1": "LibraOS nie podał jeszcze, gdzie działają Twoje czaty. Możesz też wybrać miejsce w „Uruchom na”.",
   "90a21f9e097805ab": ["LibraOS Engine nie mógł użyć bramy Twojej firmy: ", ["reason"]],
   "7877cccef034ca1e": "Brama Twojej firmy nie jest jeszcze skonfigurowana na tym komputerze. Możesz też wybrać inne miejsce w „Uruchom na”.",
+  "16ade089dd931f53": "Tego pliku nie ma w folderze na tym komputerze.",
   "cbec718baa50ee24": [
     [
       "count",
@@ -22061,6 +22217,7 @@
   ],
   "84e6b0dc280d7798": "This goal asks for an issue, a pull request or a comment. A cloud task cannot do that and would fail after using its budget.",
   "94e2336d0fb6d452": "Run on this computer",
+  "4e14c16f3ccf7c12": "Skopiuj do Cloud",
   "8b21ccdccad92c0a": "Checking LibraOS credit…",
   "eb6e2b6aae32f93b": "Cloud Workers aren’t set up. Check the cloud configuration and account key file.",
   "d016144cc5a6dbad": "The repository owner must install the Cloud Workers GitHub App on this repository.",
@@ -22836,6 +22993,25 @@
   "9b79c2501002ccd0": "Reading and switching skills requires maintain access to this environment.",
   "960309000b481419": "Choose a project to switch this skill; this agent switches skills per project.",
   "dd3b73fd8f895c78": "The file is longer; only its start is shown.",
+  "5f1f61e11bd5bd1e": "Rozpoczynaj nowe czaty w Cloud",
+  "70fef055ab48e462": "Pracują na kopii tego folderu w Twoim obszarze roboczym w chmurze. To, co zmieni agent, jest zapisywane tutaj.",
+  "c60df320e2711d84": [
+    "Przestać zapisywać zmiany w ",
+    ["name"],
+    "?\nFolder tutaj i jego kopia w Cloud zachowają swoje pliki. Czaty tam będą działać dalej, ale ich zmiany nie będą już wracać."
+  ],
+  "745a9d098b461880": "Kopia w Twoim obszarze roboczym w chmurze",
+  "c2cc05454f20f4e0": "Zmiany są w drodze.",
+  "115e1828d6c4293e": "Zmiany są zapisywane w tym folderze po każdej odpowiedzi.",
+  "f7fab25f97b1d7e0": "Przestań zapisywać",
+  "75d7c6734f3e6565": ["Pliki, które mogą zawierać hasła lub klucze: ", ["files"]],
+  "b27259a7d5205ccc": ["Za duże: ", ["files"]],
+  "0dd1b3f2111fb5ae": ["Nie można otworzyć: ", ["files"]],
+  "cd875c8dac3b167b": ["Nazwy, których nie obsłuży każdy komputer: ", ["files"]],
+  "42c8546d5c4f8e1d": ["Łącza do innych miejsc: ", ["files"]],
+  "4370b02c4101ba32": ["Pominięte przez plik .gitignore: ", ["files"]],
+  "b2c09286aa4f44cc": ["Pobrane pakiety: ", ["files"]],
+  "3b7c5378f8415ac1": ["Własna historia Gita: ", ["files"]],
   "7ea256b85f52c1a7": "Install the GitHub App",
   "fac11c10590e901e": "Cloud tasks need the LibraOS GitHub App on this repository.",
   "1a6caa8b4207bbc9": [
@@ -26988,6 +27164,9 @@
   "12c4d12bbe17daba": "Wypychanie",
   "dc75e09d4c1baa84": "Kończenie",
   "ec6399b7a884696a": "W planie Enterprise ten model działa tylko w odpowiadającym mu agencie. Wybierz go tam albo wybierz inny model.",
+  "53416bbaa6c9f74d": "Przenoszenie Twoich najnowszych plików do Cloud…",
+  "0a92ca16524dea64": ["Jeszcze nie wysłano: Cloud może mieć starsze pliki niż ", ["name"]],
+  "99fca2f6bb7cd240": "Wyślij mimo to",
   "c4ff9f68eb2cf5e7": [
     "Twój limit: ",
     ["limit"],
@@ -27044,6 +27223,8 @@
     ["machine"],
     ", bo Cloud nie może otworzyć plików z tego folderu."
   ],
+  "b170ca7da0f29e7d": "Jeszcze nie wysłano: czekamy na Twoją odpowiedź",
+  "54909aa9263be4be": "Jeszcze nie wysłano: nie udało się skopiować tego folderu do Cloud",
   "7b53ac6bf64f54a4": "Jeszcze nie wysłano: Cloud potrzebuje Gita do tego projektu",
   "153d095c815071fd": "Jeszcze nie wysłano: pliki z tego folderu zostają na tym komputerze",
   "deb4bcd2b60c8060": ["Jeszcze nie wysłano: pliki z tego folderu zostają na: ", ["machine"]],
@@ -28517,6 +28698,114 @@
   "21e5f768537773a1": "Czego dotknęło uruchomienie",
   "16001dc86b606203": "Co się stało",
   "7ac83c5d3de4625e": [["names"], " i jeszcze ", ["count"]],
+  "ac2baad0d3a0b74f": [
+    "Twój obszar roboczy w chmurze jest uśpiony lub offline. To, co się tam zmieniło, zapisze się w ",
+    ["name"],
+    ", gdy wróci."
+  ],
+  "6f9c8ffa6bdd3686": [
+    "Twój obszar roboczy w chmurze jest uśpiony lub offline. To zapisze się w ",
+    ["name"],
+    ", gdy wróci: ",
+    ["files"],
+    "."
+  ],
+  "d43fae916936953a": [
+    "Twój obszar roboczy w chmurze został usunięty lub odłączony. Folder ",
+    ["name"],
+    " na tym komputerze jest kompletny, ale zmiany w tych plikach mogły nie wrócić: ",
+    ["files"],
+    "."
+  ],
+  "c7c2ee1d5abe2088": [
+    "Twój obszar roboczy w chmurze został usunięty lub odłączony, gdy pracował tam czat. Folder ",
+    ["name"],
+    " na tym komputerze jest kompletny, ale ostatnie zmiany mogły nie wrócić."
+  ],
+  "a1cc08dfcc7c85c0": [
+    "Twój obszar roboczy w chmurze został usunięty lub odłączony. Folder ",
+    ["name"],
+    " na tym komputerze jest kompletny."
+  ],
+  "a6bb3541707965b5": [
+    "Twój obszar roboczy w chmurze używa starszej wersji LibraOS Next, więc zmiany nie są zapisywane w ",
+    ["name"],
+    "."
+  ],
+  "2d2f20301d0f8f88": [
+    "Kopii ",
+    ["name"],
+    " nie ma już w Twoim obszarze roboczym w chmurze. Folder na tym komputerze jest kompletny."
+  ],
+  "b0ec3b2717557270": [
+    "W Twoim obszarze roboczym w chmurze nie ma już miejsca, więc pliki z ",
+    ["name"],
+    " nie mogą tam trafić."
+  ],
+  "f349236d7d0720e4": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Pliki ",
+          ["files"],
+          " są otwarte w innym programie. Zamknij je tam, a same się zapiszą."
+        ],
+        "many": [
+          "Pliki ",
+          ["files"],
+          " są otwarte w innym programie. Zamknij je tam, a same się zapiszą."
+        ],
+        "one": [
+          "Plik ",
+          ["files"],
+          " jest otwarty w innym programie. Zamknij go tam, a sam się zapisze."
+        ],
+        "other": [
+          "Pliki ",
+          ["files"],
+          " są otwarte w innym programie. Zamknij je tam, a same się zapiszą."
+        ]
+      }
+    ]
+  ],
+  "46009ffd97dee435": [
+    "LibraOS Next nie może odczytać ani zmienić ",
+    ["files"],
+    ". Sprawdź, kto ma do tego dostęp na tym komputerze."
+  ],
+  "2b2f8cd3f3ee8563": [
+    "Dysk tego komputera jest pełny. Zmiany z Cloud zapiszą się w ",
+    ["name"],
+    ", gdy będzie miejsce."
+  ],
+  "58a4c52ac47b73e9": [
+    "Folderu ",
+    ["name"],
+    " nie ma na swoim miejscu. Podłącz jego dysk lub przenieś folder z powrotem, a zapisywanie ruszy dalej."
+  ],
+  "b9bbb58da9923982": ["Za duże, by trafić do Cloud, gdzie są starsze wersje: ", ["files"], "."],
+  "39df74d0ae6e8f57": [
+    ["name"],
+    " lub jego kopia ma więcej plików, niż Cloud może przyjąć, więc zmiany nie są zapisywane. Przenieś część plików w inne miejsce."
+  ],
+  "f1524083580a77f3": [
+    "Zaloguj się do LibraOS na tym komputerze, a zmiany z Cloud znów będą zapisywane w ",
+    ["name"],
+    "."
+  ],
+  "7257e63ec8b4cd41": [
+    "Zmian z Cloud nie można teraz zapisać w ",
+    ["name"],
+    ". LibraOS Next spróbuje ponownie samo."
+  ],
+  "871fd66ccd7c9a77": [
+    "Inny czat pracuje na tych plikach w Cloud. Twoje trafią tam, gdy skończy: ",
+    ["files"],
+    "."
+  ],
+  "27c9d1387ae0c0da": "Inny czat pracuje na tych plikach w Cloud. To, co zmieniono tutaj, trafi tam, gdy skończy.",
   "2b2b26d531b9208f": [["count"], " równolegle"],
   "fcec2af28d2309e2": [["count"], " działa"],
   "d705a8ecb8581a52": "Pyta Cię",

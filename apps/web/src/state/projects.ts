@@ -10,6 +10,7 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import { WS_METHODS } from "@t3tools/contracts";
 
+import { folderCopiesAtom } from "../components/agentd/folderSyncState";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentShell, environmentSnapshotAtom, expectsPrimaryEnvironment } from "./shell";
@@ -23,6 +24,7 @@ export const environmentProjects = createEnvironmentProjectAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: environmentSnapshotAtom,
   serverConfigValueAtom: serverEnvironment.configValueAtom,
+  copiesAtom: folderCopiesAtom,
 });
 
 // Share one lookup across sidebar rows, thread chips and headers without rebuilding it on thread updates.

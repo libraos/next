@@ -9666,6 +9666,8 @@
   "c57ffbf106351b9c": "Din molnarbetsyta svarade inte, så chatten kan redan vara där. Du kan stänga det här: chatten öppnas i molnet så snart det är känt.",
   "381179f058eee9df": "Den här chatten fortsätter i molnet med sina meddelanden och filer. Den kan inte flyttas tillbaka till den här datorn ännu.",
   "049a205453b9f83e": "Använd företagets modeller",
+  "dee39d3ee306dc9d": "Chatten fortsätter i den här mappens kopia i Cloud. Det agenten ändrar där sparas i mappen på den här datorn.",
+  "cfe9158e013cf832": "Den här mappen kopieras till din molnarbetsyta, där agenten arbetar med den. Det den ändrar sparas av sig självt i mappen på den här datorn.",
   "4552217de7cf1f5d": "Använder mindre av din plan än på den här datorn.",
   "34a8f3048017313c": "Därefter använder den företagets modeller och teamets plan.",
   "b184d18b761defda": "Den här chatten är lång, så bara de nyaste meddelandena följer med. De äldre stannar på den här datorn.",
@@ -9685,6 +9687,7 @@
   "d8e90bdc36644028": ["Logga in på ", ["machine"]],
   "cf90ee426e291357": "Öppna Maskiner",
   "dc2a6d999d0f1c18": "Cloud",
+  "5ac2f8e151ea8c4d": "Kopierar mappen till Cloud…",
   "c7e2e7428595c86a": "Kontrollerar om Cloud kan öppna filerna i den här mappen…",
   "d6fdebed98611422": "Cloud Workers är inte konfigurerat",
   "965b03380415b554": "kunde inte kontrollera ditt LibraOS-konto",
@@ -11234,6 +11237,58 @@
   "d636ea8968d17cf4": "Redigera köat meddelande",
   "2dc9aa6d357cd5bd": "Ta bort köat meddelande",
   "c40dd083ef2241c1": "Visa färre",
+  "8eded60ca3b5f435": [
+    "Inte borttagen: ",
+    ["files"],
+    ". Stäng den i andra program och försök sedan igen."
+  ],
+  "2ebd38b81210ff99": [
+    "Inte gjort än: ",
+    ["files"],
+    ". Cloud ändrade och tog bort den igen medan du bestämde dig. Kontrollera den och välj sedan igen."
+  ],
+  "3c9055e3be0e9366": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["files"],
+          " togs bort i Cloud och finns kvar i ",
+          ["name"],
+          ". Ta bort den här också?"
+        ],
+        "other": [
+          ["files"],
+          " togs bort i Cloud och finns kvar i ",
+          ["name"],
+          ". Ta bort dem här också?"
+        ]
+      }
+    ]
+  ],
+  "9429e24f395ac41d": "Kopiera igen",
+  "d0b8119c4d8e5215": "Uppdatera arbetsytan",
+  "22c0e712ce7bfd0e": "Några ändringar från Cloud kan saknas",
+  "326fdcfd4da1562d": [
+    "För stor för att sparas i ",
+    ["name"],
+    ", så den stannar i din molnarbetsyta: ",
+    ["files"],
+    "."
+  ],
+  "5f0313b0d75e3867": [
+    "Kan inte sparas i ",
+    ["name"],
+    ", så den stannar i din molnarbetsyta: ",
+    ["files"],
+    "."
+  ],
+  "8f2b3152cd1a0a98": "Lägg tillbaka den",
+  "32e721215ccd7bba": "Ångra bara de andra",
+  "f510356291976f4f": "Ångra",
+  "2a7d9f35050591fd": "Ta bort här också",
+  "f81370897dcc6703": "Behåll",
   "a65ef296dab81f1b": [
     [
       "count",
@@ -15014,6 +15069,20 @@
   "b1a79c34c506e6e7": "Ollama i den här miljön eller på en annan värd.",
   "06cb9f4ddcd11373": ["För ", ["agents"]],
   "9bfb06fb47f757bb": ["och ", ["count"], " till"],
+  "d3e96d5011c63305": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil, ", ["size"]],
+        "other": [["count"], " filer, ", ["size"]]
+      }
+    ]
+  ],
+  "2a990bc1ecf0b959": [["done"], " av ", ["files"], " filer"],
+  "c7363e531c8cf145": ["Kopiera ", ["name"], " till Cloud?"],
+  "938e614110f230ea": "Det här stannar på den här datorn:",
+  "a555d5c9d4489310": "LibraOS Next kommer ihåg det för mappen. Du kan ändra det i projektets inställningar.",
   "9daf0145b7cd1da9": "Use an API key or gateway",
   "f1a5c27467f9bc88": "LibraOS Gateway selected.",
   "a0477f9b76b7c129": "Requires a LibraOS account.",
@@ -15534,6 +15603,29 @@
   "44a1fc45caa3f78e": "Öppna i miljöns webbläsare",
   "22c2d1815cdc19fc": ["Öppna i webbläsaren på ", ["environment"]],
   "c0c5d11e62f78c5a": "Öppna på den här datorn",
+  "19bbc841079a6024": "Logga först in i LibraOS på den här datorn.",
+  "c963b20cf05d4b80": "Bara appen på datorn som har mappen kan kopiera den till Cloud.",
+  "fdf497a9e62f8945": "Din arbetsyta kör fortfarande ett äldre LibraOS Next.",
+  "7fcc258e3ae27d5a": "Det finns inget ledigt utrymme i din molnarbetsyta.",
+  "ff5cb9c81c92c931": "Den här datorns disk är full.",
+  "a3e3634b8a99dd83": "De tidigare versionerna av filerna finns inte kvar.",
+  "53628c333b4f29a8": "Den här mappen är större än de 50 MB som Cloud kan ta emot.",
+  "f10afd0eb6d24687": "Den här mappen har fler än de 10 000 filer som Cloud kan ta emot.",
+  "2ab48fae86a14035": "Det här är hela din hemmapp. Lägg bara till mappen du arbetar i.",
+  "5dcdb0c970289488": "Det här är en hel enhet. Lägg bara till mappen du arbetar i.",
+  "831bc6eef4ab5b4d": "Det här är hela en mapp som Dokument. Lägg bara till mappen du arbetar i.",
+  "5afcdf5a7c25d044": "Den här mappen hör till systemet eller till LibraOS Next.",
+  "c5e35b53241670a3": "Den här mappen finns inte på sin plats på den här datorn.",
+  "a1cfc941c157dd2d": "LibraOS Next får inte läsa den här mappen.",
+  "0d09fce4d4075fa9": "Cloud kan inte öppna filerna i den här mappen.",
+  "78711ec1e4e8d035": "Körs på den här datorn, eftersom mappen är större än de 50 MB som Cloud kan ta emot.",
+  "9701d0c2f6455b65": "Körs på den här datorn, eftersom mappen har fler än 10 000 filer.",
+  "b559b30555a9ef39": "Körs på den här datorn, eftersom det här är hela din hemmapp.",
+  "9f267efd80ea0615": "Körs på den här datorn, eftersom det här är en hel enhet.",
+  "4493faec378093d4": "Körs på den här datorn, eftersom det här är hela en mapp som Dokument.",
+  "4cc9b21a24e1567d": "Körs på den här datorn, eftersom mappen hör till systemet.",
+  "1c78e8221adf512d": "Körs på den här datorn, eftersom mappen inte finns på sin plats.",
+  "c3b4071ab8aaafcd": "Körs på den här datorn, eftersom LibraOS Next inte kan läsa mappen.",
   "210dff9981bcb3dc": "Det gick inte att flytta webbläsarfliken",
   "bf90eca789f2918e": "Det gick inte att uppdatera den utbrutna förhandsvisningen",
   "6cd4cbdabd812ae0": "Öppna chatten som den här skärmbilden eller inspelningen kommer från och försök igen.",
@@ -15643,6 +15735,46 @@
   "c18e1933c2c586b5": "Den här datorn är inte längre inloggad på LibraOS. Logga in igen och försök sedan på nytt.",
   "81b6ef45fa4f1d11": "Din molnarbetsyta är inte ansluten på den här datorn. Anslut den under Maskiner och försök igen.",
   "4e0691780685f4ad": "Din molnarbetsyta svarade inte. Försök igen om en stund.",
+  "f75a53aa669f4646": "Några av dina senaste ändringar har inte kunnat komma till Cloud än.",
+  "4bb9fe1c6610e918": ["Öppna ", ["file"], " på den här datorn"],
+  "55c92db3aeef6fe9": "Inget har ångrats än: en fil ändrades medan du bestämde dig. Kontrollera filerna och välj sedan igen.",
+  "1cc4138bf9ab1c55": [
+    "Inte ångrat: ",
+    ["files"],
+    ". Stäng den i andra program och välj sedan Ångra igen."
+  ],
+  "095560e2513e9645": ["Lämnad som du redigerade den: ", ["files"], "."],
+  "aa5264cccb52e82a": ["Ångrat: ", ["name"], " har sina tidigare filer igen."],
+  "f72af31724ec04fd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sparade ", ["count"], " fil i ", ["name"]],
+        "other": ["Sparade ", ["count"], " filer i ", ["name"]]
+      }
+    ]
+  ],
+  "9165e430ce363e88": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tog bort ", ["count"], " fil från ", ["name"]],
+        "other": ["Tog bort ", ["count"], " filer från ", ["name"]]
+      }
+    ]
+  ],
+  "b6ace076b35d60fd": ["Båda versionerna finns kvar i ", ["name"]],
+  "2be171f1c26812c2": [
+    ["file"],
+    " ändrades både här och i Cloud, så din är orörd. Versionen från Cloud ligger bredvid:"
+  ],
+  "52822419f6b13ce9": [
+    "Du har ändrat ",
+    ["files"],
+    " sedan dess. Lägga tillbaka den tidigare versionen ändå?"
+  ],
   "3eadfe8077beaa80": [
     "Det gick inte att länka den här datorn till din molnarbetsyta: ",
     ["reason"]
@@ -15659,6 +15791,7 @@
   "270a6f0b7b5dd1a1": "LibraOS har inte sagt ännu var dina chattar körs. Du kan också välja en plats under ”Kör på”.",
   "90a21f9e097805ab": ["LibraOS Engine kunde inte använda ditt företags gateway: ", ["reason"]],
   "7877cccef034ca1e": "Ditt företags gateway är inte konfigurerad på den här datorn ännu. Du kan också välja en annan plats under ”Kör på”.",
+  "16ade089dd931f53": "Den här filen finns inte i mappen på den här datorn.",
   "cbec718baa50ee24": [
     [
       "count",
@@ -20459,6 +20592,7 @@
   ],
   "84e6b0dc280d7798": "Det här målet kräver en issue, en pull request eller en kommentar. En molnuppgift kan inte göra det och skulle misslyckas efter att ha använt sin budget.",
   "94e2336d0fb6d452": "Kör på den här datorn",
+  "4e14c16f3ccf7c12": "Kopiera till Cloud",
   "8b21ccdccad92c0a": "Checking LibraOS credit…",
   "eb6e2b6aae32f93b": "Cloud Workers aren’t set up. Check the cloud configuration and account key file.",
   "d016144cc5a6dbad": "The repository owner must install the Cloud Workers GitHub App on this repository.",
@@ -21216,6 +21350,25 @@
   "9b79c2501002ccd0": "Att läsa och byta färdigheter kräver underhållsåtkomst till den här miljön.",
   "960309000b481419": "Välj ett projekt för att byta den här färdigheten; den här agenten byter färdigheter per projekt.",
   "dd3b73fd8f895c78": "Filen är längre; bara början visas.",
+  "5f1f61e11bd5bd1e": "Starta nya chattar i Cloud",
+  "70fef055ab48e462": "De arbetar med en kopia av den här mappen i din molnarbetsyta. Det agenten ändrar sparas här.",
+  "c60df320e2711d84": [
+    "Sluta spara ändringar i ",
+    ["name"],
+    "?\nMappen här och dess kopia i Cloud behåller båda sina filer. Chattar där fortsätter, men det de ändrar kommer inte längre tillbaka."
+  ],
+  "745a9d098b461880": "Kopia i din molnarbetsyta",
+  "c2cc05454f20f4e0": "Ändringar är på väg.",
+  "115e1828d6c4293e": "Ändringar sparas i den här mappen efter varje svar.",
+  "f7fab25f97b1d7e0": "Sluta spara",
+  "75d7c6734f3e6565": ["Filer som kan innehålla lösenord eller nycklar: ", ["files"]],
+  "b27259a7d5205ccc": ["För stora: ", ["files"]],
+  "0dd1b3f2111fb5ae": ["Går inte att öppna: ", ["files"]],
+  "cd875c8dac3b167b": ["Namn som inte alla datorer kan använda: ", ["files"]],
+  "42c8546d5c4f8e1d": ["Länkar till någon annanstans: ", ["files"]],
+  "4370b02c4101ba32": ["Utelämnade av en .gitignore-fil: ", ["files"]],
+  "b2c09286aa4f44cc": ["Hämtade paket: ", ["files"]],
+  "3b7c5378f8415ac1": ["Gits egen historik: ", ["files"]],
   "7ea256b85f52c1a7": "Installera GitHub-appen",
   "fac11c10590e901e": "Molnuppgifter behöver LibraOS GitHub App i det här repositoryt.",
   "1a6caa8b4207bbc9": [
@@ -25215,6 +25368,9 @@
   "12c4d12bbe17daba": "Pushar",
   "dc75e09d4c1baa84": "Avslutar",
   "ec6399b7a884696a": "På Enterprise-planen körs den här modellen bara i sin matchande agent. Välj den där, eller välj en annan modell.",
+  "53416bbaa6c9f74d": "Tar dina senaste filer till Cloud…",
+  "0a92ca16524dea64": ["Inte skickat än: Cloud kan ha äldre filer än ", ["name"]],
+  "99fca2f6bb7cd240": "Skicka ändå",
   "c4ff9f68eb2cf5e7": ["Din gräns: ", ["limit"], " av månadens tilldelning, ", ["used"], " använt"],
   "1a49576e884d661d": [
     "Din gräns: ",
@@ -25266,6 +25422,8 @@
     ["machine"],
     ", eftersom Cloud inte kan öppna filerna i den här mappen."
   ],
+  "b170ca7da0f29e7d": "Inte skickat än: väntar på ditt svar",
+  "54909aa9263be4be": "Inte skickat än: det gick inte att kopiera mappen till Cloud",
   "7b53ac6bf64f54a4": "Inte skickat än: Cloud behöver Git för det här projektet",
   "153d095c815071fd": "Inte skickat än: mappens filer stannar på den här datorn",
   "deb4bcd2b60c8060": ["Inte skickat än: mappens filer stannar på ", ["machine"]],
@@ -26621,6 +26779,101 @@
   "21e5f768537773a1": "Vad körningen rörde",
   "16001dc86b606203": "Vad som hände",
   "7ac83c5d3de4625e": [["names"], " och ", ["count"], " till"],
+  "ac2baad0d3a0b74f": [
+    "Din molnarbetsyta vilar eller är offline. Det som ändrades där sparas i ",
+    ["name"],
+    " när den är tillbaka."
+  ],
+  "6f9c8ffa6bdd3686": [
+    "Din molnarbetsyta vilar eller är offline. Det här sparas i ",
+    ["name"],
+    " när den är tillbaka: ",
+    ["files"],
+    "."
+  ],
+  "d43fae916936953a": [
+    "Din molnarbetsyta togs bort eller kopplades från. ",
+    ["name"],
+    " på den här datorn är hel, men ändringar i de här filerna kanske inte kom tillbaka: ",
+    ["files"],
+    "."
+  ],
+  "c7c2ee1d5abe2088": [
+    "Din molnarbetsyta togs bort eller kopplades från medan en chatt arbetade där. ",
+    ["name"],
+    " på den här datorn är hel, men de sista ändringarna kanske inte kom tillbaka."
+  ],
+  "a1cc08dfcc7c85c0": [
+    "Din molnarbetsyta togs bort eller kopplades från. ",
+    ["name"],
+    " på den här datorn är hel."
+  ],
+  "a6bb3541707965b5": [
+    "Din molnarbetsyta kör ett äldre LibraOS Next, så ändringar sparas inte i ",
+    ["name"],
+    "."
+  ],
+  "2d2f20301d0f8f88": [
+    "Kopian av ",
+    ["name"],
+    " finns inte längre i din molnarbetsyta. Mappen på den här datorn är hel."
+  ],
+  "b0ec3b2717557270": [
+    "Det finns inget ledigt utrymme i din molnarbetsyta, så filer från ",
+    ["name"],
+    " kan inte komma dit."
+  ],
+  "f349236d7d0720e4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["files"],
+          " är öppen i ett annat program. Stäng den där så sparas den av sig själv."
+        ],
+        "other": [
+          ["files"],
+          " är öppna i ett annat program. Stäng dem där så sparas de av sig själva."
+        ]
+      }
+    ]
+  ],
+  "46009ffd97dee435": [
+    "LibraOS Next får inte läsa eller ändra ",
+    ["files"],
+    ". Kontrollera vem som får öppna den på den här datorn."
+  ],
+  "2b2f8cd3f3ee8563": [
+    "Den här datorns disk är full. Ändringar från Cloud sparas i ",
+    ["name"],
+    " när det finns plats."
+  ],
+  "58a4c52ac47b73e9": [
+    ["name"],
+    " finns inte på sin plats. Anslut enheten eller flytta tillbaka mappen, så fortsätter det att sparas."
+  ],
+  "b9bbb58da9923982": ["För stort för Cloud, som har äldre versioner av det här: ", ["files"], "."],
+  "39df74d0ae6e8f57": [
+    ["name"],
+    " eller dess kopia har fler filer än Cloud kan ta emot, så ändringar sparas inte. Flytta några filer någon annanstans."
+  ],
+  "f1524083580a77f3": [
+    "Logga in i LibraOS på den här datorn, så sparas ändringar från Cloud i ",
+    ["name"],
+    " igen."
+  ],
+  "7257e63ec8b4cd41": [
+    "Ändringar från Cloud kan inte sparas i ",
+    ["name"],
+    " just nu. LibraOS Next försöker igen av sig självt."
+  ],
+  "871fd66ccd7c9a77": [
+    "En annan chatt arbetar med de här filerna i Cloud. Dina kommer dit när den är klar: ",
+    ["files"],
+    "."
+  ],
+  "27c9d1387ae0c0da": "En annan chatt arbetar med de här filerna i Cloud. Det du ändrade kommer dit när den är klar.",
   "2b2b26d531b9208f": [["count"], " parallellt"],
   "fcec2af28d2309e2": [["count"], " körs"],
   "d705a8ecb8581a52": "Frågar dig",

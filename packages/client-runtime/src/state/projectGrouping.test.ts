@@ -302,6 +302,24 @@ describe("buildProjectGroups", () => {
     expect(groups[1]?.label).toBe("julius/t3code-fork");
   });
 
+  it("shows a folder outside Git and its copy as one project, unless projects are kept apart", () => {
+    const folder = makeProject("docs", "/home/me/client-docs", { repositoryIdentity: null });
+    const copy = makeProject("copy", "/root/copies/client-docs", {
+      environmentId: EnvironmentId.make("cloud"),
+      repositoryIdentity: null,
+      copyOf: folder,
+    });
+    const groupsIn = (mode: ProjectGroupingSettings["sidebarProjectGroupingMode"]) =>
+      buildProjectGroups({
+        projects: [copy, folder],
+        settings: settings(mode),
+        preferredEnvironmentId: environmentId,
+      });
+    expect(groupsIn("repository")).toHaveLength(1);
+    expect(groupsIn("repository")[0]?.representative.id).toBe(folder.id);
+    expect(groupsIn("separate")).toHaveLength(2);
+  });
+
   it("applies a physical-project override without dropping its siblings", () => {
     const first = makeProject("t3code", "/work/t3code");
     const second = makeProject("t3code-2", "/work/t3code-2");

@@ -34,6 +34,13 @@ import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { canMoveThreadsAtom, threadHandoffEnvironment } from "../../state/threadHandoff";
 import { environmentThreadShells } from "../../state/threads";
 import { registerThreadOverlay } from "../chat/threadOverlayRetention";
+import {
+  bringFolderUpToDate,
+  folderStaysReason,
+  readFolderOfCopy,
+  settleFolderPlan,
+  workspaceOfCopy,
+} from "./folderSync";
 import { readSignedInKey } from "./cloudAccounts";
 import { CHAT_STAYS, cloudFilesUnread, readCloudFiles, settleCloudFiles } from "./cloudFiles";
 import {
@@ -82,7 +89,10 @@ export type CloudSwitchPhase =
       readonly kind: "running";
       /** `confirm`: the move's answer was lost, and the server finds out whether the chat arrived. */
       readonly step:
-        | Exclude<CloudRunProgress["step"], "agreement" | "files" | "github" | "signIn" | "send">
+        | Exclude<
+            CloudRunProgress["step"],
+            "agreement" | "files" | "copyAsk" | "github" | "signIn" | "send"
+          >
         | "ownModels"
         | "link"
         | "move"
@@ -118,6 +128,8 @@ export interface CloudSwitchChoice {
   readonly agent: string | null;
   /** The workspace's account they chose to go on with, though this computer uses another. */
   readonly account: string | null;
+  /** They saw that the chat's folder is copied, and what of it goes (core#2185). */
+  readonly copyShown: boolean;
 }
 
 interface CloudSwitch {
@@ -131,6 +143,7 @@ export const COMPANY_MODELS: CloudSwitchChoice = {
   picked: null,
   agent: null,
   account: null,
+  copyShown: false,
 };
 
 export const useCloudSwitchStore = create<{ readonly open: CloudSwitch | null }>(() => ({
@@ -375,8 +388,18 @@ export async function continueInCloud(
     const files = await settleCloudFiles(folder);
     // Read after the wait, which can have found its repository.
     const project = readProject(folder)!;
-    if (files !== "go")
-      throw new Error(files === "unread" ? cloudFilesUnread() : m(CHAT_STAYS[files]));
+    if (files === "unread") throw new Error(cloudFilesUnread());
+    if (files === "needsGit") throw new Error(m(CHAT_STAYS.needsGit));
+    // A folder without a Git remote goes along as a copy, which its confirmation said (core#2185).
+    const copies = files !== "go";
+    if (copies) {
+      const plan = await settleFolderPlan(folder, true);
+      if (!wanted()) return;
+      if (plan.kind === "here") throw new Error(folderStaysReason(plan.why));
+      if (plan.kind === "unread") throw new Error(cloudFilesUnread());
+      // Chosen while that was still being checked: they see first what would go.
+      if (plan.ask !== null && !choice.copyShown) return step({ kind: "confirm" });
+    }
     const settle = () =>
       settleCompanyCloud(
         (now) => wanted() && progress(now.state === "unread" ? "account" : "company"),
@@ -395,7 +418,7 @@ export async function continueInCloud(
     const { account, limits, origin } = company;
     writeCloudAccount(account, { limits });
 
-    const deps = cloudRunDeps(engine, project, limits, null);
+    const deps = cloudRunDeps(engine, project, limits, null, copies ? "copy" : "git");
     const guarded =
       <A extends ReadonlyArray<unknown>, B>(effect: (...args: A) => Promise<B>) =>
       (...args: A) => {
@@ -410,14 +433,23 @@ export async function continueInCloud(
     } = { current: null, used: null };
     await ensureRunOnTarget(
       { kind: "cloud", account, company: true },
-      (there: CloudWorkspaces) => workspaceLastUsed(account, there),
+      (there: CloudWorkspaces) =>
+        (copies ? workspaceOfCopy(folder, there) : null) ?? workspaceLastUsed(account, there),
       {
         readWorkspaces,
         openWorkspace: guarded(deps.openWorkspace),
         wakeWorkspace: guarded(deps.wakeWorkspace),
         connectMachine: guarded(deps.connectMachine),
-        ensureProject: guarded(deps.ensureProject),
         checkProject: deps.checkProject,
+        ensureProject: guarded(async (environmentId, cloud) => {
+          if (!copies) return deps.ensureProject(environmentId, cloud);
+          progress("copy");
+          const copy = await deps.ensureProject(environmentId, cloud);
+          // What can't go now is asked about before the next message there.
+          const there = readFolderOfCopy(copy);
+          if (there !== null) await bringFolderUpToDate(engine, there.folderId).catch(() => {});
+          return copy;
+        }),
         askAgreement: () => ask({ kind: "agreement" }).then(() => {}),
         askGitHub: async (needed) => {
           await Promise.race([

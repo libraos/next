@@ -9750,6 +9750,8 @@
   "c57ffbf106351b9c": "Seu espaço de trabalho na nuvem não respondeu, então o chat talvez já esteja lá. Você pode fechar esta janela: o chat abre na nuvem assim que isso for confirmado.",
   "381179f058eee9df": "Este chat continua na nuvem com suas mensagens e arquivos. Ainda não é possível trazê-lo de volta para este computador.",
   "049a205453b9f83e": "Usar os modelos da empresa",
+  "dee39d3ee306dc9d": "O chat continua na cópia desta pasta no Cloud. O que o agente altera lá é salvo na pasta deste computador.",
+  "cfe9158e013cf832": "Esta pasta é copiada para seu espaço de trabalho na nuvem, onde o agente trabalha nela. O que ele altera é salvo sozinho na pasta deste computador.",
   "4552217de7cf1f5d": "Consome menos do seu plano do que neste computador.",
   "34a8f3048017313c": "A partir daí, ele usa os modelos da empresa e o plano da sua equipe.",
   "b184d18b761defda": "Este chat é longo, então só as mensagens mais recentes vão junto. As mais antigas ficam neste computador.",
@@ -9769,6 +9771,7 @@
   "d8e90bdc36644028": ["Entrar em ", ["machine"]],
   "cf90ee426e291357": "Abrir Máquinas",
   "dc2a6d999d0f1c18": "Cloud",
+  "5ac2f8e151ea8c4d": "Copiando a pasta para o Cloud…",
   "c7e2e7428595c86a": "Verificando se o Cloud pode abrir os arquivos desta pasta…",
   "d6fdebed98611422": "Cloud Workers não está configurado",
   "965b03380415b554": "não foi possível verificar sua conta LibraOS",
@@ -11304,6 +11307,60 @@
   "d636ea8968d17cf4": "Editar mensagem na fila",
   "2dc9aa6d357cd5bd": "Remover mensagem da fila",
   "c40dd083ef2241c1": "Mostrar menos",
+  "8eded60ca3b5f435": ["Não excluído: ", ["files"], ". Feche em outros programas e tente de novo."],
+  "2ebd38b81210ff99": [
+    "Ainda não feito: ",
+    ["files"],
+    ". O Cloud mudou e excluiu de novo enquanto você decidia. Confira e escolha de novo."
+  ],
+  "3c9055e3be0e9366": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [
+          ["files"],
+          " foram excluídos no Cloud e ainda estão em ",
+          ["name"],
+          ". Excluir aqui também?"
+        ],
+        "one": [
+          ["files"],
+          " foi excluído no Cloud e ainda está em ",
+          ["name"],
+          ". Excluir aqui também?"
+        ],
+        "other": [
+          ["files"],
+          " foram excluídos no Cloud e ainda estão em ",
+          ["name"],
+          ". Excluir aqui também?"
+        ]
+      }
+    ]
+  ],
+  "9429e24f395ac41d": "Copiar de novo",
+  "d0b8119c4d8e5215": "Atualizar o espaço de trabalho",
+  "22c0e712ce7bfd0e": "Algumas alterações do Cloud podem estar faltando",
+  "326fdcfd4da1562d": [
+    "Grande demais para salvar em ",
+    ["name"],
+    ", então fica no seu espaço de trabalho na nuvem: ",
+    ["files"],
+    "."
+  ],
+  "5f0313b0d75e3867": [
+    "Não pode ser salvo em ",
+    ["name"],
+    ", então fica no seu espaço de trabalho na nuvem: ",
+    ["files"],
+    "."
+  ],
+  "8f2b3152cd1a0a98": "Restaurar",
+  "32e721215ccd7bba": "Desfazer só os outros",
+  "f510356291976f4f": "Desfazer",
+  "2a7d9f35050591fd": "Excluir aqui também",
+  "f81370897dcc6703": "Manter",
   "a65ef296dab81f1b": [
     [
       "count",
@@ -15114,6 +15171,21 @@
   "b1a79c34c506e6e7": "Ollama neste ambiente ou em outro host.",
   "06cb9f4ddcd11373": ["Para ", ["agents"]],
   "9bfb06fb47f757bb": ["e mais ", ["count"]],
+  "d3e96d5011c63305": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " arquivos, ", ["size"]],
+        "one": [["count"], " arquivo, ", ["size"]],
+        "other": [["count"], " arquivos, ", ["size"]]
+      }
+    ]
+  ],
+  "2a990bc1ecf0b959": [["done"], " de ", ["files"], " arquivos"],
+  "c7363e531c8cf145": ["Copiar ", ["name"], " para o Cloud?"],
+  "938e614110f230ea": "Isto fica neste computador:",
+  "a555d5c9d4489310": "O LibraOS Next lembra disso para esta pasta. Você pode mudar nas configurações do projeto.",
   "9daf0145b7cd1da9": "Use an API key or gateway",
   "f1a5c27467f9bc88": "LibraOS Gateway selected.",
   "a0477f9b76b7c129": "Requires a LibraOS account.",
@@ -15634,6 +15706,29 @@
   "44a1fc45caa3f78e": "Abrir no navegador do ambiente",
   "22c2d1815cdc19fc": ["Abrir no navegador de ", ["environment"]],
   "c0c5d11e62f78c5a": "Abrir neste computador",
+  "19bbc841079a6024": "Primeiro entre no LibraOS neste computador.",
+  "c963b20cf05d4b80": "Só o aplicativo no computador que tem a pasta pode copiá-la para o Cloud.",
+  "fdf497a9e62f8945": "Seu espaço de trabalho ainda usa um LibraOS Next mais antigo.",
+  "7fcc258e3ae27d5a": "Seu espaço de trabalho na nuvem não tem mais espaço livre.",
+  "ff5cb9c81c92c931": "O disco deste computador está cheio.",
+  "a3e3634b8a99dd83": "As versões anteriores destes arquivos não estão mais guardadas.",
+  "53628c333b4f29a8": "Esta pasta passa dos 50 MB que o Cloud aceita.",
+  "f10afd0eb6d24687": "Esta pasta tem mais que os 10.000 arquivos que o Cloud aceita.",
+  "2ab48fae86a14035": "Esta é toda a sua pasta de usuário. Adicione só a pasta em que você trabalha.",
+  "5dcdb0c970289488": "Esta é uma unidade inteira. Adicione só a pasta em que você trabalha.",
+  "831bc6eef4ab5b4d": "Esta é uma pasta inteira como Documentos. Adicione só a pasta em que você trabalha.",
+  "5afcdf5a7c25d044": "Esta pasta pertence ao sistema ou ao LibraOS Next.",
+  "c5e35b53241670a3": "Esta pasta não está mais no lugar neste computador.",
+  "a1cfc941c157dd2d": "O LibraOS Next não tem permissão para ler esta pasta.",
+  "0d09fce4d4075fa9": "O Cloud não consegue abrir os arquivos desta pasta.",
+  "78711ec1e4e8d035": "É executado neste computador, porque esta pasta passa dos 50 MB que o Cloud aceita.",
+  "9701d0c2f6455b65": "É executado neste computador, porque esta pasta tem mais de 10.000 arquivos.",
+  "b559b30555a9ef39": "É executado neste computador, porque esta é toda a sua pasta de usuário.",
+  "9f267efd80ea0615": "É executado neste computador, porque esta é uma unidade inteira.",
+  "4493faec378093d4": "É executado neste computador, porque esta é uma pasta inteira como Documentos.",
+  "4cc9b21a24e1567d": "É executado neste computador, porque esta pasta pertence ao sistema.",
+  "1c78e8221adf512d": "É executado neste computador, porque esta pasta não está mais no lugar.",
+  "c3b4071ab8aaafcd": "É executado neste computador, porque o LibraOS Next não consegue ler esta pasta.",
   "210dff9981bcb3dc": "Não foi possível mover a aba do navegador",
   "bf90eca789f2918e": "Não foi possível atualizar a pré-visualização destacada",
   "6cd4cbdabd812ae0": "Abra o chat de onde veio esta captura e tente novamente.",
@@ -15743,6 +15838,48 @@
   "c18e1933c2c586b5": "Este computador não está mais conectado ao LibraOS. Entre de novo e tente outra vez.",
   "81b6ef45fa4f1d11": "Seu espaço de trabalho na nuvem não está conectado neste computador. Conecte-o em Máquinas e tente de novo.",
   "4e0691780685f4ad": "Seu espaço de trabalho na nuvem não respondeu. Tente de novo em instantes.",
+  "f75a53aa669f4646": "Algumas das suas últimas alterações ainda não puderam ir para o Cloud.",
+  "4bb9fe1c6610e918": ["Abrir ", ["file"], " neste computador"],
+  "55c92db3aeef6fe9": "Nada foi desfeito ainda: um arquivo mudou enquanto você decidia. Confira os arquivos e escolha de novo.",
+  "1cc4138bf9ab1c55": [
+    "Não desfeito: ",
+    ["files"],
+    ". Feche em outros programas e escolha Desfazer de novo."
+  ],
+  "095560e2513e9645": ["Mantido como você editou: ", ["files"], "."],
+  "aa5264cccb52e82a": ["Desfeito: ", ["name"], " tem de novo os arquivos anteriores."],
+  "f72af31724ec04fd": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " arquivos salvos em ", ["name"]],
+        "one": [["count"], " arquivo salvo em ", ["name"]],
+        "other": [["count"], " arquivos salvos em ", ["name"]]
+      }
+    ]
+  ],
+  "9165e430ce363e88": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " arquivos excluídos de ", ["name"]],
+        "one": [["count"], " arquivo excluído de ", ["name"]],
+        "other": [["count"], " arquivos excluídos de ", ["name"]]
+      }
+    ]
+  ],
+  "b6ace076b35d60fd": ["As duas versões estão guardadas em ", ["name"]],
+  "2be171f1c26812c2": [
+    ["file"],
+    " foi alterado aqui e no Cloud, então o seu ficou como está. A versão do Cloud está ao lado:"
+  ],
+  "52822419f6b13ce9": [
+    "Você alterou ",
+    ["files"],
+    " depois disso. Restaurar a versão anterior mesmo assim?"
+  ],
   "3eadfe8077beaa80": [
     "Não foi possível vincular este computador ao seu espaço de trabalho na nuvem: ",
     ["reason"]
@@ -15762,6 +15899,7 @@
     ["reason"]
   ],
   "7877cccef034ca1e": "O gateway da sua empresa ainda não está configurado neste computador. Você também pode escolher outro local em “Executar em”.",
+  "16ade089dd931f53": "Este arquivo não está na pasta deste computador.",
   "cbec718baa50ee24": [
     [
       "count",
@@ -20584,6 +20722,7 @@
   ],
   "84e6b0dc280d7798": "Este objetivo pede uma issue, um pull request ou um comentário. Uma tarefa na nuvem não consegue fazer isso e falharia depois de gastar o orçamento.",
   "94e2336d0fb6d452": "Executar neste computador",
+  "4e14c16f3ccf7c12": "Copiar para o Cloud",
   "8b21ccdccad92c0a": "Checking LibraOS credit…",
   "eb6e2b6aae32f93b": "Cloud Workers aren’t set up. Check the cloud configuration and account key file.",
   "d016144cc5a6dbad": "The repository owner must install the Cloud Workers GitHub App on this repository.",
@@ -21350,6 +21489,25 @@
   "9b79c2501002ccd0": "Ler e alternar skills exige acesso de manutenção a este ambiente.",
   "960309000b481419": "Escolha um projeto para alternar esta skill; este agente alterna skills por projeto.",
   "dd3b73fd8f895c78": "O arquivo é maior; apenas o início é exibido.",
+  "5f1f61e11bd5bd1e": "Iniciar novos chats no Cloud",
+  "70fef055ab48e462": "Eles trabalham em uma cópia desta pasta no seu espaço de trabalho na nuvem. O que o agente altera é salvo aqui.",
+  "c60df320e2711d84": [
+    "Parar de salvar alterações em ",
+    ["name"],
+    "?\nA pasta daqui e a cópia no Cloud mantêm seus arquivos. Os chats de lá continuam, mas o que eles alteram não volta mais."
+  ],
+  "745a9d098b461880": "Cópia no seu espaço de trabalho na nuvem",
+  "c2cc05454f20f4e0": "As alterações estão a caminho.",
+  "115e1828d6c4293e": "As alterações são salvas nesta pasta depois de cada resposta.",
+  "f7fab25f97b1d7e0": "Parar de salvar",
+  "75d7c6734f3e6565": ["Arquivos que podem conter senhas ou chaves: ", ["files"]],
+  "b27259a7d5205ccc": ["Grandes demais: ", ["files"]],
+  "0dd1b3f2111fb5ae": ["Não podem ser abertos: ", ["files"]],
+  "cd875c8dac3b167b": ["Nomes que nem todo computador pode usar: ", ["files"]],
+  "42c8546d5c4f8e1d": ["Links para outro lugar: ", ["files"]],
+  "4370b02c4101ba32": ["Deixados de fora por um arquivo .gitignore: ", ["files"]],
+  "b2c09286aa4f44cc": ["Pacotes baixados: ", ["files"]],
+  "3b7c5378f8415ac1": ["Histórico do próprio Git: ", ["files"]],
   "7ea256b85f52c1a7": "Instalar o GitHub App",
   "fac11c10590e901e": "Tarefas na nuvem precisam do GitHub App da LibraOS neste repositório.",
   "1a6caa8b4207bbc9": [
@@ -25353,6 +25511,9 @@
   "12c4d12bbe17daba": "Enviando",
   "dc75e09d4c1baa84": "Finalizando",
   "ec6399b7a884696a": "No plano Enterprise, este modelo só funciona no agente correspondente. Escolha-o lá ou escolha outro modelo.",
+  "53416bbaa6c9f74d": "Levando seus arquivos mais recentes para o Cloud…",
+  "0a92ca16524dea64": ["Ainda não enviado: o Cloud pode ter arquivos mais antigos que ", ["name"]],
+  "99fca2f6bb7cd240": "Enviar mesmo assim",
   "c4ff9f68eb2cf5e7": ["Seu limite: ", ["limit"], " da cota mensal, ", ["used"], " usado"],
   "1a49576e884d661d": [
     "Seu limite: ",
@@ -25404,6 +25565,8 @@
     ["machine"],
     ", porque o Cloud não consegue abrir os arquivos desta pasta."
   ],
+  "b170ca7da0f29e7d": "Ainda não enviado: aguardando sua resposta",
+  "54909aa9263be4be": "Ainda não enviado: não foi possível copiar esta pasta para o Cloud",
   "7b53ac6bf64f54a4": "Ainda não enviada: o Cloud precisa do Git para este projeto",
   "153d095c815071fd": "Ainda não enviada: os arquivos desta pasta ficam neste computador",
   "deb4bcd2b60c8060": ["Ainda não enviada: os arquivos desta pasta ficam em ", ["machine"]],
@@ -26803,6 +26966,106 @@
   "21e5f768537773a1": "O que a execução tocou",
   "16001dc86b606203": "O que aconteceu",
   "7ac83c5d3de4625e": [["names"], " e mais ", ["count"]],
+  "ac2baad0d3a0b74f": [
+    "Seu espaço de trabalho na nuvem está em repouso ou offline. O que mudou lá é salvo em ",
+    ["name"],
+    " quando ele voltar."
+  ],
+  "6f9c8ffa6bdd3686": [
+    "Seu espaço de trabalho na nuvem está em repouso ou offline. Isto é salvo em ",
+    ["name"],
+    " quando ele voltar: ",
+    ["files"],
+    "."
+  ],
+  "d43fae916936953a": [
+    "Seu espaço de trabalho na nuvem foi removido ou desconectado. ",
+    ["name"],
+    " neste computador está completa, mas as alterações destes arquivos podem não ter voltado: ",
+    ["files"],
+    "."
+  ],
+  "c7c2ee1d5abe2088": [
+    "Seu espaço de trabalho na nuvem foi removido ou desconectado enquanto um chat trabalhava lá. ",
+    ["name"],
+    " neste computador está completa, mas as últimas alterações podem não ter voltado."
+  ],
+  "a1cc08dfcc7c85c0": [
+    "Seu espaço de trabalho na nuvem foi removido ou desconectado. ",
+    ["name"],
+    " neste computador está completa."
+  ],
+  "a6bb3541707965b5": [
+    "Seu espaço de trabalho na nuvem usa um LibraOS Next mais antigo, então as alterações não são salvas em ",
+    ["name"],
+    "."
+  ],
+  "2d2f20301d0f8f88": [
+    "A cópia de ",
+    ["name"],
+    " não está mais no seu espaço de trabalho na nuvem. A pasta deste computador está completa."
+  ],
+  "b0ec3b2717557270": [
+    "Seu espaço de trabalho na nuvem não tem mais espaço livre, então os arquivos de ",
+    ["name"],
+    " não podem ir para lá."
+  ],
+  "f349236d7d0720e4": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [
+          ["files"],
+          " estão abertos em outro programa. Feche lá e eles são salvos sozinhos."
+        ],
+        "one": [["files"], " está aberto em outro programa. Feche lá e ele é salvo sozinho."],
+        "other": [
+          ["files"],
+          " estão abertos em outro programa. Feche lá e eles são salvos sozinhos."
+        ]
+      }
+    ]
+  ],
+  "46009ffd97dee435": [
+    "O LibraOS Next não tem permissão para ler ou alterar ",
+    ["files"],
+    ". Verifique quem pode abrir neste computador."
+  ],
+  "2b2f8cd3f3ee8563": [
+    "O disco deste computador está cheio. As alterações do Cloud são salvas em ",
+    ["name"],
+    " quando houver espaço."
+  ],
+  "58a4c52ac47b73e9": [
+    ["name"],
+    " não está mais no lugar. Conecte a unidade ou mova a pasta de volta, e o salvamento continua."
+  ],
+  "b9bbb58da9923982": [
+    "Grande demais para ir para o Cloud, que tem versões mais antigas disto: ",
+    ["files"],
+    "."
+  ],
+  "39df74d0ae6e8f57": [
+    ["name"],
+    " ou sua cópia tem mais arquivos do que o Cloud aceita, então as alterações não são salvas. Mova alguns arquivos para outro lugar."
+  ],
+  "f1524083580a77f3": [
+    "Entre no LibraOS neste computador, e as alterações do Cloud voltam a ser salvas em ",
+    ["name"],
+    "."
+  ],
+  "7257e63ec8b4cd41": [
+    "As alterações do Cloud não podem ser salvas em ",
+    ["name"],
+    " agora. O LibraOS Next tenta de novo sozinho."
+  ],
+  "871fd66ccd7c9a77": [
+    "Outro chat está trabalhando nestes arquivos no Cloud. Os seus vão para lá quando ele terminar: ",
+    ["files"],
+    "."
+  ],
+  "27c9d1387ae0c0da": "Outro chat está trabalhando nestes arquivos no Cloud. O que você alterou vai para lá quando ele terminar.",
   "2b2b26d531b9208f": [["count"], " em paralelo"],
   "fcec2af28d2309e2": [["count"], " em execução"],
   "d705a8ecb8581a52": "Pergunta a você",
