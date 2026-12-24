@@ -4048,6 +4048,26 @@ it.effect("a new key names the workspaces its gateway closed when the one before
   }).pipe(Effect.provide(layer));
 });
 
+it.effect(
+  "each new company key is named once, and the same one read again isn't (core#2209)",
+  () => {
+    const { layer } = companySetup();
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const next = gateway.newCompanyKey.pipe(Effect.timeoutOption("1 minute"));
+      yield* signIn();
+      assert.strictEqual(yield* gateway.newCompanyKey, COMPANY_GATEWAY);
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      const none = yield* Effect.forkChild(next);
+      yield* TestClock.adjust("1 minute");
+      assert.isTrue(Option.isNone(yield* Fiber.join(none)));
+      yield* gateway.disconnect;
+      yield* signIn();
+      assert.strictEqual(yield* gateway.newCompanyKey, COMPANY_GATEWAY);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
 it.effect("a gateway key the person set themselves is never replaced or removed", () => {
   const own = { url: "https://own.example.com", key: "own-key" };
   const { engine, cloud, layer } = companySetup(engineGateway(own));

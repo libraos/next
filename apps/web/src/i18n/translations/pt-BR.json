@@ -9734,9 +9734,10 @@
     ["machine"],
     " usa seu próprio gateway, então os modelos da LibraOS não rodam lá. Escolha um dos modelos desse gateway."
   ],
-  "4d626934e82fdf24": [
+  "ec38b3a89a50c4cb": [
+    "Os modelos em ",
     ["machine"],
-    " usa seu próprio gateway, e os modelos desse gateway ainda não apareceram lá. Eles aparecem quando o workspace tiver a chave do gateway, que ele recebe ao ser despertado. O LibraOS Next continua verificando; tente de novo em instantes."
+    " ainda não apareceram. Se Tentar novamente não ajudar, salve o workspace em Máquinas e depois desperte-o."
   ],
   "7fcf8e319272696a": "O LibraOS Engine ainda não informou onde os novos workspaces abrem",
   "a1fb2382a20d36cd": [

@@ -77,7 +77,7 @@ import {
   settleCompanyCloud,
   useCompanyCloud,
 } from "./companyCloud";
-import { listsOwnGateway, ownGatewayModelsLate } from "./ownGatewayDefault";
+import { listsOwnGateway, ownGatewayModelsLate, renewOwnGatewayKey } from "./ownGatewayDefault";
 import { cancelGitHubSignIn, nextGitHubSignIn } from "./workspaceGitHub";
 
 // Continue in Cloud (core#2172): a chat of this computer goes on in the person's cloud workspace.
@@ -502,6 +502,8 @@ export async function continueInCloud(
     };
     if (choice.models === "company") {
       progress("models");
+      await renewOwnGatewayKey(environmentId);
+      if (!wanted()) return;
       const listed = () => listsOwnGateway(environmentId);
       if (!(await providersUntil(environmentId, listed, LISTED_WAIT_MS, wanted))) {
         if (!wanted()) return;

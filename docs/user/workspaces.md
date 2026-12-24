@@ -177,9 +177,10 @@ the key the workspace already has for it, and appear in the model picker under t
 new threads there start on one of them. If you chose no model, a thread you send to such a workspace
 uses its default model. A LibraOS model you chose goes out as the same model on that gateway. If the
 gateway doesn't have it, your message stays in the box until you choose one of that gateway's models
-and send again. That key is renewed when the workspace wakes, and the
-models follow it with no step of yours. If they haven't appeared yet, the message box says so;
-waking the workspace gives it its key. A workspace connected to your own gateway by an older Next
+and send again. That key is renewed when the workspace wakes, after you sign in to LibraOS again or
+switch teams, and when you send a chat there and its models are missing; the models follow it with
+no step of yours. If they still haven't appeared, the message box says so: choose **Retry**, and if
+that doesn't help, save the workspace on **Machines**, then wake it. A workspace connected to your own gateway by an older Next
 moves over the next time it connects or wakes, and the LibraOS key it was given is revoked.
 The key is named "LibraOS Next in
 workspace" and the workspace's name on the **API keys** page in LibraOS Console, where you can

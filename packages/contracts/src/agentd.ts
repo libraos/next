@@ -1306,8 +1306,12 @@ export type AgentdWorkspaceLimit = typeof AgentdWorkspaceLimit.Type;
 
 export const AgentdWorkspaceActionInput = Schema.Struct({
   name: AgentdWorkspaceName,
-  /** `stop` saves the workspace and keeps its disk; `checkout` clones `repo` inside if missing. */
-  action: Schema.Literals(["open", "stop", "wake", "rm", "checkout"]),
+  /**
+   * `stop` saves the workspace and keeps its disk; `checkout` clones `repo` inside if missing;
+   * `renewKey` gives a running one on its own gateway a new key for its models, when the one inside
+   * no longer works.
+   */
+  action: Schema.Literals(["open", "stop", "wake", "rm", "checkout", "renewKey"]),
   /** With `open`, from the form; without it Engine uses its own configured limit. */
   limit: Schema.optionalKey(AgentdWorkspaceLimit),
   /** With `open`: a limit per day and one per month together, as Run on → Cloud confirms them. */
@@ -1374,6 +1378,8 @@ export const AgentdWorkspaceActionResult = Schema.Union([
     name: AgentdWorkspaceName,
     repo: AgentdGitHubRepository,
   }),
+  /** `renewed`: a new key was put in now; false when the one inside works, or is the person's own. */
+  Schema.Struct({ kind: Schema.Literal("key"), renewed: Schema.Boolean }),
   Schema.Struct({
     kind: Schema.Literal("removed"),
     name: AgentdWorkspaceName,

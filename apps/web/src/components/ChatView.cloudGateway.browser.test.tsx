@@ -18,6 +18,7 @@ import {
   AgentdFolderSyncError,
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
+  type AgentdWorkspaceActionResult,
   EnvironmentId,
   type LibraosCompanyGateway,
   LibraosGatewayError,
@@ -82,7 +83,7 @@ import {
   useRunOnStore,
   writeCloudAccount,
 } from "./agentd/cloudRun";
-import { CloudAccountKeeper } from "./agentd/cloudAccounts";
+import { CloudAccountKeeper, isInDoubt } from "./agentd/cloudAccounts";
 import { FolderCloudSettings } from "./agentd/FolderCloudSettings";
 import { readCloudFiles } from "./agentd/cloudFiles";
 import { CloudGatewayKeeper, useCloudGatewayStore } from "./agentd/cloudGateway";
@@ -95,6 +96,7 @@ import { reconnect, useCloudWakeStore } from "./agentd/cloudWake";
 import { readCompanyCloud, settleCompanyCloud } from "./agentd/companyCloud";
 import { companyAccount } from "./agentd/companyCloud.logic";
 import { cancelCloudSwitch, openCloudSwitch, useCloudSwitchStore } from "./agentd/cloudSwitch";
+import { renewOwnGatewayKey } from "./agentd/ownGatewayDefault";
 import { sidebarTabForProject } from "~/sidebarTabStore";
 import { threadHandoffDialog } from "~/state/threadHandoff";
 
@@ -301,6 +303,11 @@ const AGREEMENT = {
 const ENGINE_REFUSAL =
   "accept this release's agreement on this device first (libraos-core eula, then libraos-core eula --accept DIGEST)";
 
+const ENGINE_OLDER = {
+  kind: "error",
+  error: { code: "engine_older", message: "Update LibraOS Engine." },
+} as const;
+
 /**
  * LibraOS Engine with one running workspace, held here as `machine` (by default this same
  * machine). `connected` holds Engine's answer about that connection, so the Send waits on it.
@@ -356,6 +363,8 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     keyAsked: Promise.resolve(),
     /** What giving the key does to the machine, as its server starting again with the agents. */
     giveKey: () => {},
+    /** Engine's answer to a new key for its own gateway; one older than the command by default. */
+    renewKey: (): AgentdWorkspaceActionResult => ENGINE_OLDER,
   };
   const stack = new DisposableStack();
   stack.use(
@@ -448,6 +457,7 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
           opens.push(input);
           return { kind: "workspace", workspace: control.others.at(-1) };
         }
+        if (input.action === "renewKey") return control.renewKey();
         if (input.action === "wake" && control.wakeRefused !== null)
           return { kind: "error", error: { code: "limit_reached", message: control.wakeRefused } };
         if (input.action === "wake") {
@@ -1137,6 +1147,102 @@ it("with no model picked, a Send queued for LibraOS models goes once to the defa
     modelSelection: OWN_DEFAULT,
   });
   expect(cloud.machineActions).toContain("gateway");
+});
+
+/** Its key for its own gateway ended, and Engine puts in a new one: the gateway's agents come. */
+const keyRenewed = (arrive: () => void) => (): AgentdWorkspaceActionResult => {
+  arrive();
+  void act(() => reconnect(CLOUD));
+  return { kind: "key", renewed: true };
+};
+const renewals = (cloud: { readonly actions: ReadonlyArray<string> }) =>
+  cloud.actions.filter((action) => action === "renewKey").length;
+
+it("a running workspace whose key for its own gateway ended gets a new one, and the Send goes out once (core#2209)", async () => {
+  using environment = workspaceOnOwnGateway({ listed: false });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  cloud.control.ownGateway = true;
+  cloud.control.renewKey = keyRenewed(environment.arrive);
+  const draftId = newDraft("own-gateway-key-ended");
+  await using _app = await mount(draftId);
+  await using machine = await freshCloudMachine(true);
+  await pickCloud(draftId);
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await machine.created;
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ modelSelection: OWN_DEFAULT });
+  expect(renewals(cloud)).toBe(1);
+  expect(cloud.actions).not.toContain("wake");
+});
+
+it("when its gateway's models still don't come, says what to do, and Retry asks for the key again (core#2209)", async () => {
+  using environment = workspaceOnOwnGateway({ listed: false });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  cloud.control.ownGateway = true;
+  const draftId = newDraft("own-gateway-key-retry");
+  await using _app = await mount(draftId);
+  await using machine = await freshCloudMachine(true);
+  await pickCloud(draftId);
+  // The wait for the models ends at once.
+  const { setTimeout } = window;
+  let waits = false;
+  using _timeouts = vi
+    .spyOn(window, "setTimeout")
+    .mockImplementation(((run: () => void, ms?: number) =>
+      setTimeout(run, ms === 90_000 && !waits ? 0 : ms)) as typeof window.setTimeout);
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await machine.created;
+  await expect
+    .element(
+      page.getByText(
+        /^The models on Cloud haven’t appeared yet\. If Retry doesn’t help, save the workspace on Machines, then wake it\./,
+      ),
+    )
+    .toBeVisible();
+  // An Engine without the command is no error of its own.
+  expect(page.getByText(ENGINE_OLDER.error.message).elements()).toHaveLength(0);
+  expect(renewals(cloud)).toBe(1);
+  expect(cloud.launches).toHaveLength(0);
+
+  waits = true;
+  cloud.control.renewKey = keyRenewed(environment.arrive);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await vi.waitFor(() => expect(renewals(cloud)).toBe(2));
+  await vi.waitFor(() =>
+    expect(useComposerDraftStore.getState().getDraftSession(draftId)?.environmentId).toBe(CLOUD),
+  );
+  expect(composerText()).toContain("First message");
+});
+
+it("a Send queued on a workspace whose key for its own gateway ended gets it a new one first (core#2209)", async () => {
+  using environment = workspaceOnOwnGateway({ listed: false });
+  defaultModels.set(CLOUD, FABLE);
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  cloud.control.gateway = "workspace";
+  cloud.control.renewKey = keyRenewed(environment.arrive);
+  await using _app = await draftOnWorkspace("own-gateway-key-queued");
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ modelSelection: OWN_DEFAULT });
+  expect(renewals(cloud)).toBe(1);
+});
+
+it("a workspace gets a new key only once LibraOS Engine says that it is theirs (core#2209)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: false });
+  defaultModels.set(CLOUD, FABLE);
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  await using _app = await draftOnWorkspace("own-gateway-key-untold");
+  cloud.control.listFails = true;
+  await readEngineAgain();
+  await vi.waitFor(() => expect(isInDoubt(CLOUD)).toBe(true));
+  await act(() => renewOwnGatewayKey(CLOUD));
+  expect(renewals(cloud)).toBe(0);
+  cloud.control.listFails = false;
+  await act(() => renewOwnGatewayKey(CLOUD));
+  expect(renewals(cloud)).toBe(1);
 });
 
 it("with no model picked, a Send that wakes a workspace now on its own gateway goes once to that gateway's default", async () => {
@@ -4215,6 +4321,24 @@ const FOLLOW_UPS: typeof FLOWS = {
     loadingProviders.clear();
     await readMachineAgain(CLOUD);
   },
+
+  "gets a running workspace whose key for the company's gateway ended a new one first (core#2209)":
+    async (chats) => {
+      const hidden = hiddenProviders.get(CLOUD)!;
+      hiddenProviders.set(CLOUD, [...hidden, "gw-workspace-claude", "gw-workspace-pi"]);
+      await readMachineAgain(CLOUD);
+      const { control, actions } = chats.cloud;
+      actions.length = 0;
+      control.renewKey = keyRenewed(() => {
+        hiddenProviders.set(CLOUD, hidden);
+        machines.drop.get(CLOUD)?.();
+      });
+      await chats.open("no-project");
+      await confirm();
+      await moved(chats, HAIKU_THERE);
+      expect(actions).toEqual(["renewKey"]);
+      control.renewKey = () => ENGINE_OLDER;
+    },
 
   "after a lost reply, checks where the chat is until its server knows": async (chats) => {
     const chat = ThreadId.make("no-project");

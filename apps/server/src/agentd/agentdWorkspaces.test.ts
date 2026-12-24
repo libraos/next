@@ -380,6 +380,49 @@ describe("makeWorkspaces", () => {
     }),
   );
 
+  it.effect(
+    "asks Engine for a new key for a running workspace, and says when it can't (core#2209)",
+    () =>
+      Effect.gen(function* () {
+        const calls: Array<ReadonlyArray<string>> = [];
+        const answers = [
+          json({
+            workspace_key: {
+              name: "dev",
+              renewed: true,
+              source: "workspace_key",
+              expires_at: "2026-12-25T12:00:00Z",
+            },
+          }),
+          json({
+            workspace_key: { name: "dev", renewed: false, source: "person", expires_at: null },
+          }),
+        ].map((stdout) => ({ stdout, stderr: "", code: 0 }));
+        const refused = (stdout: string, stderr = "", code: number | null = 1) =>
+          answers.push({ stdout, stderr, code } as never);
+        refused(json({ error: { code: "not_running", message: "Wake it first." } }));
+        // An Engine from before the command, in either of its forms.
+        refused("", "unknown command workspace renew-key\nusage: libraos-engine workspace …", 2);
+        refused(json({ error: { code: "usage", message: "unknown command workspace renew-key" } }));
+        refused("", "", null);
+        const workspaces = makeWorkspaces({
+          binary: Effect.succeed("/opt/engine"),
+          runProcess: (input) => {
+            calls.push(input.args);
+            return Effect.succeed(answers.shift() as never);
+          },
+        });
+        const renew = workspaces.renewKey("dev");
+        expect(yield* renew).toEqual({ kind: "key", renewed: true });
+        expect(calls).toEqual([["workspace", "renew-key", "dev", "--json"]]);
+        expect(yield* renew).toEqual({ kind: "key", renewed: false });
+        const codes = yield* Effect.forEach([1, 2, 3, 4], () =>
+          renew.pipe(Effect.map((answer) => (answer.kind === "error" ? answer.error.code : null))),
+        );
+        expect(codes).toEqual(["not_running", "engine_older", "engine_older", "failed"]);
+      }),
+  );
+
   it.effect("reads the list without the refresh flag from an Engine that refuses it", () =>
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];

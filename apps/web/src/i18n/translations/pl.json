@@ -10721,9 +10721,10 @@
     ["machine"],
     " korzysta z Twojej własnej bramy, więc modele LibraOS tam nie działają. Wybierz jeden z modeli tej bramy."
   ],
-  "4d626934e82fdf24": [
+  "ec38b3a89a50c4cb": [
+    "Modele na ",
     ["machine"],
-    " korzysta z Twojej własnej bramy, której modele jeszcze się tam nie pojawiły. Pojawią się, gdy obszar roboczy dostanie klucz do tej bramy, a dostaje go przy wybudzeniu. LibraOS Next sprawdza dalej; spróbuj ponownie za chwilę."
+    " jeszcze się nie pojawiły. Jeśli „Ponów” nie pomoże, zapisz obszar roboczy w sekcji Maszyny, a potem go wybudź."
   ],
   "7fcf8e319272696a": "LibraOS Engine nie podał jeszcze, gdzie otwierane są nowe przestrzenie robocze",
   "a1fb2382a20d36cd": [

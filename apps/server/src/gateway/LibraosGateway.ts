@@ -203,6 +203,11 @@ export class LibraosGateway extends Context.Service<
      */
     readonly closedWorkspaces: Effect.Effect<ReadonlyArray<string>>;
     /**
+     * Waits for a new company gateway key to be set here, and names its gateway: the keys of the
+     * workspaces that run there can have ended with the one before it.
+     */
+    readonly newCompanyKey: Effect.Effect<string>;
+    /**
      * The company gateway whose key LibraOS Engine may still hold for an account that isn't signed
      * in here any more; null when there is none.
      */
@@ -613,6 +618,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   );
   const companySettling = yield* FiberSet.make();
   const closedWorkspaces = yield* Queue.unbounded<ReadonlyArray<string>>();
+  const newCompanyKeys = yield* Queue.unbounded<string>();
   // LibraOS Engine doesn't say why a workspace was saved, so its gateway is asked, while the key is
   // at hand.
   const findClosed = Effect.fn("LibraosGateway.findClosed")(function* (
@@ -647,7 +653,10 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     signIn: companySignIn,
     ask: askCompanyKey,
     given: (origin, key) =>
-      FiberSet.run(companySettling, findClosed(origin, key)).pipe(Effect.asVoid),
+      Queue.offer(newCompanyKeys, origin).pipe(
+        Effect.andThen(FiberSet.run(companySettling, findClosed(origin, key))),
+        Effect.asVoid,
+      ),
   });
   // One at a time, so reads while Engine is slow don't queue up; a later read asks again.
   const companyRead = yield* FiberHandle.make<void, never>();
@@ -2264,6 +2273,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     credits,
     workspaceGatewayKey: company.byPerson,
     closedWorkspaces: Queue.take(closedWorkspaces),
+    newCompanyKey: Queue.take(newCompanyKeys),
     companyKeyLeaving: company.leaving,
     checkout,
     plans,

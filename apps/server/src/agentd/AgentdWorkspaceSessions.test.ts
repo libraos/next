@@ -690,6 +690,7 @@ describe("AgentdWorkspaceSessions machine", () => {
         remove: () => service.act({ name: "dev", action: "rm" }),
         wake: () => service.act({ name: "dev", action: "wake" }),
         open: () => service.act({ name: "cloud-2", action: "open" }),
+        renewKey: () => service.act({ name: "dev", action: "renewKey" }),
         list: () => service.list(),
         routes: (
           removed?: ReadonlyArray<{ environmentId: string; relayHostId: string }>,
@@ -1893,7 +1894,9 @@ describe("AgentdWorkspaceSessions machine", () => {
     "by a signed-out account's company key Engine still holds, no workspace is listed as reachable or opened (core#2181)",
     () =>
       Effect.gen(function* () {
-        const { list, open, actions, onOwnGateway, companyKeyLeaves } = yield* machines({});
+        const { list, open, renewKey, actions, onOwnGateway, companyKeyLeaves } = yield* machines(
+          {},
+        );
         const listed = Effect.map(list(), (read) =>
           read.state === "listed" ? read.workspaces[0]?.unmanaged : read.state,
         );
@@ -1905,11 +1908,14 @@ describe("AgentdWorkspaceSessions machine", () => {
         onOwnGateway(null);
         expect(yield* listed).toBe("no_key");
         expect(yield* open()).toMatchObject({ error: { code: "account_changing" } });
+        // Nor does a running one get a key by it (core#2209).
+        expect(yield* renewKey()).toMatchObject({ error: { code: "account_changing" } });
         expect(actions).toEqual([]);
         companyKeyLeaves(null);
         expect(yield* listed).toBeUndefined();
         yield* open();
-        expect(actions).toMatchObject([{ action: "open" }]);
+        yield* renewKey();
+        expect(actions).toMatchObject([{ action: "open" }, { action: "renewKey" }]);
       }).pipe(Effect.scoped),
   );
 
