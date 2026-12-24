@@ -28,7 +28,7 @@ type Move = "rename" | "link" | "remove" | "write" | "read" | "makeDirectory";
 export interface DiskFaults {
   /** An error code to fail with, or null to go on. */
   fail: (move: Move, path: string) => string | null;
-  /** Runs before the call, as another program would. */
+  /** Runs before the call, as another program would. One that never ends is where a crash is. */
   before: (move: Move, path: string) => Effect.Effect<void>;
 }
 
@@ -46,6 +46,7 @@ export const layerFaultyDisk = (faults: DiskFaults) =>
         call: Effect.Effect<A, PlatformError.PlatformError>,
       ) =>
         Effect.suspend(() => faults.before(move, path)).pipe(
+          Effect.interruptible,
           Effect.andThen(
             Effect.suspend(() => {
               const code = faults.fail(move, path);
@@ -55,7 +56,8 @@ export const layerFaultyDisk = (faults: DiskFaults) =>
         );
       return FileSystem.make({
         ...real,
-        rename: (from, to) => through("rename", to, real.rename(from, to)),
+        // Asked for both names: a lock or an edit is of the file at either.
+        rename: (from, to) => through("rename", from, through("rename", to, real.rename(from, to))),
         link: (from, to) => through("link", to, real.link(from, to)),
         remove: (path, options) => through("remove", path, real.remove(path, options)),
         readFile: (path) => through("read", path, real.readFile(path)),
@@ -126,7 +128,10 @@ export const layerIgnoringCase = Layer.effect(
       readDirectoryEntries: one(real.readDirectoryEntries),
       remove: one(real.remove),
       makeDirectory: one(real.makeDirectory),
-      rename: (from, to) => actual(to).pipe(Effect.flatMap((place) => real.rename(from, place))),
+      rename: (from, to) =>
+        Effect.all([actual(from), actual(to)]).pipe(
+          Effect.flatMap(([source, place]) => real.rename(source, place)),
+        ),
       link: (from, to) => actual(to).pipe(Effect.flatMap((place) => real.link(from, place))),
     });
   }),

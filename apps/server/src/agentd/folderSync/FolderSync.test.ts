@@ -68,12 +68,23 @@ it.live("copies a folder, saves what an agent changed, and undoes it on both sid
     // The person edits one of them: Undo asks first, and changes nothing until told.
     yield* here.put("Plan.txt", "plan 2, edited");
     const undo = { folderId: started.folderId, saveId: saved.saves[0]!.saveId };
-    expect(yield* sync.undo({ ...undo, edited: "ask" })).toEqual({
-      kind: "asks",
-      edited: ["Plan.txt"],
-    });
+    const first = yield* sync.undo({ ...undo, edited: "ask" });
+    expect(first).toMatchObject({ kind: "asks", edited: ["Plan.txt"] });
     expect((yield* here.tree)["out/Report.txt"]).toBe("report");
-    expect(yield* sync.undo({ ...undo, edited: "replace" })).toEqual({
+    // An edit made while the question is open wasn't in it, so it is asked again.
+    let answer = first;
+    for (const [path, content, edited] of [
+      ["Plan.txt", "plan 2, edited more", ["Plan.txt"]],
+      ["out/Report.txt", "report, edited", ["Plan.txt", "out/Report.txt"]],
+    ] as const) {
+      yield* here.put(path, content);
+      const { asked } = answer as Extract<typeof answer, { readonly kind: "asks" }>;
+      answer = yield* sync.undo({ ...undo, edited: "replace", asked });
+      expect(answer).toMatchObject({ kind: "asks", edited });
+      expect((yield* here.tree)[path]).toBe(content);
+    }
+    const { asked } = answer as Extract<typeof answer, { readonly kind: "asks" }>;
+    expect(yield* sync.undo({ ...undo, edited: "replace", asked })).toEqual({
       kind: "undone",
       files: ["Plan.txt", "out/Report.txt"],
       left: [],
@@ -219,11 +230,10 @@ it.live("finds out what a crash between a file and the state left", () =>
     yield* here.put("b.txt", "1");
     const before = yield* world.boot;
     const { folderId } = yield* before.start;
-    // The first file is written, and then the server is gone.
+    // The first file is written, the second is out of its place, and then the server is gone.
     const crashed = yield* Deferred.make<void>();
-    let written = 0;
     faults.before = (move, path) =>
-      move === "rename" && path.startsWith(world.root) && ++written === 2
+      move === "link" && path === `${world.root}/b.txt`
         ? Deferred.succeed(crashed, undefined).pipe(Effect.andThen(Effect.never))
         : Effect.void;
     const turn = yield* workspace.turn(
@@ -232,9 +242,24 @@ it.live("finds out what a crash between a file and the state left", () =>
       Effect.all([there.put("a.txt", "2"), there.put("b.txt", "2")]),
     );
     yield* Deferred.await(crashed);
+    faults.fail = () => "EIO";
     yield* before.stop;
     faults.before = () => Effect.void;
-    expect(yield* here.tree).toMatchObject({ "a.txt": "2", "b.txt": "1" });
+    faults.fail = () => null;
+    const left = yield* here.tree;
+    expect(left).toMatchObject({ "a.txt": "2" });
+    expect(left).not.toHaveProperty(["b.txt"]);
+    // It is the person's file, so it is back at the next start, whoever is signed in.
+    yield* world.signIn(null);
+    const nobody = yield* world.boot;
+    yield* nobody.sync.subscribe.pipe(
+      Stream.tap(() => world.signIn(null)),
+      Stream.take(2),
+      Stream.runDrain,
+    );
+    expect(yield* here.tree).toEqual({ "a.txt": "2", "b.txt": "1" });
+    yield* nobody.stop;
+    yield* world.signIn("team:ada@example.com");
 
     const after = yield* world.boot;
     const saved = yield* after.until(({ saves }) => saves[0]?.files.length === 2);
@@ -349,7 +374,7 @@ it.live("never touches the copy of the account signed in before", () =>
     yield* here.put("b.txt", "private to the next account");
     for (const asked of [
       bring(folderId),
-      sync.undo({ folderId, saveId: "any", edited: "replace" }),
+      sync.undo({ folderId, saveId: "any", edited: "leave", asked: "" }),
       sync.answerDeletion({ folderId, paths: ["a.txt"], answer: "delete" }),
       sync.forget({ folderId }),
     ])

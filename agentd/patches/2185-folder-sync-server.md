@@ -17,7 +17,8 @@ Upstream files:
 What to know before changing it:
 
 - **`folderPlan.ts` decides, and nothing else does.** It is pure, and its test lists every way the last version in step, the file here and the file there can relate. A file that one side can't name (left out by a rule, too large, unreadable) is held, never taken for deleted.
-- **Content decides, not time, and is looked at twice.** A plan names the content it expects to replace. The disk checks that again right before the rename, so an edit made meanwhile wins and the file goes through the next pass.
+- **Content decides, not time, and is looked at where nothing else writes.** A plan names the content it expects to replace. No check in the file's place is late enough: another program can save right after it. So the disk moves the old file into a folder of its own beside it, compares it there, and only then puts the new one in its place, or deletes the old one. An edit made meanwhile goes back and wins, and the file goes through the next pass. After a crash in between, the next look gives the file back before anything is compared, or it would count as deleted.
+- **An answer about edited files holds for the versions it was asked about.** Undo's question carries a mark of them that the answer brings back; after another edit it asks again.
 - **A save is written down before its first file changes.** A crash leaves a save marked `writing`; the next sync keeps the files it got to, so they are shown and can be undone.
 - **The relay hands on whole answers only.** A stream from a workspace never arrives at this server, so it asks for activity with a request the workspace holds for up to 45 seconds. Files go in bodies of up to 8 MiB for the same reason.
 - **Routes, not tools.** They take the session of a link with full access, so no agent's tool list holds them. A copy is asked for by an id only this computer knows, and every path is checked on both sides.

@@ -7,7 +7,10 @@ import { staysHere } from "../../peer/handoff/HandoffGit.ts";
 
 type StaysReason = AgentdFolderSyncStays["reason"];
 
-/** A write in progress. It is in the folder itself, since a rename is atomic only on one disk. */
+/**
+ * A write in progress, or a folder that holds the file it replaces. Both are in the folder itself,
+ * since a rename is atomic only on one disk.
+ */
 export const PARTIAL_PREFIX = ".libraos-saving-";
 
 const CREDENTIAL_NAMES = new Set([
@@ -96,15 +99,17 @@ export function foldersAbove(path: string): ReadonlyArray<string> {
 export const foldCase = (path: string) => path.normalize("NFC").toLowerCase();
 
 const FROM_CLOUD = "from Cloud";
+/** An edit made here while its file was being replaced, whose place is taken by now. */
+export const RECOVERED = "recovered";
 
 /** "Plan.docx" as "Plan (from Cloud).docx", then "Plan (from Cloud 2).docx". */
-export function besidePath(path: string, attempt: number): string {
+export function besidePath(path: string, attempt: number, label = FROM_CLOUD): string {
   const slash = path.lastIndexOf("/") + 1;
   const name = path.slice(slash);
   const dot = name.lastIndexOf(".");
   // A name that is all ending, such as ".gitignore", has no ending.
   const ending = dot > 0 ? name.slice(dot) : "";
-  const mark = ` (${FROM_CLOUD}${attempt === 1 ? "" : ` ${attempt}`})${ending}`;
+  const mark = ` (${label}${attempt === 1 ? "" : ` ${attempt}`})${ending}`;
   let stem = ending === "" ? name : name.slice(0, dot);
   while (Buffer.byteLength(stem + mark) > 255) stem = [...stem].slice(0, -1).join("");
   return `${path.slice(0, slash)}${stem}${mark}`;

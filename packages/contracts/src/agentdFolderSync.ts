@@ -247,19 +247,30 @@ export const AgentdFolderSyncBroughtUpToDate = Schema.Struct({
 });
 export type AgentdFolderSyncBroughtUpToDate = typeof AgentdFolderSyncBroughtUpToDate.Type;
 
-export const AgentdFolderSyncUndoInput = Schema.Struct({
-  folderId: AgentdFolderSyncId,
-  saveId: TrimmedNonEmptyString,
-  /**
-   * For files changed here since the save. `ask` undoes nothing and names them; `replace` puts
-   * their old version back too, keeping the newer one in the app's data; `leave` undoes the rest.
-   */
-  edited: Schema.Literals(["ask", "replace", "leave"]),
-});
+const undoneSave = { folderId: AgentdFolderSyncId, saveId: TrimmedNonEmptyString };
+/**
+ * `edited` is for files changed here since the save. `ask` undoes nothing and names them; `replace`
+ * puts their old version back too, keeping the newer one in the app's data; `leave` undoes the
+ * rest. Both hold for the files and versions the person was asked about, which `asked` tells: after
+ * another edit nothing is undone, and the answer `asks` again.
+ */
+export const AgentdFolderSyncUndoInput = Schema.Union([
+  Schema.Struct({ ...undoneSave, edited: Schema.Literal("ask") }),
+  Schema.Struct({
+    ...undoneSave,
+    edited: Schema.Literals(["replace", "leave"]),
+    asked: Schema.String,
+  }),
+]);
 export type AgentdFolderSyncUndoInput = typeof AgentdFolderSyncUndoInput.Type;
 
 export const AgentdFolderSyncUndone = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("asks"), edited: Schema.Array(Schema.String) }),
+  Schema.Struct({
+    kind: Schema.Literal("asks"),
+    edited: Schema.Array(Schema.String),
+    /** Goes back with the answer. */
+    asked: Schema.String,
+  }),
   Schema.Struct({
     kind: Schema.Literal("undone"),
     files: Schema.Array(Schema.String),
