@@ -33,7 +33,8 @@ export function CompanySignInDescription({ waits }: { readonly waits: Waits }) {
     case "waiting":
       return (
         <T>
-          Approve it in your browser for this team. Check that the page shows{" "}
+          LibraOS Console must be on this team when you approve it in your browser. Check that the
+          page shows{" "}
           <span className="font-mono">
             <Var>{view.signIn.userCode}</Var>
           </span>

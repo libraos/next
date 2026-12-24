@@ -442,6 +442,7 @@ function WorkspaceCard({
   const standing = standingOf(workspace);
   const owner = workspace.connectedWith?.email;
   const ownerName = useMachineOwnerName(workspace);
+  const ownerLabel = ownerName === null ? owner : `${owner} (${ownerName})`;
   const others = standing === "others" && owner !== undefined;
   const noKey = !others && workspace.unmanaged === "no_key";
   // Engine can't change it with what it holds now, and trying to remove it ends its connection. One
@@ -594,9 +595,8 @@ function WorkspaceCard({
       {others ? (
         <p className="text-muted-foreground">
           <T>
-            It belongs to another LibraOS account,{" "}
-            <Var>{ownerName === null ? owner : `${owner} (${ownerName})`}</Var>. Sign in to that
-            account to use it.
+            It belongs to another LibraOS account, <Var>{ownerLabel}</Var>. Sign in to that account
+            to use it.
           </T>
         </p>
       ) : null}

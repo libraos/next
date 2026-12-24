@@ -5,7 +5,17 @@ Signing in as another person, or switching teams, left the first account's works
 Upstream files:
 
 - `apps/web/src/components/ChatView.tsx`: the wake hook is told the thread's machine also while it is connected, so a Send there can be checked first. Send on a Browser annotation, Resume, Compact context and a dictated Send go through the same check.
-- `apps/web/src/i18n/translations/*.json`: the copy.
+- `apps/web/src/i18n/translations/en.json`: the copy in English, as `i18n:generate` writes it.
+- `apps/web/src/i18n/translations/de.json`: the copy in German.
+- `apps/web/src/i18n/translations/es.json`: the copy in Spanish.
+- `apps/web/src/i18n/translations/fr.json`: the copy in French.
+- `apps/web/src/i18n/translations/ja.json`: the copy in Japanese.
+- `apps/web/src/i18n/translations/ko.json`: the copy in Korean.
+- `apps/web/src/i18n/translations/pl.json`: the copy in Polish.
+- `apps/web/src/i18n/translations/pt-BR.json`: the copy in Brazilian Portuguese.
+- `apps/web/src/i18n/translations/ru.json`: the copy in Russian.
+- `apps/web/src/i18n/translations/sv.json`: the copy in Swedish.
+- `apps/web/src/i18n/translations/zh.json`: the copy in Chinese.
 
 What to know before changing it:
 
