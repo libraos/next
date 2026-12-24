@@ -1,9 +1,12 @@
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
+
+import { RenameNew } from "./renameNew.ts";
 
 const TAGS: Readonly<Record<string, PlatformError.SystemErrorTag>> = {
   EACCES: "PermissionDenied",
@@ -13,7 +16,7 @@ const TAGS: Readonly<Record<string, PlatformError.SystemErrorTag>> = {
 };
 
 /** The error a disk gives, with the code Node puts in it. */
-const diskError = (code: string, method: string, path: string) =>
+export const diskError = (code: string, method: string, path: string) =>
   PlatformError.systemError({
     _tag: TAGS[code] ?? "Unknown",
     module: "FileSystem",
@@ -36,10 +39,10 @@ export const noFaults = (): DiskFaults => ({ fail: () => null, before: () => Eff
 
 /** The real disk, but for what `faults` says when a call is made. */
 export const layerFaultyDisk = (faults: DiskFaults) =>
-  Layer.effect(
-    FileSystem.FileSystem,
+  Layer.effectContext(
     Effect.gen(function* () {
       const real = yield* FileSystem.FileSystem;
+      const renameNew = yield* RenameNew;
       const { sep } = yield* Path.Path;
       const through = <A>(
         move: Move,
@@ -55,18 +58,32 @@ export const layerFaultyDisk = (faults: DiskFaults) =>
             }),
           ),
         );
-      return FileSystem.make({
+      // Asked for both names: a lock or an edit is of the file at either.
+      const renaming =
+        (call: typeof real.rename): typeof real.rename =>
+        (from, to) =>
+          through("rename", from, through("rename", to, call(from, to)));
+      const faulty = FileSystem.make({
         ...real,
-        // Asked for both names: a lock or an edit is of the file at either.
-        rename: (from, to) => through("rename", from, through("rename", to, real.rename(from, to))),
+        rename: renaming(real.rename),
         link: (from, to) => through("link", to, real.link(from, to)),
         remove: (path, options) => through("remove", path, real.remove(path, options)),
         readFile: (path) => through("read", path, real.readFile(path)),
+        writeFile: (path, data, options) =>
+          through("write", path, real.writeFile(path, data, options)),
         makeDirectory: (path, options) =>
           through("makeDirectory", path, real.makeDirectory(path, options)),
         open: (path, options) =>
           options?.flag === undefined || options.flag === "r"
-            ? real.open(path, options)
+            ? real.open(path, options).pipe(
+                Effect.map((file) => ({
+                  ...file,
+                  [FileSystem.FileTypeId]: FileSystem.FileTypeId,
+                  stat: file.stat,
+                  sync: file.sync,
+                  readAlloc: (size: number) => through("read", path, file.readAlloc(size)),
+                })),
+              )
             : real.open(path, options).pipe(
                 Effect.map((file) => ({
                   ...file,
@@ -86,6 +103,9 @@ export const layerFaultyDisk = (faults: DiskFaults) =>
                 })),
               ),
       });
+      return Context.make(FileSystem.FileSystem, faulty).pipe(
+        Context.add(RenameNew, renaming(renameNew)),
+      );
     }),
   );
 

@@ -284,6 +284,65 @@ it.live("finds out what a crash between a file and the state left", () =>
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );
 
+it.live("never replaces a save made here while a reply comes in, also without hard links", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, faults, root } = world;
+    yield* here.put("Plan.xlsx", "old");
+    const { start, until, sync, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    const target = `${root}/Plan.xlsx`;
+    faults.fail = (move, path) => (move === "link" && path.startsWith(`${root}/`) ? "EPERM" : null);
+    let saved = false;
+    faults.before = (move, path) =>
+      move !== "rename" || path !== target || saved
+        ? Effect.void
+        : Effect.gen(function* () {
+            // The old one is out of its place, and the new one is about to take it.
+            if ("Plan.xlsx" in (yield* here.tree)) return;
+            saved = true;
+            yield* here.put("Plan.xlsx", "last save");
+          });
+    yield* workspace.turn("a", 1, there.put("Plan.xlsx", "cloud"));
+    const both = { "Plan.xlsx": "last save", "Plan (from Cloud).xlsx": "cloud" };
+    const done = yield* until(({ saves }) => saves.length === 1);
+    expect(savedFiles(done)).toEqual([["beside Plan (from Cloud).xlsx"]]);
+    expect(yield* here.tree).toEqual(both);
+    expect((yield* bring(folderId)).ready).toBe(true);
+    expect(yield* there.tree).toEqual(both);
+    const { saveId } = done.saves[0]!;
+    yield* sync.undo({ folderId, saveId, edited: "ask" });
+    expect(yield* here.tree).toEqual({ "Plan.xlsx": "last save" });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("deletes nothing in a workspace too full to hold it, so a newer result comes back", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace } = world;
+    yield* here.put("Plan.xlsx", "old");
+    yield* here.put("Same.txt", "1");
+    const { start, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    workspace.faults.fail = (move) => (move === "makeDirectory" ? "ENOSPC" : null);
+    yield* here.remove("Plan.xlsx");
+    yield* here.remove("Same.txt");
+    const full = yield* bring(folderId);
+    expect(full).toMatchObject({
+      ready: false,
+      folder: { status: { reason: "workspace_disk_full", files: ["Plan.xlsx", "Same.txt"] } },
+    });
+    expect(yield* there.tree).toEqual({ "Plan.xlsx": "old", "Same.txt": "1" });
+    // A program there goes on writing to the one it has open.
+    yield* there.put("Plan.xlsx", "new");
+    workspace.faults.fail = () => null;
+    const { folder } = yield* bring(folderId);
+    expect(folder.status).toEqual({ state: "in_step" });
+    expect(yield* here.tree).toEqual({ "Plan.xlsx": "new" });
+    expect(yield* there.tree).toEqual({ "Plan.xlsx": "new" });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
 it.live("waits for an open document and a full disk, and never calls them saved", () =>
   Effect.gen(function* () {
     const world = yield* makeWorld();

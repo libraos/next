@@ -28,11 +28,12 @@ import {
   RECOVERED,
   staysOfName,
 } from "./folderNames.ts";
+import { RenameNew } from "./renameNew.ts";
 
-// Reads and writes one folder's files, for the computer's folder and its copy alike. Each use of a
-// path checks that every folder above it is a real one, and a link is never followed. Another
-// program can save a file until the very moment it is replaced, so the old one is first moved aside
-// and looked at there: only if it still is what the caller saw does the new one take its place.
+// Reads and writes one folder's files, here and in the copy. No link on the way is ever followed.
+// Another program can save at any moment, so a file is replaced only after it was moved aside and
+// still is what the caller saw, a name is taken only by a call that fails if it is in use, and what
+// is deleted is read once more after that.
 
 export class FolderDiskError extends Schema.TaggedError<FolderDiskError>()("FolderDiskError", {
   reason: Schema.Literals([
@@ -120,6 +121,7 @@ export const makeFolderDisk = Effect.gen(function* () {
   const digest = yield* Digest.Digest;
   const random = yield* SecureRandom.SecureRandom;
   const platform = yield* HostProcess.Platform;
+  const renameNew = yield* RenameNew;
 
   const hashOf = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes);
   const at = (root: string, path: string) =>
@@ -271,12 +273,18 @@ export const makeFolderDisk = Effect.gen(function* () {
     path: string,
   ) {
     yield* enter(root, foldersAbove(path), false);
-    if (Option.isSome(yield* lookAt(at(root, path), path))) return false;
-    yield* fs.rename(from, at(root, path)).pipe(Effect.mapError(fromPlatform(path)));
-    return true;
+    const to = at(root, path);
+    return yield* renameNew(paths.toNamespacedPath(from), paths.toNamespacedPath(to)).pipe(
+      Effect.as(true),
+      Effect.catch((error) =>
+        error.reason._tag === "AlreadyExists"
+          ? Effect.succeed(false)
+          : Effect.fail(fromPlatform(path)(error)),
+      ),
+    );
   });
 
-  /** The same for a file. Unlike a rename, a hard link never replaces what appeared meanwhile. */
+  /** The same for a file, which can have both names for a moment. */
   const putNew = (from: string, root: string, path: string) =>
     fs.link(from, at(root, path)).pipe(
       Effect.as(true),
@@ -287,6 +295,72 @@ export const makeFolderDisk = Effect.gen(function* () {
             moveNew(from, root, path),
       ),
     );
+
+  const partialBeside = (path: string) =>
+    Effect.map(
+      random.uuidV4(),
+      (id) => `${path.slice(0, path.lastIndexOf("/") + 1)}${PARTIAL_PREFIX}${id}`,
+    );
+
+  /**
+   * Fails where `putNew` can't work, as on some disks without hard links: a file taken out of its
+   * place there couldn't be given back.
+   */
+  const provePut = Effect.fn("FolderDisk.provePut")(function* (root: string, path: string) {
+    const [from, to] = [yield* partialBeside(path), yield* partialBeside(path)];
+    yield* fs.writeFile(at(root, from), new Uint8Array(0), { flag: "wx" }).pipe(
+      Effect.mapError(fromPlatform(path)),
+      Effect.andThen(putNew(at(root, from), root, to)),
+      Effect.mapError(({ reason, cause }) => failed(path, reason, cause)),
+      Effect.ensuring(
+        Effect.forEach([from, to], (each) =>
+          fs.remove(at(root, each), { force: true }).pipe(Effect.ignore),
+        ),
+      ),
+    );
+  });
+
+  /**
+   * Deletes a file that is out of its place if it has this content, and answers false if it has
+   * another. A program that has it open can write to it until it is gone, so what it had at the end
+   * is read after that, and is there again if it was an edit.
+   */
+  const letGo = Effect.fn("FolderDisk.letGo")(function* (root: string, path: string, hash: string) {
+    const file = at(root, path);
+    const last = yield* Effect.scoped(
+      Effect.gen(function* () {
+        const handle = yield* fs
+          .open(file, { flag: "r" })
+          .pipe(Effect.mapError(fromPlatform(path, true)));
+        const now = yield* look(root, path);
+        if (now?.hash !== hash) return null;
+        yield* fs.remove(file).pipe(Effect.mapError(fromPlatform(path, true)));
+        const chunks: Array<Uint8Array> = [];
+        const next = handle.readAlloc(1024 * 1024);
+        const end = yield* Effect.gen(function* () {
+          for (let chunk = yield* next; Option.isSome(chunk); chunk = yield* next)
+            chunks.push(chunk.value);
+          return Buffer.concat(chunks);
+        }).pipe(Effect.option);
+        // When there is no telling, it is there again as it was.
+        return {
+          known: Option.isSome(end),
+          bytes: Option.getOrElse(end, () => now.bytes),
+          mode: now.mode & 0o777,
+        };
+      }),
+    );
+    if (last === null) return false;
+    if (last.known && (yield* hashOf(last.bytes)) === hash) return true;
+    const writeTo = (place: string) =>
+      fs.writeFile(at(root, place), last.bytes, { flag: "wx", mode: last.mode });
+    yield* writeTo(path).pipe(
+      // Some disks keep the name until every program has closed the file.
+      Effect.catch(() => writeTo(besidePath(path, 1, RECOVERED))),
+      Effect.mapError(fromPlatform(path)),
+    );
+    return false;
+  }, Effect.uninterruptible);
 
   /**
    * Ends what `displace` began, also after a crash: the file it holds goes back to its place. When
@@ -311,14 +385,22 @@ export const makeFolderDisk = Effect.gen(function* () {
       const put = type === "File" ? putNew : moveNew;
       const held = at(root, `${holder}/${name}`);
       const returned = yield* Effect.gen(function* () {
-        if (yield* put(held, root, path)) return;
+        // It has its new name now, and this one only where that is a hard link.
+        const unname = fs.remove(held, { force: true }).pipe(Effect.ignore);
+        if (yield* put(held, root, path)) return yield* unname;
         const hash = yield* hashAt(`${holder}/${name}`);
-        if (hash !== undefined && (hash === old || hash === (yield* hashAt(path)))) return;
+        if (hash !== undefined && (hash === old || hash === (yield* hashAt(path)))) {
+          const gone = yield* letGo(root, `${holder}/${name}`, hash).pipe(
+            // Another program has it: a later look lets it go.
+            Effect.orElseSucceed(() => true),
+          );
+          if (gone) return;
+        }
         let attempt = 1;
         while (!(yield* put(held, root, besidePath(path, attempt, RECOVERED)))) attempt += 1;
+        yield* unname;
       }).pipe(Effect.result);
-      if (returned._tag === "Success") yield* fs.remove(held, { force: true }).pipe(Effect.ignore);
-      else stuck.push(path);
+      if (returned._tag === "Failure") stuck.push(path);
     }
     yield* removeEmptyFolders(root, [holder]);
     return stuck;
@@ -338,27 +420,27 @@ export const makeFolderDisk = Effect.gen(function* () {
     // Windows would let it be moved, though not written to.
     if (platform === "win32" && (before.mode & 0o200) === 0) return yield* failed(path, "denied");
     const slash = path.lastIndexOf("/") + 1;
-    const holder = `${path.slice(0, slash)}${PARTIAL_PREFIX}${yield* random.uuidV4()}-${before.hash}`;
+    const holder = `${yield* partialBeside(path)}-${before.hash}`;
     const held = `${holder}/${path.slice(slash)}`;
-    const heldIsOld = throughShortLock(look(root, held)).pipe(
-      Effect.mapError(({ reason, cause }) => failed(path, reason, cause)),
-      Effect.map((now) => now?.hash === before.hash),
+    const ofPath = Effect.mapError(({ reason, cause }: FolderDiskError) =>
+      failed(path, reason, cause),
     );
-    const letGo = throughShortLock(
-      fs.remove(at(root, held)).pipe(Effect.mapError(fromPlatform(path, true))),
-    );
+    const letOldGo = throughShortLock(letGo(root, held, before.hash)).pipe(ofPath);
     yield* Effect.gen(function* () {
       yield* fs.makeDirectory(at(root, holder)).pipe(Effect.mapError(fromPlatform(path)));
+      yield* provePut(root, path);
       yield* stillAs(root, path, before);
       yield* throughShortLock(
         fs.rename(at(root, path), at(root, held)).pipe(Effect.mapError(fromPlatform(path, true))),
       );
-      if (!(yield* heldIsOld)) return yield* failed(path, "changed");
-      if (replace === null) return yield* letGo;
-      yield* replace;
-      // A program that had it open can have written to it until now; then it is kept beside.
-      if (yield* heldIsOld.pipe(Effect.orElseSucceed(() => false)))
-        yield* letGo.pipe(Effect.ignore);
+      if (replace !== null) {
+        const now = yield* throughShortLock(look(root, held)).pipe(ofPath);
+        if (now?.hash !== before.hash) return yield* failed(path, "changed");
+        yield* replace;
+        // An edit that a program with the old one open made until now is kept beside.
+        return yield* letOldGo.pipe(Effect.ignore);
+      }
+      if (!(yield* letOldGo)) return yield* failed(path, "changed");
     }).pipe(Effect.ensuring(giveBack(root, holder)), Effect.uninterruptible);
   });
 
@@ -410,7 +492,7 @@ export const makeFolderDisk = Effect.gen(function* () {
       yield* options.keep(before);
     }
     const target = at(root, path);
-    const partial = paths.join(paths.dirname(target), `${PARTIAL_PREFIX}${yield* random.uuidV4()}`);
+    const partial = at(root, yield* partialBeside(path));
     yield* Effect.gen(function* () {
       yield* Effect.scoped(
         Effect.gen(function* () {
@@ -458,18 +540,7 @@ export const makeFolderDisk = Effect.gen(function* () {
       yield* mindOpenDocument(root, path);
       yield* options.keep(before);
     }
-    yield* displace(root, path, before, null).pipe(
-      // A copy on a full disk: deleting makes room, and mustn't need any.
-      Effect.catchIf(
-        ({ reason }) => reason === "disk_full" && options === undefined,
-        () =>
-          stillAs(root, path, before).pipe(
-            Effect.andThen(
-              fs.remove(at(root, path)).pipe(Effect.mapError(fromPlatform(path, true))),
-            ),
-          ),
-      ),
-    );
+    yield* displace(root, path, before, null);
     yield* removeEmptyFolders(root, above);
     return true;
   });
