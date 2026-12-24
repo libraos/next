@@ -59,6 +59,7 @@ import { draftFanoutSelectionsAtom } from "../chat/chatViewSend";
 import { carryFanoutSelections } from "../chat/useDraftEnvironmentRouting";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
 import {
+  ACCOUNT_CHANGING,
   AgreementNeededError,
   CLOUD_ACCOUNTS_KEY,
   CloudAccounts,
@@ -700,11 +701,6 @@ async function ensureProjectOn(
     switchBranch: (cwd, branch) => switchToBranch(environmentId, cwd, branch),
   });
 }
-
-/** Workspaces open with the key of the account before the one signed in now (core#2181). */
-export const ACCOUNT_CHANGING = msg(
-  "LibraOS Engine still works for the account that was signed in before, so no workspace was opened. Try again in a moment.",
-);
 
 const unfinished = () => new Error(m(msg("LibraOS Engine didn’t finish the command.")));
 

@@ -8,6 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { parseGitRemoteRepository } from "@t3tools/shared/git";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-react";
 
 import type { CompanyCloud } from "./companyCloud.logic";
 
@@ -158,6 +159,11 @@ export const offersCloud = (defaults: AgentdWorkspaceDefaults): boolean =>
     (agreementNeeded(defaults) &&
       defaults.credential !== "none" &&
       (defaults.availableUsd === null || defaults.availableUsd > 0)));
+
+/** Workspaces open with the key of the account before the one signed in now (core#2181). */
+export const ACCOUNT_CHANGING = msg(
+  "LibraOS Engine still works for the account that was signed in before, so no workspace was opened. Try again in a moment.",
+);
 
 /** Engine refused an open for its agreement, as when its defaults named another reason first. */
 export class AgreementNeededError extends Schema.TaggedError<AgreementNeededError>()(

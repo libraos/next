@@ -25,7 +25,7 @@ import { AgentdWorkspaceCredentials, type CredentialChange } from "./AgentdWorks
 import { AgentdWorkspaceMachine } from "./AgentdWorkspaceMachine";
 import { AgentdWorkspacePorts } from "./AgentdWorkspacePorts";
 import { useReasonText } from "./amounts";
-import { ACCOUNT_CHANGING } from "./cloudRun";
+import { ACCOUNT_CHANGING } from "./cloudRun.logic";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { ExternalLink } from "./LibraosCredits";
 import { dashShown } from "@t3tools/client-runtime/agentd/workspaces";

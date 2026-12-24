@@ -51,7 +51,7 @@ const companyCloudAtom = Atom.make((get): CompanyCloud => {
   // A sign-in for this account answered since: that one is needed no longer says anything.
   const signedInAt = waits ? get(libraosGatewayQueries.answeredAt(engine)) : null;
   const signedIn =
-    signedInAt !== null && AsyncResult.isSuccess(credits) && credits.timestamp <= signedInAt;
+    signedInAt !== null && AsyncResult.isSuccess(credits) && credits.timestamp < signedInAt;
   // A read that failed doesn't take the sign-in's place.
   if (waits && AsyncResult.isFailure(credits)) return previous;
   const answered = !AsyncResult.isInitial(credits) && (!credits.waiting || known) && !signedIn;
