@@ -4170,7 +4170,13 @@ function engineCommands() {
     account: false,
     /** Its gateway refuses the key, so Engine doesn't say whose it is. */
     refused: false,
-    history: [] as Array<{ id: string; key: string; new_value: string; state: string }>,
+    history: [] as Array<{
+      id: string;
+      key: string;
+      new_value: string;
+      state: string;
+      created?: string;
+    }>,
     /** Runs before each command, by its name; one it answers with false fails. */
     before: (_command: string): Effect.Effect<unknown> => Effect.void,
     /** Runs once Engine has read which key it holds, before that answer is out. */
@@ -4227,6 +4233,24 @@ function engineCommands() {
     /** The person's own key, saved in a terminal. */
     save: (url: string) =>
       commands.gatewayKey({ action: "set", url, key: "own-key" }).pipe(Effect.orDie),
+    /** The same, which Engine has named in its history but not made yet: the answer makes it. */
+    startSave: (url: string) =>
+      Clock.currentTimeMillis.pipe(
+        Effect.map((now) => {
+          const change = {
+            id: `cfg-${settings.history.length + 1}`,
+            key: "gateway.url",
+            new_value: `${url}/v1 (key changed)`,
+            state: "pending",
+            created: isoAt(now),
+          };
+          settings.history.unshift(change);
+          return () => {
+            Object.assign(settings, { url, account: false });
+            change.state = "applied";
+          };
+        }),
+      ),
   });
 }
 
@@ -5176,6 +5200,91 @@ it.effect(
         }
       }
     }),
+);
+
+it.effect("a key Engine is still saving is neither asked about nor replaced (core#2211)", () =>
+  Effect.gen(function* () {
+    for (const start of ["a key held", "after Remove key", "the sign-in"] as const) {
+      // Saved just before each of Engine's commands in turn, until there are no more of them.
+      let [turn, reached] = [0, true];
+      for (; reached; turn += 1) {
+        const [engine, at] = [engineCommands(), `${start}, command ${turn}`];
+        yield* Effect.gen(function* () {
+          const gateway = yield* LibraosGateway.LibraosGateway;
+          let finish = () => {};
+          const startSave = Effect.gen(function* () {
+            finish = yield* engine.startSave(PERSONAL.url);
+            let commands = 0;
+            reached = false;
+            engine.before = () =>
+              Effect.sync(() => {
+                if (commands === turn) {
+                  finish();
+                  reached = true;
+                }
+                commands += 1;
+              });
+          });
+          // For the same gateway, so only the change tells it from the later one.
+          if (start === "a key held") yield* engine.save(PERSONAL.url);
+          if (start === "the sign-in") yield* startSave;
+          yield* signIn();
+          yield* companyGateway;
+          if (start === "after Remove key") yield* gateway.workspaceGatewayKey({ action: "clear" });
+          if (start !== "the sign-in") {
+            assert.isTrue(yield* ownChoice, at);
+            yield* startSave;
+            const answer = yield* gateway.workspaceGatewayKey({ action: "company" });
+            if (answer.kind === "held") assert.isTrue(reached, at);
+            else assert.strictEqual(answer.kind, "error", at);
+          }
+          if (!reached) finish();
+          engine.before = () => Effect.void;
+          const { length } = engine.history;
+          yield* TestClock.adjust("2 minutes");
+          assert.isTrue(yield* ownChoice, at);
+          assert.deepStrictEqual([engine.url, engine.account], [PERSONAL.url, false], at);
+          assert.lengthOf(engine.history, length, at);
+
+          const asked = yield* gateway.workspaceGatewayKey({ action: "company" });
+          const key = { origin: PERSONAL.url, change: engine.history[0]!.id };
+          assert.deepStrictEqual(asked, { kind: "held", key }, at);
+          yield* gateway.workspaceGatewayKey({ action: "company", replace: key });
+          assert.deepStrictEqual(yield* companyGateway, HERE, at);
+        }).pipe(Effect.provide(engine.layer));
+      }
+      assert.isAbove(turn, 4, start);
+    }
+  }),
+);
+
+it.effect("a save Engine was stopped at doesn't keep the company gateway out for good", () =>
+  Effect.gen(function* () {
+    for (const own of [null, PERSONAL.url]) {
+      const engine = engineCommands();
+      yield* Effect.gen(function* () {
+        const gateway = yield* LibraosGateway.LibraosGateway;
+        if (own !== null) yield* engine.save(own);
+        yield* engine.startSave(PERSONAL.url);
+        yield* signIn();
+        yield* TestClock.adjust("4 minutes");
+        assert.deepStrictEqual(yield* companyGateway, { ...HERE, setUp: "pending" });
+        assert.strictEqual(engine.url, own);
+        yield* TestClock.adjust("3 minutes");
+        if (own !== null) {
+          // Which key it holds can't be told, so none can be named to them.
+          const answer = yield* gateway.workspaceGatewayKey({ action: "company" });
+          assert.include(answer.kind === "error" ? answer.error.message : "", "Remove key");
+          assert.strictEqual(engine.url, own);
+          yield* gateway.workspaceGatewayKey({ action: "clear" });
+          yield* gateway.workspaceGatewayKey({ action: "company" });
+        }
+        assert.deepStrictEqual(yield* companyGateway, HERE);
+        yield* gateway.disconnect;
+        assert.isNull(engine.url);
+      }).pipe(Effect.provide(engine.layer));
+    }
+  }),
 );
 
 it.effect("a key Engine can't tell from a later one is never replaced, only removed first", () =>

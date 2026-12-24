@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 
 import {
   gatewayOriginOf,
@@ -912,12 +913,15 @@ describe("makeWorkspaces gatewayKey", () => {
 
   it.effect("sets no sign-in's key over a change it wasn't told of (core#2211)", () =>
     Effect.gen(function* () {
-      const change = (id: string) => ({ id, key: "gateway.url", state: "applied" });
+      const change = (id: string, state = "applied") => ({ id, key: "gateway.url", state });
       const [theirs, older] = [change("cfg-2"), change("cfg-1")];
+      const saving = change("cfg-2", "pending");
       for (const [seen, now] of [
         [[older], [theirs, older]],
         [[], [theirs]],
         [null, [theirs]],
+        // It is still being made, so nobody can have judged the key by it.
+        [[saving], [saving]],
         // Engine doesn't say any more, so there can be one.
         [[older], null],
         [[], null],
@@ -1063,6 +1067,16 @@ describe("makeWorkspaces gatewayHeld and gatewayChange", () => {
       expect(yield* last(history.slice(3))).toEqual({ id: "cfg-2", origin: GATEWAY });
       const other = change("cfg-6", "dispatch.claude_model", "opus");
       expect(yield* last([other])).toEqual({ id: null, origin: null });
+      // Named before it is made, and left so when Engine is stopped at it.
+      const saving = {
+        ...change("cfg-7", "gateway.url", `${GATEWAY}/v1 (key changed)`, "pending"),
+        created: "1970-01-01T00:00:00+00:00",
+      };
+      const pending = { id: "cfg-7", origin: GATEWAY, pending: true };
+      expect(yield* last([saving, ...history])).toEqual(pending);
+      yield* TestClock.adjust("6 minutes");
+      expect(yield* last([saving, ...history])).toBeNull();
+      expect(yield* last([...history, saving])).toEqual({ id: "cfg-5", origin: null });
       // It goes back 50 changes: the gateway's may be older.
       expect(yield* last(Array.from({ length: 50 }, () => other))).toBeNull();
       // Shown to the owner only.

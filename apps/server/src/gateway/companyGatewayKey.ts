@@ -214,6 +214,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
    * The key Engine holds and its gateway's last change, each as of the other; null while Engine
    * doesn't say. Engine can wait a minute for a gateway and then answer with the key it held
    * before: a change since shows in its history. Without that, it has to say the same key twice.
+   * It names a change before it makes it, so the key is only read against one made by then.
    */
   const heldNow = Effect.fn("CompanyGatewayKey.heldNow")(function* () {
     let before = yield* lastChange;
@@ -225,7 +226,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
       const stands =
         last === null
           ? before === null && told?.origin === key.origin && told.account === key.account
-          : last.id === before?.id;
+          : before !== null && before.pending !== true && last.id === before.id;
       if (stands) return { key, last };
       before = last ?? before;
       told = key;
@@ -252,7 +253,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     if (record === null || key.origin !== record.origin || key.account === false) return "person";
     if (last !== null && last.id !== null) {
       if (last.id === record.change) return "ours";
-      // Engine names a change in its history before it makes it, so theirs can be on its way.
+      // Not the change that put this key there.
       if (last.origin !== record.origin) return "person";
       if (record.change !== null && record.state !== "setting") return "person";
     }
