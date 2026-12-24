@@ -98,21 +98,25 @@ export function onlyGitIdentityMissing(checks: ReadonlyArray<AgentdDoctorCheck>)
 }
 
 // No code for this either: how Engine's text starts when the tool is not there (checkClient and
-// checkGit, internal/agentd/doctor.go). A tool that is there but broken starts with its path.
-const NOT_INSTALLED = new Map([
-  ["claude", "not found"],
-  ["codex", "not found"],
-  ["git", "git not found"],
+// checkGit, internal/agentd/doctor.go). A tool that is there but broken starts with its path. A Mac
+// without Apple's command line tools has a stub for Git, which Engine reports as one with no name.
+const NOT_SET_UP = new Map([
+  ["claude", /^not found\b/],
+  ["codex", /^not found\b/],
+  ["git", /^git not found\b/],
 ]);
 
-/** Checks fail, and each only because a coding tool or Git is not installed: chats need neither. */
-export function onlyToolsNotInstalled(checks: ReadonlyArray<AgentdDoctorCheck>): boolean {
+/** Checks fail, and each only because a coding tool or Git is not set up: chats need neither. */
+export function onlyToolsNotSetUp(checks: ReadonlyArray<AgentdDoctorCheck>): boolean {
   const failing = checks.filter((check) => check.status === "fail");
   return (
     failing.length > 0 &&
     failing.every((check) => {
-      const start = NOT_INSTALLED.get(check.id);
-      return start !== undefined && check.detail?.startsWith(start) === true;
+      const detail = check.detail ?? "";
+      return (
+        NOT_SET_UP.get(check.id)?.test(detail) === true ||
+        (check.id === "git" && NO_GIT_IDENTITY.test(detail))
+      );
     })
   );
 }

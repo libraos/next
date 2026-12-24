@@ -32,7 +32,7 @@ import {
   machineFailingCheck,
   offerAccountLink,
   onlyGitIdentityMissing,
-  onlyToolsNotInstalled,
+  onlyToolsNotSetUp,
   workerReadiness,
   type AgentdIndicatorState,
   type WorkerReadiness,
@@ -127,10 +127,7 @@ const DOT_CLASS: Record<WorkerReadiness["kind"], string> = {
 function useToolsNotOffered(status: AgentdStatus | null, onCloud: boolean): boolean {
   const [role] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
   return (
-    !onCloud &&
-    status !== null &&
-    developerToolsOptional(role) &&
-    onlyToolsNotInstalled(status.checks)
+    !onCloud && status !== null && developerToolsOptional(role) && onlyToolsNotSetUp(status.checks)
   );
 }
 

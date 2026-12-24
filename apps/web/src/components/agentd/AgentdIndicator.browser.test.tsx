@@ -299,6 +299,22 @@ const noTools = status([
   },
 ]);
 
+it("calls workers optional for a field not offered them on a Mac whose Git has no name", async () => {
+  using _role = storedRole("operations");
+  const detail = "git has no user.name or user.email; a commit fails";
+  const checks = noTools.checks.map((check) => (check.id === "git" ? { ...check, detail } : check));
+  engine.state.read = { status: status(checks), account: null };
+  await using screen = await render(
+    <TooltipProvider>
+      <AgentdIndicator />
+    </TooltipProvider>,
+  );
+  const row = screen.getByRole("button", { name: "Background workers: Optional" });
+  await expect.element(row).toBeVisible();
+  expect(row.element().textContent).toContain("Optional");
+  expect(row.element().querySelector(".bg-destructive, .bg-warning")).toBeNull();
+});
+
 it("calls workers optional for a field not offered them when only tools aren't installed", async () => {
   using _role = storedRole("operations");
   engine.state.read = { status: noTools, account: null };
