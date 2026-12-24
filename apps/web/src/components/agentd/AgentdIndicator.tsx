@@ -32,6 +32,7 @@ import {
   machineFailingCheck,
   offerAccountLink,
   onlyGitIdentityMissing,
+  onlyToolsNotSetUp,
   workerReadiness,
   type AgentdIndicatorState,
   type WorkerReadiness,
@@ -119,6 +120,17 @@ const DOT_CLASS: Record<WorkerReadiness["kind"], string> = {
   ready: "bg-success",
 };
 
+/**
+ * Whether the machine's checks fail only on tools setup never offered to this person's field. A
+ * Cloud workspace brings its own tools, so one missing there is a failure for everyone.
+ */
+function useToolsNotOffered(status: AgentdStatus | null, onCloud: boolean): boolean {
+  const [role] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
+  return (
+    !onCloud && status !== null && developerToolsOptional(role) && onlyToolsNotSetUp(status.checks)
+  );
+}
+
 /** The two things agentd keeps apart: setup on this machine, and the optional LibraOS account. */
 export function AgentdStatusLines({
   environmentId,
@@ -140,19 +152,20 @@ export function AgentdStatusLines({
   const onCloud = useCloudWorkspaceMachine(environmentId) !== null;
   // Said by the panel above these lines, as optional.
   const gitIdentityOnly = onCloud && status !== null && onlyGitIdentityMissing(status.checks);
+  const toolsNotOffered = useToolsNotOffered(status, onCloud);
   const machine =
     state === "not-installed"
       ? gt`LibraOS Engine is not installed`
       : state === "not-set-up"
         ? gt`not set up`
-        : state === "attention" && !gitIdentityOnly
+        : state === "attention" && !gitIdentityOnly && !toolsNotOffered
           ? failing === null
             ? gt`LibraOS Engine did not answer`
             : failing.needed
               ? gt`check failing: ${{ check: (onCloud ? null : failing.check.detail) ?? failing.check.id }}`
               : gt`set up; ${{ check: failing.check.id }} is failing, which the default worker does not need`
-          : state === "on" || gitIdentityOnly
-            ? worker
+          : state === "on" || gitIdentityOnly || toolsNotOffered
+            ? worker && !toolsNotOffered
               ? gt`set up, default worker ${{ worker }}`
               : gt`set up`
             : gt`checking…`;
@@ -214,9 +227,11 @@ export function AgentdIndicator() {
   const text = useWorkerReadinessText(readiness, onCloud);
   const [role] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
   const gitIdentity = readiness.kind === "setup-required" && readiness.missing === "git-identity";
+  const toolsNotOffered = useToolsNotOffered(status, onCloud);
   // Setup never offered workers to this field, so their absence is not a warning; a failure is.
   const notOffered =
-    readiness.kind === "setup-required" && !gitIdentity && developerToolsOptional(role);
+    toolsNotOffered ||
+    (readiness.kind === "setup-required" && !gitIdentity && developerToolsOptional(role));
   const optional = gitIdentity || notOffered;
   const label = notOffered ? gt`Background workers: Optional` : text.label;
   const reason = notOffered
@@ -228,7 +243,7 @@ export function AgentdIndicator() {
   const shortState = {
     unknown: null,
     ready: gt`Ready`,
-    "setup-failed": gt`Setup failed`,
+    "setup-failed": optional ? gt`Optional` : gt`Setup failed`,
     "setup-required": optional ? gt`Optional` : gt`Setup required`,
   }[readiness.kind];
   const canSetUp = useCanSetUpAgentd(environmentId);
