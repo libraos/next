@@ -744,7 +744,7 @@ it.live("keeps a waiting file with the turn that changed it, while other turns e
     const world = yield* makeWorld();
     const { here, there, workspace, faults, root } = world;
     yield* here.put("Open.docx", "1");
-    const { start, until, bring } = yield* world.boot;
+    const { start, until, bring, stop } = yield* world.boot;
     const { folderId } = yield* start;
     faults.fail = (move, path) =>
       move === "rename" && path === `${root}/Open.docx` ? "EBUSY" : null;
@@ -760,6 +760,21 @@ it.live("keeps a waiting file with the turn that changed it, while other turns e
     const { folder } = yield* bring(folderId);
     expect(folder.saves.map(({ turns }) => turns)).toEqual([[first]]);
     expect(savedFiles(folder)).toEqual([["new New.txt", "changed Open.docx"]]);
+
+    // One that comes together with another turn's files is still shown under its own.
+    faults.fail = (move, path) =>
+      move === "rename" && path === `${root}/Open.docx` ? "EBUSY" : null;
+    const third = yield* workspace.turn("a", 3, there.put("Open.docx", "3"));
+    yield* until(({ status }) => status.state === "waiting" && status.reason === "file_open");
+    yield* stop;
+    const fourth = yield* workspace.turn("a", 4, there.put("Late.txt", "4"));
+    faults.fail = () => null;
+    const again = yield* world.boot;
+    const both = yield* again.until(
+      (folder) => folder.status.state === "in_step" && savedFiles(folder).flat().length === 4,
+    );
+    expect(both.saves.map(({ turns }) => turns)).toEqual([[first], [third], [fourth]]);
+    expect(savedFiles(both).slice(1)).toEqual([["changed Open.docx"], ["new Late.txt"]]);
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );
 

@@ -484,70 +484,99 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
           after: move.hash,
         });
       }
-      const turnsOf = (saved: ReadonlyArray<StoredFile>) => {
-        const all = mergeTurns(
-          ...saved.map(({ path }) => folder.record.owed[from.get(path)!.path]?.turns ?? []),
+      // In the order they ended: one that isn't among the last of each thread ended before those.
+      const order = new Map(activity.ended.map(({ runId }, index) => [runId, index]));
+      const endOf = (turn: AgentdFolderSyncTurn) => order.get(turn.runId) ?? -1;
+      const turnsOf = ({ path }: StoredFile) =>
+        (folder.record.owed[from.get(path)!.path]?.turns ?? []).toSorted(
+          (a, b) => endOf(a) - endOf(b),
         );
-        // In the order they ended.
-        const order = new Map(activity.ended.map(({ runId }, index) => [runId, index]));
-        return all.toSorted((a, b) => (order.get(a.runId) ?? -1) - (order.get(b.runId) ?? -1));
-      };
-      const progress = (filesDone: number) =>
-        show(folder, { state: "syncing", step: "to_computer", files: files.length, filesDone });
+      // A save for each set of turns, so a file that waited is shown under its own and not under
+      // one that ended since. What no turn made comes last, as the app shows only the newest such.
+      const replies = [
+        ...Map.groupBy(files, (file) =>
+          turnsOf(file)
+            .map(({ runId }) => runId)
+            .join(),
+        ).values(),
+      ]
+        .map((made) => ({ made, turns: turnsOf(made[0]!) }))
+        .toSorted(
+          (a, b) =>
+            (a.turns.length === 0 ? Infinity : endOf(a.turns.at(-1)!)) -
+            (b.turns.length === 0 ? Infinity : endOf(b.turns.at(-1)!)),
+        );
+      const failures = new Map<string, FolderDiskError["reason"]>();
+      const saved = new Set<string>();
+      let filesDone = 0;
+      const progress = (more: number) =>
+        show(folder, {
+          state: "syncing",
+          step: "to_computer",
+          files: files.length,
+          filesDone: filesDone + more,
+        });
       yield* progress(0);
-      const { save, same, failures, ended } = yield* applySave(
-        folder,
-        { turns: turnsOf(files), files },
-        (wanted) =>
-          client
-            .read(
-              folder.record,
-              wanted.map(({ path }) => {
-                const move = from.get(path)!;
-                return { path: move.path, hash: move.hash, size: move.size };
-              }),
-            )
-            .pipe(
-              Effect.map(
-                (contents) =>
-                  new Map(
-                    wanted.flatMap(({ path }) => {
-                      const bytes = contents.get(from.get(path)!.path);
-                      return bytes === undefined ? [] : [[path, bytes] as const];
-                    }),
-                  ),
+      const saveReply = Effect.fnUntraced(function* ({ made, turns }: (typeof replies)[number]) {
+        const { save, same, ended, ...applied } = yield* applySave(
+          folder,
+          { turns, files: made },
+          (wanted) =>
+            client
+              .read(
+                folder.record,
+                wanted.map(({ path }) => {
+                  const move = from.get(path)!;
+                  return { path: move.path, hash: move.hash, size: move.size };
+                }),
+              )
+              .pipe(
+                Effect.map(
+                  (contents) =>
+                    new Map(
+                      wanted.flatMap(({ path }) => {
+                        const bytes = contents.get(from.get(path)!.path);
+                        return bytes === undefined ? [] : [[path, bytes] as const];
+                      }),
+                    ),
+                ),
               ),
-            ),
-        {
-          sizeOf: ({ path }) => from.get(path)!.size,
-          executable: ({ path }) => theirs.files.get(from.get(path)!.path)?.executable === true,
-          step: progress,
-        },
-      );
-      const saved = new Set([...save.files, ...same].map(({ path }) => from.get(path)!.path));
-      for (const { path, after } of [...save.files, ...same])
-        base.set(from.get(path)!.path, after!);
-      // These stay there, with their turns in case a later look can save them.
-      const refused = new Set(
-        files.flatMap(({ path }) =>
-          failures.get(path) === "refused" ? [from.get(path)!.path] : [],
-        ),
-      );
-      const owed = Object.entries(folder.record.owed);
-      yield* finishSave(
-        folder,
-        { ...save, turns: turnsOf(save.files) },
-        {
+          {
+            sizeOf: ({ path }) => from.get(path)!.size,
+            executable: ({ path }) => theirs.files.get(from.get(path)!.path)?.executable === true,
+            step: progress,
+          },
+        );
+        for (const [path, reason] of applied.failures) failures.set(path, reason);
+        for (const { path, after } of [...save.files, ...same]) {
+          const there = from.get(path)!.path;
+          saved.add(there);
+          base.set(there, after!);
+        }
+        filesDone += save.files.length;
+        // These stay there, with their turns in case a later look can save them.
+        const refused = new Set(
+          made.flatMap(({ path }) =>
+            failures.get(path) === "refused" ? [from.get(path)!.path] : [],
+          ),
+        );
+        const owed = Object.entries(folder.record.owed);
+        yield* finishSave(folder, save, {
           ...known(),
           owed: Object.fromEntries(owed.filter(([path]) => !saved.has(path) && !refused.has(path))),
           aside: {
             ...folder.record.aside,
             ...Object.fromEntries(owed.filter(([path]) => refused.has(path))),
           },
-        },
-      );
-      refused.forEach(refusedHere);
-      yield* Effect.fromResult(ended);
+        });
+        refused.forEach(refusedHere);
+        yield* Effect.fromResult(ended);
+      });
+      for (const reply of replies) {
+        yield* saveReply(reply);
+        // Nothing larger will fit either.
+        if ([...failures.values()].includes("disk_full")) break;
+      }
       for (const { path } of files) {
         const reason = failures.get(path);
         const there = from.get(path)!.path;
