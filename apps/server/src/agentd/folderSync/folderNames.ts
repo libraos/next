@@ -7,11 +7,10 @@ import { staysHere } from "../../peer/handoff/HandoffGit.ts";
 
 type StaysReason = AgentdFolderSyncStays["reason"];
 
-/**
- * A write in progress, or a folder that holds the file it replaces. Both are in the folder itself,
- * since a rename is atomic only on one disk.
- */
+/** A write in progress. It is in the folder itself, since a rename is atomic only on one disk. */
 export const PARTIAL_PREFIX = ".libraos-saving-";
+/** Holds the files taken out of their place in a folder that isn't on the disk of the app's data. */
+export const HELD_FOLDER = `${PARTIAL_PREFIX}held`;
 
 const CREDENTIAL_NAMES = new Set([
   ".aws",
@@ -99,7 +98,7 @@ export function foldersAbove(path: string): ReadonlyArray<string> {
 export const foldCase = (path: string) => path.normalize("NFC").toLowerCase();
 
 const FROM_CLOUD = "from Cloud";
-/** An edit made here while its file was being replaced, whose place is taken by now. */
+/** An edit made to a file that was being replaced or deleted. */
 export const RECOVERED = "recovered";
 
 /** "Plan.docx" as "Plan (from Cloud).docx", then "Plan (from Cloud 2).docx". */

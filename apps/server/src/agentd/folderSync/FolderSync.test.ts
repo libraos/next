@@ -308,6 +308,69 @@ it.live("never replaces a save made here while a reply comes in, also without ha
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );
 
+it.live("brings back what a program wrote to a file it had open while a reply replaced it", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, faults, root } = world;
+    const fs = yield* FileSystem.FileSystem;
+    const [old, edit] = ["o".repeat(2 * 1024 * 1024), "e".repeat(2 * 1024 * 1024)];
+    yield* here.put("Plan.xlsx", old);
+    const { start, until, sync, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    const editor = yield* fs.open(`${root}/Plan.xlsx`, { flag: "r+" });
+    yield* workspace.turn("a", 1, there.put("Plan.xlsx", "cloud"));
+    const saved = yield* until(hasSaves(1));
+    // As long as it can't come back, the folder says that it waits.
+    faults.fail = (move, path) =>
+      (move === "rename" || move === "link") && path.includes("(recovered)") ? "EACCES" : null;
+    yield* editor.writeAll(new TextEncoder().encode(edit));
+    const waiting = yield* until(({ status }) => status.state === "waiting");
+    expect(waiting.status).toMatchObject({ reason: "file_open", files: ["Plan.xlsx"] });
+    expect(yield* here.tree).toEqual({ "Plan.xlsx": "cloud" });
+    faults.fail = () => null;
+    yield* until(({ status }) => status.state === "in_step");
+    const both = { "Plan.xlsx": "cloud", "Plan (recovered).xlsx": edit };
+    expect(yield* here.tree).toEqual(both);
+    expect((yield* bring(folderId)).ready).toBe(true);
+    expect(yield* there.tree).toEqual(both);
+    const { saveId } = saved.saves[0]!;
+    yield* sync.undo({ folderId, saveId, edited: "ask" });
+    expect(yield* here.tree).toEqual({ ...both, "Plan.xlsx": old });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("brings back what a program in the workspace wrote to a file this computer replaced", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace } = world;
+    const fs = yield* FileSystem.FileSystem;
+    yield* here.put("Plan.txt", "old");
+    yield* here.put("Gone.txt", "old");
+    const { start, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    const editors = yield* Effect.forEach(["Plan.txt", "Gone.txt"], (path) =>
+      there.at(path).pipe(Effect.flatMap((file) => fs.open(file, { flag: "r+" }))),
+    );
+    yield* here.put("Plan.txt", "here");
+    yield* here.remove("Gone.txt");
+    expect((yield* bring(folderId)).ready).toBe(true);
+    expect(yield* there.tree).toEqual({ "Plan.txt": "here" });
+    const back = yield* Queue.unbounded<string>();
+    workspace.faults.before = (move, path) =>
+      move === "rename" && path.includes("(recovered)") ? Queue.offer(back, path) : Effect.void;
+    for (const editor of editors) yield* editor.writeAll(new TextEncoder().encode("new"));
+    yield* Queue.takeN(back, 2);
+    expect((yield* bring(folderId)).ready).toBe(true);
+    const all = {
+      "Plan.txt": "here",
+      "Plan (recovered).txt": "new",
+      "Gone (recovered).txt": "new",
+    };
+    expect(yield* there.tree).toEqual(all);
+    expect(yield* here.tree).toEqual(all);
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
 it.live("deletes nothing in a workspace too full to hold it, so a newer result comes back", () =>
   Effect.gen(function* () {
     const world = yield* makeWorld();

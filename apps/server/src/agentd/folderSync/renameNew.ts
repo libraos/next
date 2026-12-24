@@ -24,6 +24,7 @@ const WINDOWS_CODES: Readonly<Record<number, string>> = {
   2: "ENOENT",
   3: "ENOENT",
   5: "EPERM",
+  17: "EXDEV",
   32: "EBUSY",
   33: "EBUSY",
   80: "EEXIST",

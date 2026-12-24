@@ -60,6 +60,7 @@ import * as FolderCopyHttp from "./folderCopyHttp.ts";
 import * as FolderSync from "./FolderSync.ts";
 import * as FolderSyncAccess from "./FolderSyncAccess.ts";
 import { layerFaultyDisk, noFaults } from "./folderDiskFaults.testkit.ts";
+import { HeldRest } from "./folderHeld.ts";
 
 // A computer and a cloud workspace, each a real server's part of it: the workspace behind its real
 // sign-in, projects and thread store on a real socket, the computer linked to it, both with real
@@ -73,6 +74,8 @@ const computer = descriptorOf("environment-computer", "Computer");
 export const workspaceId = EnvironmentId.make("environment-workspace");
 const FOLDER_NAME = "Client docs";
 const localSession = "session-desktop";
+/** How soon each side looks at the files it took out of their place. */
+const layerHeldRest = Layer.succeed(HeldRest, Duration.millis(100));
 
 /** Every file under a folder with its content, by path. */
 const treeOf = Effect.fn("treeOf")(function* (root: string) {
@@ -166,6 +169,7 @@ const serveWorkspace = Effect.fn("serveWorkspace")(function* (
   const layerConfig = ServerConfig.layerTest(process.cwd(), stateDir);
   const services = yield* FolderCopies.layer.pipe(
     Layer.provide(layerFaultyDisk(faults)),
+    Layer.provide(layerHeldRest),
     Layer.provideMerge(
       McpToolkitSupport.layerMcpToolkitSupport.pipe(
         Layer.provide(
@@ -371,6 +375,7 @@ export const makeWorld = Effect.fn("makeWorld")(function* (options: WorldOptions
 
   const layerComputer = FolderSync.layer.pipe(
     Layer.provide(options.disk ?? layerFaultyDisk(faults)),
+    Layer.provide(layerHeldRest),
     Layer.provide(
       Layer.succeed(FolderSync.FolderSyncPace, {
         first: Duration.millis(100),

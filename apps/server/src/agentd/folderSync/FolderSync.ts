@@ -168,7 +168,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const access = yield* FolderSyncAccess.FolderSyncAccess;
-  const disk = yield* makeFolderDisk;
+  const disk = yield* makeFolderDisk(paths.join(config.stateDir, "folder-sync-held"));
   const store = yield* makeFolderStore;
   const client = yield* makeFolderCopyClient;
   const pace = yield* FolderSyncPace;
@@ -323,6 +323,16 @@ const make = Effect.gen(function* () {
     }).pipe(
       Effect.andThen(followAccount),
       Effect.andThen(Effect.forever(accountChanged.pipe(Effect.andThen(followAccount)))),
+    ),
+  );
+
+  yield* forkParked(
+    disk.held.mind(lock.withLock, (root) =>
+      Effect.forEach(
+        [...folders.values()].filter(({ record }) => record.root === root),
+        wake,
+        { discard: true },
+      ),
     ),
   );
 
