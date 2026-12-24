@@ -333,7 +333,12 @@ const make = Effect.gen(function* () {
     folders.set(record.folderId, {
       record,
       status:
-        record.waiting === null ? { state: "in_step" } : { state: "waiting", ...record.waiting },
+        record.waiting !== null
+          ? { state: "waiting", ...record.waiting }
+          : Object.keys(record.owed).length === 0
+            ? { state: "in_step" }
+            : // It stopped on the way, and the first look goes on with that.
+              { state: "syncing", step: "checking", files: 0, filesDone: 0 },
       stays: [],
       staysThere: [],
       seen: null,

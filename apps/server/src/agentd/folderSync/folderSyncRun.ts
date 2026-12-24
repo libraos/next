@@ -386,7 +386,8 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     for (const path of plan.heldThere) waits.set(path, "failed");
     for (const { path, reason } of plan.stuck) waits.set(path, reason);
     for (const [path, reason] of mine.unread)
-      waits.set(path, reason === "open" || reason === "changed" ? "file_open" : "file_denied");
+      if (reason === "changed") moved.add(path);
+      else waits.set(path, reason === "open" ? "file_open" : "file_denied");
     /** What the copy may lack, and can't get now. */
     const behind = [...plan.stuck.map(({ path }) => path), ...mine.unread.keys()];
 
