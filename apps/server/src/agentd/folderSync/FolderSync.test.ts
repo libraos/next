@@ -529,8 +529,10 @@ it.live("puts nothing in place that a workspace has no business to send", () =>
       ...(yield* fs.readDirectory(top)).filter((name) => name.startsWith("workspace-state-")),
     ]);
     expect(folder.staysThere.map(({ path }) => path)).toEqual(
-      expect.arrayContaining(evil.filter((path) => path !== "link/outside.txt")),
+      expect.arrayContaining([...evil.filter((path) => path !== "link/outside.txt"), "forged.txt"]),
     );
+    // What stays there for good is nothing to wait for.
+    expect(folder).toMatchObject({ status: { state: "in_step" }, notBack: { files: [] } });
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );
 

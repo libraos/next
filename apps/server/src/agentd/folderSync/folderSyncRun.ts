@@ -454,6 +454,9 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       deletions: turnsFor({ ...heldBefore, ...folder.record.deletions }, plan.ask),
     });
 
+    const refusedHere = (path: string) => {
+      folder.staysThere = [...folder.staysThere, { path, reason: "name" }];
+    };
     if (incoming.length > 0) {
       /** The path there of each file, by its path here. */
       const from = new Map<string, PlanFile & { readonly path: string }>();
@@ -523,25 +526,34 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       const saved = new Set([...save.files, ...same].map(({ path }) => from.get(path)!.path));
       for (const { path, after } of [...save.files, ...same])
         base.set(from.get(path)!.path, after!);
+      // These stay there, with their turns in case a later look can save them.
+      const refused = new Set(
+        files.flatMap(({ path }) =>
+          failures.get(path) === "refused" ? [from.get(path)!.path] : [],
+        ),
+      );
+      const owed = Object.entries(folder.record.owed);
       yield* finishSave(
         folder,
         { ...save, turns: turnsOf(save.files) },
         {
           ...known(),
-          owed: Object.fromEntries(
-            Object.entries(folder.record.owed).filter(([path]) => !saved.has(path)),
-          ),
+          owed: Object.fromEntries(owed.filter(([path]) => !saved.has(path) && !refused.has(path))),
+          aside: {
+            ...folder.record.aside,
+            ...Object.fromEntries(owed.filter(([path]) => refused.has(path))),
+          },
         },
       );
+      refused.forEach(refusedHere);
       yield* Effect.fromResult(ended);
       for (const { path } of files) {
         const reason = failures.get(path);
         const there = from.get(path)!.path;
+        if (reason === "refused") continue;
         if (reason === "open") waits.set(there, "file_open");
         else if (reason === "denied") waits.set(there, "file_denied");
         else if (reason === "changed") moved.add(there);
-        else if (reason === "refused")
-          folder.staysThere = [...folder.staysThere, { path: there, reason: "name" }];
         // It ended the save, so it is about every file that isn't saved yet.
         else if ([...failures.values()].includes("disk_full") && !saved.has(there))
           waits.set(there, "disk_full");
@@ -552,7 +564,8 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       if (made._tag === "Success") folders.add(path);
       else if (made.failure.reason === "disk_full") waits.set(path, "disk_full");
       else if (made.failure.reason === "changed") moved.add(path);
-      else if (made.failure.reason !== "refused") waits.set(path, "file_denied");
+      else if (made.failure.reason === "refused") refusedHere(path);
+      else waits.set(path, "file_denied");
     }
 
     // What went beside, and the version here of that file, go with the next pass. So does a file
@@ -583,7 +596,6 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
         }
         sent = false;
         if (result === "changed" || result === "running") moved.add(path);
-        else if (result === "refused") folder.stays = [...folder.stays, { path, reason: "name" }];
         else {
           // Every document is there without an empty folder.
           if (head.kind !== "folder") through = false;
