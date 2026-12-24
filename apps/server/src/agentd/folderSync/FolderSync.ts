@@ -2,6 +2,7 @@ import {
   AGENTD_FOLDER_SYNC_MAX_BYTES,
   AGENTD_FOLDER_SYNC_MAX_FILES,
   AGENTD_FOLDER_SYNC_MAX_LISTED,
+  AGENTD_FOLDER_SYNC_MAX_LISTED_CONFLICTS,
   AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED,
   type AgentdFolderSync,
   type AgentdFolderSyncAnswerDeletionInput,
@@ -148,18 +149,25 @@ const listed = <Item>(items: ReadonlyArray<Item>) => items.slice(0, AGENTD_FOLDE
 const statusOf = ({ status }: Pick<OpenFolder, "status">) =>
   status.state === "waiting" ? { ...status, files: listed(status.files) } : status;
 
-const viewOfSave = (save: StoredSave): AgentdFolderSyncSave => ({
-  saveId: save.saveId,
-  savedAt: save.savedAt,
-  turns: save.turns,
-  files: save.files.slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED).map(({ path, change, of }) => ({
-    path,
-    change,
-    ...(of === undefined ? {} : { of }),
-  })),
-  filesTotal: save.files.length,
-  undo: save.state === "saved" || save.state === "writing" ? "available" : save.state,
-});
+const viewOfSave = (save: StoredSave): AgentdFolderSyncSave => {
+  const totals = { new: 0, changed: 0, beside: 0, deleted: 0 };
+  for (const { change } of save.files) totals[change] += 1;
+  const conflicts = save.files.flatMap(({ path, of }) => (of === undefined ? [] : [{ path, of }]));
+  return {
+    saveId: save.saveId,
+    savedAt: save.savedAt,
+    turns: save.turns,
+    files: save.files
+      .slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED)
+      .map(({ path, change, of }) => ({ path, change, ...(of === undefined ? {} : { of }) })),
+    filesTotal: save.files.length,
+    totals,
+    ...(conflicts.length === 0
+      ? {}
+      : { conflicts: conflicts.slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED_CONFLICTS) }),
+    undo: save.state === "saved" || save.state === "writing" ? "available" : save.state,
+  };
+};
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -490,8 +498,8 @@ const make = Effect.gen(function* () {
       Effect.mapError(({ reason }) => fault(reason === "disk_full" ? "disk_full" : "failed")),
     );
     switch (result.kind) {
+      // The folder is copied all the same: only the newest saves are kept.
       case "not_found":
-        return yield* fault("not_found");
       case "expired":
         return yield* fault("undo_expired");
       case "asks":
@@ -527,7 +535,10 @@ const make = Effect.gen(function* () {
       const folder = yield* folderOf(folderId);
       const { sent } = yield* alone(folder, run.sync(folder, { quiet: false }));
       // The workspace may just have woken: the end of the turn this message starts is heard then.
-      if (!folder.following) yield* wake(folder);
+      // And what waits is tried again, which a watcher that only waits for a turn wouldn't do.
+      const { waiting } = folder.record;
+      if (!folder.following || (waiting !== null && waiting.reason !== "turn_running"))
+        yield* wake(folder);
       return { ready: sent, folder: viewOf(folder) };
     }),
     subscribe: Stream.unwrap(

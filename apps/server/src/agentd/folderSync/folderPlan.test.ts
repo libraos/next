@@ -29,8 +29,20 @@ const sideOf = (files: Files | Map<string, string>, more: Partial<PlanInput["the
   ),
   emptyFolders: [],
   stays: [],
+  unread: new Set<string>(),
   ...more,
 });
+/** A side that has these without their content. */
+const holding = (
+  paths: ReadonlyArray<string>,
+  reason: PlanInput["there"]["stays"][number]["reason"] | "unread",
+) =>
+  reason === "unread"
+    ? {
+        stays: paths.map((path) => ({ path, reason: "unreadable" as const })),
+        unread: new Set(paths),
+      }
+    : { stays: paths.map((path) => ({ path, reason })) };
 const inputOf = (
   given: {
     readonly here?: Files | Map<string, string>;
@@ -68,12 +80,17 @@ const EMPTY: Plan = {
   ask: [],
   foldersThere: [],
   foldersHere: [],
-  laterHere: [],
-  laterThere: [],
+  hugeHere: [],
+  hugeThere: [],
   clashHere: [],
   clashThere: [],
   excludedThere: [],
+  heldHere: [],
+  heldThere: [],
+  stuck: [],
 };
+/** "f" of these tables goes beside under this name. */
+const BESIDE = { place: "f (from Cloud)", made: false };
 
 // Every way the last version in step, the file here and the file there can relate to each other.
 // A is the last version; B, C are others.
@@ -104,7 +121,7 @@ const TABLE: ReadonlyArray<
     "B",
     "C",
     "beside",
-    { beside: [{ path: "f", ...file("C"), here: "B" }] },
+    { beside: [{ path: "f", ...file("C"), ...BESIDE }] },
   ],
   ["deleted on both", "A", undefined, undefined, "gone", { gone: ["f"] }],
   [
@@ -163,7 +180,7 @@ const TABLE: ReadonlyArray<
     "B",
     "C",
     "beside",
-    { beside: [{ path: "f", ...file("C"), here: "B" }] },
+    { beside: [{ path: "f", ...file("C"), ...BESIDE }] },
   ],
 ];
 const only = (content: Content): Files => (content === undefined ? {} : { f: content });
@@ -178,11 +195,9 @@ const apply = (world: World, plan: Plan) => {
     here.set(path, hash);
     base.set(path, hash);
   }
-  for (const { path, hash, here: mine } of plan.beside) {
-    expect(here.get(path)).toBe(mine);
-    let attempt = 1;
-    while ((here.get(besidePath(path, attempt)) ?? hash) !== hash) attempt += 1;
-    here.set(besidePath(path, attempt), hash);
+  for (const { path, hash, place, made } of plan.beside) {
+    expect(here.get(place)).toBe(made ? hash : undefined);
+    here.set(place, hash);
     base.set(path, hash);
   }
   for (const { path, expected } of plan.remove) {
@@ -228,7 +243,10 @@ describe("decideFile", () => {
 });
 
 describe("planFolderSync", () => {
-  it("ends in step without losing a version, from every state of two files", () => {
+  it.each([
+    ["two files", "f.txt", "g.txt"],
+    ["a file and an earlier version from Cloud", "f.txt", besidePath("f.txt", 1)],
+  ])("ends in step without losing a version, from every state of %s", (_name, one, other) => {
     const contents = [undefined, "A", "B", "C"];
     const states = contents.flatMap((base) =>
       contents.flatMap((here) => contents.map((there) => ({ base, here, there }))),
@@ -237,7 +255,7 @@ describe("planFolderSync", () => {
       for (const second of states) {
         const pick = (side: "base" | "here" | "there") =>
           new Map(
-            [["f.txt", first[side]] as const, ["g.txt", second[side]] as const].flatMap(
+            [[one, first[side]] as const, [other, second[side]] as const].flatMap(
               ([path, content]) => (content === undefined ? [] : [[path, content] as const]),
             ),
           );
@@ -259,22 +277,76 @@ describe("planFolderSync", () => {
         for (const side of [before.here, before.there])
           for (const [path, content] of side) {
             if (content === lastInStep.get(path)) continue;
-            expect([world.here.get(path), world.here.get(besidePath(path, 1))]).toContain(content);
+            const names = [path, besidePath(path, 1), besidePath(path, 2)];
+            expect(names.map((name) => world.here.get(name))).toContain(content);
           }
       }
   });
 
-  it("decides nothing about a file one side only can't name", () => {
-    for (const [, base, here, there] of TABLE)
-      for (const stays of [["f"], ["f", "g"]]) {
-        const sides = { base: only(base), here: only(here), there: only(there) };
-        expect(planFolderSync(inputOf(sides, { here: { stays } }))).toEqual(EMPTY);
-        expect(planFolderSync(inputOf(sides, { there: { stays } }))).toEqual(EMPTY);
-      }
-    const deep = { base: { "a/b/f": "A", "ab/f": "A" }, here: { "a/b/f": "A", "ab/f": "A" } };
-    expect(planFolderSync(inputOf(deep, { there: { stays: ["a"] } }))).toEqual({
+  it("moves nothing a side has without its content, and says what is behind for it", () => {
+    const heldHere = [{ path: "f", hash: "B" }];
+    const stuck = (reason: "too_large" | "failed") => [{ path: "f", reason }];
+    // The file is on both sides. Each row: last in step, the other side's, then what a side says
+    // that holds its own as a link, couldn't read it, or has it too large.
+    for (const [base, there, link, unread, large] of [
+      [undefined, undefined, {}, {}, {}],
+      ["A", "A", {}, {}, { stuck: stuck("too_large") }],
+      ["A", undefined, {}, { ask: [{ path: "f", hash: "A" }] }, {}],
+      [
+        undefined,
+        "B",
+        { excludedThere: [{ path: "f", reason: "link" }] },
+        { heldHere },
+        { beside: [{ path: "f", ...file("B"), ...BESIDE }] },
+      ],
+      [
+        "A",
+        "B",
+        { excludedThere: [{ path: "f", reason: "link" }] },
+        { heldHere },
+        { beside: [{ path: "f", ...file("B"), ...BESIDE }] },
+      ],
+    ] as const)
+      for (const [reason, said] of [
+        ["link", link],
+        ["unread", unread],
+        ["large", large],
+      ] as const)
+        expect(
+          planFolderSync(
+            inputOf(
+              { base: only(base), there: only(there) },
+              { here: holding(["f", "g"], reason) },
+            ),
+          ),
+        ).toEqual({ ...EMPTY, ...said });
+    // Held there: what is new or changed here can't go, and may be a change there as well.
+    for (const [base, here, changed] of [
+      [undefined, undefined, false],
+      ["A", "A", false],
+      ["A", undefined, false],
+      ["A", "B", true],
+      [undefined, "B", true],
+    ] as const) {
+      const plan = (reason: Parameters<typeof holding>[1]) =>
+        planFolderSync(
+          inputOf({ base: only(base), here: only(here) }, { there: holding(["f"], reason) }),
+        );
+      expect(plan("ignored")).toEqual(EMPTY);
+      expect(plan("large")).toEqual({ ...EMPTY, stuck: changed ? stuck("too_large") : [] });
+      expect(plan("unread")).toEqual({
+        ...EMPTY,
+        heldThere: ["f"],
+        stuck: changed ? stuck("failed") : [],
+      });
+    }
+    // With a folder that holds it, and for that folder only.
+    const deep = { base: { "a/b/f": "A", "ab/f": "A" }, here: { "a/b/f": "B", "ab/f": "A" } };
+    expect(planFolderSync(inputOf(deep, { there: holding(["a"], "unread") }))).toEqual({
       ...EMPTY,
       ask: [{ path: "ab/f", hash: "A" }],
+      heldThere: ["a"],
+      stuck: [{ path: "a/b/f", reason: "failed" }],
     });
   });
 
@@ -288,7 +360,7 @@ describe("planFolderSync", () => {
         },
       ),
     );
-    expect(plan.excludedThere).toEqual(["a.log"]);
+    expect(plan.excludedThere).toEqual([{ path: "a.log", reason: "ignored" }]);
     expect(plan.save.map(({ path }) => path)).toEqual(["a.txt"]);
     expect(plan.foldersHere).toEqual(["notes"]);
   });
@@ -304,38 +376,10 @@ describe("planFolderSync", () => {
     expect(plan.send.map(({ path }) => path)).toEqual(["b", "d", "a", "c"]);
   });
 
-  it("moves the smaller files first and says which wait", () => {
-    const files = new Map([
-      ["big", file("B", 60)],
-      ["mid", file("B", 41)],
-      ["one", file("B", 40)],
-      ["two", file("B", 20)],
-    ]);
-    const limits = { maxBytes: 100 };
-    const sent = planFolderSync(inputOf({}, { here: { files }, ...limits }));
-    expect(sent.send.map(({ path }) => path)).toEqual(["one", "two"]);
-    expect(sent.laterHere).toEqual(["mid", "big"]);
-    const saved = planFolderSync(inputOf({ here: { mid: "A" } }, { there: { files }, ...limits }));
-    // One goes beside, out of the same room.
-    expect(saved.beside.map(({ path }) => path)).toEqual(["mid"]);
-    expect(saved.save.map(({ path }) => path)).toEqual(["two"]);
-    expect(saved.laterThere).toEqual(["one", "big"]);
-    // Exactly the limit still goes; one file more than allowed doesn't.
-    const exact = new Map([
-      ["a", file("B", 50)],
-      ["b", file("B", 50)],
-    ]);
-    expect(planFolderSync(inputOf({}, { here: { files: exact }, ...limits })).laterHere).toEqual(
-      [],
-    );
-    expect(planFolderSync(inputOf({}, { here: { files: exact }, maxFiles: 1 })).laterHere).toEqual([
-      "b",
-    ]);
-  });
-
-  it("leaves a new folder that is over the limit whole, and brings the rest", () => {
+  it("leaves a new folder that is over the limit whole, and moves all of the rest", () => {
     const files = new Map([
       ["report.txt", file("B", 90)],
+      ["slides.txt", file("B", 90)],
       ["env/lib/a", file("B", 60)],
       ["env/lib/b", file("B", 1)],
       ["env/c", file("B", 40)],
@@ -346,11 +390,12 @@ describe("planFolderSync", () => {
     const saved = planFolderSync(
       inputOf({ base: known, here: known }, { there: { ...sideOf(known), files }, ...limits }),
     );
-    expect(saved.save.map(({ path }) => path)).toEqual(["known/new/d", "report.txt"]);
-    expect(saved.laterThere).toEqual(["env"]);
+    const rest = ["known/new/d", "report.txt", "slides.txt"];
+    expect(saved.save.map(({ path }) => path)).toEqual(rest);
+    expect(saved.hugeThere).toEqual(["env"]);
     const sent = planFolderSync(inputOf({}, { here: { files }, maxFiles: 2 }));
-    expect(sent.send.map(({ path }) => path)).toEqual(["known/new/d", "report.txt"]);
-    expect(sent.laterHere).toEqual(["env"]);
+    expect(sent.send.map(({ path }) => path)).toEqual(rest);
+    expect(sent.hugeHere).toEqual(["env"]);
   });
 
   it("keeps names apart that a disk takes for the same one", () => {
@@ -398,7 +443,9 @@ describe("planFolderSync", () => {
     ).toMatchObject({ clashHere: ["a/b"], clashThere: ["a/b/c"] });
     // A folder that holds only what stays is there all the same.
     expect(
-      planFolderSync(inputOf({ there: { a: "B" } }, { here: { stays: ["a/node_modules"] } })),
+      planFolderSync(
+        inputOf({ there: { a: "B" } }, { here: holding(["a/node_modules"], "packages") }),
+      ),
     ).toMatchObject({ save: [], clashThere: ["a"] });
   });
 

@@ -241,6 +241,9 @@ const make = Effect.gen(function* () {
         files: [...scan.files.values()],
         emptyFolders: scan.emptyFolders,
         stays: scan.stays,
+        busy: [...scan.unread].flatMap(([path, reason]) =>
+          reason === "open" || reason === "changed" ? [path] : [],
+        ),
       };
     },
   );

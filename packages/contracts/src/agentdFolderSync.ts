@@ -132,7 +132,7 @@ export const AgentdFolderSyncWaitReason = Schema.Literals([
   "folder_missing",
   /** One of the sides has more files than can be compared. */
   "too_many_files",
-  /** `files` grew over the limit for one file here: the copy has older versions of them. */
+  /** `files` changed here and are over the limit for one file: the copy has other versions. */
   "too_large",
   "signed_out",
   "failed",
@@ -409,6 +409,8 @@ export const FolderCopyManifest = Schema.Struct({
   /** Folders with nothing in them that would name them. */
   emptyFolders: Schema.Array(Schema.String),
   stays: Schema.Array(AgentdFolderSyncStays),
+  /** Those of `stays` another program had in use just then: a later look can read them. */
+  busy: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type FolderCopyManifest = typeof FolderCopyManifest.Type;
 
