@@ -11429,6 +11429,11 @@
   ],
   "eb0deb33c2dc0e9e": "La passerelle l’a enregistré quand la limite de dépenses a été atteinte. Son disque est conservé ; réveille-le quand la limite le permet, ou augmente la limite dans le config.toml d’Engine.",
   "aaca5335bf8077d4": "Ouvert depuis un autre ordinateur ou un autre LibraOS Engine. Gère-le depuis là.",
+  "b2f970f09530bf4e": [
+    "Il appartient à un autre compte LibraOS, ",
+    { "i": 1, "v": "v" },
+    ". Connectez-vous à ce compte pour l’utiliser."
+  ],
   "ab56f6ac9fed7b11": "Ouvert par une session d’IA.",
   "76e1e3b9349e773e": "Enregistrer",
   "4d82b54adad6e8b5": "Réveil…",
@@ -13076,6 +13081,18 @@
   "3e2ada040b4a2890": "Enregistré à sa limite de dépenses",
   "d146dd35471a9cf6": "Enregistré après inactivité",
   "7aa41efecac55c1a": "Vos fichiers sont conservés. Envoyez un message ou cliquez sur Réveiller pour continuer.",
+  "ebee51d16ab8313d": "L’espace de travail cloud de cette discussion n’est pas utilisable d’ici pour le moment",
+  "90bb03ef9a9679f8": "Cette discussion se trouve dans l’espace de travail cloud d’un autre compte",
+  "627ab0184a8d3524": "Il a été supprimé ou appartient à quelqu’un d’autre. Vos espaces de travail cloud sont dans Paramètres → Espaces de travail.",
+  "486226b7b6f80909": "Connectez-vous à LibraOS avec ce compte pour continuer.",
+  "036d64f1c3c75514": ["Connectez-vous en tant que ", ["email"], " pour continuer."],
+  "605d067daa15c668": [
+    "Connectez-vous en tant que ",
+    ["email"],
+    " (",
+    ["account"],
+    ") pour continuer."
+  ],
   "2209c5cc5fccb393": ["Vidéo jointe, ", ["label"], ", ", ["size"]],
   "a9a8ae7460482f89": ["Fichier joint, ", ["label"], ", ", ["size"]],
   "1856db128592c098": ["Élément du navigateur, ", ["label"]],
@@ -15776,6 +15793,7 @@
   "d2a57104a43a4430": "L’accord de LibraOS Engine doit encore être accepté sur cet ordinateur.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine sur cet ordinateur n’a pas pu indiquer où s’ouvrent les nouveaux espaces de travail cloud ; aucun n’a donc été ouvert ni réactivé. Vérifiez Paramètres → Espaces de travail.",
+  "04121d3a55d8bbf5": "LibraOS Engine n’a pas pu vérifier quels espaces de travail cloud sont les vôtres ; aucun n’a donc été ouvert ni utilisé. Réessayez dans un instant.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",

@@ -62,6 +62,19 @@ describe("which saved machines are Cloud workspaces", () => {
     const alone = { [CLOUD]: "cloud" };
     expect(cloudOf({ kind: "gateway", origin: "https://gateway.example.com" }, alone)).toEqual([]);
   });
+
+  it("never calls another account's Cloud, also while Engine hasn't said where new ones open (core#2181)", () => {
+    const others = new Set(["cloud"]);
+    const machines = cloudMachinesOf(
+      { [CLOUD]: "cloud", [SPARE]: "cloud-2" },
+      new Set(["cloud"]),
+      () => true,
+      null,
+      others,
+    );
+    expect(machines.get(CLOUD)).toMatchObject({ workspace: "cloud", cloud: false });
+    expect(machines.get(SPARE)?.cloud).toBe(true);
+  });
 });
 
 describe("the catalog as the app names it", () => {

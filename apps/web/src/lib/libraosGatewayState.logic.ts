@@ -19,9 +19,14 @@ export function gatewayUsageQuery<A, E>(query: EnvironmentQueryView<A, E>) {
   return { ...query, missingScope, data: missingScope ? null : query.data };
 }
 
-/** Whose key is connected, as one text to compare; null is a pasted key, whose account nobody told. */
+/**
+ * Whose key is connected, as one text to compare; null is a pasted key, whose account nobody told.
+ * With LibraOS's id of the account, as one person's teams can share a name (core#2181).
+ */
 export const libraosAccountKey = (account: LibraosGatewayAccount | null): string =>
-  account === null ? "api-key" : `${account.email.toLowerCase()}\n${account.workspace}`;
+  account === null
+    ? "api-key"
+    : [account.email.toLowerCase(), account.workspace, account.accountId ?? []].flat().join("\n");
 
 /** A key the Gateway refuses cannot pay for a worker, though it is still stored. */
 export function isLibraosGatewayUsable(

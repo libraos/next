@@ -1453,7 +1453,11 @@ it.effect(
       const connected = yield* Fiber.join(wait);
 
       assert.isTrue(connected.connected);
-      assert.deepStrictEqual(connected.account, { email: "jo@example.com", workspace: "Acme" });
+      assert.deepStrictEqual(connected.account, {
+        email: "jo@example.com",
+        workspace: "Acme",
+        accountId: "tenant-acme",
+      });
       assert.isNull(connected.signIn);
       const create = cloud.find((r) => r.url === "/v1/gateway-keys");
       assert.strictEqual(create?.authorization, `Bearer ${SESSION_TOKEN}`);
@@ -1593,7 +1597,11 @@ it.effect("a sign-in the Gateway does not answer stands, and its agents come whe
         const signedIn = yield* Fiber.join(wait);
 
         assert.isTrue(signedIn.connected, outage);
-        assert.deepStrictEqual(signedIn.account, { email: "jo@example.com", workspace: "Acme" });
+        assert.deepStrictEqual(signedIn.account, {
+          email: "jo@example.com",
+          workspace: "Acme",
+          accountId: "tenant-acme",
+        });
         assert.deepStrictEqual(signedIn.models, []);
         assert.isString(signedIn.modelsUnavailable);
         assert.isNull(signedIn.refusal ?? null);
@@ -1974,7 +1982,11 @@ it.effect(
         const after = yield* gateway.status;
         assert.isTrue(after.connected);
         assert.isTrue(after.signInAgain);
-        assert.deepStrictEqual(after.account, { email: "jo@example.com", workspace: "Acme" });
+        assert.deepStrictEqual(after.account, {
+          email: "jo@example.com",
+          workspace: "Acme",
+          accountId: "tenant-acme",
+        });
         assert.strictEqual(new TextDecoder().decode(secrets.get("libraos-gateway-key")), GOOD_KEY);
         assert.isTrue(yield* fs.exists(session));
         assert.strictEqual(yield* fs.readFileString(path.join(piDir, "models.json")), piModels);
@@ -3604,7 +3616,12 @@ it.effect("switching a team connects the key Console makes for it in place of th
     assert.deepStrictEqual(JSON.parse(asked?.body ?? ""), { account_id: "acc_acme" });
     assert.strictEqual(new TextDecoder().decode(secrets.get("libraos-gateway-key")), GOOD_KEY);
     const status = yield* gateway.status;
-    assert.deepStrictEqual(status.account, { email: "jo@example.com", workspace: "Acme" });
+    // Named as the account the sign-in was for, so only the id says that it is another one.
+    assert.deepStrictEqual(status.account, {
+      email: "jo@example.com",
+      workspace: "Acme",
+      accountId: "acc_acme",
+    });
     assert.strictEqual((yield* gateway.teamAccounts)?.accounts[0]?.name, "Acme");
     assert.strictEqual(cloud.at(-1)?.authorization, `Bearer ${GOOD_KEY}`);
   }).pipe(Effect.provide(layer));
@@ -4242,6 +4259,27 @@ it.effect("signing out keeps a personal key saved right after the company's was 
         }).pipe(Effect.provide(engine.layer));
       }
   }),
+);
+
+it.effect(
+  "a company key Engine is too busy to drop at sign-out is said to be leaving (core#2181)",
+  () => {
+    const { engine, layer } = companySetup();
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* signIn();
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      assert.isNull(yield* gateway.companyKeyLeaving);
+      engine.refuses = "A workspace is being opened.";
+      yield* gateway.disconnect;
+      assert.isNotNull(engine.held);
+      assert.strictEqual(yield* gateway.companyKeyLeaving, COMPANY_GATEWAY);
+      // Their own again once they are back.
+      engine.refuses = null;
+      yield* signIn();
+      assert.isNull(yield* gateway.companyKeyLeaving);
+    }).pipe(Effect.provide(layer));
+  },
 );
 
 it.effect("signing out removes the key set here also while Engine doesn't say whose it is", () =>

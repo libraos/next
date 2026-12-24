@@ -136,6 +136,7 @@ import {
 } from "./piGatewayAgent.ts";
 import {
   ACCOUNT_SECRET_NAME,
+  clientAccount,
   cloudRefusal,
   DEVICE_GRANT_TYPE,
   gatewayKeyName,
@@ -197,6 +198,11 @@ export class LibraosGateway extends Context.Service<
      * closed because the key before it ended: they are to be opened again.
      */
     readonly closedWorkspaces: Effect.Effect<ReadonlyArray<string>>;
+    /**
+     * The company gateway whose key LibraOS Engine may still hold for an account that isn't signed
+     * in here any more; null when there is none.
+     */
+    readonly companyKeyLeaving: Effect.Effect<string | null>;
     /** Asks Console for a Stripe Checkout of `usd`; the person pays in their browser. */
     readonly checkout: (usd: number) => Effect.Effect<LibraosGatewayCheckout, LibraosGatewayError>;
     /** Console's plans for the connected key's account; null when none is connected or none sold. */
@@ -925,7 +931,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       modelsUnavailable: unavailable,
       agentd: yield* Ref.get(agentdSetup),
       refusal: yield* Ref.get(refusal),
-      account: account === null ? null : { email: account.email, workspace: account.workspace },
+      account: account === null ? null : clientAccount(account),
       enterprise: yield* Ref.get(enterprise),
       ...((yield* Ref.get(enterpriseUnread)) ? { enterpriseUnread: true } : {}),
       ...((yield* needsSignInAgain(account)) ? { signInAgain: true } : {}),
@@ -2192,6 +2198,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       keyId: answer.keyId,
       email: before?.email ?? "",
       workspace: answer.account.name,
+      accountId: answer.account.accountId,
       // Back on the account this computer signed in to, whose company gateway key it can get.
       ...(session?.tenantId === answer.account.accountId ? { tenantId: session.tenantId } : {}),
     }).pipe(Effect.ensuring(settleCompany));
@@ -2213,6 +2220,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     credits,
     workspaceGatewayKey: company.byPerson,
     closedWorkspaces: Queue.take(closedWorkspaces),
+    companyKeyLeaving: company.leaving,
     checkout,
     plans,
     planCheckout,

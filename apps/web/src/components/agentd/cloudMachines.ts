@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { type AgentdWorkspace, EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -25,6 +25,7 @@ import {
   CloudAccounts,
   type CloudWorkspaces,
   lastUsedThere,
+  standingOf,
   workspacePlace,
 } from "./cloudRun.logic";
 
@@ -83,24 +84,57 @@ export const cloudAccountsAtom = storedAtom(CLOUD_ACCOUNTS_KEY, {}, CloudAccount
 // that opens later from reading Engine again.
 const MOUNT = "cloud-machines";
 
+/** Engine's workspaces as it last listed them; null while it hasn't. */
+const listedWorkspacesAtom = Atom.make((get): ReadonlyArray<AgentdWorkspace> | null => {
+  const engine = get(primaryEnvironmentIdAtom);
+  if (engine === null) return null;
+  const listed = AsyncResult.getOrElse(
+    get(agentdEnvironment.workspaces({ environmentId: engine, input: {} }, MOUNT)),
+    () => null,
+  );
+  return listed?.state === "listed" ? listed.workspaces : null;
+}).pipe(Atom.withLabel("agentd-listed-workspaces"));
+
 /** Engine's workspaces and where new ones open, as it last said; null while either isn't known. */
 const cloudWorkspacesAtom = Atom.make((get): CloudWorkspaces | null => {
   const engine = get(primaryEnvironmentIdAtom);
   if (engine === null) return null;
-  const target = { environmentId: engine, input: {} };
-  const listed = AsyncResult.getOrElse(
-    get(agentdEnvironment.workspaces(target, MOUNT)),
-    () => null,
-  );
+  const workspaces = get(listedWorkspacesAtom);
   const defaults = AsyncResult.getOrElse(
-    get(agentdEnvironment.workspaceDefaults(target, MOUNT)),
+    get(agentdEnvironment.workspaceDefaults({ environmentId: engine, input: {} }, MOUNT)),
     () => null,
   );
   const place = defaults === null ? null : workspacePlace(defaults);
-  return listed?.state === "listed" && place !== null
-    ? { workspaces: listed.workspaces, place }
-    : null;
+  return workspaces !== null && place !== null ? { workspaces, place } : null;
 }).pipe(Atom.withLabel("agentd-cloud-workspaces"));
+
+/** Engine is being asked for its list: what the last one lacks can be on it. */
+export const listingWorkspacesAtom = Atom.make((get): boolean => {
+  const engine = get(primaryEnvironmentIdAtom);
+  if (engine === null) return false;
+  const listed = get(agentdEnvironment.workspaces({ environmentId: engine, input: {} }, MOUNT));
+  return AsyncResult.isInitial(listed) || listed.waiting;
+}).pipe(Atom.withLabel("agentd-listing-workspaces"));
+
+/** When Engine's list as it stands came in; null when it has none, as after one that failed. */
+export const workspacesListedAtAtom = Atom.make((get): number | null => {
+  const engine = get(primaryEnvironmentIdAtom);
+  if (engine === null) return null;
+  const result = get(agentdEnvironment.workspaces({ environmentId: engine, input: {} }, MOUNT));
+  const last = AsyncResult.isFailure(result)
+    ? Option.getOrUndefined(result.previousSuccess)
+    : result;
+  return last !== undefined && AsyncResult.isSuccess(last) && last.value.state !== "failed"
+    ? last.timestamp
+    : null;
+}).pipe(Atom.withLabel("agentd-workspaces-listed-at"));
+
+const NONE_LISTED: ReadonlyArray<AgentdWorkspace> = [];
+
+/** Engine's workspaces, asked only by an app that has one as a machine. */
+export const machineWorkspacesAtom = Atom.make((get) =>
+  get(cloudMachinesAtom).size === 0 ? NONE_LISTED : (get(listedWorkspacesAtom) ?? NONE_LISTED),
+).pipe(Atom.withLabel("agentd-machine-workspaces"));
 
 export const cloudMachinesAtom = Atom.make((get) => {
   const catalog = get(environmentCatalog.catalogValueAtom);
@@ -111,15 +145,22 @@ export const cloudMachinesAtom = Atom.make((get) => {
     return tag !== undefined && tag !== "PrimaryConnectionTarget";
   };
   // Engine is asked only by an app that has a workspace as a machine.
-  const there = Object.keys(marks).some((id) => saved(EnvironmentId.make(id)))
-    ? get(cloudWorkspacesAtom)
-    : null;
+  const asks = Object.keys(marks).some((id) => saved(EnvironmentId.make(id)));
+  const there = asks ? get(cloudWorkspacesAtom) : null;
+  const others =
+    (asks ? get(listedWorkspacesAtom) : null)?.filter((each) => standingOf(each) !== "ours") ?? [];
   const lastUsed = new Set(
     Object.values(get(cloudAccountsAtom)).flatMap(
       (account) => (there === null ? account.workspace : lastUsedThere(account, there)) ?? [],
     ),
   );
-  const next = cloudMachinesOf(marks, lastUsed, saved, there);
+  const next = cloudMachinesOf(
+    marks,
+    lastUsed,
+    saved,
+    there,
+    new Set(others.map(({ name }) => name)),
+  );
   // The catalog changes far more often than which saved machines are workspaces.
   const previous = Option.getOrNull(get.self<typeof next>());
   return previous !== null && sameMachines(previous, next) ? previous : next;

@@ -251,6 +251,20 @@ and the project is cloned there when you send. A machine that can't take the pro
 such as **Not connected**. **Cloud workspaces…** at its end opens **Machines**, where you manage
 workspaces.
 
+### When you switch accounts
+
+A cloud workspace belongs to the account that opened it. After you sign in as someone else, or switch
+to another team, **Cloud** uses a workspace of the account you are in now, and opens one when there is
+none. If the name `cloud` is taken on this computer, the new one is `cloud-2`. The message box goes by
+this account too: it lists the models of its workspace, and the model you last used on **Cloud** is
+the one you used with it. Nothing of the other account is woken, updated, changed or removed.
+
+After you sign out or switch, Next disconnects from the other account's workspace. Its chats stay in
+the list as offline, and what was running there goes on. Open such a chat and Next says which account
+to sign in to. Once you do, the workspace is connected again and its chats go on. A workspace on a
+gateway whose key you entered yourself stays connected, because it goes by that key and not by your
+LibraOS account.
+
 ## Continue a chat in the cloud
 
 If your company runs your models on its own gateway, a chat you already have on this computer can

@@ -105,6 +105,7 @@ function workspaceOf(value: unknown): AgentdWorkspace | null {
       ? { consoleId: raw.console_id }
       : {}),
     ...ownGatewayOf(raw),
+    ...unmanagedOf(raw),
   };
 }
 
@@ -124,6 +125,19 @@ function ownGatewayOf(raw: Record<string, unknown>): Pick<AgentdWorkspace, "ownG
   const named = typeof given === "string" ? gatewayOriginOf(given) : null;
   if (named !== null) return { ownGateway: { origin: named } };
   return raw.provider === "gateway" ? { ownGateway: { origin: null } } : {};
+}
+
+// Engine's words for a workspace it holds no key for; any other problem can be an outage.
+const NO_KEY =
+  /\bso no (?:gateway )?workspace can be managed\b|\[gateway\] url now names |\bthis Engine is now signed in to /;
+
+/**
+ * Whether Engine can manage it with what it holds now (core#2181), by its answer alone: the owner
+ * it names is the one that opened it, whoever is signed in.
+ */
+function unmanagedOf(raw: Record<string, unknown>): Pick<AgentdWorkspace, "unmanaged"> {
+  if (raw.state_detail === "missing") return { unmanaged: "missing" };
+  return typeof raw.problem === "string" && NO_KEY.test(raw.problem) ? { unmanaged: "no_key" } : {};
 }
 
 export function workspaceErrorOf(value: unknown, fallback: string): AgentdWorkspaceError | null {

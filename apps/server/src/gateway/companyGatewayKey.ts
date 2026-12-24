@@ -490,6 +490,16 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
         Effect.onError(() => restore),
       );
     }, lock.withPermits(1)),
+    /**
+     * The gateway Engine may still hold a key of, though its account isn't signed in here any more
+     * (core#2181): that key is on its way out, also while Engine is too busy. Null when none is.
+     */
+    leaving: Effect.gen(function* () {
+      const record = yield* read;
+      if (record === null || record.state === "left") return null;
+      const account = yield* deps.account;
+      return account !== null && sameAccount(record.account, account) ? null : record.origin;
+    }).pipe(Effect.orElseSucceed(() => null)),
     /** Where the key stands here, for the credits answer; nothing when none is to be set. */
     setUp: Effect.fn("CompanyGatewayKey.setUp")(function* (
       workspaceLimits: CompanyWorkspaceLimits,
