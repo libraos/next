@@ -496,6 +496,11 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdTaskDefaults,
       staleTimeMs: 60_000,
     }),
+    folderGit: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:folder-git",
+      tag: WS_METHODS.agentdFolderGit,
+      staleTimeMs: 5_000,
+    }),
     gitIdentity: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:agentd:git-identity",
       tag: WS_METHODS.agentdGitIdentity,

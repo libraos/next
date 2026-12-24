@@ -44,6 +44,7 @@ import {
   type WindowsShellEnvironmentReader,
   XcodeGitLocation,
 } from "./shell.ts";
+import { lacksDeveloperTools, NO_MACOS_GIT } from "./agentdMacGit.ts";
 
 const decodeDesktopHostMessage = Schema.decodeUnknownSync(DesktopHostTelemetryMessage);
 
@@ -721,7 +722,7 @@ effectIt.layer(NodeServices.layer)("resolveSpawnCommand", (it) => {
     const setup = (options: {
       readonly platform?: NodeJS.Platform;
       readonly gitOnPath: string;
-      readonly xcrunGit: string | undefined;
+      readonly xcrunGit: string | null | undefined;
     }) => {
       const files = new Set([options.gitOnPath, ...(options.xcrunGit ? [options.xcrunGit] : [])]);
       const host = { xcrunGit: options.xcrunGit, xcrunCalls: 0 };
@@ -747,6 +748,26 @@ effectIt.layer(NodeServices.layer)("resolveSpawnCommand", (it) => {
         expect(yield* resolve).toBe(XCODE_GIT);
         expect(yield* resolve).toBe(XCODE_GIT);
         expect(host.xcrunCalls).toBe(1);
+      }).pipe(Effect.provideService(CommandResolutionCache, new Map())),
+    );
+
+    it.effect("starts neither the shim nor xcrun on a Mac without developer tools", () =>
+      Effect.gen(function* () {
+        const { host, resolve } = setup({ gitOnPath: "/usr/bin/git", xcrunGit: null });
+        expect(yield* resolve).toBe(NO_MACOS_GIT);
+        expect(yield* resolve).toBe(NO_MACOS_GIT);
+        expect(host.xcrunCalls).toBe(1);
+
+        const printing = (print: () => string) => lacksDeveloperTools({}, print);
+        const failing = (error: object) => () => {
+          throw Object.assign(new Error("xcode-select"), error);
+        };
+        // What xcode-select does with no tools, and after an update that removed them.
+        expect(printing(failing({ status: 2 }))).toBe(true);
+        expect(printing(() => "/Library/Developer/not-installed\n")).toBe(true);
+        expect(printing(() => "/\n")).toBe(false);
+        // It never answered, so the shim is used as before.
+        expect(printing(failing({ status: null, code: "ETIMEDOUT" }))).toBe(false);
       }).pipe(Effect.provideService(CommandResolutionCache, new Map())),
     );
 

@@ -526,6 +526,8 @@ import {
   AgentdTaskDefaultsInput,
   AgentdCheckProgram,
   AgentdCheckProgramInput,
+  AgentdFolderGit,
+  AgentdFolderGitInput,
   AgentdGitIdentity,
   AgentdGitIdentityInput,
   AgentdSetGitIdentityInput,
@@ -1075,6 +1077,7 @@ export const WS_METHODS = {
   agentdCloudKeyFileFix: "agentd.cloudKeyFileFix",
   agentdRepairServices: "agentd.repairServices",
   agentdTaskDefaults: "agentd.taskDefaults",
+  agentdFolderGit: "agentd.folderGit",
   agentdGitIdentity: "agentd.gitIdentity",
   agentdCheckProgram: "agentd.checkProgram",
   agentdSetGitIdentity: "agentd.setGitIdentity",
@@ -3443,6 +3446,12 @@ const WsAgentdTaskDefaultsRpc = Rpc.make(WS_METHODS.agentdTaskDefaults, {
   error: AgentdRpcError,
 });
 
+const WsAgentdFolderGitRpc = Rpc.make(WS_METHODS.agentdFolderGit, {
+  payload: AgentdFolderGitInput,
+  success: AgentdFolderGit,
+  error: AgentdRpcError,
+});
+
 const WsAgentdGitIdentityRpc = Rpc.make(WS_METHODS.agentdGitIdentity, {
   payload: AgentdGitIdentityInput,
   success: AgentdGitIdentity,
@@ -4361,6 +4370,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCloudKeyFileFixRpc,
   WsAgentdRepairServicesRpc,
   WsAgentdTaskDefaultsRpc,
+  WsAgentdFolderGitRpc,
   WsAgentdGitIdentityRpc,
   WsAgentdCheckProgramRpc,
   WsAgentdSetGitIdentityRpc,

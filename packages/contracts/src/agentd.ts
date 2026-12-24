@@ -2049,6 +2049,14 @@ export const AgentdCheckProgram = Schema.NullOr(
 );
 export type AgentdCheckProgram = typeof AgentdCheckProgram.Type;
 
+export const AgentdFolderGitInput = Schema.Struct({ cwd: AbsolutePath });
+export type AgentdFolderGitInput = typeof AgentdFolderGitInput.Type;
+export const AgentdFolderGit = Schema.Struct({
+  /** The folder is in a Git repository, and its machine has no working Git to read it with. */
+  needsGit: Schema.Boolean,
+});
+export type AgentdFolderGit = typeof AgentdFolderGit.Type;
+
 export const AgentdGitIdentityInput = Schema.Struct({ cwd: AbsolutePath });
 export type AgentdGitIdentityInput = typeof AgentdGitIdentityInput.Type;
 /** `git config user.name` / `user.email` as Git resolves them in the folder; "" when unset. */

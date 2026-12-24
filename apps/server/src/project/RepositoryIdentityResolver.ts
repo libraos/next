@@ -18,6 +18,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
+import { mayHoldRepository } from "../agentd/repositoryOnDisk.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { gitVersionAtLeast } from "../vcs/GitVcsDriverCore.ts";
@@ -340,7 +341,8 @@ const resolveRepositoryIdentityCacheKey = Effect.fn("RepositoryIdentityResolver.
       Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false)),
       Effect.orElseSucceed(() => true),
     );
-    if (!isFolder) return null;
+    // agentd: undefined, as the disk says it at once and a clone can take the folder's place.
+    if (!isFolder || !(yield* mayHoldRepository(cwd))) return undefined;
 
     // git is always a real executable; cmd shell mode would split spaced paths on re-tokenization.
     const topLevelResult = yield* runGitProbe(processRunner, cwd, {
@@ -481,15 +483,17 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
   const timeToLive = (exit: Exit.Exit<unknown, unknown>) =>
     Exit.match(exit, {
       onSuccess: (value) =>
-        value === null || (value instanceof Unresolved && value.stamp === undefined)
-          ? DEFAULT_NEGATIVE_CACHE_TTL
-          : DEFAULT_POSITIVE_CACHE_TTL,
+        value === undefined
+          ? Duration.zero
+          : value === null || (value instanceof Unresolved && value.stamp === undefined)
+            ? DEFAULT_NEGATIVE_CACHE_TTL
+            : DEFAULT_POSITIVE_CACHE_TTL,
       onFailure: () => Duration.zero,
     });
 
   const repositoryRootCache = yield* Cache.makeWith<
     string,
-    RepositoryIdentityCacheKey | null,
+    RepositoryIdentityCacheKey | null | undefined,
     RepositoryIdentityUnavailableError
   >(
     (cwd) =>
@@ -564,7 +568,7 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
     function* (cwd, options) {
       if (options?.refresh) yield* Cache.invalidate(repositoryRootCache, cwd);
       const cacheKey = yield* Cache.get(repositoryRootCache, cwd);
-      if (cacheKey === null) return null;
+      if (cacheKey == null) return null;
       if (options?.refresh) yield* Cache.invalidate(repositoryIdentityCache, cacheKey);
       const cached = Option.getOrUndefined(
         yield* Cache.getOption(repositoryIdentityCache, cacheKey),
