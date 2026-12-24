@@ -154,7 +154,18 @@ export function gatewayKeyName(hostname: string): string {
 export const ACCOUNT_SECRET_NAME = "libraos-gateway-account";
 
 export interface DeviceAccount extends LibraosGatewayAccount {
+  /** Only of the account this computer signed in to; one switched to has just its `accountId`. */
   readonly tenantId?: string;
+}
+
+/** The account as clients are told it. */
+export function clientAccount(account: DeviceAccount): LibraosGatewayAccount {
+  const accountId = account.tenantId ?? account.accountId;
+  return {
+    email: account.email,
+    workspace: account.workspace,
+    ...(accountId === undefined ? {} : { accountId }),
+  };
 }
 
 export interface StoredAccount extends DeviceAccount {
@@ -167,6 +178,7 @@ export function serializeStoredAccount(account: StoredAccount): string {
     email: account.email,
     workspace: account.workspace,
     tenantId: account.tenantId,
+    accountId: account.accountId,
   });
 }
 
@@ -175,11 +187,13 @@ export function parseStoredAccount(raw: string): StoredAccount | null {
     const value: unknown = JSON.parse(raw);
     if (!isRecord(value) || !text(value.keyId)) return null;
     const tenantId = text(value.tenantId);
+    const accountId = text(value.accountId);
     return {
       keyId: text(value.keyId),
       email: text(value.email),
       workspace: text(value.workspace),
       ...(tenantId === "" ? {} : { tenantId }),
+      ...(accountId === "" ? {} : { accountId }),
     };
   } catch {
     return null;

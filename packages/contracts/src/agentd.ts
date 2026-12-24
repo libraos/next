@@ -1120,10 +1120,12 @@ export const AgentdWorkspace = Schema.Struct({
   /**
    * The LibraOS account that connected it as a machine. `signedIn`: it is the one signed in here
    * now, and only then `workspace` is that account's name, as `LibraosGatewayAccount` gives it.
+   * Absent for a machine connected by a build that kept no account with it.
    */
   connectedWith: Schema.optionalKey(
     Schema.Struct({
       email: Schema.String,
+      accountId: Schema.optionalKey(Schema.String),
       signedIn: Schema.Boolean,
       workspace: Schema.NullOr(Schema.String),
     }),

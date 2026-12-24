@@ -94,11 +94,12 @@ import {
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useRemoteControlBanner } from "./agentd/remoteControl/useRemoteControlBanner";
 import { useMissingProviderBanner } from "./agentd/useMissingProviderBanner";
+import { sendOnceKnown } from "./agentd/cloudAccounts";
 import { type RunOnEnd, useRunOnTarget } from "./agentd/cloudRun";
 import { useCanContinueInCloud } from "./agentd/cloudSwitch";
 import { ContinueInCloudStrip } from "./agentd/ContinueInCloud";
 import { useRunOnSend } from "./agentd/useRunOnSend";
-import { useCloudMachine } from "./agentd/cloudWake";
+import { dictatedSend, useCloudMachine } from "./agentd/cloudWake";
 import {
   returnSend,
   useCloudGatewayProviders,
@@ -3994,23 +3995,36 @@ export default function ChatView(props: ChatViewProps) {
     });
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
-  const onComposerSendStable = useStableCallback((...args: Parameters<typeof onSend>) => {
+  // agentd: the draft waits until its target is ready, and whose Cloud workspace it is is known.
+  const holdsForTarget = () => {
     const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
-    if (prepareCloudTargetForSend(sentWith) || gatewayOnSend.intercept(sentWith))
-      return args[0]?.preventDefault();
+    return prepareCloudTargetForSend(sentWith) || gatewayOnSend.intercept(sentWith);
+  };
+  const onComposerSendStable = useStableCallback((...args: Parameters<typeof onSend>) => {
+    if (holdsForTarget()) return args[0]?.preventDefault();
     noteThreadSend(activeThreadRef, isWorking);
     noteModelSent();
     return onSend(...args);
   });
+  const captureDetachedSendStable = useStableCallback(() =>
+    dictatedSend(composerDraftTarget, environmentId, captureDetachedSend()),
+  );
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
   ) => {
+    // The Browser panel put both in the draft, which goes out with them later (core#2181).
+    if (holdsForTarget()) return;
     void onSend(undefined, "auto", "foreground", { annotation, image });
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
-  const onComposerResumeStable = useStableCallback(onResume);
-  const onComposerCompactContextStable = useStableCallback(onCompactContext);
+  const stillShown = () => currentRouteThreadKeyRef.current === routeThreadKey;
+  const onComposerResumeStable = useStableCallback(() =>
+    sendOnceKnown(environmentId, onResume, stillShown),
+  );
+  const onComposerCompactContextStable = useStableCallback(() =>
+    sendOnceKnown(environmentId, onCompactContext, stillShown),
+  );
   // Rebuilt on every item update but only read from key handlers, so the composer can skip those.
   const readPromptHistoryStable = useStableCallback(readPromptHistory);
   // Read from the projection the footer renders, so the scroll below sees the new message.
@@ -4911,7 +4925,9 @@ export default function ChatView(props: ChatViewProps) {
                                 onSend={onComposerSendStable}
                                 onWakeForSend={wakeOnSend.sendWakes ? onWakeForSend : undefined}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
-                                {...(runsOnCompanyCloud ? {} : { captureDetachedSend })}
+                                {...(runsOnCompanyCloud
+                                  ? {}
+                                  : { captureDetachedSend: captureDetachedSendStable })}
                                 onResume={onComposerResumeStable}
                                 onInterrupt={onInterruptStable}
                                 onSelectActivePendingUserInputOption={

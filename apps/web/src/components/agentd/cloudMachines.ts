@@ -116,6 +116,19 @@ export const listingWorkspacesAtom = Atom.make((get): boolean => {
   return AsyncResult.isInitial(listed) || listed.waiting;
 }).pipe(Atom.withLabel("agentd-listing-workspaces"));
 
+/** When Engine's list as it stands came in; null when it has none, as after one that failed. */
+export const workspacesListedAtAtom = Atom.make((get): number | null => {
+  const engine = get(primaryEnvironmentIdAtom);
+  if (engine === null) return null;
+  const result = get(agentdEnvironment.workspaces({ environmentId: engine, input: {} }, MOUNT));
+  const last = AsyncResult.isFailure(result)
+    ? Option.getOrUndefined(result.previousSuccess)
+    : result;
+  return last !== undefined && AsyncResult.isSuccess(last) && last.value.state !== "failed"
+    ? last.timestamp
+    : null;
+}).pipe(Atom.withLabel("agentd-workspaces-listed-at"));
+
 const NONE_LISTED: ReadonlyArray<AgentdWorkspace> = [];
 
 /** Engine's workspaces, asked only by an app that has one as a machine. */

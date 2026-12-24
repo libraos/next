@@ -314,6 +314,7 @@ function connectedWith(
   return {
     connectedWith: {
       email: accountEmail,
+      accountId: tenantId,
       signedIn,
       workspace: signedIn ? account.workspace : null,
     },

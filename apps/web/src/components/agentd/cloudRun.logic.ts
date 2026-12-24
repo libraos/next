@@ -83,19 +83,21 @@ export type CloudRunStep =
 
 export type CloudWorkspace = Pick<
   AgentdWorkspace,
-  "name" | "state" | "localKey" | "ownGateway" | "unmanaged" | "connectedWith"
+  "name" | "state" | "localKey" | "ownGateway" | "unmanaged" | "environmentId" | "connectedWith"
 >;
 
 /**
  * Whose a workspace is, by what LibraOS Engine can manage with the key it holds now (core#2181),
  * whoever connected it: a gateway key set by hand stays through any sign-in. `gone`: connected by
- * the signed-in account, unknown to the gateway. `unsaid`: another's, and Engine couldn't ask.
+ * the signed-in account, unknown to the gateway. `unsaid`: another's, or connected before accounts
+ * were kept, and Engine couldn't ask.
  */
 export function standingOf({
   state,
   unmanaged,
+  environmentId,
   connectedWith,
-}: Pick<CloudWorkspace, "state" | "unmanaged" | "connectedWith">):
+}: Pick<CloudWorkspace, "state" | "unmanaged" | "environmentId" | "connectedWith">):
   | "ours"
   | "others"
   | "gone"
@@ -103,9 +105,11 @@ export function standingOf({
   const signedIn = connectedWith?.signedIn;
   if (unmanaged === "missing") return signedIn === true ? "gone" : "others";
   // With no key at all, it can be the person's own, whose gateway they took out in Settings.
-  if (signedIn !== false) return "ours";
+  if (signedIn === true) return "ours";
   if (unmanaged === "no_key") return "others";
-  return state === "unreachable" ? "unsaid" : "ours";
+  // One that isn't connected as a machine here is asked about by the steps that connect it.
+  const connected = signedIn === false || environmentId !== undefined;
+  return connected && state === "unreachable" ? "unsaid" : "ours";
 }
 
 /** LibraOS Cloud, or a gateway of the person's own; `origin` null when Engine doesn't name it. */

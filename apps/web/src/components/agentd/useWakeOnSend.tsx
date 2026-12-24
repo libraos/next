@@ -1,8 +1,9 @@
-import { T, useGT } from "gt-react";
+import { msg, T, useGT } from "gt-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { CircleAlertIcon, CloudIcon } from "lucide-react";
 import { useEffect } from "react";
 
+import { m } from "~/i18n/messages";
 import { type ComposerThreadTarget, composerTargetKey } from "../../composerDraftStore";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { Button } from "../ui/button";
@@ -167,13 +168,18 @@ export function useWakeOnSend(input: {
   };
 }
 
+const COULD_NOT_CHECK = msg(
+  "LibraOS Engine couldn’t check which cloud workspaces are yours, so none was opened or used. Try again in a moment.",
+);
+
 const keptApartTitle = ({ account }: MachineInDoubt, gt: ReturnType<typeof useGT>) =>
   account === null
     ? gt`This chat’s cloud workspace can’t be used from here now`
     : gt`This chat is in another account’s cloud workspace`;
 
 // One line above the message box: whom to sign in as comes first, as the rest can be cut off.
-function keptApartReason({ account }: MachineInDoubt, gt: ReturnType<typeof useGT>): string {
+function keptApartReason({ known, account }: MachineInDoubt, gt: ReturnType<typeof useGT>): string {
+  if (account === null && !known) return m(COULD_NOT_CHECK);
   if (account === null)
     return gt`It was removed, or it belongs to someone else. Your cloud workspaces are in Settings → Workspaces.`;
   const { email } = account;

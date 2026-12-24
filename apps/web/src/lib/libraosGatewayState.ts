@@ -101,6 +101,7 @@ interface AnsweredAccount {
   readonly role: LibraosTeamRole | null;
   /** The status read before the answer, which still names the account before it. */
   readonly statusReadAt: number | null;
+  readonly at: number;
 }
 const lastAnswer = Atom.family((environmentId: EnvironmentId) =>
   Atom.make<AnsweredAccount | null>(null).pipe(
@@ -113,6 +114,11 @@ const answeredAccount = Atom.family((environmentId: EnvironmentId) =>
     const last = get(lastAnswer(environmentId));
     return last?.statusReadAt === statusReadAt(environmentId, get) ? last : null;
   }).pipe(Atom.withLabel(`environment-data:libraos-gateway:answered-account:${environmentId}`)),
+);
+const answeredAt = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => get(lastAnswer(environmentId))?.at ?? null).pipe(
+    Atom.withLabel(`environment-data:libraos-gateway:answered-at:${environmentId}`),
+  ),
 );
 const switchedAccount = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
@@ -135,11 +141,15 @@ const noteAnswer = (
   environmentId: EnvironmentId,
   registry: AtomRegistry.AtomRegistry,
   answer: Pick<AnsweredAccount, "account" | "role">,
-) =>
+) => {
   registry.set(lastAnswer(environmentId), {
     ...answer,
     statusReadAt: statusReadAt(environmentId, (atom) => registry.get(atom)),
+    at: Date.now(),
   });
+  // At once, so that no list asked for before this answer comes in after it (core#2181).
+  registry.refresh(agentdEnvironment.workspaces({ environmentId, input: {} }));
+};
 
 // Console's balance for the connected key. No timer: it is read again when the window regains
 // focus, which is also when someone comes back from paying in the browser. It names the plan, so
@@ -199,6 +209,8 @@ export const libraosGatewayQueries = {
   switchedAccount,
   /** As `switchedAccount`, also after a sign-in or a sign-out. */
   answeredAccount,
+  /** When the last sign-in, sign-out or switch here was answered; null for none since the start. */
+  answeredAt,
   /**
    * Who is signed in now, by the last sign-in, sign-out or switch here, else by the status: null
    * for nobody, or a pasted key; undefined while neither says.
@@ -370,10 +382,13 @@ const libraosGatewayEnvironment = {
       Effect.sync(() => {
         if (!Exit.isSuccess(exit)) return;
         const { environmentId } = target;
-        const { name, role } = exit.value.account;
+        const { accountId, name, role } = exit.value.account;
         // As the server keeps it: the same person, on the account Console answered with.
         const email = registry.get(signedIn(environmentId))?.email ?? "";
-        noteAnswer(environmentId, registry, { account: { email, workspace: name }, role });
+        noteAnswer(environmentId, registry, {
+          account: { email, workspace: name, accountId },
+          role,
+        });
       }).pipe(Effect.andThen(refreshStatus(target, registry))),
   }),
   // A dry run only prices the invite; one sent moves the Team.

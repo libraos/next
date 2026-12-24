@@ -29,6 +29,7 @@ import {
   pickCloudWorkspace,
   placeProject,
   sameTerms,
+  standingOf,
   withLastUsed,
   workspacePlace,
 } from "./cloudRun.logic";
@@ -393,6 +394,22 @@ describe("pickCloudWorkspace", () => {
     expect(isUnsaid({ workspaces: [other], place })).toBe(true);
     // Their own beside it is used all the same.
     expect(isUnsaid({ workspaces: [other, onGateway("cloud-2")], place })).toBe(false);
+  });
+
+  it("goes by LibraOS Engine's answer for one connected before the app kept accounts (core#2181)", () => {
+    const place = GATEWAY;
+    const older: CloudWorkspace = { ...onGateway("cloud"), environmentId: "environment-cloud" };
+    // As with a gateway key set by hand, which Engine can still manage it with.
+    expect(standingOf(older)).toBe("ours");
+    expect(pick([older], "cloud", place)).toBe("cloud");
+    // Signed out, or on another account: Engine holds no key for it.
+    const noKey: CloudWorkspace = { ...older, unmanaged: "no_key" };
+    expect(standingOf(noKey)).toBe("others");
+    expect(pick([noKey, onGateway("cloud-2")], "cloud", place)).toBe("cloud-2");
+    // The gateway didn't answer, and nothing else says whose it is.
+    const outage: CloudWorkspace = { ...older, state: "unreachable" };
+    expect(standingOf(outage)).toBe("unsaid");
+    expect(isUnsaid({ workspaces: [outage], place })).toBe(true);
   });
 
   it("without an own gateway takes none on a gateway", () => {

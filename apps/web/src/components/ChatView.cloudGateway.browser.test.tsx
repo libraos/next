@@ -1674,10 +1674,11 @@ it("opens, wakes and sends nothing on another gateway than the company's (core#2
   expect(cloud.launches).toHaveLength(0);
 });
 
-const FIRST = { email: "first@example.com", workspace: "Acme" };
-const SECOND = { email: "second@example.com", workspace: "Acme" };
-/** Another team of the first person. */
-const OTHER_TEAM = { ...FIRST, workspace: "Other" };
+const FIRST = { email: "first@example.com", workspace: "Acme", accountId: "acc_acme" };
+const SECOND = { ...FIRST, email: "second@example.com" };
+/** Another team of the first person, and one more with the first one's name. */
+const OTHER_TEAM = { ...FIRST, workspace: "Other", accountId: "acc_other" };
+const SAME_NAME = { ...FIRST, accountId: "acc_other_acme" };
 /** The machine of the workspace the second person gets. */
 const SECOND_CLOUD = EnvironmentId.make("environment-cloud-2");
 
@@ -1719,6 +1720,7 @@ async function twoPeople(
     environmentId: machine,
     connectedWith: {
       email: of.email,
+      accountId: of.accountId,
       signedIn: of === signedIn,
       workspace: of === signedIn ? of.workspace : null,
     },
@@ -1824,7 +1826,7 @@ async function twoPeople(
           signedIn = team;
           return {
             account: {
-              accountId: "acc_other",
+              accountId: team.accountId,
               name: team.workspace,
               role: "member",
               group: "member",
@@ -1840,7 +1842,7 @@ async function twoPeople(
       const switched = await runAtomCommand(
         appAtomRegistry,
         libraosTeamCommands.switchTeam,
-        { environmentId: ENVIRONMENT_ID, input: { accountId: "acc_other" } },
+        { environmentId: ENVIRONMENT_ID, input: { accountId: team.accountId } },
         { reportFailure: false },
       );
       expect(switched._tag).toBe("Success");
@@ -1951,26 +1953,32 @@ it.for([
   },
 );
 
-it("a new chat sent as soon as the team is switched waits for LibraOS to say who is signed in, then goes to that team's own workspace (core#2181)", async () => {
-  await using chat = await chatOnFirstCloud("company-other-team");
-  const { cloud, people, draftId } = chat;
-  await using _other = await addMachine(SECOND_CLOUD, "Cloud of the other team");
-  const read = Promise.withResolvers<void>();
-  using _answered = { [Symbol.dispose]: () => read.resolve() };
-  await people.switchTeam(OTHER_TEAM, read.promise);
-  await type("Only for the other team");
-  await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByText("Asking LibraOS where your chats run…")).toBeVisible();
-  expect(cloud.launches).toHaveLength(0);
-  expect(people.commands()).toEqual([]);
-  read.resolve();
-  // Asked again every two seconds.
-  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1), { timeout: 5_000 });
-  expect(people.commands()).toEqual(["open cloud-2"]);
-  expect(useComposerDraftStore.getState().getDraftSession(draftId)?.environmentId).toBe(
-    SECOND_CLOUD,
-  );
-});
+it.for([
+  ["the team is switched", OTHER_TEAM],
+  ["the team is switched to one of the same name", SAME_NAME],
+] as const)(
+  "a new chat sent as soon as %s waits for LibraOS to say who is signed in, then goes to that team's own workspace (core#2181)",
+  async ([, team]) => {
+    await using chat = await chatOnFirstCloud(`company-${team.accountId}`);
+    const { cloud, people, draftId } = chat;
+    await using _other = await addMachine(SECOND_CLOUD, "Cloud of the other team");
+    const read = Promise.withResolvers<void>();
+    using _answered = { [Symbol.dispose]: () => read.resolve() };
+    await people.switchTeam(team, read.promise);
+    await type("Only for the other team");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText("Asking LibraOS where your chats run…")).toBeVisible();
+    expect(cloud.launches).toHaveLength(0);
+    expect(people.commands()).toEqual([]);
+    read.resolve();
+    // Asked again every two seconds.
+    await vi.waitFor(() => expect(cloud.launches).toHaveLength(1), { timeout: 5_000 });
+    expect(people.commands()).toEqual(["open cloud-2"]);
+    expect(useComposerDraftStore.getState().getDraftSession(draftId)?.environmentId).toBe(
+      SECOND_CLOUD,
+    );
+  },
+);
 
 it.for(["sign-in", "team switch"] as const)(
   "steps started before a %s open nothing for the account after it, and leave the chat as it was (core#2181)",
@@ -2099,7 +2107,7 @@ it.for(["LibraOS Engine", "LibraOS"] as const)(
   "a workspace on a gateway key set by hand stays in use through another sign-in; a Send held until %s answers goes out with the model it showed (core#2181)",
   async (held) => {
     // Once LibraOS Engine cleared it for someone, their next Send isn't held.
-    const next = { email: `after-${held.length}@example.com`, workspace: "Acme" };
+    const next = { ...FIRST, email: `after-${held.length}@example.com` };
     const answers = Promise.withResolvers<void>();
     let account = Promise.resolve();
     using _environment = workspaceOnOwnGateway({ listed: true, there: COMPANY });

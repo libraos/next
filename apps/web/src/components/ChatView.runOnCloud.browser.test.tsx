@@ -43,6 +43,7 @@ import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { createNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { environmentCatalog } from "~/connection/catalog";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { agentdEnvironment } from "~/lib/agentdState";
 import {
@@ -78,7 +79,7 @@ import {
 import { CloudAccountKeeper, readSignedInKey } from "./agentd/cloudAccounts";
 import { useCloudGatewayStore } from "./agentd/cloudGateway";
 import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
-import { useCloudWakeStore, watchQueuedSend } from "./agentd/cloudWake";
+import { dictatedSend, useCloudWakeStore, watchQueuedSend } from "./agentd/cloudWake";
 import { setGitHubSignIn } from "./agentd/workspaceGitHub";
 
 // Machines a test took offline, as a saved workspace's is: its session ends and connecting fails.
@@ -209,6 +210,32 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   };
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, driver) };
 });
+
+// The Browser panel needs the desktop app's web view; Send there first puts the annotation in the draft.
+vi.mock("./preview/PreviewPanel", () => ({
+  PreviewPanel: ({
+    threadRef,
+    onSendAnnotation,
+  }: Parameters<typeof import("./preview/PreviewPanel").PreviewPanel>[0]) => {
+    const send = () => {
+      const annotation = {
+        id: "annotation",
+        pageUrl: "https://example.test/",
+        pageTitle: "Example",
+        comment: "Make this wider",
+        elements: [],
+        regions: [{ id: "one", rect: { x: 10, y: 10, width: 80, height: 40 } }],
+        strokes: [],
+        styleChanges: [],
+        screenshot: null,
+        createdAt: "2026-12-20T00:00:00.000Z",
+      };
+      useComposerDraftStore.getState().addPreviewAnnotation(threadRef, annotation);
+      onSendAnnotation?.(annotation, null);
+    };
+    return <button onClick={send}>Send annotation</button>;
+  },
+}));
 
 machines.unavailable = () =>
   new ConnectionTransientError({ reason: "remote-unavailable", detail: "Workspace saved" });
@@ -1190,8 +1217,8 @@ it("Send wakes a saved workspace, shows the message queued, and sends it once it
   expect(page.getByText("Waking…").elements()).toHaveLength(0);
 });
 
-const FIRST = { email: "first@example.com", workspace: "Acme" };
-const SECOND = { email: "second@example.com", workspace: "Acme" };
+const FIRST = { email: "first@example.com", workspace: "Acme", accountId: "acc_acme" };
+const SECOND = { ...FIRST, email: "second@example.com" };
 
 /** The account menu's Sign out. */
 function SignOut() {
@@ -1212,14 +1239,26 @@ async function firstPersonsChat({
   readonly machine?: EnvironmentId;
   readonly signedIn: typeof FIRST;
   readonly outage?: boolean;
+  /** The machine was connected by a version that kept no account with it. */
+  readonly older?: boolean;
+  /** The chat's last answer was interrupted, so it offers Resume. */
+  readonly interrupted?: boolean;
   readonly listed?: Promise<void>;
 }) {
   await using stack = new AsyncDisposableStack();
-  stack.use(installFakeEnvironment([SAVED_THREAD], { acceptCommands: true }));
+  const runs = start.interrupted
+    ? SAVED_THREAD.runs.map((run) => ({ ...run, status: "interrupted" as const }))
+    : SAVED_THREAD.runs;
+  stack.use(installFakeEnvironment([{ ...SAVED_THREAD, runs }], { acceptCommands: true }));
   const now = {
     signedIn: start.signedIn as typeof FIRST | null,
     /** The gateway doesn't answer LibraOS Engine. */
     outage: start.outage === true,
+    /** LibraOS Engine can't make its list at all. */
+    listFails: false,
+    lists: 0,
+    /** The team that Switch team goes to. */
+    team: { ...FIRST, workspace: "Other", accountId: "acc_other" },
     /** Its key was set by hand, and stays through any sign-in. */
     keyByHand: false,
     /** LibraOS Engine lists nothing before this is done, and LibraOS names no account. */
@@ -1247,6 +1286,9 @@ async function firstPersonsChat({
       Effect.map(
         Effect.promise(() => now.listed),
         () => {
+          now.lists += 1;
+          if (now.listFails)
+            return { state: "failed", error: { code: "failed", message: "Timed out" } };
           const theirs = now.signedIn === FIRST;
           const reached = !now.outage && (theirs || now.keyByHand);
           const workspace = {
@@ -1263,12 +1305,19 @@ async function firstPersonsChat({
             spentToday: null,
             spentMonth: null,
             environmentId: machine,
-            connectedWith: {
-              email: FIRST.email,
-              signedIn: theirs,
-              workspace: theirs ? FIRST.workspace : null,
-            },
-            ...(reached || now.outage ? {} : { unmanaged: "missing" }),
+            ...(start.older
+              ? {}
+              : {
+                  connectedWith: {
+                    email: FIRST.email,
+                    accountId: FIRST.accountId,
+                    signedIn: theirs,
+                    workspace: theirs ? FIRST.workspace : null,
+                  },
+                }),
+            ...(reached || now.outage
+              ? {}
+              : { unmanaged: now.signedIn === null ? "no_key" : "missing" }),
           } satisfies AgentdWorkspace;
           return { state: "listed", workspaces: [workspace] };
         },
@@ -1287,11 +1336,11 @@ async function firstPersonsChat({
   stack.use(
     answerRpc(WS_METHODS.libraosGatewaySwitchTeam, () =>
       Effect.sync(() => {
-        now.signedIn = { ...FIRST, workspace: "Other" };
+        now.signedIn = now.team;
         return {
           account: {
-            accountId: "acc_other",
-            name: "Other",
+            accountId: now.team.accountId,
+            name: now.team.workspace,
             role: "member",
             group: "member",
             billingOnly: false,
@@ -1351,6 +1400,16 @@ async function firstPersonsChat({
   return {
     now,
     signIn,
+    signOut: () =>
+      // Drawn after the app, so out of the pointer's reach.
+      act(() =>
+        (page.getByRole("button", { name: "Sign out here" }).element() as HTMLElement).click(),
+      ),
+    switchTeam: () =>
+      runAtomCommand(appAtomRegistry, libraosTeamCommands.switchTeam, {
+        environmentId: ENVIRONMENT_ID,
+        input: { accountId: now.team.accountId },
+      }),
     remembered,
     phase: () => readEnvironment(machine)?.connection.phase,
     send: page.getByRole("button", { name: "Submit message", exact: true }),
@@ -1403,16 +1462,7 @@ it.for(["switching teams", "signing out"] as const)(
       () => [],
       () => {},
     );
-    if (change === "signing out")
-      // Drawn after the app, so out of the pointer's reach.
-      await act(() =>
-        (page.getByRole("button", { name: "Sign out here" }).element() as HTMLElement).click(),
-      );
-    else
-      await runAtomCommand(appAtomRegistry, libraosTeamCommands.switchTeam, {
-        environmentId: ENVIRONMENT_ID,
-        input: { accountId: "acc_other" },
-      });
+    await (change === "signing out" ? chat.signOut() : chat.switchTeam());
     await vi.waitFor(() => expect(now.signedIn).not.toBe(FIRST));
     await vi.waitFor(() => expect(readSignedInKey()).not.toBe(libraosAccountKey(FIRST)));
     expect(waiting()).toBe("edited");
@@ -1460,6 +1510,168 @@ it("in an outage, a message in a chat of an account this app never saw waits unt
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(sentTexts()).toContain("From the second"));
   expect(chat.remembered()).toBe("");
+});
+
+const COULD_NOT_CHECK = /couldn’t check which cloud workspaces are yours/;
+/** Send, asked and refused: the message is still in the box. */
+async function staysInTheBox(chat: { readonly queued: () => unknown[] }, text: string) {
+  await vi.waitFor(() => expect(chat.queued()).toHaveLength(0));
+  expect(sentTexts()).not.toContain(text);
+  expect(composerText()).toContain(text);
+}
+
+it("a message held while LibraOS Engine makes its first list stays held when that fails, until a list says whose the workspace is (core#2181)", async () => {
+  const listing = Promise.withResolvers<void>();
+  using _answered = { [Symbol.dispose]: () => listing.resolve() };
+  await using chat = await firstPersonsChat({
+    machine: EnvironmentId.make("environment-cloud-list-fails"),
+    signedIn: SECOND,
+    listed: listing.promise,
+  });
+  const { now, send } = chat;
+  expect(chat.remembered()).toBe("");
+  now.listFails = true;
+  await type("Only once it is known");
+  await send.click();
+  await vi.waitFor(() => expect(chat.queued()).toHaveLength(1));
+  listing.resolve();
+  await staysInTheBox(chat, "Only once it is known");
+  await expect.element(page.getByText(COULD_NOT_CHECK)).toBeVisible();
+  // Nothing is being read any more, and the next Send asks again.
+  const before = now.lists;
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(now.lists).toBeGreaterThan(before));
+  await staysInTheBox(chat, "Only once it is known");
+
+  // The gateway's key was set by hand, so it is theirs to use after all.
+  Object.assign(now, { listFails: false, keyByHand: true });
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(sentTexts()).toContain("Only once it is known"));
+  expect(page.getByText(COULD_NOT_CHECK).elements()).toHaveLength(0);
+});
+
+it("a message right after a switch to another team of the same name isn't sent to the first one's workspace, also while LibraOS Engine can't list (core#2181)", async () => {
+  await using chat = await firstPersonsChat({
+    machine: EnvironmentId.make("environment-cloud-same-name"),
+    signedIn: FIRST,
+  });
+  const { now, send } = chat;
+  await vi.waitFor(() => expect(chat.remembered()).toContain(FIRST.email));
+  const listing = Promise.withResolvers<void>();
+  using _answered = { [Symbol.dispose]: () => listing.resolve() };
+  Object.assign(now, {
+    team: { ...FIRST, accountId: "acc_other_acme" },
+    listed: listing.promise,
+    listFails: true,
+  });
+  expect((await chat.switchTeam())._tag).toBe("Success");
+  await type("For the other Acme");
+  await send.click();
+  await vi.waitFor(() => expect(chat.queued()).toHaveLength(1));
+  listing.resolve();
+  await staysInTheBox(chat, "For the other Acme");
+  await expect.element(chat.whose).toBeVisible();
+  // Who is signed in is read again by now, and that says the same name.
+  await vi.waitFor(() =>
+    expect(appAtomRegistry.get(libraosGatewayQueries.answeredAccount(ENVIRONMENT_ID))).toBeNull(),
+  );
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("{Enter}");
+  await staysInTheBox(chat, "For the other Acme");
+
+  now.listFails = false;
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(chat.phase()).toBe("available"));
+  await staysInTheBox(chat, "For the other Acme");
+});
+
+it.for(["switching teams", "signing out"] as const)(
+  "after %s nothing is sent to a workspace connected before the app kept accounts, neither before LibraOS Engine lists again nor after (core#2181)",
+  async (change) => {
+    await using chat = await firstPersonsChat({
+      machine: EnvironmentId.make(`environment-cloud-older-${change.length}`),
+      signedIn: FIRST,
+      older: true,
+    });
+    const { now, send } = chat;
+    // While the first one is signed in, it is used as before.
+    await type("From the first");
+    await send.click();
+    await vi.waitFor(() => expect(sentTexts()).toContain("From the first"));
+    await vi.waitFor(() => expect(composerText()).toBe(""));
+    expect(chat.remembered()).toBe("");
+    const listing = Promise.withResolvers<void>();
+    using _answered = { [Symbol.dispose]: () => listing.resolve() };
+    now.listed = listing.promise;
+    await (change === "signing out" ? chat.signOut() : chat.switchTeam());
+    await vi.waitFor(() => expect(now.signedIn).not.toBe(FIRST));
+    await type("Not for the first one");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(chat.queued()).toHaveLength(1));
+    listing.resolve();
+    await staysInTheBox(chat, "Not for the first one");
+    await vi.waitFor(() => expect(chat.phase()).toBe("available"));
+    if (change === "signing out") await expect.element(chat.whose).toBeVisible();
+    await userEvent.click(page.getByTestId("composer-editor"));
+    await userEvent.keyboard("{Enter}");
+    await staysInTheBox(chat, "Not for the first one");
+  },
+);
+
+it("Send on a Browser annotation keeps it and the text in the message box while the workspace may be another account's (core#2181)", async () => {
+  const machine = EnvironmentId.make("environment-cloud-annotation");
+  await using chat = await firstPersonsChat({ machine, signedIn: FIRST });
+  const { now } = chat;
+  await vi.waitFor(() => expect(chat.remembered()).toContain(FIRST.email));
+  now.outage = true;
+  await chat.signIn(SECOND);
+  await vi.waitFor(() => expect(readSignedInKey()).toBe(libraosAccountKey(SECOND)));
+  const thread = scopeThreadRef(machine, SAVED_THREAD.id);
+  await act(() => useRightPanelStore.getState().openBrowser(thread, "tab"));
+  await type("Only for the second");
+  await page.getByRole("button", { name: "Send annotation" }).click();
+  await expect.element(chat.whose).toBeVisible();
+  await staysInTheBox(chat, "Only for the second");
+  const annotations = () =>
+    useComposerDraftStore.getState().getComposerDraft(thread)?.previewAnnotations ?? [];
+  expect(annotations()).toHaveLength(1);
+  expect(chat.phase()).toBe("connected");
+
+  // The gateway's key was set by hand, so it is theirs to use after all.
+  Object.assign(now, { outage: false, keyByHand: true });
+  await chat.send.click();
+  await vi.waitFor(() => expect(sentTexts()).toContain("Only for the second"));
+  await vi.waitFor(() => expect(annotations()).toHaveLength(0));
+});
+
+it("Resume and a dictated message wait too until it is known whose the workspace is (core#2181)", async () => {
+  const machine = EnvironmentId.make("environment-cloud-resume");
+  await using chat = await firstPersonsChat({ machine, signedIn: FIRST, interrupted: true });
+  const { now } = chat;
+  const resume = page.getByRole("button", { name: "Resume thread" });
+  await vi.waitFor(() => expect(chat.remembered()).toContain(FIRST.email));
+  now.outage = true;
+  await chat.signIn(SECOND);
+  await vi.waitFor(() => expect(readSignedInKey()).toBe(libraosAccountKey(SECOND)));
+  const resumed = () => sentTexts().includes("manualContinuationOfRunId");
+  await resume.click();
+  await expect.element(chat.whose).toBeVisible();
+  expect(resumed()).toBe(false);
+
+  const thread = scopeThreadRef(machine, SAVED_THREAD.id);
+  const dictated: string[] = [];
+  const say = dictatedSend(thread, machine, (text: string) => dictated.push(text));
+  const asked = now.lists;
+  say("while it is in doubt");
+  await vi.waitFor(() => expect(now.lists).toBeGreaterThan(asked));
+
+  // The gateway's key was set by hand, so it is theirs to use after all.
+  Object.assign(now, { outage: false, keyByHand: true });
+  say("once it is known");
+  await vi.waitFor(() => expect(dictated).toEqual(["once it is known"]));
+  await resume.click();
+  await vi.waitFor(() => expect(resumed()).toBe(true));
 });
 
 // Saved workspaces this app hasn't heard from since it started: no earlier test used their ids.

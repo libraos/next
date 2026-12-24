@@ -25,7 +25,7 @@ import {
 import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
 import { readEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
-import { mayBeAnothers, maySendTo, useKeptApart } from "./cloudAccounts";
+import { isInDoubt, mayBeAnothers, maySendTo, sendOnceKnown, useKeptApart } from "./cloudAccounts";
 import {
   draftPlace,
   modelsKey,
@@ -369,6 +369,26 @@ export function queueSend(
   });
   return true;
 }
+
+/**
+ * A dictated Send, which goes out after its chat was left (core#2181): held for whose workspace it
+ * is as any other, and not sent when its draft changed meanwhile. The draft keeps the text.
+ */
+export const dictatedSend =
+  <Args extends ReadonlyArray<unknown>>(
+    target: ComposerThreadTarget,
+    environmentId: EnvironmentId,
+    send: (...args: Args) => unknown,
+  ) =>
+  (...args: Args): void => {
+    if (!isInDoubt(environmentId)) return void send(...args);
+    const finishEdits = watchComposerSendEdits(target);
+    sendOnceKnown(
+      environmentId,
+      () => send(...args),
+      () => finishEdits() === "ready",
+    );
+  };
 
 export function dropQueuedSend(key: string) {
   watching.get(key)?.();

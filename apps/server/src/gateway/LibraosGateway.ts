@@ -136,6 +136,7 @@ import {
 } from "./piGatewayAgent.ts";
 import {
   ACCOUNT_SECRET_NAME,
+  clientAccount,
   cloudRefusal,
   DEVICE_GRANT_TYPE,
   gatewayKeyName,
@@ -930,7 +931,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       modelsUnavailable: unavailable,
       agentd: yield* Ref.get(agentdSetup),
       refusal: yield* Ref.get(refusal),
-      account: account === null ? null : { email: account.email, workspace: account.workspace },
+      account: account === null ? null : clientAccount(account),
       enterprise: yield* Ref.get(enterprise),
       ...((yield* Ref.get(enterpriseUnread)) ? { enterpriseUnread: true } : {}),
       ...((yield* needsSignInAgain(account)) ? { signInAgain: true } : {}),
@@ -2197,6 +2198,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       keyId: answer.keyId,
       email: before?.email ?? "",
       workspace: answer.account.name,
+      accountId: answer.account.accountId,
       // Back on the account this computer signed in to, whose company gateway key it can get.
       ...(session?.tenantId === answer.account.accountId ? { tenantId: session.tenantId } : {}),
     }).pipe(Effect.ensuring(settleCompany));

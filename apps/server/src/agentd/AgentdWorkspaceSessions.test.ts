@@ -1625,6 +1625,7 @@ describe("AgentdWorkspaceSessions machine", () => {
               environmentId: "env-ws",
               connectedWith: {
                 email: TEST_ACCOUNT_EMAIL.toLowerCase(),
+                accountId: TEST_ACCOUNT_TENANT_ID,
                 signedIn: true,
                 workspace: "",
               },
@@ -1864,10 +1865,11 @@ describe("AgentdWorkspaceSessions machine", () => {
             ),
           );
         const email = TEST_ACCOUNT_EMAIL.toLowerCase();
-        const theirs = { email, workspace: null };
+        const accountId = TEST_ACCOUNT_TENANT_ID;
+        const theirs = { email, accountId, workspace: null };
         // Its name goes along only while it is the one signed in: nothing else here keeps it.
         signIn({ workspace: "Acme" });
-        expect(yield* listed).toEqual({ email, signedIn: true, workspace: "Acme" });
+        expect(yield* listed).toEqual({ email, accountId, signedIn: true, workspace: "Acme" });
         secrets.delete(ACCOUNT_SECRET_NAME);
         expect(yield* listed).toEqual({ ...theirs, signedIn: false });
         // Another person of the same account, then the same person on another team.
@@ -1876,7 +1878,7 @@ describe("AgentdWorkspaceSessions machine", () => {
         signIn({ tenantId: "tenant-other-team" });
         expect(yield* listed).toEqual({ ...theirs, signedIn: false });
         secrets.set(ACCOUNT_SECRET_NAME, first);
-        expect(yield* listed).toEqual({ email, signedIn: true, workspace: "" });
+        expect(yield* listed).toEqual({ email, accountId, signedIn: true, workspace: "" });
         // Nothing of the first one's connection was removed by any of that.
         expect(record(secrets)).toMatchObject({ revoke: "none", environmentId: "env-ws" });
       }).pipe(Effect.scoped),

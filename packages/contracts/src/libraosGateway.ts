@@ -107,6 +107,11 @@ export type LibraosGatewaySignIn = typeof LibraosGatewaySignIn.Type;
 export const LibraosGatewayAccount = Schema.Struct({
   email: Schema.String,
   workspace: Schema.String,
+  /**
+   * LibraOS's id of the account, as a team's `accountId`: one person's teams can share a name.
+   * Absent when the sign-in didn't say it.
+   */
+  accountId: Schema.optionalKey(Schema.String),
 });
 export type LibraosGatewayAccount = typeof LibraosGatewayAccount.Type;
 
