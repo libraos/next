@@ -19,7 +19,7 @@ Ours (no upstream counterpart):
 - `apps/web/src/components/agentd/folderSync.logic.ts` (+ test), `folderSyncState.ts`, `folderSync.ts`, `folderFiles.ts`: what is shown, the state, the commands, and opening files here.
 - `apps/web/src/components/agentd/FolderSyncLines.tsx`, `FolderCopyDialog.tsx`, `FolderCloudSettings.tsx`, `useFolderOnSend.tsx`: the lines, the question, the project's settings, and the step before a message.
 - `apps/web/src/components/agentd/cloudFiles.ts`, `cloudRun.logic.ts`, `cloudRun.ts`, `useRunOnSend.tsx`, `cloudSwitch.ts`, `ContinueInCloud.tsx`: the copy as part of Run on → Cloud and of Continue in Cloud.
-- `apps/web/src/components/agentd/cloudMachines.ts`, `companyCloud.ts`: export what the above read.
+- `apps/web/src/components/agentd/storedAtom.ts`: a kept value as an atom, out of `cloudMachines.ts`. `companyCloud.ts` exports its atom.
 - `apps/web/test/fakeFolderSync.ts`: this computer's server for such folders, in tests.
 - `apps/web/src/components/ChatView.cloudGateway.browser.test.tsx`: the flows to Cloud.
 - `docs/user/workspaces.md`.

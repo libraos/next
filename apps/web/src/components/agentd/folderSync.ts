@@ -36,7 +36,7 @@ import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { environmentProjects } from "../../state/projects";
 import { environmentThreadShells } from "../../state/threads";
 import { waitForAtomValue } from "../../state/waitForAtomValue";
-import { storedAtom } from "./cloudMachines";
+import { storedAtom } from "./storedAtom";
 import type { CloudWorkspaces } from "./cloudRun.logic";
 import {
   copyKey,
