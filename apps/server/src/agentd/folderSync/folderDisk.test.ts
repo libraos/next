@@ -521,9 +521,9 @@ it.layer(layerNode)("folderDisk", (it) => {
 
   it.effect("waits for a restart of the computer where the system can't tell what is open", () =>
     Effect.gen(function* () {
-      const { fs, app, put, later, disk, root, start, faults, namesIn } = yield* setup;
+      const { fs, paths, app, put, later, disk, root, start, faults, namesIn } = yield* setup;
       const heldFiles = Effect.map(fs.readDirectory(app, { recursive: true }), (names) =>
-        names.filter((name) => name.endsWith(".txt")).map((name) => name.split("/").at(-1)),
+        names.filter((name) => name.endsWith(".txt")).map((name) => paths.basename(name)),
       );
       const during = (session: string | null) =>
         start.pipe(

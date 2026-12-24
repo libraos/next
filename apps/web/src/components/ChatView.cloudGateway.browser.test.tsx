@@ -82,6 +82,8 @@ import {
   writeCloudAccount,
 } from "./agentd/cloudRun";
 import { CloudAccountKeeper } from "./agentd/cloudAccounts";
+import { FolderCloudSettings } from "./agentd/FolderCloudSettings";
+import { readCloudFiles } from "./agentd/cloudFiles";
 import { CloudGatewayKeeper, useCloudGatewayStore } from "./agentd/cloudGateway";
 import {
   forgetCloudMachine,
@@ -3376,6 +3378,42 @@ it("a project in Git on a computer without Git runs there and says why, and goes
   await act(() => findRemote(PRIVATE.repositoryIdentity));
   await chat.sent(OPUS_THERE, 2);
   expect(chat.cloud.opens).toMatchObject([{ repo: "alice/private" }]);
+});
+
+it("the project's settings offer a copy in Cloud for a folder outside Git, and not for a repository this computer can't read (core#2185, core#2187)", async () => {
+  using _server = copyingServer();
+  using _git = answerRpc(WS_METHODS.agentdFolderGit, () => Effect.succeed({ needsGit: true }));
+  const folder = DOCUMENTS.none;
+  // An earlier test's answer for this folder is still fresh.
+  const input = { cwd: `/workspace/${folder.title}` };
+  await act(() =>
+    appAtomRegistry.refresh(agentdEnvironment.folderGit({ environmentId: ENVIRONMENT_ID, input })),
+  );
+  await using _chat = await companyDraft("company-folder-settings", "connected", {
+    remote: false,
+    unread: folder,
+  });
+  const settingsOf = (projectId: ProjectId) => {
+    const project = readProject(scopeProjectRef(ENVIRONMENT_ID, projectId))!;
+    return render(
+      <AppAtomRegistryProvider>
+        <FolderCloudSettings
+          members={[{ ...project, physicalProjectKey: projectId, environmentLabel: null }]}
+        />
+      </AppAtomRegistryProvider>,
+      { router: false },
+    );
+  };
+  const offer = page.getByRole("switch", { name: "Start new chats in Cloud" });
+  {
+    await using _settings = await settingsOf(PROJECT_ID);
+    await expect.element(offer).toBeVisible();
+  }
+  await using _settings = await settingsOf(folder.id);
+  await vi.waitFor(() =>
+    expect(readCloudFiles(scopeProjectRef(ENVIRONMENT_ID, folder.id))).toBe("needsGit"),
+  );
+  await expect.element(offer).not.toBeInTheDocument();
 });
 
 it("when nobody can say whether Cloud can open the folder, the message can still go out from here (core#2187)", async () => {

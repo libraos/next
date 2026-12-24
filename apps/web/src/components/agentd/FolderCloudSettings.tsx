@@ -11,6 +11,7 @@ import { usePrimaryEnvironmentId } from "../../state/environments";
 import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
+import { useCloudFiles } from "./cloudFiles";
 import { FolderStays } from "./FolderCopyDialog";
 import {
   forgetFolder,
@@ -33,13 +34,14 @@ export function FolderCloudSettings({
   const gt = useGT();
   const engine = usePrimaryEnvironmentId();
   const here = members.find((member) => member.environmentId === engine);
-  const folder = useFolderHere(
-    here === undefined ? null : scopeProjectRef(here.environmentId, here.id),
-  );
+  const project = here === undefined ? null : scopeProjectRef(here.environmentId, here.id);
+  const folder = useFolderHere(project);
+  const files = useCloudFiles(project);
   const { known, answer } = useFolderAnswer(here ?? null);
   if (engine === null || here === undefined || here.isScratch) return null;
-  // Only the desktop app connects a workspace; another one shows what is there.
-  const offered = window.desktopBridge !== undefined && here.repositoryIdentity == null;
+  // Only the desktop app connects a workspace; another one shows what is there. Not for a project in
+  // Git that can't be read without it, which has no repository here either (core#2187).
+  const offered = window.desktopBridge !== undefined && (files === "copy" || files === "stay");
   if (!known || (folder === null && !offered)) return null;
   return (
     <SettingsSection id="project-cloud" title={gt`Cloud`}>

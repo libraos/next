@@ -237,8 +237,9 @@ function SavedLine({
 
   const files = [...saved.map((file) => file.path), ...deleted];
   const total = savedTotal + deletedTotal;
-  const shown = open ? [] : files.slice(0, LISTED);
-  const more = Math.max(0, total - LISTED) + Math.max(0, beside.length - LISTED);
+  const first = files.slice(0, LISTED);
+  const shown = open ? [] : first;
+  const more = total - first.length + Math.max(0, beside.length - LISTED);
   const fileHere = (path: string) =>
     deleted.includes(path) ? (
       <span className="wrap-anywhere">{path}</span>

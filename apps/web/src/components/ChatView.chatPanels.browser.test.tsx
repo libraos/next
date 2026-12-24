@@ -327,7 +327,7 @@ it("counts each kind of a long save, and shows every file that was changed on bo
   );
   const last = page.getByText(/^4\.csv was changed here and in Cloud/);
   expect(last.elements()).toEqual([]);
-  await page.getByRole("button", { name: "and 19 more" }).click();
+  await page.getByRole("button", { name: "and 21 more" }).click();
   await expect.element(last).toBeVisible();
 });
 
