@@ -97,6 +97,35 @@ export function onlyGitIdentityMissing(checks: ReadonlyArray<AgentdDoctorCheck>)
   return another === undefined && check?.id === "git" && NO_GIT_IDENTITY.test(check.detail ?? "");
 }
 
+// No code for this either: how Engine's text starts when the thing was never there (checkClient,
+// checkGit and checkWatchdogService, internal/agentd). A tool that is there but broken starts with
+// its path, and a stopped service with its name. A Mac without Apple's command line tools has a
+// stub for Git, which Engine reports as a Git with no name.
+const NOT_SET_UP = new Map([
+  ["claude", /^not found\b/],
+  ["codex", /^not found\b/],
+  ["git", /^git not found\b/],
+  ["watchdog", /^no (?:LaunchAgent|task) /],
+]);
+
+/**
+ * Checks fail, and each only because something background workers need was never set up here: a
+ * coding tool, Git, or the service that starts them. Chats need none of it.
+ */
+export function onlyToolsNotSetUp(checks: ReadonlyArray<AgentdDoctorCheck>): boolean {
+  const failing = checks.filter((check) => check.status === "fail");
+  return (
+    failing.length > 0 &&
+    failing.every((check) => {
+      const detail = check.detail ?? "";
+      return (
+        NOT_SET_UP.get(check.id)?.test(detail) === true ||
+        (check.id === "git" && NO_GIT_IDENTITY.test(detail))
+      );
+    })
+  );
+}
+
 /** Where a task would run: a worker on this machine, Cloud Workers, or a workspace's own Engine. */
 export type TaskPlacementKind = "local" | "cloud" | "workspace";
 
