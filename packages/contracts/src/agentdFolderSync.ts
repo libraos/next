@@ -208,6 +208,8 @@ export type AgentdFolderSyncSave = typeof AgentdFolderSyncSave.Type;
 export const AgentdFolderSyncDeletion = Schema.Struct({
   path: Schema.String,
   turns: Schema.Array(AgentdFolderSyncTurn),
+  /** The version that was deleted, which the answer brings back. Absent from an older server. */
+  version: Schema.optionalKey(Schema.String),
 });
 export type AgentdFolderSyncDeletion = typeof AgentdFolderSyncDeletion.Type;
 
@@ -312,6 +314,12 @@ export const AgentdFolderSyncAnswerDeletionInput = Schema.Struct({
   paths: Schema.Array(Schema.String).check(Schema.isMaxLength(AGENTD_FOLDER_SYNC_MAX_FILES)),
   /** `delete` is a save of its own, so Undo puts the files back. `keep` puts them back there. */
   answer: Schema.Literals(["delete", "keep"]),
+  /**
+   * By path, the `version` the person was asked about. A question can stay on screen while a file
+   * is edited and deleted anew: the answer is then not about that one. Send it always; without it,
+   * the answer is taken for whichever version is asked about now.
+   */
+  versions: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
 });
 export type AgentdFolderSyncAnswerDeletionInput = typeof AgentdFolderSyncAnswerDeletionInput.Type;
 
@@ -320,6 +328,8 @@ export const AgentdFolderSyncDeletionAnswered = Schema.Struct({
   kept: Schema.Array(Schema.String),
   /** Open in another program or not writable: the question stays. */
   waiting: Schema.Array(Schema.String),
+  /** Deleted in another version than the one answered for: it is asked about anew. */
+  newer: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type AgentdFolderSyncDeletionAnswered = typeof AgentdFolderSyncDeletionAnswered.Type;
 
