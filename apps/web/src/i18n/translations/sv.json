@@ -25416,6 +25416,7 @@
     " i den datorns inställningar och försök igen, eller välj en annan modell."
   ],
   "5e616378a03aae32": "Den här LibraOS-nyckeln kan inte läsa användningen. Logga ut och logga in igen, eller anslut en nyckel med behörigheten budget.",
+  "80f3fb3bc4f6412d": [["model"], " körs inte längre i ", ["agent"], " med din plan"],
   "e06f2e6f386cc565": "Körs på den här datorn, eftersom Cloud inte kan öppna filerna i den här mappen.",
   "87f70f737714f99d": [
     "Körs på ",

@@ -262,6 +262,8 @@ export interface FakeThread {
   readonly delegatedFrom?: OrchestrationV2ThreadShell["delegatedFrom"];
   /** Where the server says the thread's move to another machine stands. */
   readonly handoff?: OrchestrationV2ThreadShell["handoff"];
+  /** Makes the last run one that failed with this code. */
+  readonly lastErrorCode?: string;
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
@@ -315,6 +317,9 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
     ...(thread.delegatedFrom === undefined ? {} : { delegatedFrom: thread.delegatedFrom }),
     ...(thread.handoff === undefined ? {} : { handoff: thread.handoff }),
+    ...(thread.lastErrorCode === undefined
+      ? {}
+      : { lastError: "Refused.", lastErrorCode: thread.lastErrorCode }),
     ...(thread.busy ? { pendingBackgroundTasks: [{ taskId: "task-1", kind: "command" }] } : {}),
     lineage: {
       rootThreadId: parentOf(thread) ?? thread.id,
@@ -328,7 +333,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     latestRunId: latest?.id ?? null,
     activeRunId: null,
     // Idle reads as waiting on the user, which shows a per-second duration in the sidebar.
-    status: latest ? "completed" : "idle",
+    status: latest ? (thread.lastErrorCode === undefined ? "completed" : "failed") : "idle",
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: AT,

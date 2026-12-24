@@ -286,6 +286,8 @@ import {
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { BeforeSendControls } from "../agentd/BeforeSendControls";
 import { useEnterpriseDraftModelBlock } from "../agentd/useEnterpriseDraftModelBlock";
+import { refusedModelRun } from "../agentd/modelNotOffered.logic";
+import { useModelNotOffered } from "../agentd/useModelNotOffered";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
@@ -1337,9 +1339,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedModel,
     threadHasStarted(activeThread),
   );
+  // agentd: a started chat whose model its agent lost with the plan (core#2205).
+  const modelNotOffered = useModelNotOffered({
+    threadRef:
+      activeThread && threadHasStarted(activeThread) && environmentUnavailable === null
+        ? scopeThreadRef(environmentId, activeThread.id)
+        : null,
+    settings,
+    entry: selectedProviderEntry,
+    model: selectedModel,
+    refusedRun: refusedModelRun(activeThread?.runtime?.lastErrorCode, activeThreadRuns),
+    onChooseModel: () => composerRef.current?.openModelPicker(),
+  });
   const providerSendBlockReason =
     getAntigravitySendBlockReason(selectedProviderEntry?.snapshot, selectedModel, m) ??
-    enterpriseDraftModelBlock;
+    enterpriseDraftModelBlock ??
+    modelNotOffered?.blockReason ??
+    null;
   const sendDisabledReason =
     externalSendDisabledReason ??
     (multipleModelSelections?.length === 0 ? gt`Select at least one model.` : null) ??
@@ -3518,11 +3534,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         },
       ]
     : [];
+  const threadBannerItems =
+    modelNotOffered === null || externalSendDisabledReason !== null
+      ? props.bannerItems
+      : [...props.bannerItems, modelNotOffered.notice];
   const bannerItems: readonly ComposerBannerStackItem[] =
     runtimeModeCeilingDenial === undefined || activePendingProgress
-      ? [...props.bannerItems, ...replyBannerItems]
+      ? [...threadBannerItems, ...replyBannerItems]
       : [
-          ...props.bannerItems,
+          ...threadBannerItems,
           ...replyBannerItems,
           {
             id: "managed-runtime-mode",

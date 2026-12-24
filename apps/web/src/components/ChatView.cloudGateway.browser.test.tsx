@@ -60,6 +60,7 @@ import {
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
+  dispatchedCommands,
   findRemote,
   installFakeEnvironment,
   replaceProject,
@@ -3448,6 +3449,17 @@ const PI_HERE = {
     capabilities: null,
   })),
 };
+/** An agent whose first check isn't done, so it lists nothing yet. */
+const OPENCODE_UNREAD = {
+  ...PI_HERE,
+  instanceId: "libraosOpencode",
+  driver: "opencode",
+  displayName: "OpenCode · LibraOS",
+  installed: false,
+  status: "warning",
+  auth: { status: "unknown" },
+  models: [],
+};
 const PI_THERE = {
   ...PI_HERE,
   instanceId: "gw-workspace-pi",
@@ -3497,6 +3509,15 @@ const CHATS: Readonly<Record<string, readonly [ModelSelection, ProjectId?]>> = {
   "no-remote": [HAIKU_HERE, HOME],
   private: [HAIKU_HERE, PRIVATE.id],
   letters: [HAIKU_HERE, DOCUMENTS.none.id],
+  gone: [inPi("libraos/anthropic/claude-opus-5-6")],
+  offered: [inPi("libraos/qwen/qwen3-coder")],
+  refused: [inPi("libraos/qwen/qwen3-coder")],
+  unread: [
+    {
+      instanceId: ProviderInstanceId.make("libraosOpencode"),
+      model: "libraos/openai/gpt-6.3-astra",
+    },
+  ],
 };
 
 /**
@@ -3509,6 +3530,7 @@ async function companyChats() {
     Object.entries(CHATS).map(([name, [model, projectId]]) => ({
       ...threadWithHistory(name, 1, model),
       ...(projectId === undefined ? {} : { projectId }),
+      ...(name === "refused" ? { lastErrorCode: "model_not_offered" } : {}),
     })),
     {
       extraProjects: [{ id: HOME, title: "home" }, WIDGET, PRIVATE, DOCUMENTS.none],
@@ -3519,6 +3541,7 @@ async function companyChats() {
         { ...CLAUDE_PROVIDER, models: LIBRAOS_CLAUDE.models.concat(WORKSPACE_CLAUDE.models) },
         { ...LIBRAOS_CLAUDE, models: LIBRAOS_CLAUDE.models.concat(WORKSPACE_CLAUDE.models) },
         PI_HERE,
+        OPENCODE_UNREAD,
         WORKSPACE_CLAUDE,
         PI_THERE,
       ],
@@ -3536,16 +3559,18 @@ async function companyChats() {
           [
             ["libraosClaude", "claudeAgent"],
             ["libraosPi", "pi"],
+            ["libraosOpencode", "opencode"],
             ["gw-workspace-claude", "claudeAgent"],
             ["gw-workspace-pi", "pi"],
           ].map(([id, driver]) => [id, { driver, enabled: true }]),
         ),
       },
       capabilities: { peerLinks: true, threadHandoffBlocked: true },
+      acceptCommands: true,
     },
   );
   hiddenProviders.set(ENVIRONMENT_ID, ["gw-workspace-claude", "gw-workspace-pi"]);
-  hiddenProviders.set(CLOUD, ["libraosClaude", "libraosPi"]);
+  hiddenProviders.set(CLOUD, ["libraosClaude", "libraosPi", "libraosOpencode"]);
   stack.defer(() => {
     hiddenProviders.clear();
     signedOutProviders.clear();
@@ -3675,6 +3700,10 @@ const strip = () =>
   page.elementLocator(document.querySelector("[data-slot=composer-context-strip]")!);
 const dialog = () => page.getByRole("dialog", { name: "Continue in Cloud" });
 const confirm = () => userEvent.click(dialog().getByRole("button", { name: "Continue in Cloud" }));
+const GONE = "Claude Opus 5.6 no longer runs in Pi on your plan";
+const goneNotice = () => page.getByRole("alert").filter({ hasText: GONE });
+const messagesSent = () =>
+  dispatchedCommands().filter((command) => command.type === "message.dispatch");
 const LIMIT = /Your cloud workspace already has as many devices as your plan allows/;
 
 type CompanyChats = Awaited<ReturnType<typeof companyChats>>;
@@ -3970,6 +3999,80 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
     await expect.element(dialog()).toBeVisible();
     act(() => setThreadHandoff(chat, undefined));
   },
+
+  "says that the plan took the chat's model from its agent, keeps the message, and offers Cloud or another model (core#2205)":
+    async (chats) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(1280, 900);
+      await chats.goTo(ENVIRONMENT_ID, "gone");
+      await expect.element(goneNotice()).toBeVisible();
+      await type("Go on with this");
+      await expect.element(button(GONE)).toBeDisabled();
+      const gone = { environmentId: ENVIRONMENT_ID, threadId: ThreadId.make("gone") };
+      const file = new File(["png"], "plan.png", { type: "image/png" });
+      const image = {
+        type: "image",
+        id: "gone-image",
+        name: file.name,
+        mimeType: file.type,
+        sizeBytes: file.size,
+        previewUrl: "data:image/png;base64,",
+        file,
+      } as const;
+      await act(() => useComposerDraftStore.getState().addImage(gone, image));
+      await userEvent.keyboard("{Enter}");
+      expect(composerText()).toBe("Go on with this");
+      expect(useComposerDraftStore.getState().getComposerDraft(gone)?.images).toMatchObject([
+        { id: image.id },
+      ]);
+      expect(messagesSent()).toEqual([]);
+      await act(() => useComposerDraftStore.getState().removeImage(gone, image.id));
+      await expect
+        .element(goneNotice().getByRole("button", { name: "Choose model" }))
+        .toBeVisible();
+      await userEvent.click(goneNotice().getByRole("button", { name: "Continue in Cloud" }));
+      await expect.element(dialog()).toBeVisible();
+      await act(() => cancelCloudSwitch());
+
+      // Signed out, the chat can't go to Cloud.
+      {
+        using _signedOut = answerRpc(WS_METHODS.libraosGatewayStatus, () =>
+          Effect.succeed({
+            connected: false,
+            models: [],
+            agentd: null,
+            account: null,
+            signIn: null,
+            notice: null,
+          }),
+        );
+        await act(() => appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID)));
+        await expect
+          .element(goneNotice().getByRole("button", { name: "Continue in Cloud" }))
+          .not.toBeInTheDocument();
+        await userEvent.click(goneNotice().getByRole("button", { name: "Choose model" }));
+        await userEvent.click(page.getByRole("option", { name: /qwen3-coder/ }));
+        // The picker stays open on the model's effort.
+        await userEvent.keyboard("{Escape}");
+        await expect.element(goneNotice()).not.toBeInTheDocument();
+        expect(composerText()).toBe("Go on with this");
+        await expect.element(button("Submit message")).toBeEnabled();
+      }
+      await act(() => appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID)));
+
+      // Never held back: a model still listed, a list not read yet, and a refusal while it is listed.
+      for (const chat of ["offered", "unread", "refused"]) {
+        await chats.goTo(ENVIRONMENT_ID, chat);
+        await expect.element(page.getByText(`Answer 0 for ${chat}.`)).toBeVisible();
+        const said = page.getByText("qwen3-coder no longer runs in Pi on your plan");
+        if (chat === "refused") await expect.element(said).toBeVisible();
+        else expect(page.getByText(/no longer runs in/).elements()).toHaveLength(0);
+        await type(`Go on with ${chat}`);
+        await userEvent.keyboard("{Enter}");
+        await vi.waitFor(() => expect(messagesSent().at(-1)).toMatchObject({ threadId: chat }));
+      }
+      await page.viewport(innerWidth, innerHeight);
+    },
 
   "shows the button only on this computer's chats of a company account, and opens the moved chat":
     async (chats) => {

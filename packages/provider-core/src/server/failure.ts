@@ -2,6 +2,7 @@ import { graphemeSegmenter } from "./graphemes.ts";
 
 import {
   GoogleAccountVerificationUrl,
+  MODEL_NOT_OFFERED_CODE,
   type NodeId,
   type OrchestrationV2ProviderFailure,
   type OrchestrationV2ProviderFailureClass,
@@ -101,6 +102,9 @@ const CODEX_ACCESS_REQUIREMENT_REJECTION =
 const CODEX_PERMISSION_PROFILE_REJECTION =
   /managed requirements do not allow `(:?[A-Za-z][\w-]{0,63})`/u;
 
+// Pi's answer to a model its list doesn't have, such as one a change of plan took from it.
+const PI_MODEL_REJECTION = /^Pi RPC set_model failed: Model not found: /u;
+
 const PROVIDER_FAILURE_REASONS: Record<ProviderAdapterFailureReason, string> = {
   previous_turn_active: "the previous turn is still running",
   attachment_unreadable: "an attachment could not be read",
@@ -114,6 +118,7 @@ const PROVIDER_FAILURE_REASONS: Record<ProviderAdapterFailureReason, string> = {
 function curatedCauseMessages(cause: unknown): {
   readonly known: string | undefined;
   readonly category: string | undefined;
+  readonly code?: string;
 } {
   const seen = new Set<unknown>();
   let category: (typeof PROVIDER_FAILURE_CATEGORIES)[string];
@@ -204,6 +209,13 @@ function curatedCauseMessages(cause: unknown): {
           }
           break;
         }
+        case "PiRpcError":
+          if (!PI_MODEL_REJECTION.test(stringField(cause, "message") ?? "")) break;
+          return {
+            known: "Pi no longer offers this thread's model. Choose another model.",
+            category: categoryMessage(),
+            code: MODEL_NOT_OFFERED_CODE,
+          };
         case "AcpProcessExitedError":
         case "CodexAppServerProcessExitedError": {
           const exit = `provider process exited${processExitStatus(cause)}`;
@@ -358,7 +370,7 @@ export function makeProviderFailure(input: {
     ? REQUEST_TOO_LARGE_MESSAGE
     : (input.message ?? curated.known ?? curated.category ?? DEFAULT_PROVIDER_FAILURE_MESSAGE);
   const message = boundedText(rawMessage, MAX_PROVIDER_FAILURE_MESSAGE_LENGTH);
-  const rawCode = input.code ?? stringField(input.cause, "code") ?? null;
+  const rawCode = input.code ?? stringField(input.cause, "code") ?? curated.code ?? null;
   const code =
     rawCode === null ? null : boundedText(rawCode, MAX_PROVIDER_FAILURE_CODE_LENGTH) || null;
   const verificationUrl = Option.getOrUndefined(decodeVerificationUrl(input.verificationUrl));

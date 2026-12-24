@@ -125,7 +125,7 @@ export type CloudModelPlan =
   /** Not offered there: the person picks one of these. */
   | { readonly kind: "missing"; readonly choices: ReadonlyArray<CloudModelChoice> };
 
-const agentName = (provider: ServerProvider) =>
+export const agentName = (provider: ServerProvider) =>
   // A gateway's agents are named "Claude Code · Gateway"; the agent is what comes first.
   (provider.displayName ?? provider.driver).split(" · ")[0]!;
 

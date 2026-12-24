@@ -25542,6 +25542,7 @@
     " en la Configuración de esa máquina y reintenta, o elige otro modelo."
   ],
   "5e616378a03aae32": "Esta clave de LibraOS no puede leer el uso. Cierra sesión y vuelve a iniciarla, o conecta una clave con el ámbito budget.",
+  "80f3fb3bc4f6412d": [["model"], " ya no funciona en ", ["agent"], " con tu plan"],
   "e06f2e6f386cc565": "Se ejecuta en este ordenador, porque Cloud no puede abrir los archivos de esta carpeta.",
   "87f70f737714f99d": [
     "Se ejecuta en ",

@@ -216,6 +216,11 @@ export function libraosCreditsRefusal(
   return null;
 }
 
+/** The code of a turn the Gateway refused because the plan runs its model in another agent. */
+export const AGENT_NOT_ALLOWED_CODE = "agent_not_allowed";
+/** The code of a turn the agent itself refused because its list lacks the model. */
+export const MODEL_NOT_OFFERED_CODE = "model_not_offered";
+
 // On the Enterprise plan the Gateway refuses a model from an agent its family does not run in (403
 // `agent_not_allowed`), as a thread started before the plan changed can still ask. Agents word the
 // refusal their own way, so both the code and Console's words are matched.
