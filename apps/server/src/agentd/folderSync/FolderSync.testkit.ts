@@ -81,7 +81,8 @@ const treeOf = Effect.fn("treeOf")(function* (root: string) {
   const tree: Record<string, string> = {};
   for (const path of yield* fs.readDirectory(root, { recursive: true })) {
     const file = paths.join(root, path);
-    if ((yield* fs.lstat(file)).type === "File") tree[path] = yield* fs.readFileString(file);
+    if ((yield* fs.lstat(file)).type === "File")
+      tree[path.replaceAll(paths.sep, "/")] = yield* fs.readFileString(file);
   }
   return tree;
 });
@@ -445,7 +446,8 @@ export const makeWorld = Effect.fn("makeWorld")(function* (options: WorldOptions
 
   return {
     top,
-    root,
+    // As `faults` names paths.
+    root: root.replaceAll(paths.sep, "/"),
     projectId,
     here: yield* filesAt(Effect.succeed(root)),
     there: there.files,

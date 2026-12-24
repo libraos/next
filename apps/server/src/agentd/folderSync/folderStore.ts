@@ -80,6 +80,8 @@ export const StoredFolder = Schema.Struct({
   running: Schema.Boolean,
   /** Changed there and not yet saved here. */
   owed: Schema.Record(Schema.String, StoredChange),
+  /** Changed there and kept there, as when something else has the place here: for its turns. */
+  aside: Schema.optionalKey(Schema.Record(Schema.String, StoredChange)),
   /** Deleted there, waiting for an answer. */
   deletions: Schema.Record(Schema.String, StoredChange),
   saves: Schema.Array(StoredSave),

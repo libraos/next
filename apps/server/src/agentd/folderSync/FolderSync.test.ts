@@ -5,6 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { AGENTD_FOLDER_SYNC_MAX_BYTES, type AgentdFolderSync } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -156,7 +157,7 @@ it.live("asks before a file an agent deleted goes, and puts it back", () =>
     const { folderId } = yield* start;
     const turn = yield* workspace.turn("a", 1, there.remove("a"));
     const asked = yield* until(({ deletions }) => deletions.length > 0);
-    expect(asked.deletions).toEqual([
+    expect(asked.deletions).toMatchObject([
       { path: "a/Keep.txt", turns: [turn] },
       { path: "a/Old.txt", turns: [turn] },
     ]);
@@ -991,5 +992,140 @@ it.live("counts a large save by kind and names every conflict in it", () =>
       totals: { new: 0, changed: 0, beside: 0, deleted: 21 },
     });
     expect(last).not.toHaveProperty("conflicts");
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("forgets a folder for good, also while a message waits for it", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, faults } = world;
+    yield* here.put("a.txt", "1");
+    const { sync, start, bring, stop } = yield* world.boot;
+    const { folderId } = yield* start;
+    const forgetting = yield* Deferred.make<void>();
+    const goOn = yield* Deferred.make<void>();
+    faults.before = (move, path) =>
+      move === "remove" && path.endsWith(`/folder-sync/${folderId}`)
+        ? Deferred.succeed(forgetting, undefined).pipe(Effect.andThen(Deferred.await(goOn)))
+        : Effect.void;
+    const forgotten = yield* Effect.forkScoped(sync.forget({ folderId }));
+    yield* Deferred.await(forgetting);
+    const waiting = yield* Effect.forkScoped(Effect.flip(bring(folderId)), {
+      startImmediately: true,
+    });
+    yield* Deferred.succeed(goOn, undefined);
+    yield* Fiber.join(forgotten);
+    expect((yield* Fiber.join(waiting)).reason).toBe("not_found");
+    yield* stop;
+    const again = yield* world.boot;
+    const first = yield* again.sync.subscribe.pipe(Stream.runHead, Effect.map(Option.getOrThrow));
+    expect(first).toEqual({ kind: "folders", folders: [] });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("takes the answer to a deletion for the version it was asked about", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace } = world;
+    yield* here.put("Plan.txt", "1");
+    const { sync, start, until, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    yield* workspace.turn("a", 1, there.remove("Plan.txt"));
+    const versionsOf = ({ deletions }: AgentdFolderSync) =>
+      Object.fromEntries(deletions.map(({ path, version }) => [path, version!]));
+    const first = versionsOf(yield* until(({ deletions }) => deletions.length === 1));
+    // The question is still on screen while the file is edited, sent, and deleted there again.
+    yield* here.put("Plan.txt", "2");
+    expect((yield* bring(folderId)).folder.deletions).toEqual([]);
+    yield* workspace.turn("a", 2, there.remove("Plan.txt"));
+    const second = versionsOf(yield* until(({ deletions }) => deletions.length === 1));
+    const answer = { folderId, paths: ["Plan.txt"] };
+    for (const said of ["delete", "keep"] as const) {
+      const answered = yield* sync.answerDeletion({ ...answer, answer: said, versions: first });
+      expect(answered).toEqual({ deleted: [], kept: [], waiting: [], newer: ["Plan.txt"] });
+    }
+    expect(yield* here.tree).toEqual({ "Plan.txt": "2" });
+    expect((yield* bring(folderId)).folder.deletions).toHaveLength(1);
+    expect(yield* sync.answerDeletion({ ...answer, answer: "delete", versions: second })).toEqual({
+      deleted: ["Plan.txt"],
+      kept: [],
+      waiting: [],
+    });
+    expect(yield* here.tree).toEqual({});
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("undoes the rest of a reply when the person had saved the same into one file", () =>
+  Effect.gen(function* () {
+    let meanwhile: Effect.Effect<void> = Effect.void;
+    const world = yield* makeWorld({
+      copies: (real) => ({
+        ...real,
+        read: (copy, files) => real.read(copy, files).pipe(Effect.tap(() => meanwhile)),
+      }),
+    });
+    const { here, there, workspace } = world;
+    for (const path of ["Plan.txt", "Report.txt", "Gone.txt", "Old.txt"])
+      yield* here.put(path, "1");
+    const { sync, start, until, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    meanwhile = here.put("Plan.txt", "2");
+    yield* workspace.turn(
+      "a",
+      1,
+      Effect.all([
+        there.put("Plan.txt", "2"),
+        there.put("Report.txt", "2"),
+        there.remove("Gone.txt"),
+        there.remove("Old.txt"),
+      ]),
+    );
+    const saved = yield* until(hasSaves(1));
+    expect(savedFiles(saved)).toEqual([["changed Report.txt"]]);
+    // The same when the person deletes a file themselves right before they agree to it.
+    yield* here.remove("Gone.txt");
+    const paths = ["Gone.txt", "Old.txt"];
+    expect(yield* sync.answerDeletion({ folderId, paths, answer: "delete" })).toMatchObject({
+      deleted: paths,
+    });
+    const { saves } = (yield* bring(folderId)).folder;
+    expect(saves.map(({ files }) => files.map(({ path }) => path))).toEqual([
+      ["Report.txt"],
+      ["Old.txt"],
+    ]);
+    for (const { saveId, files } of saves)
+      expect(yield* sync.undo({ folderId, saveId, edited: "ask" })).toMatchObject({
+        kind: "undone",
+        files: files.map(({ path }) => path),
+      });
+    expect(yield* here.tree).toEqual({ "Plan.txt": "2", "Report.txt": "1", "Old.txt": "1" });
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("sends a file that took a folder's place, and saves one there under its own turn", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace } = world;
+    yield* here.put("Summary/Notes.txt", "1");
+    yield* here.put("Report/Notes.txt", "1");
+    const { sync, start, until, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    yield* here.remove("Summary");
+    yield* here.put("Summary", "2");
+    expect(yield* bring(folderId)).toMatchObject({ ready: true, folder: { stays: [] } });
+    expect(yield* there.tree).toEqual({ Summary: "2", "Report/Notes.txt": "1" });
+
+    const turn = yield* workspace.turn(
+      "a",
+      1,
+      there.remove("Report").pipe(Effect.andThen(there.put("Report", "2"))),
+    );
+    const asked = yield* until(({ deletions }) => deletions.length === 1);
+    expect(asked.staysThere).toEqual([{ path: "Report", reason: "name" }]);
+    yield* sync.answerDeletion({ folderId, paths: ["Report/Notes.txt"], answer: "delete" });
+    const saved = yield* until(({ saves }) => saves.flatMap(({ files }) => files).length === 2);
+    expect(saved.saves.map(({ turns }) => turns)).toEqual([[turn], [turn]]);
+    expect(savedFiles(saved)).toEqual([["deleted Report/Notes.txt"], ["new Report"]]);
+    expect(yield* here.tree).toEqual({ Summary: "2", Report: "2" });
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );

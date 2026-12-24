@@ -384,7 +384,8 @@ export const makeFolderDisk = Effect.gen(function* () {
 
   /**
    * Puts a file in its place. `expected` is the content it replaces, null for a new file; anything
-   * else there now fails as `changed`. A file that already has the content is left as it is.
+   * else there now fails as `changed`. A file that already has the content is left as it is, and
+   * the answer is false.
    */
   const write = Effect.fn("FolderDisk.write")(function* <E = never>(
     root: string,
@@ -396,13 +397,13 @@ export const makeFolderDisk = Effect.gen(function* () {
       readonly executable?: boolean | undefined;
     },
     options?: ReplaceOptions<E>,
-  ): Effect.fn.Return<void, FolderDiskError | E> {
+  ): Effect.fn.Return<boolean, FolderDiskError | E> {
     const { path, bytes, hash, expected } = file;
     if (!isSyncedPath(path) || (yield* hashOf(bytes)) !== hash)
       return yield* failed(path, "refused");
     yield* enter(root, foldersAbove(path), true);
     const before = yield* look(root, path);
-    if (before?.hash === hash) return;
+    if (before?.hash === hash) return false;
     if ((before?.hash ?? null) !== expected) return yield* failed(path, "changed");
     if (before !== null && options !== undefined) {
       yield* mindOpenDocument(root, path);
@@ -428,26 +429,30 @@ export const makeFolderDisk = Effect.gen(function* () {
       yield* stillAs(root, path, null);
       yield* put;
     }).pipe(Effect.ensuring(fs.remove(partial, { force: true }).pipe(Effect.ignore)));
+    return true;
   });
 
-  /** Deletes a file that still has the expected content, and the folders it leaves empty. */
+  /**
+   * Deletes a file that still has the expected content, and the folders it leaves empty. Answers
+   * false when there is no such file any more.
+   */
   const remove = Effect.fn("FolderDisk.remove")(function* <E = never>(
     root: string,
     path: string,
     expected: string,
     options?: ReplaceOptions<E>,
-  ): Effect.fn.Return<void, FolderDiskError | E> {
+  ): Effect.fn.Return<boolean, FolderDiskError | E> {
     if (!isSyncedPath(path)) return yield* failed(path, "refused");
     const above = foldersAbove(path);
     const parent = yield* enter(root, above, false).pipe(Effect.result);
     // Its folder is gone, and so is the file.
     if (parent._tag === "Failure" && parent.failure.reason === "changed") {
       yield* enter(root, [], false);
-      return;
+      return false;
     }
     yield* Effect.fromResult(parent);
     const before = yield* look(root, path);
-    if (before === null) return;
+    if (before === null) return false;
     if (before.hash !== expected) return yield* failed(path, "changed");
     if (options !== undefined) {
       yield* mindOpenDocument(root, path);
@@ -466,6 +471,7 @@ export const makeFolderDisk = Effect.gen(function* () {
       ),
     );
     yield* removeEmptyFolders(root, above);
+    return true;
   });
 
   const makeFolder = Effect.fn("FolderDisk.makeFolder")(function* (root: string, path: string) {

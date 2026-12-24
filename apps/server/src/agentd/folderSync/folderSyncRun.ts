@@ -1,6 +1,7 @@
 import {
   AGENTD_FOLDER_SYNC_MAX_BYTES,
   AGENTD_FOLDER_SYNC_MAX_FILES,
+  type AgentdFolderSyncAnswerDeletionInput,
   type AgentdFolderSyncStatus,
   type AgentdFolderSyncStays,
   type AgentdFolderSyncTurn,
@@ -231,11 +232,9 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
           owed.delete(of);
           deletions.delete(path);
         }
-        // Changed again since, or unreadable: a kept old version tells that it was replaced.
-        if (
-          here === after ||
-          (before !== null && (yield* store.hasOld(folder.record.folderId, before)))
-        )
+        // An old version is kept before it goes: without one, the person made the same change. With
+        // one, this did it, though the file may have changed again since, or be unreadable.
+        if (before === null ? here === after : yield* store.hasOld(folder.record.folderId, before))
           files.push(file);
       }
       yield* finishSave(
@@ -252,7 +251,8 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
 
   /**
    * Makes changes to the folder as one save: written down first, then file by file, each old
-   * version kept before it goes. Answers which were made, and why the others were not.
+   * version kept before it goes. Answers which were made, which the person had made just before,
+   * and why the others were not.
    */
   const applySave = Effect.fn("FolderSyncRun.applySave")(function* <E>(
     folder: OpenFolder,
@@ -276,6 +276,8 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     };
     yield* commit(folder, { saves: [...folder.record.saves, writing] });
     const done: Array<StoredFile> = [];
+    // No part of the save: there is nothing to undo, nor an old version to do it with.
+    const same: Array<StoredFile> = [];
     const failures = new Map<string, FolderDiskError["reason"]>();
     const keep = {
       keep: (old: Parameters<FolderStore["keepOld"]>[1]) => store.keepOld(folderId, old),
@@ -306,7 +308,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
                   keep,
                 )
           ).pipe(Effect.result);
-          if (made._tag === "Success") done.push(file);
+          if (made._tag === "Success") (made.success ? done : same).push(file);
           else if (made.failure._tag === "FolderDiskError") failures.set(path, made.failure.reason);
           else if (made.failure.reason === "disk_full") failures.set(path, "disk_full");
           else return yield* made.failure;
@@ -317,7 +319,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       }
     });
     const ended = yield* work.pipe(Effect.result);
-    return { save: { ...writing, files: done }, failures, ended };
+    return { save: { ...writing, files: done }, same, failures, ended };
   });
 
   const pass = Effect.fn("FolderSyncRun.pass")(function* (folder: OpenFolder) {
@@ -396,7 +398,6 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
         waits,
         running: [...new Set([...unsent, ...behind])].sort(),
         moved,
-        again: false,
         sent: unsent.length + behind.length === 0,
         through: false,
       };
@@ -413,9 +414,15 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
         changes.map(({ path, hash }) => {
           const known = before[path];
           if (known?.hash === hash) return [path, known];
-          return [path, { hash, turns: mergeTurns(known?.turns ?? [], newTurns) }];
+          // A folder that couldn't be read, or was too large, stood for the files in it.
+          const earlier = [...foldersAbove(path), path].flatMap((at) => before[at]?.turns ?? []);
+          return [path, { hash, turns: mergeTurns(earlier, newTurns) }];
         }),
       );
+    // Nothing else is like a version that side can't tell the content of.
+    const versionsOf = (paths: ReadonlyArray<string>) =>
+      paths.map((path) => ({ path, hash: theirs.files.get(path)?.hash ?? "" }));
+    const heldBefore = { ...folder.record.aside, ...folder.record.owed };
     for (const { path, hash } of plan.agree) base.set(path, hash);
     for (const path of plan.gone) base.delete(path);
     const incoming = [...plan.save, ...plan.beside];
@@ -435,13 +442,16 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       ...known(),
       ended: activity.ended,
       running: false,
-      // No content is like that of a file that couldn't be read there.
-      owed: turnsFor(folder.record.owed, [
-        ...incoming,
-        ...plan.heldHere,
-        ...plan.heldThere.map((path) => ({ path, hash: "" })),
-      ]),
-      deletions: turnsFor(folder.record.deletions, plan.ask),
+      owed: turnsFor(heldBefore, [...incoming, ...plan.heldHere, ...versionsOf(plan.heldThere)]),
+      aside: turnsFor(
+        heldBefore,
+        versionsOf([
+          ...plan.clashThere,
+          ...plan.hugeThere,
+          ...plan.excludedThere.map(({ path }) => path),
+        ]),
+      ),
+      deletions: turnsFor({ ...heldBefore, ...folder.record.deletions }, plan.ask),
     });
 
     if (incoming.length > 0) {
@@ -481,7 +491,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       const progress = (filesDone: number) =>
         show(folder, { state: "syncing", step: "to_computer", files: files.length, filesDone });
       yield* progress(0);
-      const { save, failures, ended } = yield* applySave(
+      const { save, same, failures, ended } = yield* applySave(
         folder,
         { turns: turnsOf(files), files },
         (wanted) =>
@@ -510,8 +520,9 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
           step: progress,
         },
       );
-      const saved = new Set(save.files.map(({ path }) => from.get(path)!.path));
-      for (const { path, after } of save.files) base.set(from.get(path)!.path, after!);
+      const saved = new Set([...save.files, ...same].map(({ path }) => from.get(path)!.path));
+      for (const { path, after } of [...save.files, ...same])
+        base.set(from.get(path)!.path, after!);
       yield* finishSave(
         folder,
         { ...save, turns: turnsOf(save.files) },
@@ -544,8 +555,13 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       else if (made.failure.reason !== "refused") waits.set(path, "file_denied");
     }
 
-    // What went beside, and the version here of that file, go with the next pass.
-    let sent = behind.length === 0 && plan.beside.length === 0;
+    // What went beside, and the version here of that file, go with the next pass. So does a file
+    // whose place there may be free once the folder in it has lost its files.
+    const next = [
+      ...plan.beside.map(({ path }) => path),
+      ...(plan.remove.length > 0 ? plan.clashHere : []),
+    ];
+    let sent = behind.length + next.length === 0;
     let through = true;
     const total = plan.send.length + plan.remove.length;
     let filesDone = 0;
@@ -626,8 +642,8 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     const pushed = yield* push.pipe(Effect.result);
     yield* commit(folder, known());
     yield* Effect.fromResult(pushed);
-    const again = moved.size > 0 || plan.beside.length > 0;
-    return { waits, running: null, moved, again, sent, through };
+    for (const path of next) if (!waits.has(path)) moved.add(path);
+    return { waits, running: null, moved, sent, through };
   });
 
   const waitFor = Effect.fn("FolderSyncRun.waitFor")(function* (
@@ -665,8 +681,8 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     return yield* Effect.gen(function* () {
       for (let round = 1; ; round += 1) {
         const result = yield* pass(folder);
-        const { waits, moved, again, running, sent, through } = result;
-        if (again && round < MAX_PASSES) continue;
+        const { waits, moved, running, sent, through } = result;
+        if (moved.size > 0 && round < MAX_PASSES) continue;
         // Something keeps writing to them.
         for (const path of moved) waits.set(path, "file_open");
         const reason = WAITS_FIRST.find((each) => [...waits.values()].includes(each));
@@ -777,7 +793,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
         ).pipe(Effect.map((all) => new Map(all.flatMap(Option.toArray)))),
       { sizeOf: ({ path }) => sizes.get(path) ?? 0, step: () => Effect.void },
     );
-    for (const { path } of applied.save.files) back.push(path);
+    for (const { path } of [...applied.save.files, ...applied.same]) back.push(path);
     const done = new Set([...back, ...(input.edited === "leave" ? edited : [])]);
     for (const { path } of files) if (!done.has(path)) waiting.push(path);
     const settledFiles = save.files.map((file) =>
@@ -802,23 +818,26 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
 
   const answerDeletion = Effect.fn("FolderSyncRun.answerDeletion")(function* (
     folder: OpenFolder,
-    paths: ReadonlyArray<string>,
-    answer: "delete" | "keep",
+    { paths, answer, versions = {} }: Omit<AgentdFolderSyncAnswerDeletionInput, "folderId">,
   ) {
     const { root } = folder.record;
     yield* rootIdOf(root);
     yield* settleWriting(folder);
     const { base, deletions } = folder.record;
-    const asked = [...new Set(paths)].filter(
+    const open = [...new Set(paths)].filter(
       (path) => deletions[path] !== undefined && base[path] !== undefined,
     );
+    // Edited and deleted there again since the question: nobody was asked about that version.
+    const newer = open.filter((path) => (versions[path] ?? base[path]) !== base[path]);
+    const asked = open.filter((path) => !newer.includes(path));
+    const more = newer.length === 0 ? {} : { newer };
     const without = <Value>(of: Readonly<Record<string, Value>>, gone: ReadonlySet<string>) =>
       Object.fromEntries(Object.entries(of).filter(([path]) => !gone.has(path)));
     if (answer === "keep") {
       const gone = new Set(asked);
       // Not in step any more, so the next sync puts them back there as new files.
       yield* commit(folder, { base: without(base, gone), deletions: without(deletions, gone) });
-      return { deleted: [], kept: asked, waiting: [] };
+      return { deleted: [], kept: asked, waiting: [], ...more };
     }
     const sizes = yield* Effect.forEach(asked, (path) =>
       disk.find(root, path).pipe(
@@ -841,7 +860,9 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       () => Effect.succeed(new Map()),
       { sizeOf: () => 0, step: () => Effect.void },
     );
-    const deleted = applied.save.files.map(({ path }) => path);
+    const deleted = asked.filter((path) =>
+      [...applied.save.files, ...applied.same].some((file) => file.path === path),
+    );
     // Edited since it was asked about: it is the person's newer version, and stays.
     const kept = asked.filter((path) => applied.failures.get(path) === "changed");
     const gone = new Set([...deleted, ...kept]);
@@ -850,7 +871,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       deletions: without(folder.record.deletions, gone),
     });
     yield* Effect.fromResult(applied.ended);
-    return { deleted, kept, waiting: asked.filter((path) => !gone.has(path)) };
+    return { deleted, kept, waiting: asked.filter((path) => !gone.has(path)), ...more };
   });
 
   return { sync, giveBack, noteRunning, waitFor, undo, answerDeletion, commit, rootIdOf };
