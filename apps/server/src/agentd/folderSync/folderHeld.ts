@@ -295,12 +295,42 @@ export const makeFolderHeld = Effect.fn("FolderHeld.make")(function* (
   );
 
   /**
+   * Files held in the folder itself move with it, as when its drive gets another name, while their
+   * notes still name the place before. Each gets one for where the folder is now. The old note
+   * stays: the folder there may only be out of reach.
+   */
+  const follow = Effect.fn("FolderHeld.follow")(
+    function* (root: string, home: string) {
+      const ids = yield* unlessThere(fs.readDirectory(at(root, HELD_FOLDER)), []);
+      if (ids.length === 0) return;
+      yield* enter(root, [HELD_FOLDER], false);
+      const real = yield* fs.realPath(root);
+      const homes = (yield* fs.readDirectory(dir)).map((name) => paths.join(dir, name));
+      const stages = ["moving", "held"] as const;
+      for (const id of ids) {
+        const noteAt = (place: string, stage: Stage) => readNote(place, stage, `${id}.json`);
+        if ((yield* noteAt(home, "moving")) ?? (yield* noteAt(home, "held"))) continue;
+        for (const other of homes)
+          for (const stage of stages) {
+            const known = yield* noteAt(other, stage);
+            if (known?.note.within !== "") continue;
+            // Still where it was: this folder is a copy of the one it was taken from.
+            if (Option.isSome(yield* lookAt(known.file, ""))) continue;
+            yield* writeNote(heldFile(home, id, { ...known.note, root, real }), stage);
+          }
+      }
+    },
+    (effect) => Effect.ignore(effect),
+  );
+
+  /**
    * Ends what a crash cut short, for one folder. Answers the paths of files that are missing, and
    * fails when there is no telling.
    */
   const finish = Effect.fn("FolderHeld.finish")(
     function* (root: string) {
       const home = yield* homeOf(root);
+      yield* follow(root, home);
       const stuck: Array<string> = [];
       for (const name of yield* notesIn(home, "moving")) {
         const held = yield* readNote(home, "moving", name);

@@ -427,7 +427,7 @@ it.layer(layerNode)("folderDisk", (it) => {
   );
 
   it.effect.skipIf(!tellsUse)(
-    "never lets a file go that a program can still write to, however old it is",
+    "never lets a file go that a program can still write to, however old it is or full its place",
     () =>
       Effect.gen(function* () {
         const { fs, at, app, put, replace, remove, later, disk, root, faults, contentOf } =
@@ -435,45 +435,72 @@ it.layer(layerNode)("folderDisk", (it) => {
         const heldFiles = fs
           .readDirectory(app, { recursive: true })
           .pipe(Effect.map((names) => names.filter((name) => name.endsWith(".txt"))));
+        /** Holds a newer one that a program made larger than all that is held may be. */
+        const fill = Effect.fnUntraced(function* (path: string) {
+          yield* put(path, "old");
+          const program = yield* fs.open(at(path), { flag: "r+" });
+          yield* remove(path, "old");
+          yield* program.truncate(501 * 1024 * 1024);
+        }, Effect.scoped);
         const lost: Array<string> = [];
-        for (const op of ["replace", "delete"])
-          for (const then of ["closes it", "keeps it open"])
-            for (const code of [null, "ENOSPC"])
-              // One save before each of the disk's calls, and at last one after all of them.
-              for (let call = 1, reached = true; reached; call += 1) {
-                const stem = `${op}, ${then}, ${code}, ${call}`;
-                const path = `${stem}.txt`;
-                yield* put(path, "old");
-                const program = yield* Scope.make();
-                const editor = yield* fs
-                  .open(at(path), { flag: "r+" })
-                  .pipe(Scope.provide(program));
-                yield* op === "replace" ? replace(path, "cloud", "old", []) : remove(path, "old");
-                yield* later;
-                yield* TestClock.adjust(Duration.days(31));
-                const save = editor
-                  .writeAll(text("new"))
-                  .pipe(
-                    Effect.andThen(editor.sync),
-                    Effect.andThen(
-                      then === "closes it" ? Scope.close(program, Exit.void) : Effect.void,
-                    ),
-                    Effect.orDie,
-                  );
-                let calls = 0;
-                faults.before = () => (++calls === call ? save : Effect.void);
-                faults.fail = () => (calls >= call ? code : null);
-                yield* disk.held.revisit(root);
-                faults.before = () => Effect.void;
-                faults.fail = () => null;
-                reached = calls >= call;
-                if (!reached) yield* save;
-                yield* later;
-                yield* later;
-                yield* Scope.close(program, Exit.void);
-                if ((yield* contentOf(`${stem} (recovered).txt`)) !== "new") lost.push(stem);
-              }
+        const cases = ["age", "size"].flatMap((limit) =>
+          ["replace", "delete"].flatMap((op) =>
+            ["closes it", "keeps it open"].flatMap((once) =>
+              [null, "ENOSPC"].map((code) => ({ limit, op, once, code })),
+            ),
+          ),
+        );
+        for (const { limit, op, once, code } of cases)
+          // One save before each of the disk's calls, and at last one after all of them.
+          for (let call = 1, reached = true; reached; call += 1) {
+            const stem = `${limit}, ${op}, ${once}, ${code}, ${call}`;
+            const path = `${stem}.txt`;
+            yield* put(path, "old");
+            const program = yield* Scope.make();
+            const editor = yield* fs.open(at(path), { flag: "r+" }).pipe(Scope.provide(program));
+            yield* op === "replace" ? replace(path, "cloud", "old", []) : remove(path, "old");
+            yield* later;
+            yield* TestClock.adjust(limit === "age" ? Duration.days(31) : Duration.hours(25));
+            if (limit === "size") {
+              yield* fill(`${stem}, large.dat`);
+              yield* TestClock.adjust(yield* HeldRest);
+            }
+            const save = editor
+              .writeAll(text("new"))
+              .pipe(
+                Effect.andThen(editor.sync),
+                Effect.andThen(
+                  once === "closes it" ? Scope.close(program, Exit.void) : Effect.void,
+                ),
+                Effect.orDie,
+              );
+            let calls = 0;
+            faults.before = () => (++calls === call ? save : Effect.void);
+            faults.fail = () => (calls >= call ? code : null);
+            yield* disk.held.revisit(root);
+            faults.before = () => Effect.void;
+            faults.fail = () => null;
+            reached = calls >= call;
+            if (!reached) yield* save;
+            yield* later;
+            yield* later;
+            yield* Scope.close(program, Exit.void);
+            if ((yield* contentOf(`${stem} (recovered).txt`)) !== "new") lost.push(stem);
+          }
         expect(lost).toEqual([]);
+
+        // Closed and unchanged, one goes after a day when there is too much.
+        yield* put("Full.txt", "old");
+        yield* remove("Full.txt", "old");
+        yield* later;
+        yield* TestClock.adjust(Duration.hours(23));
+        yield* fill("large 1.dat");
+        yield* later;
+        expect((yield* heldFiles).length).toBe(1);
+        yield* TestClock.adjust(Duration.hours(2));
+        yield* fill("large 2.dat");
+        yield* later;
+        expect(yield* heldFiles).toEqual([]);
 
         // Nothing was written to this one, so it goes once the program lets go of it.
         yield* put("Same.txt", "old");
@@ -559,6 +586,37 @@ it.layer(layerNode)("folderDisk", (it) => {
         expect(yield* namesIn()).toEqual(["sub"]);
         expect(yield* namesIn("sub")).toEqual(["Plan (recovered).txt", "Plan.txt"]);
       }).pipe(Effect.scoped),
+  );
+
+  it.effect("brings back an edit to a file held in a folder that was moved since", () =>
+    Effect.gen(function* () {
+      const { fs, at, app, outside, put, replace, later, start, disk, root, faults } = yield* setup;
+      faults.fail = (move, path) =>
+        move === "link" ||
+        (move === "rename" && path.startsWith(`${app}/`) && path.includes("/files/"))
+          ? "EXDEV"
+          : null;
+      yield* put("sub/Plan.txt", "old");
+      const editor = yield* fs.open(at("sub/Plan.txt"), { flag: "r+" });
+      expect(yield* replace("sub/Plan.txt", "cloud", "old", [])).toBe("done");
+      const [copied, moved] = [`${outside}/copied`, `${outside}/moved`];
+      yield* fs.copy(root, copied);
+      yield* disk.scan(copied, { maxFiles: 9, clearPartials: true });
+      yield* later;
+      yield* fs.rename(root, moved);
+      yield* editor.writeAll(text("new"));
+
+      const again = yield* start;
+      yield* again.scan(moved, { maxFiles: 9, clearPartials: true });
+      for (let look = 0; look < 3; look += 1) {
+        yield* again.held.revisit(moved);
+        yield* TestClock.adjust(yield* HeldRest);
+      }
+      expect(yield* fs.readFileString(`${moved}/sub/Plan (recovered).txt`)).toBe("new");
+      expect(yield* fs.readFileString(`${moved}/sub/Plan.txt`)).toBe("cloud");
+      expect(yield* fs.exists(`${copied}/sub/Plan (recovered).txt`)).toBe(false);
+      expect((yield* fs.readDirectory(moved)).sort()).toEqual(["sub"]);
+    }).pipe(Effect.scoped),
   );
 
   it.effect("gives a file back that a crash left out of its place", () =>
