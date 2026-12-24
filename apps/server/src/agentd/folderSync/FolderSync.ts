@@ -318,9 +318,12 @@ const make = Effect.gen(function* () {
   const accountChanged = yield* access.accountChanges;
   yield* forkParked(
     // The person's own files, so also those of an account that isn't signed in.
-    Effect.forEach([...folders.values()], (folder) => alone(folder, run.giveBack(folder)), {
-      discard: true,
-    }).pipe(
+    disk.takeLateSaves(null).pipe(
+      Effect.andThen(
+        Effect.forEach([...folders.values()], (folder) => alone(folder, run.giveBack(folder)), {
+          discard: true,
+        }),
+      ),
       Effect.andThen(followAccount),
       Effect.andThen(Effect.forever(accountChanged.pipe(Effect.andThen(followAccount)))),
     ),

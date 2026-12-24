@@ -7,6 +7,7 @@ import {
   type FolderCopyFile,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Clock from "effect/Clock";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -19,10 +20,12 @@ import type * as PlatformError from "effect/PlatformError";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
+import * as ServerConfig from "../../config.ts";
 import {
   besidePath,
   foldersAbove,
   isSyncedPath,
+  KEPT_IN_FOLDER,
   openDocumentMarks,
   PARTIAL_PREFIX,
   RECOVERED,
@@ -32,8 +35,8 @@ import { RenameNew } from "./renameNew.ts";
 
 // Reads and writes one folder's files, here and in the copy. No link on the way is ever followed.
 // Another program can save at any moment, so a file is replaced only after it was moved aside and
-// still is what the caller saw, a name is taken only by a call that fails if it is in use, and what
-// is deleted is read once more after that.
+// still is what the caller saw, a name is taken only by a call that fails if it is in use, and the
+// old file is kept for a while: who has it open saves to that one, wherever it is by then.
 
 export class FolderDiskError extends Schema.TaggedError<FolderDiskError>()("FolderDiskError", {
   reason: Schema.Literals([
@@ -68,7 +71,10 @@ export interface FolderScanLimits {
   /** For all files together, without a limit when absent. */
   readonly maxBytes?: number;
   readonly maxFileBytes?: number;
-  /** Ends what a write cut short left. Only while nothing else writes in the folder. */
+  /**
+   * Ends what a write cut short left, and takes late saves back. Only while nothing else writes in
+   * the folder.
+   */
   readonly clearPartials?: boolean;
 }
 
@@ -76,6 +82,28 @@ export interface FolderScanLimits {
 export const MAX_COMPARED_FILES = 50_000;
 
 export type OverLimit = "too_many_files" | "too_large";
+
+/** How long a file that was replaced or deleted can still get a late save. */
+const KEPT_FOR = 24 * 60 * 60 * 1000;
+/** For all of them together: over it, the oldest go earlier. */
+const KEPT_BYTES = 500 * 1024 * 1024;
+
+/** The note beside a kept file: where it was, and its content then. */
+const KeptNote = Schema.Struct({
+  root: Schema.String,
+  path: Schema.String,
+  hash: Schema.String,
+  since: Schema.Number,
+});
+const decodeKeptNote = Schema.decodeEffect(Schema.fromJsonString(KeptNote));
+const encodeKeptNote = Schema.encodeEffect(Schema.fromJsonString(KeptNote));
+
+/** A replaced or deleted file that is kept in `place` under the name `id`. */
+interface Kept {
+  readonly place: string;
+  readonly id: string;
+  readonly was: typeof KeptNote.Type;
+}
 
 /** A file's content as it was read. */
 interface Look {
@@ -122,6 +150,9 @@ export const makeFolderDisk = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const platform = yield* HostProcess.Platform;
   const renameNew = yield* RenameNew;
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  /** Out of the sight of the person and of agents. */
+  const keptPlace = paths.join(stateDir, "folder-files-kept");
 
   const hashOf = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes);
   const at = (root: string, path: string) =>
@@ -320,47 +351,194 @@ export const makeFolderDisk = Effect.gen(function* () {
     );
   });
 
+  /** Moves a file back to a path where nothing is, and answers false when something is. */
+  const moveBack = Effect.fn("FolderDisk.moveBack")(function* (
+    from: string,
+    root: string,
+    path: string,
+    put: typeof putNew = putNew,
+  ) {
+    if (!(yield* put(from, root, path))) return false;
+    // It has its new name now, and this one only where that is a hard link.
+    yield* fs.remove(from, { force: true }).pipe(Effect.ignore);
+    return true;
+  });
+  /** Puts an edit in its file's place, or beside it when that is taken. */
+  const putBack = Effect.fn("FolderDisk.putBack")(function* (
+    ...[from, root, path, put]: Parameters<typeof moveBack>
+  ) {
+    let place = path;
+    for (let attempt = 1; !(yield* moveBack(from, root, place, put)); attempt += 1)
+      place = besidePath(path, attempt, RECOVERED);
+  });
+
+  const forgetKept = ({ place, id }: Kept) =>
+    fs.remove(paths.join(place, `${id}.json`), { force: true }).pipe(Effect.ignore);
+
+  const keepIn = Effect.fn("FolderDisk.keepIn")(function* (
+    place: string,
+    was: Kept["was"],
+    put: (file: string) => Effect.Effect<void, PlatformError.PlatformError>,
+  ) {
+    const kept: Kept = { place, id: yield* random.uuidV4(), was };
+    const file = paths.join(place, kept.id);
+    // The note first: a file without one is nobody's.
+    yield* fs
+      .writeFileString(`${file}.json`, yield* Effect.orDie(encodeKeptNote(was)), { mode: 0o600 })
+      .pipe(
+        Effect.mapError(fromPlatform(was.path)),
+        Effect.andThen(
+          throughShortLock(put(file).pipe(Effect.mapError(fromPlatform(was.path, true)))),
+        ),
+        Effect.onError(() => forgetKept(kept)),
+      );
+    return kept;
+  });
+
   /**
-   * Deletes a file that is out of its place if it has this content, and answers false if it has
-   * another. A program that has it open can write to it until it is gone, so what it had at the end
-   * is read after that, and is there again if it was an edit.
+   * Deletes a kept file. A program that has it open can write to it until it is gone, so it is read
+   * once more after that: what it has then, if it isn't the same, is the answer.
    */
-  const letGo = Effect.fn("FolderDisk.letGo")(function* (root: string, path: string, hash: string) {
-    const file = at(root, path);
-    const last = yield* Effect.scoped(
-      Effect.gen(function* () {
-        const handle = yield* fs
-          .open(file, { flag: "r" })
-          .pipe(Effect.mapError(fromPlatform(path, true)));
-        const now = yield* look(root, path);
-        if (now?.hash !== hash) return null;
-        yield* fs.remove(file).pipe(Effect.mapError(fromPlatform(path, true)));
-        const chunks: Array<Uint8Array> = [];
-        const next = handle.readAlloc(1024 * 1024);
-        const end = yield* Effect.gen(function* () {
-          for (let chunk = yield* next; Option.isSome(chunk); chunk = yield* next)
-            chunks.push(chunk.value);
-          return Buffer.concat(chunks);
-        }).pipe(Effect.option);
-        // When there is no telling, it is there again as it was.
-        return {
-          known: Option.isSome(end),
-          bytes: Option.getOrElse(end, () => now.bytes),
-          mode: now.mode & 0o777,
-        };
-      }),
+  const letGo = Effect.fn("FolderDisk.letGo")(
+    function* ({ place, id, was }: Kept) {
+      const file = paths.join(place, id);
+      const handle = yield* fs
+        .open(file, { flag: "r" })
+        .pipe(Effect.mapError(fromPlatform(was.path, true)));
+      const now = yield* look(place, id);
+      // Saved to just now: the next look takes the file itself back.
+      if (now?.hash !== was.hash) return yield* failed(was.path, "changed");
+      yield* fs.remove(file).pipe(Effect.mapError(fromPlatform(was.path, true)));
+      const chunks: Array<Uint8Array> = [];
+      const next = handle.readAlloc(1024 * 1024);
+      const last = yield* Effect.gen(function* () {
+        for (let chunk = yield* next; Option.isSome(chunk); chunk = yield* next)
+          chunks.push(chunk.value);
+        return Buffer.concat(chunks);
+      }).pipe(Effect.option);
+      if (Option.isSome(last) && (yield* hashOf(last.value)) === was.hash) return null;
+      // When there is no telling, it is kept on as it was.
+      return { bytes: Option.getOrElse(last, () => now.bytes), mode: now.mode & 0o777 };
+    },
+    (effect) => Effect.scoped(effect),
+  );
+
+  /**
+   * Looks whether a program saved to a kept file. Then that file itself goes back to the folder, so
+   * that its next save is seen there too, and the answer is true. Otherwise it goes once it is
+   * `spent`.
+   */
+  const lookAtKept = Effect.fn("FolderDisk.lookAtKept")(function* (
+    kept: Kept,
+    spent: boolean,
+  ): Effect.fn.Return<boolean, FolderDiskError> {
+    const { place, id, was } = kept;
+    const file = paths.join(place, id);
+    const isSame = yield* look(place, id).pipe(
+      Effect.map((now) => now?.hash === was.hash),
+      // Written to just now, or too large to be the same.
+      Effect.catchIf(
+        ({ reason }) => reason === "changed",
+        () => Effect.succeed(false),
+      ),
     );
-    if (last === null) return false;
-    if (last.known && (yield* hashOf(last.bytes)) === hash) return true;
-    const writeTo = (place: string) =>
-      fs.writeFile(at(root, place), last.bytes, { flag: "wx", mode: last.mode });
-    yield* writeTo(path).pipe(
-      // Some disks keep the name until every program has closed the file.
-      Effect.catch(() => writeTo(besidePath(path, 1, RECOVERED))),
-      Effect.mapError(fromPlatform(path)),
-    );
-    return false;
+    if (isSame) {
+      if (!spent) return false;
+      const late = yield* letGo(kept);
+      yield* forgetKept(kept);
+      if (late === null) return false;
+      const again = yield* keepIn(place, was, (to) =>
+        fs.writeFile(to, late.bytes, { flag: "wx", mode: late.mode }),
+      );
+      return yield* lookAtKept(again, false);
+    }
+    yield* enter(was.root, foldersAbove(was.path), true);
+    yield* putBack(file, was.root, was.path);
+    yield* forgetKept(kept);
+    return true;
   }, Effect.uninterruptible);
+
+  /**
+   * Keeps a file that is out of its place in the folder. Answers true when it turns out that a
+   * program saved to it, and then it is in the folder again.
+   */
+  const keep = Effect.fn("FolderDisk.keep")(function* (
+    root: string,
+    path: string,
+    held: string,
+    hash: string,
+  ) {
+    const was = { root, path, hash, since: yield* Clock.currentTimeMillis };
+    const move = (place: string) => keepIn(place, was, (to) => fs.rename(at(root, held), to));
+    /** For its owner only: the folder a file was in can be too. */
+    const make = (place: string) =>
+      fs
+        .makeDirectory(place, { recursive: true, mode: 0o700 })
+        .pipe(Effect.mapError(fromPlatform(path)));
+    const kept = yield* make(keptPlace).pipe(
+      Effect.andThen(move(keptPlace)),
+      // Such as when the folder is on another disk, where only a copy of the file could go.
+      Effect.catch(() =>
+        make(at(root, KEPT_IN_FOLDER)).pipe(
+          Effect.andThen(enter(root, [KEPT_IN_FOLDER], false)),
+          Effect.andThen(move(at(root, KEPT_IN_FOLDER))),
+        ),
+      ),
+    );
+    // What can't be told now, a later look finds.
+    return yield* lookAtKept(kept, false).pipe(Effect.orElseSucceed(() => false));
+  }, Effect.uninterruptible);
+
+  const keptIn = Effect.fn("FolderDisk.keptIn")(function* (place: string) {
+    const names = yield* fs
+      .readDirectory(place)
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const all = yield* Effect.forEach(
+      names.filter((name) => name.endsWith(".json")),
+      (name) =>
+        fs.readFileString(paths.join(place, name)).pipe(
+          Effect.flatMap(decodeKeptNote),
+          Effect.map((was): Kept => ({ place, id: name.slice(0, -".json".length), was })),
+          Effect.option,
+        ),
+    );
+    return all.flatMap(Option.toArray).filter(({ was }) => isSyncedPath(was.path));
+  });
+
+  /**
+   * Takes late saves back to a folder, or with null to every one, and lets the kept files go whose
+   * time is over: those of all folders, as some aren't copied any more.
+   */
+  const takeLateSaves = Effect.fn("FolderDisk.takeLateSaves")(function* (root: string | null) {
+    const inFolder =
+      root === null
+        ? []
+        : yield* enter(root, [KEPT_IN_FOLDER], false).pipe(
+            Effect.andThen(keptIn(at(root, KEPT_IN_FOLDER))),
+            // The folder can have moved since.
+            Effect.map((all) => all.map((kept) => ({ ...kept, was: { ...kept.was, root } }))),
+            Effect.orElseSucceed((): ReadonlyArray<Kept> => []),
+          );
+    const newestFirst = [...inFolder, ...(yield* keptIn(keptPlace))].sort(
+      (a, b) => b.was.since - a.was.since,
+    );
+    const now = yield* Clock.currentTimeMillis;
+    let bytes = 0;
+    for (const kept of newestFirst) {
+      const isOver = now - kept.was.since > KEPT_FOR;
+      const info = yield* fs.lstat(paths.join(kept.place, kept.id)).pipe(Effect.option);
+      if (Option.isNone(info)) {
+        // Until then it can be one that another folder's sync is about to put there.
+        if (isOver) yield* forgetKept(kept);
+        continue;
+      }
+      bytes += Number(info.value.size);
+      const spent = isOver || bytes > KEPT_BYTES;
+      if (spent || root === null || kept.was.root === root)
+        yield* lookAtKept(kept, spent).pipe(Effect.ignore);
+    }
+    if (inFolder.length > 0) yield* removeEmptyFolders(root!, [KEPT_IN_FOLDER]);
+  });
 
   /**
    * Ends what `displace` began, also after a crash: the file it holds goes back to its place. When
@@ -385,20 +563,12 @@ export const makeFolderDisk = Effect.gen(function* () {
       const put = type === "File" ? putNew : moveNew;
       const held = at(root, `${holder}/${name}`);
       const returned = yield* Effect.gen(function* () {
-        // It has its new name now, and this one only where that is a hard link.
-        const unname = fs.remove(held, { force: true }).pipe(Effect.ignore);
-        if (yield* put(held, root, path)) return yield* unname;
+        if (yield* moveBack(held, root, path, put)) return;
         const hash = yield* hashAt(`${holder}/${name}`);
-        if (hash !== undefined && (hash === old || hash === (yield* hashAt(path)))) {
-          const gone = yield* letGo(root, `${holder}/${name}`, hash).pipe(
-            // Another program has it: a later look lets it go.
-            Effect.orElseSucceed(() => true),
-          );
-          if (gone) return;
-        }
-        let attempt = 1;
-        while (!(yield* put(held, root, besidePath(path, attempt, RECOVERED)))) attempt += 1;
-        yield* unname;
+        if (hash !== undefined && (hash === old || hash === (yield* hashAt(path))))
+          // Where that can't be done now, it stays here until a later look.
+          return yield* keep(root, path, `${holder}/${name}`, hash).pipe(Effect.ignore);
+        yield* putBack(held, root, path, put);
       }).pipe(Effect.result);
       if (returned._tag === "Failure") stuck.push(path);
     }
@@ -407,7 +577,7 @@ export const makeFolderDisk = Effect.gen(function* () {
   });
 
   /**
-   * Takes a file that still is as `before` out of its place and lets it go once `replace` is done;
+   * Takes a file that still is as `before` out of its place, and keeps it once `replace` is done;
    * null deletes it. A file that another program changed goes back as it is, and fails as
    * `changed`. Not cut short by a stop of the server, only by a crash, which `tidy` sees to.
    */
@@ -425,7 +595,7 @@ export const makeFolderDisk = Effect.gen(function* () {
     const ofPath = Effect.mapError(({ reason, cause }: FolderDiskError) =>
       failed(path, reason, cause),
     );
-    const letOldGo = throughShortLock(letGo(root, held, before.hash)).pipe(ofPath);
+    const keepOld = keep(root, path, held, before.hash);
     yield* Effect.gen(function* () {
       yield* fs.makeDirectory(at(root, holder)).pipe(Effect.mapError(fromPlatform(path)));
       yield* provePut(root, path);
@@ -438,9 +608,9 @@ export const makeFolderDisk = Effect.gen(function* () {
         if (now?.hash !== before.hash) return yield* failed(path, "changed");
         yield* replace;
         // An edit that a program with the old one open made until now is kept beside.
-        return yield* letOldGo.pipe(Effect.ignore);
+        return yield* keepOld.pipe(Effect.ignore);
       }
-      if (!(yield* letOldGo)) return yield* failed(path, "changed");
+      if (yield* keepOld) return yield* failed(path, "changed");
     }).pipe(Effect.ensuring(giveBack(root, holder)), Effect.uninterruptible);
   });
 
@@ -587,6 +757,7 @@ export const makeFolderDisk = Effect.gen(function* () {
     let entriesSeen = 0;
     let bytes = 0;
     yield* enter(root, [], false);
+    if (limits.clearPartials === true) yield* takeLateSaves(root);
     const pending = [{ folder: "", rules: PathFilter.empty }];
     while (pending.length > 0) {
       const { folder, rules: outer } = pending.pop()!;
@@ -736,5 +907,17 @@ export const makeFolderDisk = Effect.gen(function* () {
     return platform === "win32" || platform === "darwin";
   });
 
-  return { hashOf, write, remove, tidy, makeFolder, read, find, scan, ignoresCase };
+  return {
+    keptPlace,
+    hashOf,
+    write,
+    remove,
+    tidy,
+    takeLateSaves,
+    makeFolder,
+    read,
+    find,
+    scan,
+    ignoresCase,
+  };
 });

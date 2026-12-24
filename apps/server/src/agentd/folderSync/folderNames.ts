@@ -12,6 +12,8 @@ type StaysReason = AgentdFolderSyncStays["reason"];
  * since a rename is atomic only on one disk.
  */
 export const PARTIAL_PREFIX = ".libraos-saving-";
+/** Where replaced files are kept for a while when the app's data is on another disk. */
+export const KEPT_IN_FOLDER = `${PARTIAL_PREFIX}kept`;
 
 const CREDENTIAL_NAMES = new Set([
   ".aws",

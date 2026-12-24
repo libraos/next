@@ -308,6 +308,49 @@ it.live("never replaces a save made here while a reply comes in, also without ha
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );
 
+it.live("keeps what a program saves to a document it had open, also long after a reply", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, root } = world;
+    const fs = yield* FileSystem.FileSystem;
+    const text = (content: string) => new TextEncoder().encode(content);
+    yield* here.put("Plan.txt", "old");
+    yield* here.put("sub/Gone.txt", "old");
+    yield* here.put("Sent.txt", "old");
+    const { start, until, bring, sync } = yield* world.boot;
+    const { folderId } = yield* start;
+    const plan = yield* fs.open(`${root}/Plan.txt`, { flag: "r+" });
+    const gone = yield* fs.open(`${root}/sub/Gone.txt`, { flag: "r+" });
+    const sent = yield* fs.open(yield* there.at("Sent.txt"), { flag: "r+" });
+    yield* workspace.turn(
+      "a",
+      1,
+      Effect.all([there.put("Plan.txt", "cloud"), there.remove("sub/Gone.txt")]),
+    );
+    yield* until(({ saves, deletions }) => saves.length === 1 && deletions.length === 1);
+    yield* sync.answerDeletion({ folderId, paths: ["sub/Gone.txt"], answer: "delete" });
+    yield* here.put("Sent.txt", "sent");
+    yield* bring(folderId);
+    const after = { "Plan.txt": "cloud", "Sent.txt": "sent" };
+    expect(yield* here.tree).toEqual(after);
+    expect(yield* there.tree).toEqual(after);
+
+    // Each program saves only now, to the file as it knew it.
+    yield* plan.writeAll(text("my plan"));
+    yield* gone.writeAll(text("still needed"));
+    yield* sent.writeAll(text("by a program there"));
+    expect((yield* bring(folderId)).ready).toBe(true);
+    const both = {
+      ...after,
+      "Plan (recovered).txt": "my plan",
+      "Sent (recovered).txt": "by a program there",
+      "sub/Gone.txt": "still needed",
+    };
+    expect(yield* here.tree).toEqual(both);
+    expect(yield* there.tree).toEqual(both);
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
 it.live("deletes nothing in a workspace too full to hold it, so a newer result comes back", () =>
   Effect.gen(function* () {
     const world = yield* makeWorld();

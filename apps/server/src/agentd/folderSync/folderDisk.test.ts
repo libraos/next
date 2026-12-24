@@ -11,8 +11,9 @@ import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as ServerConfig from "../../config.ts";
 import { makeFolderDisk } from "./folderDisk.ts";
-import { PARTIAL_PREFIX } from "./folderNames.ts";
+import { KEPT_IN_FOLDER, PARTIAL_PREFIX } from "./folderNames.ts";
 import {
   diskError,
   layerFaultyDisk,
@@ -21,7 +22,9 @@ import {
 } from "./folderDiskFaults.testkit.ts";
 import { RenameNew } from "./renameNew.ts";
 
-const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+const layerNode = ServerConfig.layerTest(process.cwd(), { prefix: "folder-disk-app-" }).pipe(
+  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+);
 const text = (content: string) => new TextEncoder().encode(content);
 
 /** A folder with a neighbour outside it, on a disk a test can break. */
@@ -35,6 +38,18 @@ const setup = Effect.gen(function* () {
   const faults = noFaults();
   const disk = yield* makeFolderDisk.pipe(Effect.provide(layerFaultyDisk(faults)));
   const at = (path: string) => paths.join(root, path);
+  // It is the app's, so all tests share it.
+  yield* fs.remove(disk.keptPlace, { recursive: true, force: true });
+  /** What the replaced files hold that are kept, in the app's data or in the folder. */
+  const kept = Effect.gen(function* () {
+    const found: Array<string> = [];
+    for (const place of [disk.keptPlace, at(KEPT_IN_FOLDER)])
+      for (const name of yield* fs
+        .readDirectory(place)
+        .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => [])))
+        if (!name.endsWith(".json")) found.push(yield* fs.readFileString(paths.join(place, name)));
+    return found.sort();
+  });
   const put = Effect.fnUntraced(function* (path: string, content: string) {
     yield* fs.makeDirectory(paths.dirname(at(path)), { recursive: true });
     yield* fs.writeFileString(at(path), content);
@@ -59,6 +74,7 @@ const setup = Effect.gen(function* () {
     faults,
     disk,
     at,
+    kept,
     put,
     write: (path: string, content: string, expected: string | null) =>
       change(path, content, expected).pipe(
@@ -94,7 +110,11 @@ const setup = Effect.gen(function* () {
         Effect.catch(({ reason }) => Effect.succeed(reason)),
       ),
     contentOf: (path: string) => fs.readFileString(at(path)).pipe(Effect.orElseSucceed(() => null)),
-    namesIn: (path = "") => fs.readDirectory(at(path)).pipe(Effect.map((names) => names.sort())),
+    /** Without the place for old files, which no listing of the folder shows. */
+    namesIn: (path = "") =>
+      fs
+        .readDirectory(at(path))
+        .pipe(Effect.map((names) => names.filter((name) => name !== KEPT_IN_FOLDER).sort())),
   };
 });
 
@@ -289,7 +309,7 @@ it.layer(layerNode)("folderDisk", (it) => {
     { op: "delete", locked: true },
     { op: "delete", locked: false },
   ] as const)(
-    "keeps an edit made while the old file is let go, on a $op with a lock: $locked",
+    "keeps an edit made while the old file is moved away, on a $op with a lock: $locked",
     ({ op, locked }) =>
       Effect.gen(function* () {
         const { fs, at, put, root, faults, contentOf, namesIn } = yield* setup;
@@ -302,15 +322,18 @@ it.layer(layerNode)("folderDisk", (it) => {
         const [expected, hash] = [yield* disk.hashOf(old), yield* disk.hashOf(cloud)];
         // As long as the old one, so that only its content tells.
         const open = yield* fs.open(at("Plan.xlsx"), { flag: "r+" });
-        const isHeld = (move: string, path: string) =>
-          move === "remove" && path.includes(PARTIAL_PREFIX) && path.endsWith("/Plan.xlsx");
+        // It is moved there first, and from there once it isn't needed.
         let tries = 0;
         faults.before = (move, path) =>
-          isHeld(move, path) && ++tries === 1
-            ? open.writeAll(text("new")).pipe(Effect.orDie)
+          move === "rename" && path.includes(PARTIAL_PREFIX) && path.endsWith("/Plan.xlsx")
+            ? fs.exists(path).pipe(
+                Effect.flatMap((there) =>
+                  there && ++tries === 1 ? open.writeAll(text("new")) : Effect.void,
+                ),
+                Effect.orDie,
+              )
             : Effect.void;
-        faults.fail = (move, path) =>
-          isHeld(move, path) && locked && tries === 1 ? "EBUSY" : null;
+        faults.fail = (move) => (move === "rename" && locked && tries === 1 ? "EBUSY" : null);
         const change =
           op === "replace"
             ? disk.write(root, { path: "Plan.xlsx", bytes: cloud, hash, expected })
@@ -334,38 +357,81 @@ it.layer(layerNode)("folderDisk", (it) => {
       }).pipe(Effect.scoped),
   );
 
-  it.effect("keeps such an edit where a deleted file's name isn't free at once", () =>
+  it.effect.each([
+    { op: "replace", disk: "the app's disk" },
+    { op: "delete", disk: "the app's disk" },
+    { op: "replace", disk: "another disk" },
+    { op: "delete", disk: "another disk" },
+  ] as const)("brings back what is saved to the old file after a $op, on $disk", (given) =>
     Effect.gen(function* () {
-      const { fs, at, put, write, contentOf, namesIn, faults } = yield* setup;
-      yield* put("Plan.txt", "old");
-      const open = yield* fs.open(at("Plan.txt"), { flag: "r+" });
-      faults.before = (move, path) =>
-        move === "remove" && path.includes(PARTIAL_PREFIX) && path.endsWith("/Plan.txt")
-          ? open.writeAll(text("new")).pipe(Effect.orDie)
-          : Effect.void;
+      const { fs, at, put, write, remove, disk, root, faults, kept, contentOf, namesIn } =
+        yield* setup;
+      const { op } = given;
+      const look = disk.scan(root, { maxFiles: 9, clearPartials: true });
       faults.fail = (move, path) =>
-        move === "write" && path.endsWith("/Plan.txt") ? "EPERM" : null;
-      expect(yield* write("Plan.txt", "cloud", "old")).toBe("done");
-      expect(yield* contentOf("Plan.txt")).toBe("cloud");
-      expect(yield* contentOf("Plan (recovered).txt")).toBe("new");
-      expect(yield* namesIn()).toEqual(["Plan (recovered).txt", "Plan.txt"]);
+        given.disk === "another disk" && move === "rename" && path.startsWith(disk.keptPlace)
+          ? "EXDEV"
+          : null;
+      yield* put("sub/Plan.txt", "old");
+      const open = yield* fs.open(at("sub/Plan.txt"), { flag: "r+" });
+      expect(
+        yield* op === "replace"
+          ? write("sub/Plan.txt", "cloud", "old")
+          : remove("sub/Plan.txt", "old"),
+      ).toBe("done");
+      // Out of sight, and not the folder's any more.
+      yield* look;
+      expect(yield* contentOf("sub/Plan.txt")).toBe(op === "replace" ? "cloud" : null);
+      expect(yield* namesIn()).toEqual(op === "replace" ? ["sub"] : []);
+      expect(yield* kept).toEqual(["old"]);
+
+      yield* open.writeAll(text("saved later"));
+      const scan = yield* look;
+      const place = op === "replace" ? "sub/Plan (recovered).txt" : "sub/Plan.txt";
+      expect(yield* contentOf(place)).toBe("saved later");
+      expect(typeof scan === "string" ? scan : [...scan.files.keys()]).toContain(place);
+      expect(yield* kept).toEqual([]);
+      // It is the same file still, so the next save is in it as well.
+      yield* open.writeAll(text(", and again"));
+      expect(yield* contentOf(place)).toBe("saved later, and again");
+      expect(yield* fs.exists(at(KEPT_IN_FOLDER))).toBe(false);
     }).pipe(Effect.scoped),
   );
 
-  it.effect("deletes nothing when there is no telling what it held at the end", () =>
-    Effect.gen(function* () {
-      const { put, remove, contentOf, namesIn, faults } = yield* setup;
-      yield* put("Plan.txt", "old");
-      let deleted = false;
-      faults.before = (move, path) =>
-        Effect.sync(() => {
-          if (move === "remove" && path.endsWith("/Plan.txt")) deleted = true;
-        });
-      faults.fail = (move) => (move === "read" && deleted ? "EIO" : null);
-      expect(yield* remove("Plan.txt", "old")).toBe("changed");
-      expect(yield* contentOf("Plan.txt")).toBe("old");
-      expect(yield* namesIn()).toEqual(["Plan.txt"]);
-    }).pipe(Effect.scoped),
+  it.effect(
+    "lets an old file go after a day, and not when it was saved to at the last moment",
+    () =>
+      Effect.gen(function* () {
+        const { fs, at, put, write, disk, root, faults, kept, contentOf, namesIn } = yield* setup;
+        const look = disk.scan(root, { maxFiles: 9, clearPartials: true });
+        yield* put("Plan.txt", "old");
+        const open = yield* fs.open(at("Plan.txt"), { flag: "r+" });
+        expect(yield* write("Plan.txt", "cloud", "old")).toBe("done");
+        expect(yield* write("Plan.txt", "cloud 2", "cloud")).toBe("done");
+        expect(yield* kept).toEqual(["cloud", "old"]);
+        yield* TestClock.adjust("23 hours");
+        yield* look;
+        expect(yield* kept).toHaveLength(2);
+        yield* TestClock.adjust("2 hours");
+        let saved = false;
+        faults.before = (move, path) =>
+          move === "remove" && path.startsWith(disk.keptPlace) && !saved
+            ? fs.readFileString(path).pipe(
+                Effect.flatMap((content) => {
+                  if (content !== "old") return Effect.void;
+                  saved = true;
+                  return open.writeAll(text("new"));
+                }),
+                Effect.orDie,
+              )
+            : Effect.void;
+        yield* look;
+        expect(saved).toBe(true);
+        expect(yield* kept).toEqual([]);
+        expect(yield* contentOf("Plan.txt")).toBe("cloud 2");
+        expect(yield* contentOf("Plan (recovered).txt")).toBe("new");
+        expect(yield* namesIn()).toEqual(["Plan (recovered).txt", "Plan.txt"]);
+      }).pipe(Effect.scoped),
   );
 
   it.effect("gives a file back that a crash left out of its place", () =>
@@ -402,11 +468,15 @@ it.layer(layerNode)("folderDisk", (it) => {
       yield* put(`${holder}/b.txt`, "edit");
       yield* put("a.txt", "cloud");
       yield* put("b.txt", "cloud");
+      const open = yield* fs.open(at(`${holder}/a.txt`), { flag: "r+" });
       yield* look;
       expect(yield* namesIn()).toEqual(["a.txt", "b (recovered).txt", "b.txt", "sub"]);
       expect(yield* contentOf("a.txt")).toBe("cloud");
       expect(yield* contentOf("b (recovered).txt")).toBe("edit");
       expect(yield* fs.exists(at(holder))).toBe(false);
+      yield* open.writeAll(text("late"));
+      yield* look;
+      expect(yield* contentOf("a (recovered).txt")).toBe("late");
     }).pipe(Effect.scoped),
   );
 
