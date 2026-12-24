@@ -145,8 +145,8 @@ const answersAtom = storedAtom(FOLDER_ANSWERS_KEY, NO_ANSWERS, FolderAnswers);
 /** Whose answers count: the account signed in on this computer. */
 const answersOfAtom = Atom.make((get) => {
   const engine = get(primaryEnvironmentIdAtom);
-  const status = engine === null ? null : get(libraosGatewayQueries.status(engine));
-  const account = status && AsyncResult.getOrElse(status, () => null)?.account;
+  // Not of the status, which after a switch still names the account before it (core#2181).
+  const account = engine === null ? null : get(libraosGatewayQueries.signedIn(engine));
   return account ? libraosAccountKey(account) : null;
 }).pipe(Atom.withLabel("agentd-folder-answers-of"));
 

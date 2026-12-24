@@ -16,8 +16,10 @@ import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { isInDoubt, maySendTo } from "./cloudAccounts";
 import { cloudMachinesAtom } from "./cloudMachines";
 import {
+  dictatedSend,
   type ModelSelections,
   type QueuedSendEnd,
   type SendsTo,
@@ -108,8 +110,11 @@ function holdSend(
     window.clearTimeout(slow);
     stop();
   });
-  void bringUpToDate(copy).then((send) => {
+  void bringUpToDate(copy).then(async (send) => {
+    // It can take minutes, and another account can be signed in by then (core#2181).
+    const may = await maySendTo(copy.environmentId);
     if (watching.get(key) !== finish) return;
+    if (!may) return dropHeldSend(key);
     if (send.state !== "ready" || shown.has(key) || sendAway === null) return setHeld(key, send);
     const unedited = finishEdits() === "ready";
     dropHeldSend(key);
@@ -180,16 +185,21 @@ export function useFolderOnSend<Args>(input: {
     heldArgs.set(key, args);
     return holdSend(draftTarget, selections, sendsTo, project, captureSend(args));
   };
+  const sendNow = () => {
+    const args = heldArgs.get(key) as Args | undefined;
+    dropHeldSend(key);
+    if (project === null || !isInDoubt(project.environmentId)) return send(args);
+    // Another account signed in while this waited for the person (core#2181).
+    const sendAway = captureSend(args);
+    if (sendAway !== null) dictatedSend(draftTarget, project.environmentId, sendAway)();
+  };
   const sendAnyway = (
     <Button
       size="xs"
       variant="outline"
       disabled={!ready}
       onPointerDown={(event) => event.preventDefault()}
-      onClick={() => {
-        dropHeldSend(key);
-        send(heldArgs.get(key) as Args | undefined);
-      }}
+      onClick={sendNow}
     >
       <T>Send anyway</T>
     </Button>
