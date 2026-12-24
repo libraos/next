@@ -60,6 +60,7 @@ import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
 import { AgentdWorkspaceCleanupNotice, GatewayKeyLeftText } from "./AgentdWorkspaceCleanupNotice";
 import type { CredentialChange } from "./AgentdWorkspaceCredentials";
 import { useWorkspaceSource, WorkspaceSourceLine } from "./AgentdWorkspaceSource";
+import { useMachineOwnerName } from "./cloudAccounts";
 import { standingOf, workspacePlace } from "./cloudRun.logic";
 import { useModalReturnDirectory } from "./taskPlan";
 import { setGitHubSignIn } from "./workspaceGitHub";
@@ -438,15 +439,22 @@ function WorkspaceCard({
     style: "percent",
     maximumFractionDigits: 0,
   }).format(spentPercent / 100);
-  // Engine can't remove it with this account's key, and trying ends the other account's connection.
-  const others = workspace.connectedWith !== undefined && standingOf(workspace) === "others";
-  const actions = others ? [] : workspaceActions(workspace);
+  const standing = standingOf(workspace);
+  const owner = workspace.connectedWith?.email;
+  const ownerName = useMachineOwnerName(workspace);
+  const ownerLabel = ownerName === null ? owner : `${owner} (${ownerName})`;
+  const others = standing === "others" && owner !== undefined;
+  const noKey = !others && workspace.unmanaged === "no_key";
+  // Engine can't change it with what it holds now, and trying to remove it ends its connection. One
+  // its gateway doesn't know, whose owner nobody told, can still be taken off the list.
+  const unavailable = others || noKey;
+  const actions = unavailable ? [] : workspaceActions(workspace);
   const atGitHub = useLocation({
     select: ({ hash }) => workspace.localKey && hash === workspaceGitHubHash(workspace.name),
   });
   const [openShown, setOpen] = useState<boolean | null>(null);
   const open = openShown ?? atGitHub;
-  const running = workspaceCanOpen(workspace);
+  const running = !unavailable && workspaceCanOpen(workspace);
   // The row carries Save, Wake and Remove; the name opens what is left: access and credentials.
   const expandable = running || (actions.length > 0 && workspace.agentAccess !== undefined);
   const button = (action: AgentdWorkspaceActionInput["action"]) => (
@@ -575,8 +583,8 @@ function WorkspaceCard({
           </T>
         </p>
       ) : null}
-      {/* Engine's problem for one opened elsewhere says what the sentence below does. */}
-      {workspace.problem === null || !workspace.localKey || others ? null : (
+      {/* Engine's problem for one opened elsewhere, or that it has no key for, is said below. */}
+      {workspace.problem === null || !workspace.localKey || unavailable ? null : (
         <p className="text-destructive">{reasonText(workspace.problem)}</p>
       )}
       {workspace.localKey ? null : (
@@ -587,8 +595,16 @@ function WorkspaceCard({
       {others ? (
         <p className="text-muted-foreground">
           <T>
-            It belongs to another LibraOS account, <Var>{workspace.connectedWith?.email}</Var>. Sign
-            in to that account to use it.
+            It belongs to another LibraOS account, <Var>{ownerLabel}</Var>. Sign in to that account
+            to use it.
+          </T>
+        </p>
+      ) : null}
+      {noKey && workspace.localKey ? (
+        <p className="text-muted-foreground">
+          <T>
+            LibraOS Engine has no key for it now. Sign in to the LibraOS account that opened it, or
+            set its gateway again in Settings → Workspaces.
           </T>
         </p>
       ) : null}
@@ -597,8 +613,8 @@ function WorkspaceCard({
           <T>Opened by an AI session.</T>
         </p>
       ) : null}
-      {opened === null ? null : <OpenedNotes opened={opened} />}
-      {checkout === null ? null : (
+      {opened === null || unavailable ? null : <OpenedNotes opened={opened} />}
+      {checkout === null || unavailable ? null : (
         <CheckoutNote checkout={checkout} disabled={disabled} onCheckOut={onCheckOut} />
       )}
       {running ? (
@@ -613,7 +629,7 @@ function WorkspaceCard({
         />
       ) : (
         <>
-          {workspace.localKey && !others ? (
+          {workspace.localKey && !unavailable ? (
             <AgentdSavedWorkspaceMachine
               environmentId={environmentId}
               name={workspace.name}

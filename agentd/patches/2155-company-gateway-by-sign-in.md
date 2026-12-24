@@ -14,7 +14,7 @@ What a reader of the code would not guess:
 - The key's end is counted from Console's `Date` header, so a wrong clock here makes no fresh key look ended.
 - At its longest life (30 days) a renewal no longer moves the end: a new key is set while the old one works, so nothing closes.
 - Engine doesn't say why a workspace was saved. When a new key is set, the server asks that gateway itself, for five minutes, with the key still in memory, which workspaces it saved as `entitlement_closed`, and wakes only those, through Engine. Engine's wake renews the model key inside.
-- This computer's sign-in stays its own account's through a team switch, so another team gets no key; switching back does.
+- This computer's sign-in stays its own account's through a team switch, so another team gets no key before a sign-in with it, which the app then asks for ([2188](2188-team-switch-sign-in.md)); switching back does.
 - Not on the phone apps or in a browser: only the desktop app connects a workspace, as for Run on → Cloud before.
 
 Ours (no upstream counterpart):

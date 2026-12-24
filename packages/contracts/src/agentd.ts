@@ -1188,6 +1188,8 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "revoke_stuck",
   /** LibraOS didn't revoke the Gateway key a workspace was given: Console's API keys page can. */
   "gateway_key_left",
+  /** LibraOS Engine still holds the key of the account that was signed in before. */
+  "account_changing",
   "failed",
 ]);
 export type AgentdWorkspaceErrorCode = typeof AgentdWorkspaceErrorCode.Type;

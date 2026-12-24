@@ -9298,6 +9298,7 @@
   "9c29ef19c4e54e24": "No se pudieron leer los datos de la imagen.",
   "8569960e816d2e9b": "No se pudo leer la imagen.",
   "f89ede21e095c553": "Could not reach this environment.",
+  "90602410c30d5295": "Aprobaste el inicio de sesión para otro equipo. En LibraOS Console, cambia al equipo que usas aquí y vuelve a intentarlo.",
   "6396761b504d2203": "Eres Observador de este equipo. Solo su propietario puede hacer cambios.",
   "2620240ab702696a": "Solo el propietario del equipo puede hacer esto.",
   "9bc0b639c5799f82": "Ya no estás en ese equipo. Elige otro de tu lista.",
@@ -9759,6 +9760,7 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "créditos",
   "2813f630e041e436": "cuota del plan",
+  "cb58f26283fd8928": "LibraOS Engine sigue trabajando para la cuenta con la que se había iniciado sesión antes, así que no se abrió ningún espacio de trabajo. Vuelve a intentarlo en un momento.",
   "48777e8009838922": [
     ["folder"],
     " has uncommitted changes there, so branch ",
@@ -10939,6 +10941,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Aprueba el inicio de sesión en ", ["team"], " en tu navegador"],
+  "4a4240bf52a022c6": ["Aprobaste otro equipo, no ", ["team"]],
+  "7ec079ff047c2ab4": ["No se pudo iniciar sesión en ", ["team"]],
+  "dd34c1b8715892a0": ["Aún no enviado: Cloud necesita que inicies sesión en ", ["team"]],
+  "60340faf051cfe02": ["Cloud necesita que inicies sesión en ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Cambia de equipo en LibraOS Console y vuelve a intentarlo.",
+  "ebc4ac8c74352f34": "Inicia sesión en LibraOS con este equipo o elige otro lugar en «Ejecutar en».",
+  "72bea13e6acb9852": "Tu mensaje se enviará en cuanto hayas iniciado sesión.",
+  "2f0c539883485d22": "El chat continuará en cuanto hayas iniciado sesión.",
   "54dcb763f6f150f4": [
     "El chat continúa allí con la cuenta de ",
     ["account"],
@@ -11333,6 +11344,7 @@
     { "i": 1, "v": "v" },
     ". Inicia sesión en esa cuenta para usarlo."
   ],
+  "43e8b203c685db50": "LibraOS Engine no tiene ahora ninguna clave para él. Inicia sesión con la cuenta de LibraOS que lo abrió o vuelve a configurar su gateway en Ajustes → Espacios de trabajo.",
   "ab56f6ac9fed7b11": "Abierto por una sesión de IA.",
   "76e1e3b9349e773e": "Guardar",
   "4d82b54adad6e8b5": "Reactivando…",
@@ -12973,8 +12985,10 @@
   "3e2ada040b4a2890": "Guardado al alcanzar su límite de gasto",
   "d146dd35471a9cf6": "Guardado por inactividad",
   "7aa41efecac55c1a": "Tus archivos se conservan. Envía un mensaje o pulsa Reactivar para continuar.",
+  "6dbe743b5201e7bd": "Tu espacio de trabajo en la nube aún no está listo",
   "ebee51d16ab8313d": "El espacio de trabajo en la nube de este chat no se puede usar desde aquí ahora",
   "90bb03ef9a9679f8": "Este chat está en el espacio de trabajo en la nube de otra cuenta",
+  "d92237f494e06103": "Se volverá a conectar cuando LibraOS Engine esté configurado para tu cuenta.",
   "627ab0184a8d3524": "Se eliminó o pertenece a otra persona. Tus espacios de trabajo en la nube están en Ajustes → Espacios de trabajo.",
   "486226b7b6f80909": "Inicia sesión en LibraOS con esa cuenta para continuar.",
   "036d64f1c3c75514": ["Inicia sesión como ", ["email"], " para continuar."],
@@ -26033,9 +26047,22 @@
   "ddb140423fd85454": "Ver planes",
   "0e540d1d2d351599": "Sesión iniciada en LibraOS",
   "b6f62e873a169293": "Abriendo LibraOS en tu navegador…",
+  "31f7b106418d2b1c": [
+    "Código ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". LibraOS Console debe estar en este equipo cuando apruebes."
+  ],
   "07bb1ddfe1f91c94": "LibraOS está abierto en tu navegador. Inicia sesión allí y haz clic en Aprobar.",
   "f8b3e60ec1ab4ecf": "Continúa en tu navegador: inicia sesión en LibraOS y haz clic en Aprobar.",
   "2a4454ffbdf7a266": "Sesión iniciada en LibraOS",
+  "c2e331098d39cb18": "Abrir LibraOS Console",
   "1d489e6296d9c42a": "Esperando aprobación…",
   "d476260d2c20888f": [
     "Comprueba que la página muestra",

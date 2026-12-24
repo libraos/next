@@ -47,7 +47,14 @@ const companyCloudAtom = Atom.make((get): CompanyCloud => {
   // Read again after a sign-in or a switch, the last answer is still the account's before it. Nor
   // does what is remembered of this one count then: Engine can still hold the other one's key.
   const known = previous?.account === account && previous.state !== "unread";
-  const answered = !AsyncResult.isInitial(credits) && (!credits.waiting || known);
+  const waits = known && previous.state === "signIn";
+  // A sign-in for this account answered since: that one is needed no longer says anything.
+  const signedInAt = waits ? get(libraosGatewayQueries.answeredAt(engine)) : null;
+  const signedIn =
+    signedInAt !== null && AsyncResult.isSuccess(credits) && credits.timestamp < signedInAt;
+  // A read that failed doesn't take the sign-in's place.
+  if (waits && AsyncResult.isFailure(credits)) return previous;
+  const answered = !AsyncResult.isInitial(credits) && (!credits.waiting || known) && !signedIn;
   const switched = !AsyncResult.isInitial(credits) && previous !== null && !answered;
   const next = companyCloudOf({
     account,
@@ -62,7 +69,8 @@ const noCompanyCloudAtom = Atom.make(NONE).pipe(Atom.withLabel("agentd-company-c
 
 function remember(company: CompanyCloud) {
   const { account } = company;
-  if (account === null || company.state === "unread") return;
+  // Nothing can be used there before the sign-in, so it is no answer for the next start either.
+  if (account === null || company.state === "unread" || company.state === "signIn") return;
   const now = company.state === "none" ? null : { ...company.limits, origin: company.origin };
   const known = readLocalStorageValue(COMPANY_ACCOUNTS_KEY, NO_ACCOUNTS, CompanyAccounts)[account];
   if (Equal.equals(known, now)) return;
@@ -110,7 +118,10 @@ const POLL_MS = 2_000;
 // LibraOS Engine sets the key in seconds once it can; one it refuses is asked a few times more.
 const WAIT_MS = { pending: 90_000, refused: 15_000, unread: 20_000 };
 
-/** Waits until the company gateway is set up here, or it is known that none is, or not in time. */
+/**
+ * Waits until the company gateway is set up here, or it is known that none is or that the person
+ * has to sign in for it, or not in time.
+ */
 export async function settleCompanyCloud(
   onWait: (company: CompanyCloud) => void,
   stillWanted: () => boolean,
@@ -119,7 +130,8 @@ export async function settleCompanyCloud(
   for (let asked = false; ; asked = true) {
     const company = readCompanyCloud();
     const engine = appAtomRegistry.get(primaryEnvironmentIdAtom);
-    if (company.state === "none" || company.state === "here" || engine === null) return company;
+    if (engine === null || (company.state !== "unread" && company.state !== "pending"))
+      return company;
     const kind =
       company.state === "unread" ? "unread" : company.problem === null ? "pending" : "refused";
     const waited = Date.now() - started;
@@ -133,6 +145,18 @@ export async function settleCompanyCloud(
     });
   }
 }
+
+/** Done once the person signed in for the account in use, or another one is. */
+export const companySignedIn = () =>
+  new Promise<void>((resolve) => {
+    const settle = (company: CompanyCloud) => {
+      if (company.state === "signIn") return;
+      stop();
+      resolve();
+    };
+    const stop = appAtomRegistry.subscribe(atomHere(), settle);
+    settle(readCompanyCloud());
+  });
 
 /** Why a chat for the company gateway can't start yet. */
 export const companyCloudProblem = (company: CompanyCloud) =>

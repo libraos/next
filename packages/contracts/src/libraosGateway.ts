@@ -289,7 +289,16 @@ export const LibraosCompanyGateway = Schema.Struct({
   setUp: Schema.optionalKey(
     Schema.Union([Schema.Literals(["here", "pending"]), Schema.Struct({ problem: Schema.String })]),
   ),
-  /** What the company lets a cloud workspace of theirs spend, in US dollars; comes with `setUp`. */
+  /**
+   * No key can be got for the account connected here before the person signs in to LibraOS with it
+   * (core#2188): this computer's own sign-in is another account's, as after a switch of teams. Then
+   * without `setUp`.
+   */
+  needsSignIn: Schema.optionalKey(Schema.Literal(true)),
+  /**
+   * What the company lets a cloud workspace of theirs spend, in US dollars; comes with `setUp` or
+   * `needsSignIn`.
+   */
   workspaceLimits: Schema.optionalKey(
     Schema.Struct({ perDay: Schema.Finite, perMonth: Schema.Finite }),
   ),
@@ -693,7 +702,8 @@ export class LibraosGatewayError extends Schema.TaggedError<LibraosGatewayError>
     ),
     /**
      * Console's code for a refused team call (viewer_read_only, seat_needed, not_in_team,
-     * owner_only, …), which clients word themselves; `message` keeps Console's English.
+     * owner_only, …), which clients word themselves; `message` keeps Console's English. Of this
+     * server: other_account, a sign-in approved for another account than the one it was for.
      */
     code: Schema.optionalKey(Schema.String),
   },

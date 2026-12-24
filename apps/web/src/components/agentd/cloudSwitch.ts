@@ -65,6 +65,7 @@ import {
 } from "./cloudSwitch.logic";
 import {
   companyCloudProblem,
+  companySignedIn,
   readCompanyCloud,
   settleCompanyCloud,
   useCompanyCloud,
@@ -81,13 +82,15 @@ export type CloudSwitchPhase =
       readonly kind: "running";
       /** `confirm`: the move's answer was lost, and the server finds out whether the chat arrived. */
       readonly step:
-        | Exclude<CloudRunProgress["step"], "agreement" | "files" | "github" | "send">
+        | Exclude<CloudRunProgress["step"], "agreement" | "files" | "github" | "signIn" | "send">
         | "ownModels"
         | "link"
         | "move"
         | "confirm";
       readonly userCode?: string;
     }
+  /** Waits for the person to sign in to LibraOS with the team in use (core#2188). */
+  | { readonly kind: "teamSignIn" }
   /** Waits for the person to accept LibraOS Engine's agreement. */
   | { readonly kind: "agreement" }
   /** Waits for the workspace's sign-in to GitHub, which the project's code needs. */
@@ -373,10 +376,19 @@ export async function continueInCloud(
     // Read after the wait, which can have found its repository.
     const project = readProject(folder)!;
     if (files !== "go") throw new Error(files === "stay" ? m(CHAT_STAYS) : cloudFilesUnread());
-    const company = await settleCompanyCloud(
-      (now) => wanted() && progress(now.state === "unread" ? "account" : "company"),
-      wanted,
-    );
+    const settle = () =>
+      settleCompanyCloud(
+        (now) => wanted() && progress(now.state === "unread" ? "account" : "company"),
+        wanted,
+      );
+    let company = await settle();
+    while (wanted() && company.state === "signIn") {
+      await Promise.race([ask({ kind: "teamSignIn" }), companySignedIn()]);
+      if (!wanted()) return;
+      endIfSwitched(signedIn);
+      progress("company");
+      company = await settle();
+    }
     if (!wanted()) return;
     if (company.state !== "here") throw new Error(companyCloudProblem(company));
     const { account, limits, origin } = company;

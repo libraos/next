@@ -60,6 +60,31 @@ it.effect("only the workspaces the gateway closed are opened again, and a busy o
   }).pipe(Effect.scoped),
 );
 
+it.effect("one is woken only while Engine has the key it was closed for (core#2188)", () =>
+  Effect.gen(function* () {
+    const closed = yield* Queue.unbounded<ReadonlyArray<string>>();
+    const woken: Array<string> = [];
+    let now = workspace("cloud", { state: "running" });
+    yield* keepOpen(Queue.take(closed), {
+      list: () => Effect.sync(() => ({ state: "listed" as const, workspaces: [now] })),
+      act: ({ name }) =>
+        Effect.sync((): AgentdWorkspaceActionResult => {
+          woken.push(name);
+          return { kind: "workspace", workspace: workspace(name, { state: "running" }) };
+        }),
+    }).pipe(Effect.forkScoped);
+    yield* Queue.offer(closed, ["cloud"]);
+    yield* TestClock.adjust("30 seconds");
+    // Signed out while Engine was busy with the key.
+    now = workspace("cloud", { unmanaged: "no_key" });
+    yield* TestClock.adjust("2 minutes");
+    assert.deepStrictEqual(woken, []);
+    now = workspace("cloud");
+    yield* TestClock.adjust("1 minute");
+    assert.deepStrictEqual(woken, ["cloud"]);
+  }).pipe(Effect.scoped),
+);
+
 it.effect("one Engine still lists as running is opened once it lists it as saved (core#2165)", () =>
   Effect.gen(function* () {
     const closed = yield* Queue.unbounded<ReadonlyArray<string>>();

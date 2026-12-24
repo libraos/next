@@ -340,7 +340,14 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     }
     const due = ours?.state === "set" && (!known.checked || now >= ours.endsAt - RENEW_BEFORE);
     if (ours?.state === "set" && !due && known.confirmed) return;
-    if ((yield* deps.signIn) !== "ready") return;
+    const signIn = yield* deps.signIn;
+    if (signIn === "other") {
+      // Whether Engine holds a key of the person's own, for which no sign-in is needed. Asked once
+      // for each credits read, not at every look.
+      if (seen !== null) yield* free(yield* holder(ours), ours);
+      return;
+    }
+    if (signIn === "wait") return;
     let mayAsk = now >= known.askAt;
 
     let wanted = ours?.state !== "set";
@@ -515,7 +522,9 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
         return { setUp: "here", workspaceLimits, origin: mine.origin };
       const signIn = yield* deps.signIn;
       if (signIn === "wait") return { setUp: "pending", workspaceLimits };
-      if (signIn === "other" || mine?.state === "left" || personal) return {};
+      if (mine?.state === "left" || personal) return {};
+      if (signIn === "other")
+        return account?.viewer === true ? {} : { needsSignIn: true, workspaceLimits };
       return { setUp: problem === null ? "pending" : { problem }, workspaceLimits };
     }),
   };
