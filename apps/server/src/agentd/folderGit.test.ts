@@ -12,7 +12,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
-import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
@@ -174,7 +173,6 @@ it.layer(layer)("a computer without a working Git", (it) => {
       expect(yield* at.folderGit(at.clone)).toEqual({ needsGit: true });
 
       yield* at.installGit;
-      yield* TestClock.adjust("6 seconds");
       expect(yield* at.folderGit(at.clone)).toEqual({ needsGit: false });
       const found = yield* PubSub.take(at.changes);
       expect(found.enrichment.repositoryIdentity?.locator.remoteUrl).toBe(REMOTE);

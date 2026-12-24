@@ -159,9 +159,7 @@ export function useRunOnSend(input: {
         title: (
           <span aria-live="polite">
             {files === "needsGit"
-              ? otherMachine === null
-                ? gt`Not sent yet: Cloud needs Git for this project, and it isn’t installed on this computer`
-                : gt`Not sent yet: Cloud needs Git for this project, and it isn’t installed on ${{ machine: otherMachine }}`
+              ? gt`Not sent yet: Cloud needs Git for this project`
               : otherMachine === null
                 ? gt`Not sent yet: this folder’s files stay on this computer`
                 : gt`Not sent yet: this folder’s files stay on ${{ machine: otherMachine }}`}
@@ -169,7 +167,9 @@ export function useRunOnSend(input: {
         ),
         description:
           files === "needsGit"
-            ? gt`Install Git, then send your message again.`
+            ? otherMachine === null
+              ? gt`Git isn’t installed on this computer. Install it, then send your message again.`
+              : gt`Git isn’t installed on ${{ machine: otherMachine }}. Install it there, then send your message again.`
             : gt`Cloud can’t open them.`,
         actions: (
           <>

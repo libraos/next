@@ -2829,8 +2829,7 @@ it("a project added where a folder's was removed waits for its own look at the f
 
 const NEEDS_GIT =
   "Runs on this computer, because Cloud needs Git for this project and Git isn’t installed here.";
-const ASKS_FOR_GIT =
-  "Not sent yet: Cloud needs Git for this project, and it isn’t installed on this computer";
+const ASKS_FOR_GIT = "Not sent yet: Cloud needs Git for this project";
 
 it("a project in Git on a computer without Git runs there and says why, and goes to Cloud once Git is installed (core#2187)", async () => {
   const folder = DOCUMENTS["a remote"];

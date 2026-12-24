@@ -40,7 +40,12 @@ export const makeFolderGit = Effect.gen(function* () {
       Effect.as(false),
       Effect.catch(() => Effect.map(gitWorks, (works) => !works)),
     );
-    if (!needsGit) yield* enrichment.request(cwd);
+    if (needsGit) return { needsGit } satisfies AgentdFolderGit;
+    const held = yield* enrichment.peek(cwd);
+    // The failure of a moment ago is held for some seconds, and would keep it from looking.
+    if (!held.repositoryIdentityResolved && held.repositoryIdentity === null)
+      yield* enrichment.invalidate([cwd]);
+    yield* enrichment.request(cwd);
     return { needsGit } satisfies AgentdFolderGit;
   });
 });

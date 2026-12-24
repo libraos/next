@@ -500,6 +500,9 @@ export function createAgentdEnvironmentAtoms<R, E>(
     folderGit: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:agentd:folder-git",
       staleTimeMs: 5_000,
+      // While Git is missing, so that one installed meanwhile is noticed.
+      refreshIntervalMs: 15_000,
+      isFinal: ({ needsGit }) => !needsGit,
       execute: (input: AgentdFolderGitInput) =>
         request(WS_METHODS.agentdFolderGit, input).pipe(
           whenUnknownRequest(WS_METHODS.agentdFolderGit, { needsGit: false }),

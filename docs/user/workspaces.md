@@ -221,19 +221,25 @@ limits then if they are yours.
 Git, such as a folder of documents, or of a Git folder that was never published, for example to
 GitHub (one without a Git remote).
 
-- A new thread in such a folder runs on the computer its files are on, also when your company's new
-  threads run on **Cloud**. A line by the message box says so, and the message box shows the model
-  the thread runs on there.
+- A new thread in such a folder runs on the computer its files are on. When your company's new
+  threads run on **Cloud**, a line by the message box says why this one doesn't, and the message box
+  shows the model the thread runs on there.
 - If you pick **Cloud** for it yourself, your message isn't sent right away. Next says that the files
   stay on this computer and lets you choose. **Run on this computer** sends your message from here.
   **Send without the files** sends it to **Cloud**, where the thread starts in the workspace's home
   folder: it can't read or change the files in your folder, and what it makes stays in the workspace.
   Next keeps your choice for that thread.
 - If you send before Next knows whether the folder has a Git remote, your message waits until it
-  does.
+  does. If Next can't find out, it says so, and **Run on this computer** sends your message from here.
 
-A **No project** chat has no folder of yours, so it runs on **Cloud** as any other thread and stays a
-**No project** chat there.
+You don't need Git on your computer to work in an ordinary folder. Next needs it only to take a
+project that is in Git to **Cloud**: without it, a new thread in that project runs on your computer
+and the message box says that Git isn't installed. Once you have installed Git, Next notices within
+a minute.
+
+A **No project** chat has no folder of yours, so it can run on **Cloud** as any other thread and stays
+a **No project** chat there. It goes there by itself only when your company's new threads run on
+**Cloud**. With an account of your own it starts on your computer until you pick **Cloud**.
 
 A GitHub repository is checked out in the workspace as [above](#open-a-workspace), so it needs a
 GitHub sign-in there if it is private. Without one, your message waits, with
