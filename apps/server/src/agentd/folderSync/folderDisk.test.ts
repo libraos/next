@@ -29,24 +29,28 @@ import { RenameNew } from "./renameNew.ts";
 
 const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const text = (content: string) => new TextEncoder().encode(content);
+const PLATFORM = HostProcess.Platform.defaultValue();
+const ON_WINDOWS = PLATFORM === "win32";
 /** macOS tells no app whether a file is open elsewhere, so there a held file stays. */
-const tellsUse = HostProcess.Platform.defaultValue() !== "darwin";
+const tellsUse = PLATFORM !== "darwin";
 
 /** A folder with a neighbour outside it, on a disk a test can break. */
 const setup = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const outside = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "folder-disk-" }));
-  const root = paths.join(outside, "folder");
+  // As `faults` names paths.
+  const inOutside = (name: string) => paths.join(outside, name).replaceAll(paths.sep, "/");
+  const root = inOutside("folder");
   yield* fs.makeDirectory(root);
   yield* fs.writeFileString(paths.join(outside, "secret.txt"), "outside");
   const faults = noFaults();
   /** The app's own data. */
-  const app = paths.join(outside, "app");
+  const app = inOutside("app");
   /** As after a restart: nothing but what is on the disk is known. */
   const start = makeFolderDisk(app).pipe(Effect.provide(layerFaultyDisk(faults)));
   const disk = yield* start;
-  const at = (path: string) => paths.join(root, path);
+  const at = (path: string) => `${root}/${path}`;
   const put = Effect.fnUntraced(function* (path: string, content: string) {
     yield* fs.makeDirectory(paths.dirname(at(path)), { recursive: true });
     yield* fs.writeFileString(at(path), content);
@@ -698,8 +702,10 @@ it.layer(layerNode)("folderDisk", (it) => {
       yield* put("Quarterly.docx", "old");
       const kept: Array<string> = [];
       faults.fail = (move) => (move === "rename" || move === "remove" ? "EBUSY" : null);
-      expect(yield* replace("Quarterly.docx", "new", "old", kept)).toBe("open");
-      expect(yield* remove("Quarterly.docx", "old")).toBe("open");
+      // Live, as a lock on Windows is waited out.
+      const locked = TestClock.withLive(replace("Quarterly.docx", "new", "old", kept));
+      expect(yield* locked).toBe("open");
+      expect(yield* TestClock.withLive(remove("Quarterly.docx", "old"))).toBe("open");
       faults.fail = () => null;
       yield* put("~$arterly.docx", "who has it open");
       expect(yield* replace("Quarterly.docx", "new", "old", kept)).toBe("open");
@@ -741,7 +747,8 @@ it.layer(layerNode)("folderDisk", (it) => {
         "~$Plan.docx": "x",
         ".DS_Store": "x",
         "Thumbs.db": "x",
-        "what?.txt": "x",
+        // Windows can't make one.
+        ...(ON_WINDOWS ? {} : { "what?.txt": "x" }),
         [partial]: "half",
         [`${PARTIAL_PREFIX}mine`]: "x",
       }))
@@ -768,7 +775,7 @@ it.layer(layerNode)("folderDisk", (it) => {
         hash: yield* disk.hashOf(text("plan")),
         size: 4,
       });
-      expect(scan.files.get("run.sh")?.executable).toBe(true);
+      expect(scan.files.get("run.sh")?.executable).toBe(ON_WINDOWS ? undefined : true);
       expect(scan.emptyFolders.toSorted()).toEqual(["empty", "only-junk"]);
       expect(scan.stays).toEqual([
         { path: ".env", reason: "credentials" },
@@ -779,7 +786,7 @@ it.layer(layerNode)("folderDisk", (it) => {
         { path: "node_modules", reason: "packages" },
         { path: "sub/.env.local", reason: "credentials" },
         { path: "sub/private.txt", reason: "ignored" },
-        { path: "what?.txt", reason: "name" },
+        ...(ON_WINDOWS ? [] : [{ path: "what?.txt", reason: "name" }]),
       ]);
       expect(yield* namesIn()).not.toContain(partial);
       expect(yield* namesIn()).toContain(`${PARTIAL_PREFIX}mine`);
@@ -808,7 +815,19 @@ it.layer(layerNode)("folderDisk", (it) => {
       });
       faults.fail = (move, path) => (move === "read" && path.endsWith("a.txt") ? "EBUSY" : null);
       const scan = yield* disk.scan(root, { maxFiles: 2 });
-      expect(scan).toMatchObject({ stays: [{ path: "a.txt", reason: "unreadable" }] });
+      expect(scan).toMatchObject({
+        stays: [{ path: "a.txt", reason: "unreadable" }],
+        unread: new Map([["a.txt", "open"]]),
+      });
+      // Without the rules of a folder, what they leave out could go, so all of it is held.
+      yield* put("sub/.gitignore", "secret.txt");
+      yield* put("sub/secret.txt", "x");
+      faults.fail = (move, path) => (move === "read" && path.endsWith("ignore") ? "EBUSY" : null);
+      const held = yield* disk.scan(root, { maxFiles: 9 });
+      expect(held).toMatchObject({
+        stays: [{ path: "sub", reason: "unreadable" }],
+        unread: new Map([["sub", "open"]]),
+      });
     }).pipe(Effect.scoped),
   );
 
@@ -816,7 +835,9 @@ it.layer(layerNode)("folderDisk", (it) => {
     Effect.gen(function* () {
       const { put, disk, root, app, at, fs } = yield* setup;
       yield* put("Plan.txt", "here");
-      expect(yield* disk.ignoresCase(root, ["Plan.txt"])).toBe(false);
+      // As the temporary folder's own disk is.
+      const folds = ON_WINDOWS || PLATFORM === "darwin";
+      expect(yield* disk.ignoresCase(root, ["Plan.txt"])).toBe(folds);
       const folding = yield* makeFolderDisk(app).pipe(Effect.provide(layerIgnoringCase));
       expect(yield* folding.ignoresCase(root, ["Plan.txt"])).toBe(true);
       const bytes = text("there");

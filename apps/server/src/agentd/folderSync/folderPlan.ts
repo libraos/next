@@ -1,4 +1,6 @@
-import { foldCase, foldersAbove } from "./folderNames.ts";
+import type { AgentdFolderSyncStays } from "@t3tools/contracts";
+
+import { besidePath, foldCase, foldersAbove } from "./folderNames.ts";
 
 // What one sync does, from what each side holds now and the version both had last. It is pure: a
 // mistake here loses somebody's document, so every case is in folderPlan.test.ts. Nothing in a
@@ -14,9 +16,14 @@ export interface PlanSide {
   readonly emptyFolders: ReadonlyArray<string>;
   /**
    * What is there but not in `files`: left out by a rule, too large, or unreadable. A file in it,
-   * or inside a folder in it, is not gone, so nothing is decided about it.
+   * or inside a folder in it, is not gone, and is never replaced.
    */
-  readonly stays: ReadonlyArray<string>;
+  readonly stays: ReadonlyArray<AgentdFolderSyncStays>;
+  /**
+   * Files and folders in `stays` that would travel, had they been read this time. They may have
+   * changed, so the sides aren't in step until a later look can read them.
+   */
+  readonly unread: ReadonlySet<string>;
 }
 
 export interface PlanInput {
@@ -40,9 +47,20 @@ export interface PlanMove extends PlanFile {
   readonly expected: string | null;
 }
 
+export interface PlanVersion {
+  readonly path: string;
+  readonly hash: string;
+}
+
+export interface PlanBeside extends PlanFile {
+  readonly path: string;
+  /** Where the version there goes. */
+  readonly place: string;
+}
+
 export interface Plan {
   /** The same on both sides. */
-  readonly agree: ReadonlyArray<{ readonly path: string; readonly hash: string }>;
+  readonly agree: ReadonlyArray<PlanVersion>;
   /** On neither side any more. */
   readonly gone: ReadonlyArray<string>;
   /** Here to there. New files come first, so a version saved beside is there before another goes. */
@@ -51,24 +69,29 @@ export interface Plan {
   readonly remove: ReadonlyArray<{ readonly path: string; readonly expected: string }>;
   /** There to here. */
   readonly save: ReadonlyArray<PlanMove>;
-  /** Changed on both sides: the version there goes beside the one here, whose content is `here`. */
-  readonly beside: ReadonlyArray<PlanFile & { readonly path: string; readonly here: string }>;
-  /** Deleted there, and unchanged here: the person decides. */
-  readonly ask: ReadonlyArray<{ readonly path: string; readonly hash: string }>;
+  /** Changed on both sides: the version there goes beside the one here. */
+  readonly beside: ReadonlyArray<PlanBeside>;
+  /** Deleted there, and not known to have changed here: the person decides. */
+  readonly ask: ReadonlyArray<PlanVersion>;
   readonly foldersThere: ReadonlyArray<string>;
   readonly foldersHere: ReadonlyArray<string>;
   /**
-   * Too much for one sync. The smaller files go first and the rest with a later one, but a new
-   * folder that alone is over the limit is named once and stays whole, as an agent's install of
-   * packages would otherwise trickle in.
+   * New folders that alone are over the limit stay whole and are named once: such a one is mostly
+   * an install of packages. Anything else goes, however much it is together.
    */
-  readonly laterHere: ReadonlyArray<string>;
-  readonly laterThere: ReadonlyArray<string>;
+  readonly hugeHere: ReadonlyArray<string>;
+  readonly hugeThere: ReadonlyArray<string>;
   /** The other side has something else in that place, such as a folder or a name in other case. */
   readonly clashHere: ReadonlyArray<string>;
   readonly clashThere: ReadonlyArray<string>;
-  /** A rule here, as a `.gitignore`, leaves these out. */
-  readonly excludedThere: ReadonlyArray<string>;
+  /** Changed there, and a rule here, as a `.gitignore`, leaves these out. */
+  readonly excludedThere: ReadonlyArray<AgentdFolderSyncStays>;
+  /** Changed there, and decided once the file here can be read. */
+  readonly heldHere: ReadonlyArray<PlanVersion>;
+  /** Files and folders that couldn't be read there, so nobody can say whether they changed. */
+  readonly heldThere: ReadonlyArray<string>;
+  /** Changed here, and can't go now while the copy has another version. */
+  readonly stuck: ReadonlyArray<{ readonly path: string; readonly reason: "too_large" | "failed" }>;
 }
 
 export type FileDecision =
@@ -97,15 +120,28 @@ export function decideFile(
   return "beside";
 }
 
-/** Whether a path is one of `stays` or inside one of them. */
-const coveredBy = (stays: ReadonlyArray<string>) => {
-  const all = new Set(stays);
-  return (path: string) => all.has(path) || foldersAbove(path).some((folder) => all.has(folder));
+const pathsOf = (items: ReadonlyArray<{ readonly path: string }>) => items.map(({ path }) => path);
+
+/** Why a side holds a path without its content, if it does: for itself, or with a folder above. */
+const holdsOf = (side: PlanSide) => {
+  type Why = AgentdFolderSyncStays["reason"] | "unread";
+  const why = new Map(
+    side.stays.map(({ path, reason }): [string, Why] => [
+      path,
+      side.unread.has(path) ? "unread" : reason,
+    ]),
+  );
+  return (path: string): Why | undefined => {
+    const above = foldersAbove(path).find((folder) => why.has(folder));
+    if (above === undefined) return why.get(path);
+    // Of what stays, only a folder can hold others: a large file is in the place of one.
+    return why.get(above) === "large" ? "name" : why.get(above);
+  };
 };
 
 const foldersOf = (side: PlanSide) =>
   new Set([
-    ...[...side.files.keys(), ...side.emptyFolders, ...side.stays].flatMap(foldersAbove),
+    ...[...side.files.keys(), ...side.emptyFolders, ...pathsOf(side.stays)].flatMap(foldersAbove),
     ...side.emptyFolders,
   ]);
 
@@ -122,7 +158,7 @@ const placesOf = (side: PlanSide, ignoresCase: boolean) => {
     taken.set(key(path), { path, kind: "file" });
   };
   for (const path of side.files.keys()) add(path);
-  for (const path of [...side.emptyFolders, ...side.stays])
+  for (const path of [...side.emptyFolders, ...pathsOf(side.stays)])
     addFolders([...foldersAbove(path), path]);
   const fits = (path: string, kind: "file" | "folder") =>
     [...foldersAbove(path), path].every((place) => {
@@ -139,26 +175,75 @@ const placesOf = (side: PlanSide, ignoresCase: boolean) => {
   };
 };
 
+/**
+ * Names for versions saved beside another: ones nothing has. A file here that has the content
+ * already is no such copy: it can change before the version there is replaced.
+ */
+const besidePlaces = ({ here, there }: PlanInput) => {
+  const taken = new Set(
+    [here, there]
+      .flatMap((side) => [...side.files.keys(), ...foldersOf(side), ...pathsOf(side.stays)])
+      .map(foldCase),
+  );
+  return (path: string) => {
+    let attempt = 1;
+    while (taken.has(foldCase(besidePath(path, attempt)))) attempt += 1;
+    const place = besidePath(path, attempt);
+    taken.add(foldCase(place));
+    return place;
+  };
+};
+
 export function planFolderSync(input: PlanInput): Plan {
   const { here, there, base } = input;
-  const stays = coveredBy([...here.stays, ...there.stays]);
+  const holdsHere = holdsOf(here);
+  const holdsThere = holdsOf(there);
   const placesHere = placesOf(here, here.ignoresCase);
   const placesThere = placesOf(there, false);
 
-  const agree: Array<Plan["agree"][number]> = [];
+  const agree: Array<PlanVersion> = [];
   const gone: Array<string> = [];
   const send: Array<PlanMove> = [];
   const remove: Array<Plan["remove"][number]> = [];
   const save: Array<PlanMove> = [];
-  const beside: Array<Plan["beside"][number]> = [];
-  const ask: Array<Plan["ask"][number]> = [];
+  const beside: Array<PlanBeside> = [];
+  const ask: Array<PlanVersion> = [];
   const clashHere: Array<string> = [];
   const clashThere: Array<string> = [];
-  const excludedThere: Array<string> = [];
+  const excludedThere: Array<AgentdFolderSyncStays> = [];
+  const heldHere: Array<PlanVersion> = [];
+  const stuck: Array<Plan["stuck"][number]> = [];
+  const placeFor = besidePlaces(input);
+
+  /** What can be said of a file that one side holds without its content. */
+  const decideHeld = (path: string) => {
+    const mine = here.files.get(path);
+    const theirs = there.files.get(path);
+    const was = base.get(path);
+    const [whyHere, whyThere] = [holdsHere(path), holdsThere(path)];
+    if (whyThere !== undefined) {
+      // One over the limit isn't the version both had: that one fitted.
+      const changedHere = whyHere === "large" || (mine !== undefined && mine.hash !== was);
+      if (changedHere && whyThere === "unread") stuck.push({ path, reason: "failed" });
+      if (changedHere && whyThere === "large") stuck.push({ path, reason: "too_large" });
+      return;
+    }
+    const changedThere = theirs !== undefined && theirs.hash !== was;
+    if (whyHere === "large") {
+      if (changedThere) beside.push({ path, ...theirs, place: placeFor(path) });
+      else if (theirs !== undefined) stuck.push({ path, reason: "too_large" });
+    } else if (whyHere === "unread") {
+      if (changedThere) heldHere.push({ path, hash: theirs.hash });
+      else if (theirs === undefined && was !== undefined) ask.push({ path, hash: was });
+    } else if (whyHere !== undefined && changedThere) excludedThere.push({ path, reason: whyHere });
+  };
 
   const paths = [...new Set([...base.keys(), ...here.files.keys(), ...there.files.keys()])].sort();
   for (const path of paths) {
-    if (stays(path)) continue;
+    if (holdsHere(path) !== undefined || holdsThere(path) !== undefined) {
+      decideHeld(path);
+      continue;
+    }
     const mine = here.files.get(path);
     const theirs = there.files.get(path);
     const was = base.get(path);
@@ -177,11 +262,11 @@ export function planFolderSync(input: PlanInput): Plan {
         placesThere.free(path);
         break;
       case "save":
-        if (here.excludes(path)) excludedThere.push(path);
+        if (here.excludes(path)) excludedThere.push({ path, reason: "ignored" });
         else save.push({ path, ...theirs!, expected: mine?.hash ?? null });
         break;
       case "beside":
-        beside.push({ path, ...theirs!, here: mine!.hash });
+        beside.push({ path, ...theirs!, place: placeFor(path) });
         break;
       case "ask":
         ask.push({ path, hash: mine!.hash });
@@ -195,7 +280,7 @@ export function planFolderSync(input: PlanInput): Plan {
   const withoutHuge = (
     moves: ReadonlyArray<PlanMove>,
     to: PlanSide,
-    later: Array<string>,
+    huge: Array<string>,
   ): ReadonlyArray<PlanMove> => {
     const has = foldersOf(to);
     const sizes = new Map<string, { bytes: number; files: number }>();
@@ -206,53 +291,28 @@ export function planFolderSync(input: PlanInput): Plan {
       const { bytes, files } = sizes.get(folder) ?? { bytes: 0, files: 0 };
       sizes.set(folder, { bytes: bytes + size, files: files + 1 });
     }
-    const huge = new Set(
-      [...sizes].flatMap(([folder, { bytes, files }]) =>
-        bytes > input.maxBytes || files > input.maxFiles ? [folder] : [],
-      ),
-    );
-    later.push(...huge);
-    return moves.filter(({ path }) => !huge.has(newFolderOf(path) ?? ""));
+    for (const [folder, { bytes, files }] of sizes)
+      if (bytes > input.maxBytes || files > input.maxFiles) huge.push(folder);
+    const left = new Set(huge);
+    return moves.filter(({ path }) => !left.has(newFolderOf(path) ?? ""));
   };
 
-  /** The smallest first, while they fit in one sync. */
-  let bytes = 0;
-  let files = 0;
-  const within = <Move extends PlanFile & { readonly path: string }>(
-    moves: ReadonlyArray<Move>,
-    later: Array<string>,
-  ) => {
-    const going = new Set<string>();
-    for (const { path, size } of moves.toSorted((a, b) => a.size - b.size)) {
-      if (files + 1 > input.maxFiles || bytes + size > input.maxBytes) later.push(path);
-      else {
-        files += 1;
-        bytes += size;
-        going.add(path);
-      }
-    }
-    return moves.filter(({ path }) => going.has(path));
-  };
-
-  const laterThere: Array<string> = [];
-  const besideNow = within(beside, laterThere);
+  const hugeThere: Array<string> = [];
   const fitting = save.filter(({ path }) => {
     const fits = placesHere.fitsFile(path);
     if (fits) placesHere.add(path);
     else clashThere.push(path);
     return fits;
   });
-  const saveNow = within(withoutHuge(fitting, here, laterThere), laterThere);
-  bytes = 0;
-  files = 0;
-  const laterHere: Array<string> = [];
+  const saveNow = withoutHuge(fitting, here, hugeThere);
+  const hugeHere: Array<string> = [];
   const sendable = send.filter(({ path }) => {
     const fits = placesThere.fitsFile(path);
     if (fits) placesThere.add(path);
     else clashHere.push(path);
     return fits;
   });
-  const sendNow = within(withoutHuge(sendable, there, laterHere), laterHere);
+  const sendNow = withoutHuge(sendable, there, hugeHere);
 
   const newFolders = (
     from: PlanSide,
@@ -261,7 +321,12 @@ export function planFolderSync(input: PlanInput): Plan {
   ): ReadonlyArray<string> => {
     const has = foldersOf(to);
     return from.emptyFolders.filter(
-      (path) => !input.baseFolders.has(path) && !has.has(path) && !stays(path) && fits(path),
+      (path) =>
+        !input.baseFolders.has(path) &&
+        !has.has(path) &&
+        holdsHere(path) === undefined &&
+        holdsThere(path) === undefined &&
+        fits(path),
     );
   };
 
@@ -274,16 +339,21 @@ export function planFolderSync(input: PlanInput): Plan {
     ],
     remove,
     save: saveNow,
-    beside: besideNow,
+    beside,
     ask,
     foldersThere: newFolders(here, there, placesThere.fitsFolder),
     foldersHere: newFolders(there, here, placesHere.fitsFolder).filter(
       (path) => !here.excludes(path),
     ),
-    laterHere,
-    laterThere,
+    hugeHere,
+    hugeThere,
     clashHere,
     clashThere,
     excludedThere,
+    heldHere,
+    heldThere: [...there.unread].filter(
+      (path) => [undefined, "unread", "large"].includes(holdsHere(path)) && !here.excludes(path),
+    ),
+    stuck,
   };
 }

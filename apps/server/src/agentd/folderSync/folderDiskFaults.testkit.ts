@@ -28,7 +28,7 @@ export const diskError = (code: string, method: string, path: string) =>
 
 type Move = "rename" | "link" | "remove" | "write" | "read" | "makeDirectory" | "isClosed";
 
-/** What a test makes a disk do. Each is asked right before the real call. */
+/** What a test makes a disk do. Each is asked right before the real call, of a path with "/". */
 export interface DiskFaults {
   /** An error code to fail with, or null to go on. */
   fail: (move: Move, path: string) => string | null;
@@ -45,16 +45,19 @@ export const layerFaultyDisk = (faults: DiskFaults) =>
       const real = yield* FileSystem.FileSystem;
       const renameNew = yield* RenameNew;
       const openFiles = yield* OpenFiles;
+      const { sep } = yield* Path.Path;
+      // Windows' own calls get a path as `\\?\C:\folder`.
+      const named = (path: string) => path.replaceAll(sep, "/").replace(/^\/\/\?\//, "");
       const through = <A>(
         move: Move,
         path: string,
         call: Effect.Effect<A, PlatformError.PlatformError>,
       ) =>
-        Effect.suspend(() => faults.before(move, path)).pipe(
+        Effect.suspend(() => faults.before(move, named(path))).pipe(
           Effect.interruptible,
           Effect.andThen(
             Effect.suspend(() => {
-              const code = faults.fail(move, path);
+              const code = faults.fail(move, named(path));
               return code === null ? call : Effect.fail(diskError(code, move, path));
             }),
           ),
@@ -94,7 +97,7 @@ export const layerFaultyDisk = (faults: DiskFaults) =>
                   writeAll: (bytes: Uint8Array) =>
                     // Half of it lands first, as when a disk fills up on the way.
                     Effect.suspend(() => {
-                      const code = faults.fail("write", path);
+                      const code = faults.fail("write", named(path));
                       return code === null
                         ? file.writeAll(bytes)
                         : file

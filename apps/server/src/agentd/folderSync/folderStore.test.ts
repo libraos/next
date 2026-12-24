@@ -157,8 +157,8 @@ it.layer(layerNode)("folderStore", (it) => {
       const home = paths.join(top, "home", "ada");
       const base = paths.join(home, ".app");
       const refusalOf = Effect.fnUntraced(function* (path: string, platform: NodeJS.Platform) {
-        const at = path.startsWith("/") ? path : paths.join(home, path);
-        if (!path.startsWith("/")) yield* fs.makeDirectory(at, { recursive: true });
+        const at = paths.isAbsolute(path) ? path : paths.join(home, path);
+        if (!paths.isAbsolute(path)) yield* fs.makeDirectory(at, { recursive: true });
         return yield* folderRefusal(at).pipe(
           Effect.provide(ServerConfig.layerTest(process.cwd(), base)),
           Effect.provideService(HostProcess.HomeDirectory, home),

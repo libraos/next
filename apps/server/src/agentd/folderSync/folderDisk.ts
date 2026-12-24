@@ -55,7 +55,7 @@ export interface FolderScan {
   readonly emptyFolders: ReadonlyArray<string>;
   /** What is there and isn't in `files`, but for junk. */
   readonly stays: ReadonlyArray<AgentdFolderSyncStays>;
-  /** The `unreadable` files, with what kept them from being read. */
+  /** The `unreadable` files and folders that would travel, with what kept them from being read. */
   readonly unread: ReadonlyMap<string, FolderDiskError["reason"]>;
   readonly bytes: number;
   /** Whether a `.gitignore` of this folder leaves out a path that needn't exist. */
@@ -381,7 +381,8 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
 
   /**
    * Puts a file in its place. `expected` is the content it replaces, null for a new file; anything
-   * else there now fails as `changed`. A file that already has the content is left as it is.
+   * else there now fails as `changed`. A file that already has the content is left as it is, and
+   * the answer is false.
    */
   const write = Effect.fn("FolderDisk.write")(function* <E = never>(
     root: string,
@@ -393,13 +394,13 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
       readonly executable?: boolean | undefined;
     },
     options?: ReplaceOptions<E>,
-  ): Effect.fn.Return<void, FolderDiskError | E> {
+  ): Effect.fn.Return<boolean, FolderDiskError | E> {
     const { path, bytes, hash, expected } = file;
     if (!isSyncedPath(path) || (yield* hashOf(bytes)) !== hash)
       return yield* failed(path, "refused");
     yield* enter(root, foldersAbove(path), true);
     const before = yield* look(root, path);
-    if (before?.hash === hash) return;
+    if (before?.hash === hash) return false;
     if ((before?.hash ?? null) !== expected) return yield* failed(path, "changed");
     if (before !== null && options !== undefined) {
       yield* mindOpenDocument(root, path);
@@ -425,26 +426,30 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
       yield* stillAs(root, path, null);
       yield* put;
     }).pipe(Effect.ensuring(fs.remove(partial, { force: true }).pipe(Effect.ignore)));
+    return true;
   });
 
-  /** Deletes a file that still has the expected content, and the folders it leaves empty. */
+  /**
+   * Deletes a file that still has the expected content, and the folders it leaves empty. Answers
+   * false when there is no such file any more.
+   */
   const remove = Effect.fn("FolderDisk.remove")(function* <E = never>(
     root: string,
     path: string,
     expected: string,
     options?: ReplaceOptions<E>,
-  ): Effect.fn.Return<void, FolderDiskError | E> {
+  ): Effect.fn.Return<boolean, FolderDiskError | E> {
     if (!isSyncedPath(path)) return yield* failed(path, "refused");
     const above = foldersAbove(path);
     const parent = yield* enter(root, above, false).pipe(Effect.result);
     // Its folder is gone, and so is the file.
     if (parent._tag === "Failure" && parent.failure.reason === "changed") {
       yield* enter(root, [], false);
-      return;
+      return false;
     }
     yield* Effect.fromResult(parent);
     const before = yield* look(root, path);
-    if (before === null) return;
+    if (before === null) return false;
     if (before.hash !== expected) return yield* failed(path, "changed");
     if (options !== undefined) {
       yield* mindOpenDocument(root, path);
@@ -452,6 +457,7 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
     }
     yield* displace(root, path, before, null);
     yield* removeEmptyFolders(root, above);
+    return true;
   });
 
   const makeFolder = Effect.fn("FolderDisk.makeFolder")(function* (root: string, path: string) {
@@ -496,6 +502,11 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
     const found: Array<{ readonly path: string; readonly info: FileSystem.File.Info }> = [];
     const stays: Array<AgentdFolderSyncStays> = [];
     const unread = new Map<string, FolderDiskError["reason"]>();
+    /** Left alone until a later scan, and never taken for deleted. */
+    const hold = (path: string, reason: FolderDiskError["reason"]) => {
+      stays.push({ path, reason: "unreadable" });
+      unread.set(path, reason);
+    };
     const emptyFolders: Array<string> = [];
     const rulesOf = new Map<string, PathFilter.PathFilter>();
     const maxFileBytes = limits.maxFileBytes ?? AGENTD_FOLDER_SYNC_MAX_BYTES;
@@ -504,10 +515,7 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
     yield* enter(root, [], false);
     // Named, so that a file still out of its place isn't taken for one the person deleted.
     if (limits.clearPartials === true)
-      for (const path of yield* held.finish(root)) {
-        stays.push({ path, reason: "unreadable" });
-        unread.set(path, "denied");
-      }
+      for (const path of yield* held.finish(root)) hold(path, "denied");
     const pending = [{ folder: "", rules: PathFilter.empty }];
     while (pending.length > 0) {
       const { folder, rules: outer } = pending.pop()!;
@@ -523,8 +531,9 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
         listed = yield* list;
       }
       if (listed._tag === "Failure") {
-        if (folder === "") return yield* fromPlatform("")(listed.failure);
-        stays.push({ path: folder, reason: "unreadable" });
+        const error = fromPlatform(folder)(listed.failure);
+        if (folder === "") return yield* error;
+        hold(folder, error.reason);
         continue;
       }
       const entries = listed.success;
@@ -533,8 +542,9 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
         const text = yield* fs.readFileString(at(root, inside(".gitignore"))).pipe(Effect.result);
         if (text._tag === "Failure") {
           // Without its rules, something it leaves out could go.
-          if (folder === "") return yield* fromPlatform(".gitignore")(text.failure);
-          stays.push({ path: folder, reason: "unreadable" });
+          const error = fromPlatform(inside(".gitignore"))(text.failure);
+          if (folder === "") return yield* error;
+          hold(folder, error.reason);
           continue;
         }
         rules = PathFilter.concat(outer, IgnoreFile.gitignore(text.success, { scope: folder }));
@@ -566,13 +576,19 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
           travels += 1;
           pending.push({ folder: path, rules });
         } else {
-          const info =
-            type === "File" ? yield* fs.lstat(at(root, path)).pipe(Effect.option) : Option.none();
-          if (Option.isNone(info) || info.value.type !== "File") {
+          // A socket or a device, which never travels.
+          if (type !== "File") {
             stays.push({ path, reason: "unreadable" });
             continue;
           }
-          const size = Number(info.value.size);
+          const looked = yield* fs.lstat(at(root, path)).pipe(Effect.result);
+          if (looked._tag === "Failure" || looked.success.type !== "File") {
+            const failure = looked._tag === "Failure" ? looked.failure : null;
+            hold(path, failure === null ? "changed" : fromPlatform(path)(failure).reason);
+            continue;
+          }
+          const info = looked.success;
+          const size = Number(info.size);
           bytes += size;
           if (limits.maxBytes !== undefined && bytes > limits.maxBytes) return "too_large";
           if (size > maxFileBytes) {
@@ -581,7 +597,7 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
           }
           entriesSeen += 1;
           travels += 1;
-          found.push({ path, info: info.value });
+          found.push({ path, info });
         }
         if (entriesSeen > limits.maxFiles) return "too_many_files";
       }
@@ -589,13 +605,12 @@ export const makeFolderDisk = Effect.fn("FolderDisk.make")(function* (heldDir: s
     }
     const files = new Map<string, FolderCopyFile>();
     const readOne = Effect.fnUntraced(function* ({ path, info }: (typeof found)[number]) {
-      // Held by another program, or being written: left alone until a later scan.
+      // Locked by another program, or being written.
       const read = hashed
         ? yield* look(root, path).pipe(Effect.catch(({ reason }) => Effect.succeed(reason)))
         : { hash: "", bytes: { length: Number(info.size) } };
       if (read === null || typeof read === "string") {
-        stays.push({ path, reason: "unreadable" });
-        unread.set(path, read ?? "changed");
+        hold(path, read ?? "changed");
         return;
       }
       const executable = platform !== "win32" && (info.mode & 0o100) !== 0;

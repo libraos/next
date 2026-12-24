@@ -34,6 +34,8 @@ export class FolderSyncStop extends Schema.TaggedError<FolderSyncStop>()("Folder
   reason: Schema.String as Schema.Schema<AgentdFolderSyncWaitReason>,
   /** For the person to read, when there is more to say than the reason. */
   message: Schema.optionalKey(Schema.String),
+  /** What it is about, when that is a file. */
+  file: Schema.optionalKey(Schema.String),
   cause: Schema.optionalKey(Schema.Defect()),
 }) {}
 

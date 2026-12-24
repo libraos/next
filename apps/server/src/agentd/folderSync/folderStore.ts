@@ -34,6 +34,8 @@ export const StoredFile = Schema.Struct({
   beforeSize: NonNegativeInt,
   /** What the save put here; null when it deleted the file. */
   after: Schema.NullOr(Hash),
+  /** While `writing`: this conflict's copy is made. Another program's file can have its content. */
+  made: Schema.optionalKey(Schema.Boolean),
   /** An Undo is done with it. */
   settled: Schema.optionalKey(Schema.Boolean),
 });
@@ -80,6 +82,8 @@ export const StoredFolder = Schema.Struct({
   running: Schema.Boolean,
   /** Changed there and not yet saved here. */
   owed: Schema.Record(Schema.String, StoredChange),
+  /** Changed there and kept there, as when something else has the place here: for its turns. */
+  aside: Schema.optionalKey(Schema.Record(Schema.String, StoredChange)),
   /** Deleted there, waiting for an answer. */
   deletions: Schema.Record(Schema.String, StoredChange),
   saves: Schema.Array(StoredSave),

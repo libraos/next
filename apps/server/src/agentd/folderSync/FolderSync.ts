@@ -2,6 +2,7 @@ import {
   AGENTD_FOLDER_SYNC_MAX_BYTES,
   AGENTD_FOLDER_SYNC_MAX_FILES,
   AGENTD_FOLDER_SYNC_MAX_LISTED,
+  AGENTD_FOLDER_SYNC_MAX_LISTED_CONFLICTS,
   AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED,
   type AgentdFolderSync,
   type AgentdFolderSyncAnswerDeletionInput,
@@ -107,6 +108,7 @@ const RARELY: ReadonlySet<AgentdFolderSyncWaitReason> = new Set([
   "copy_missing",
   "signed_out",
   "too_many_files",
+  "too_large",
 ]);
 
 const MESSAGES: Record<AgentdFolderSyncError["reason"], string> = {
@@ -143,23 +145,34 @@ const reasonOf = (reason: AgentdFolderSyncWaitReason): AgentdFolderSyncError["re
 const fromStop = (error: FolderSyncStop) =>
   fault(reasonOf(error.reason), error.message || undefined);
 
+/** For what changes the folder here. */
+const fromChange = ({ reason }: { readonly reason: string }) =>
+  fault(reason === "disk_full" ? "disk_full" : "failed");
+
 const listed = <Item>(items: ReadonlyArray<Item>) => items.slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED);
 
 const statusOf = ({ status }: Pick<OpenFolder, "status">) =>
   status.state === "waiting" ? { ...status, files: listed(status.files) } : status;
 
-const viewOfSave = (save: StoredSave): AgentdFolderSyncSave => ({
-  saveId: save.saveId,
-  savedAt: save.savedAt,
-  turns: save.turns,
-  files: save.files.slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED).map(({ path, change, of }) => ({
-    path,
-    change,
-    ...(of === undefined ? {} : { of }),
-  })),
-  filesTotal: save.files.length,
-  undo: save.state === "saved" || save.state === "writing" ? "available" : save.state,
-});
+const viewOfSave = (save: StoredSave): AgentdFolderSyncSave => {
+  const totals = { new: 0, changed: 0, beside: 0, deleted: 0 };
+  for (const { change } of save.files) totals[change] += 1;
+  const conflicts = save.files.flatMap(({ path, of }) => (of === undefined ? [] : [{ path, of }]));
+  return {
+    saveId: save.saveId,
+    savedAt: save.savedAt,
+    turns: save.turns,
+    files: save.files
+      .slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED)
+      .map(({ path, change, of }) => ({ path, change, ...(of === undefined ? {} : { of }) })),
+    filesTotal: save.files.length,
+    totals,
+    ...(conflicts.length === 0
+      ? {}
+      : { conflicts: conflicts.slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED_CONFLICTS) }),
+    undo: save.state === "saved" || save.state === "writing" ? "available" : save.state,
+  };
+};
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -188,7 +201,11 @@ const make = Effect.gen(function* () {
     saves: record.saves
       .filter(({ undoes, state }) => undoes === undefined && state !== "writing")
       .map(viewOfSave),
-    deletions: Object.entries(record.deletions).map(([path, { turns }]) => ({ path, turns })),
+    deletions: Object.entries(record.deletions).map(([path, { hash, turns }]) => ({
+      path,
+      turns,
+      version: hash,
+    })),
     stays: listed(stays),
     staysTotal: stays.length,
     staysThere: listed(staysThere),
@@ -201,6 +218,11 @@ const make = Effect.gen(function* () {
   let signedIn: string | null = null;
   const inUse = (folder: OpenFolder | undefined): folder is OpenFolder =>
     folder !== undefined && folder.record.account === signedIn;
+  const folderOf = Effect.fn("FolderSync.folderOf")(function* (folderId: string) {
+    const folder = folders.get(folderId);
+    if (!inUse(folder)) return yield* fault("not_found");
+    return folder;
+  });
   const events = yield* Effect.acquireRelease(
     PubSub.unbounded<AgentdFolderSyncEvent>(),
     PubSub.shutdown,
@@ -231,6 +253,9 @@ const make = Effect.gen(function* () {
   const lock = yield* KeyedLock.make<string>();
   const alone = <A, E, R>(folder: OpenFolder, effect: Effect.Effect<A, E, R>) =>
     lock.withLock(folder.record.root, effect);
+  /** The same, unless what it waited for forgot the folder or signed its account out. */
+  const aloneStill = <A, E>(folder: OpenFolder, effect: Effect.Effect<A, E>) =>
+    alone(folder, folderOf(folder.record.folderId).pipe(Effect.andThen(effect)));
 
   const watchers = yield* FiberMap.make<string>();
   /** Has a folder's watcher look now. */
@@ -250,7 +275,7 @@ const make = Effect.gen(function* () {
         if (activity.version === seen) continue;
         seen = activity.version;
         if (!activity.running) return;
-        yield* alone(folder, run.noteRunning(folder));
+        yield* aloneStill(folder, run.noteRunning(folder));
       }
     },
     (effect, folder) =>
@@ -268,16 +293,17 @@ const make = Effect.gen(function* () {
   ) {
     let retry = pace.first;
     while (true) {
-      yield* alone(folder, run.sync(folder, { quiet: true }));
+      yield* aloneStill(folder, run.sync(folder, { quiet: true }));
       const { reached } = folder;
       const reason = folder.record.waiting?.reason;
       const settled = reached && (reason === undefined || reason === "turn_running");
       // A turn may end at any time, also one another device started.
+      const pause = Effect.sleep(reason !== undefined && RARELY.has(reason) ? pace.rarely : retry);
       const looksAgain = settled
         ? turnEnded(folder)
         : reached
-          ? Effect.race(Effect.sleep(retry), turnEnded(folder))
-          : Effect.sleep(reason !== undefined && RARELY.has(reason) ? pace.rarely : retry);
+          ? Effect.race(pause, turnEnded(folder))
+          : pause;
       retry = settled ? pace.first : Duration.min(Duration.times(retry, 2), pace.last);
       const asked = yield* Effect.race(
         looksAgain.pipe(Effect.as(false)),
@@ -291,7 +317,7 @@ const make = Effect.gen(function* () {
     if (!whole || !inUse(folder) || (yield* FiberMap.has(watchers, folderId))) return;
     const queue = yield* Queue.sliding<void>(1);
     wakes.set(folderId, queue);
-    yield* FiberMap.run(watchers, folderId, watch(folder, queue));
+    yield* FiberMap.run(watchers, folderId, watch(folder, queue).pipe(Effect.ignore));
   });
 
   /** Goes on with the folders of whoever is signed in now, and leaves every other one alone. */
@@ -307,7 +333,12 @@ const make = Effect.gen(function* () {
     folders.set(record.folderId, {
       record,
       status:
-        record.waiting === null ? { state: "in_step" } : { state: "waiting", ...record.waiting },
+        record.waiting !== null
+          ? { state: "waiting", ...record.waiting }
+          : Object.keys(record.owed).length === 0
+            ? { state: "in_step" }
+            : // It stopped on the way, and the first look goes on with that.
+              { state: "syncing", step: "checking", files: 0, filesDone: 0 },
       stays: [],
       staysThere: [],
       seen: null,
@@ -335,12 +366,6 @@ const make = Effect.gen(function* () {
       ),
     ),
   );
-
-  const folderOf = Effect.fn("FolderSync.folderOf")(function* (folderId: string) {
-    const folder = folders.get(folderId);
-    if (!inUse(folder)) return yield* fault("not_found");
-    return folder;
-  });
 
   const rootOfProject = Effect.fn("FolderSync.rootOfProject")(function* (projectId: ProjectId) {
     const project = yield* projects.get(projectId).pipe(
@@ -496,12 +521,13 @@ const make = Effect.gen(function* () {
 
   const undo: FolderSync["Service"]["undo"] = Effect.fn("FolderSync.undo")(function* (input) {
     const folder = yield* folderOf(input.folderId);
-    const result = yield* alone(folder, run.undo(folder, input)).pipe(
-      Effect.mapError(({ reason }) => fault(reason === "disk_full" ? "disk_full" : "failed")),
+    const result = yield* aloneStill(
+      folder,
+      run.undo(folder, input).pipe(Effect.mapError(fromChange)),
     );
     switch (result.kind) {
+      // The folder is copied all the same: only the newest saves are kept.
       case "not_found":
-        return yield* fault("not_found");
       case "expired":
         return yield* fault("undo_expired");
       case "asks":
@@ -535,9 +561,12 @@ const make = Effect.gen(function* () {
     start,
     bringUpToDate: Effect.fn("FolderSync.bringUpToDate")(function* ({ folderId }) {
       const folder = yield* folderOf(folderId);
-      const { sent } = yield* alone(folder, run.sync(folder, { quiet: false }));
+      const { sent } = yield* aloneStill(folder, run.sync(folder, { quiet: false }));
       // The workspace may just have woken: the end of the turn this message starts is heard then.
-      if (!folder.following) yield* wake(folder);
+      // And what waits is tried again, which a watcher that only waits for a turn wouldn't do.
+      const { waiting } = folder.record;
+      if (!folder.following || (waiting !== null && waiting.reason !== "turn_running"))
+        yield* wake(folder);
       return { ready: sent, folder: viewOf(folder) };
     }),
     subscribe: Stream.unwrap(
@@ -548,10 +577,11 @@ const make = Effect.gen(function* () {
       ),
     ),
     undo,
-    answerDeletion: Effect.fn("FolderSync.answerDeletion")(function* ({ folderId, paths, answer }) {
+    answerDeletion: Effect.fn("FolderSync.answerDeletion")(function* ({ folderId, ...answer }) {
       const folder = yield* folderOf(folderId);
-      const answered = yield* alone(folder, run.answerDeletion(folder, paths, answer)).pipe(
-        Effect.mapError(({ reason }) => fault(reason === "disk_full" ? "disk_full" : "failed")),
+      const answered = yield* aloneStill(
+        folder,
+        run.answerDeletion(folder, answer).pipe(Effect.mapError(fromChange)),
       );
       yield* wake(folder);
       return answered;
@@ -560,7 +590,7 @@ const make = Effect.gen(function* () {
       const folder = yield* folderOf(folderId);
       // Its watcher may hold the lock for as long as a sync takes.
       yield* FiberMap.remove(watchers, folderId);
-      yield* alone(
+      yield* aloneStill(
         folder,
         store.forget(folderId).pipe(
           Effect.mapError(() => fault("failed")),
