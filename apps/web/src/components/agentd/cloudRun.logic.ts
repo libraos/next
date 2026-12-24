@@ -10,6 +10,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import { parseGitRemoteRepository } from "@t3tools/shared/git";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-react";
 
 import type { CompanyCloud } from "./companyCloud.logic";
 
@@ -106,10 +107,9 @@ export type CloudWorkspace = Pick<
 >;
 
 /**
- * Whose a workspace is, by what LibraOS Engine can manage with the key it holds now (core#2181),
- * whoever connected it: a gateway key set by hand stays through any sign-in. `gone`: connected by
- * the signed-in account, unknown to the gateway. `unsaid`: another's, or connected before accounts
- * were kept, and Engine couldn't ask.
+ * Whose a workspace is, by what Engine can manage with the key it holds now, whoever connected it.
+ * The signed-in account's own: `gone`, unknown to its gateway; `unready`, no key for it here yet.
+ * `unsaid`: another's, or connected before accounts were kept, and Engine couldn't ask.
  */
 export function standingOf({
   state,
@@ -120,12 +120,12 @@ export function standingOf({
   | "ours"
   | "others"
   | "gone"
+  | "unready"
   | "unsaid" {
   const signedIn = connectedWith?.signedIn;
   if (unmanaged === "missing") return signedIn === true ? "gone" : "others";
-  // With no key at all, it can be the person's own, whose gateway they took out in Settings.
+  if (unmanaged === "no_key") return signedIn === true ? "unready" : "others";
   if (signedIn === true) return "ours";
-  if (unmanaged === "no_key") return "others";
   // One that isn't connected as a machine here is asked about by the steps that connect it.
   const connected = signedIn === false || environmentId !== undefined;
   return connected && state === "unreachable" ? "unsaid" : "ours";
@@ -161,6 +161,11 @@ export const offersCloud = (defaults: AgentdWorkspaceDefaults): boolean =>
     (agreementNeeded(defaults) &&
       defaults.credential !== "none" &&
       (defaults.availableUsd === null || defaults.availableUsd > 0)));
+
+/** Workspaces open with the key of the account before the one signed in now (core#2181). */
+export const ACCOUNT_CHANGING = msg(
+  "LibraOS Engine still works for the account that was signed in before, so no workspace was opened. Try again in a moment.",
+);
 
 /** Engine refused an open for its agreement, as when its defaults named another reason first. */
 export class AgreementNeededError extends Schema.TaggedError<AgreementNeededError>()(
@@ -214,12 +219,11 @@ export function workspacePlace(defaults: AgentdWorkspaceDefaults): WorkspacePlac
 }
 
 /**
- * Whether a workspace is the person's, and where new ones open now. One on a gateway Engine doesn't
+ * Whether a workspace is where new ones open now, whosever it is. One on a gateway Engine doesn't
  * name (`origin` null) is on the gateway set now: Engine names it once another one is set, and never
  * sends a key to a gateway a workspace wasn't opened on.
  */
 function isAt(place: WorkspacePlace, workspace: CloudWorkspace | undefined): boolean {
-  if (workspace !== undefined && standingOf(workspace) !== "ours") return false;
   const ownGateway = workspace?.ownGateway;
   if (place.kind === "cloud") return ownGateway === undefined;
   if (ownGateway === undefined) return false;
@@ -228,14 +232,13 @@ function isAt(place: WorkspacePlace, workspace: CloudWorkspace | undefined): boo
 }
 
 /**
- * Whether this computer's workspace `name` is where new ones open now. One Engine doesn't list
- * counts as LibraOS Cloud's: nothing says it is on a gateway.
+ * Whether this computer's workspace `name` is the person's, and where new ones open now. One Engine
+ * doesn't list counts as LibraOS Cloud's: nothing says it is on a gateway.
  */
-export const isThere = ({ workspaces, place }: CloudWorkspaces, name: string) =>
-  isAt(
-    place,
-    workspaces.find((each) => each.localKey && each.name === name),
-  );
+export const isThere = ({ workspaces, place }: CloudWorkspaces, name: string) => {
+  const workspace = workspaces.find((each) => each.localKey && each.name === name);
+  return (workspace === undefined || standingOf(workspace) === "ours") && isAt(place, workspace);
+};
 
 /** What the person saw as they sent a chat to Cloud: whose it is, where, and what it may spend. */
 export interface CloudTerms {
@@ -335,15 +338,20 @@ export function checkedOutFrom<
 
 /** Only a workspace this computer holds the key of can be woken and connected from here. */
 const reachableThere = ({ workspaces, place }: CloudWorkspaces) =>
-  workspaces.filter((workspace) => workspace.localKey && isAt(place, workspace));
+  workspaces.filter(
+    (workspace) => workspace.localKey && standingOf(workspace) === "ours" && isAt(place, workspace),
+  );
 
 /**
- * There is none to use, and one that may be theirs after all: opening another now could leave them
- * with two.
+ * There is none to use, and one that may be theirs after all, or is but can't be used yet: opening
+ * another now could leave them with two. One on another service keeps nothing back (core#2188).
  */
 export const isUnsaid = (there: CloudWorkspaces): boolean =>
   reachableThere(there).length === 0 &&
-  there.workspaces.some((each) => each.localKey && standingOf(each) === "unsaid");
+  there.workspaces.some(
+    (each) =>
+      each.localKey && ["unsaid", "unready"].includes(standingOf(each)) && isAt(there.place, each),
+  );
 
 /**
  * The name of the workspace Cloud opens: "cloud", else "cloud-2" and so on while one elsewhere, or

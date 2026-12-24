@@ -152,12 +152,12 @@ example, the workspace is on another gateway, or this app's sign-in is from an o
 asks you to approve the workspace's sign-in in your browser, which opens by itself.
 
 **Cloud** follows **Settings → Workspaces**. With a gateway of your own set there, it uses only
-workspaces on that gateway, and opens one there when there is none. After **Remove key**, it uses only
-LibraOS Cloud ones. It never wakes, changes or removes a workspace of the other place, and goes back
-to the one it used when you change the setting back. When a workspace elsewhere is already named
-`cloud`, the new one is `cloud-2`. Threads that already run on a workspace stay there. If LibraOS
-Engine can't say where new workspaces open, nothing is opened or woken, and your message stays in the
-box with the reason.
+workspaces on that gateway, and opens one there when there is none. After **Remove key**, it uses
+only LibraOS Cloud ones. It never wakes, changes or removes a workspace of the other place, and goes
+back to the one it used when you change the setting back. When a workspace elsewhere is already
+named `cloud`, the new one gets the next free name, such as `cloud-2`. Threads that already run on a
+workspace stay there. If LibraOS Engine can't say where new workspaces open, nothing is opened or
+woken, and your message stays in the box with the reason.
 
 The thread runs with the model you chose in the message box. Connecting gives the workspace its own
 LibraOS key, so LibraOS models work there with no step of yours. Background workers in the
@@ -253,17 +253,30 @@ workspaces.
 
 ### When you switch accounts
 
-A cloud workspace belongs to the account that opened it. After you sign in as someone else, or switch
-to another team, **Cloud** uses a workspace of the account you are in now, and opens one when there is
-none. If the name `cloud` is taken on this computer, the new one is `cloud-2`. The message box goes by
-this account too: it lists the models of its workspace, and the model you last used on **Cloud** is
-the one you used with it. Nothing of the other account is woken, updated, changed or removed.
+A cloud workspace belongs to the account that opened it. After you sign in as someone else, or
+switch to another team, **Cloud** uses a workspace of the account you are in now, and opens one when
+there is none. If the name `cloud` is taken on this computer, the new one gets the next free name,
+such as `cloud-2`. The message box goes by this account too: it lists the models of its workspace,
+and the model you last used on **Cloud** is the one you used with it. Nothing of the other account
+is woken, updated, changed or removed.
+
+If your company runs your models on its own gateway, a team you switch to needs a sign-in of its own
+before **Cloud** works there. A line by the message box says so, for example **Cloud needs a
+sign-in for Acme**, with **Sign in** beside it. Your browser opens LibraOS, where you approve the
+sign-in. LibraOS Console has to be on that same team when you approve. If it is on another one, Next
+changes nothing and asks you to switch there and try again. After the sign-in Next sets up **Cloud**
+by itself.
+
+A message you send before that waits in the box and goes out once **Cloud** is ready. Nothing goes
+to a workspace of the team you were in before. If you don't want to sign in, choose this computer in
+**Run on** and send from there. When you switch back to the team this computer is signed in to,
+**Cloud** works again without a sign-in. A team you only view has no **Cloud**, so Next doesn't ask.
 
 After you sign out or switch, Next disconnects from the other account's workspace. Its chats stay in
-the list as offline, and what was running there goes on. Open such a chat and Next says which account
-to sign in to. Once you do, the workspace is connected again and its chats go on. A workspace on a
-gateway whose key you entered yourself stays connected, because it goes by that key and not by your
-LibraOS account.
+the list as offline, and what was running there goes on. Open such a chat and Next says which
+account to sign in to. Once you do and LibraOS Engine is set up for that account again, the
+workspace is connected again and its chats go on. A workspace on a gateway whose key you entered
+yourself stays connected, because it goes by that key and not by your LibraOS account.
 
 ## Continue a chat in the cloud
 

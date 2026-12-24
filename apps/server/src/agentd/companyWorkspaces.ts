@@ -20,7 +20,8 @@ const openAgain = Effect.fn("CompanyWorkspaces.openAgain")(function* (
     ({ name, localKey, ownGateway }) => localKey && ownGateway !== undefined && closed.has(name),
   );
   const answers = yield* Effect.forEach(
-    reachable.filter(({ state }) => state === "saved"),
+    // Signed out since, or switched to another team, Engine has no key of theirs to wake it with.
+    reachable.filter(({ state, unmanaged }) => state === "saved" && unmanaged === undefined),
     ({ name }) =>
       sessions
         .act({ name, action: "wake" })

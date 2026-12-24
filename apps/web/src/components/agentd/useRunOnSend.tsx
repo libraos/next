@@ -32,6 +32,11 @@ import {
 } from "./cloudRun";
 import type { ModelSelections, SendsTo } from "./cloudWake";
 import {
+  CompanySignInButtons,
+  CompanySignInDescription,
+  CompanySignInTitle,
+} from "./CompanySignIn";
+import {
   GitHubNeededNotice,
   GitHubSignInButtons,
   GitHubSignInOtherWays,
@@ -64,7 +69,7 @@ export function useRunOnSend(input: {
   const gt = useGT();
   const reasonText = useReasonText();
   const engine = usePrimaryEnvironmentId();
-  const { sendsTo: pending, files, filesStay } = useRunOnTarget(draftId);
+  const { sendsTo: pending, company, files, filesStay } = useRunOnTarget(draftId);
   const progress = useRunOnStore((state) => (draftId === null ? NONE : state.progress[draftId]));
   const resend = useRunOnStore((state) => state.resend);
   const sending = draftId !== null && resend === draftId;
@@ -95,7 +100,7 @@ export function useRunOnSend(input: {
     const send = { selection, sentTo: sentNow() };
     // A new Send replaces the one that waits for the person, who may have done it by now.
     const waits =
-      progress?.step === "agreement" || progress?.step === "github" || progress?.step === "files";
+      progress !== undefined && ["agreement", "github", "files", "signIn"].includes(progress.step);
     if (progress !== undefined && progress.error === undefined && !waits) {
       holdRunOnSend(draftId, send);
       return true;
@@ -106,6 +111,25 @@ export function useRunOnSend(input: {
   };
 
   if (draftId === null) return { intercept, bannerItem: null };
+  const signsIn = pending?.kind === "cloud" && pending.company && company.state === "signIn";
+  if (progress === undefined ? signsIn : progress.step === "signIn" && !progress.error) {
+    const waits = progress === undefined ? "chat" : "message";
+    return {
+      intercept,
+      bannerItem: {
+        id: "run-on-sign-in",
+        variant: "info",
+        icon: <CloudIcon className="size-4" aria-hidden="true" />,
+        title: (
+          <span aria-live="polite">
+            <CompanySignInTitle waits={waits} />
+          </span>
+        ),
+        description: <CompanySignInDescription waits={waits} />,
+        actions: <CompanySignInButtons />,
+      },
+    };
+  }
   if (progress === undefined)
     return {
       intercept,
@@ -330,15 +354,20 @@ function stepTitle(
       : gt`Couldn’t add the project to that machine`;
   if (progress.step === "agreement")
     return gt`Not sent: Cloud needs you to accept the LibraOS Engine agreement`;
-  // The first two have notices of their own.
-  if (progress.step === "files" || progress.step === "github" || progress.step === "send")
+  // All but the last have notices of their own.
+  if (
+    progress.step === "files" ||
+    progress.step === "github" ||
+    progress.step === "signIn" ||
+    progress.step === "send"
+  )
     return gt`Sending…`;
   return cloudStepTitle(progress.step, gt);
 }
 
 /** One of the steps that get a cloud workspace ready, in words. */
 export function cloudStepTitle(
-  step: Exclude<CloudRunProgress["step"], "agreement" | "files" | "github" | "send">,
+  step: Exclude<CloudRunProgress["step"], "agreement" | "files" | "github" | "signIn" | "send">,
   gt: ReturnType<typeof useGT>,
 ): string {
   switch (step) {

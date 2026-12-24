@@ -25,6 +25,12 @@ import {
   useCloudWakeStore,
   wakeCloudMachine,
 } from "./cloudWake";
+import { useCompanyCloud } from "./companyCloud";
+import {
+  CompanySignInButtons,
+  CompanySignInDescription,
+  CompanySignInTitle,
+} from "./CompanySignIn";
 import { libraosWorkspace } from "./libraosAccount.logic";
 
 /**
@@ -59,6 +65,7 @@ export function useWakeOnSend(input: {
   );
   const back = queued?.back === true;
   const keptApart = useKeptApart(environmentId);
+  const signsIn = useCompanyCloud(keptApart?.theirs === true).state === "signIn";
   // A new chat for Cloud, or another machine, only stands on that one until it is sent.
   const goesElsewhere =
     useRunOnTarget(typeof draftTarget === "string" ? draftTarget : null).sendsTo !== undefined;
@@ -85,11 +92,20 @@ export function useWakeOnSend(input: {
         ? null
         : {
             id: `environment-other-account:${environmentId}`,
-            variant: "warning",
+            variant: signsIn ? "info" : "warning",
             group: "environment",
             icon: <CloudIcon className="size-4" aria-hidden="true" />,
-            title: <span aria-live="polite">{keptApartTitle(keptApart, gt)}</span>,
-            description: keptApartReason(keptApart, gt),
+            title: (
+              <span aria-live="polite">
+                {signsIn ? <CompanySignInTitle waits="move" /> : keptApartTitle(keptApart, gt)}
+              </span>
+            ),
+            description: signsIn ? (
+              <CompanySignInDescription waits="move" />
+            ) : (
+              keptApartReason(keptApart, gt)
+            ),
+            ...(signsIn ? { actions: <CompanySignInButtons /> } : {}),
           },
     };
   if (!replacesUnavailableBanner(machine, wake))
@@ -172,13 +188,19 @@ const COULD_NOT_CHECK = msg(
   "LibraOS Engine couldn’t check which cloud workspaces are yours, so none was opened or used. Try again in a moment.",
 );
 
-const keptApartTitle = ({ account }: MachineInDoubt, gt: ReturnType<typeof useGT>) =>
-  account === null
-    ? gt`This chat’s cloud workspace can’t be used from here now`
-    : gt`This chat is in another account’s cloud workspace`;
+const keptApartTitle = ({ account, theirs }: MachineInDoubt, gt: ReturnType<typeof useGT>) =>
+  theirs
+    ? gt`Your cloud workspace isn’t ready yet`
+    : account === null
+      ? gt`This chat’s cloud workspace can’t be used from here now`
+      : gt`This chat is in another account’s cloud workspace`;
 
 // One line above the message box: whom to sign in as comes first, as the rest can be cut off.
-function keptApartReason({ known, account }: MachineInDoubt, gt: ReturnType<typeof useGT>): string {
+function keptApartReason(
+  { known, account, theirs }: MachineInDoubt,
+  gt: ReturnType<typeof useGT>,
+): string {
+  if (theirs) return gt`It connects again once LibraOS Engine is set up for your account.`;
   if (account === null && !known) return m(COULD_NOT_CHECK);
   if (account === null)
     return gt`It was removed, or it belongs to someone else. Your cloud workspaces are in Settings → Workspaces.`;

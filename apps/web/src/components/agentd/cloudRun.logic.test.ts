@@ -422,6 +422,32 @@ describe("pickCloudWorkspace", () => {
     expect(isUnsaid({ workspaces: [outage], place })).toBe(true);
   });
 
+  it("one it can't check on another service keeps nothing from opening here (core#2188)", () => {
+    const connectedWith = { email: "first@example.com", workspace: null, signedIn: false };
+    const onLibraos = { ...workspace("cloud", "unreachable"), connectedWith };
+    const there = { workspaces: [onLibraos], place: GATEWAY };
+    expect(isUnsaid(there)).toBe(false);
+    expect(cloudWorkspaceName(there)).toBe("cloud-2");
+    expect(isUnsaid({ workspaces: [onLibraos], place: LIBRAOS })).toBe(true);
+    const elsewhere = {
+      ...onGateway("cloud", "unreachable", "https://other.example.com"),
+      connectedWith,
+    };
+    expect(isUnsaid({ workspaces: [elsewhere], place: GATEWAY })).toBe(false);
+    expect(isUnsaid({ workspaces: [elsewhere], place: LIBRAOS })).toBe(false);
+  });
+
+  it("the account's own isn't used, nor replaced, before LibraOS Engine has its key again (core#2188)", () => {
+    const place = GATEWAY;
+    const connectedWith = { email: "first@example.com", workspace: "Acme", signedIn: true };
+    const own = { ...onGateway("cloud", "running"), connectedWith };
+    expect(standingOf(own)).toBe("ours");
+    const noKey: CloudWorkspace = { ...own, unmanaged: "no_key" };
+    expect(standingOf(noKey)).toBe("unready");
+    expect(pick([noKey], "cloud", place)).toBeNull();
+    expect(isUnsaid({ workspaces: [noKey], place })).toBe(true);
+  });
+
   it("without an own gateway takes none on a gateway", () => {
     expect(pick([onGateway("cloud")], "cloud")).toBeNull();
     expect(pick([onGateway("dev"), workspace("a")], "dev")).toBe("a");
