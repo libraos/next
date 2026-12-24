@@ -1126,13 +1126,21 @@ it.live("undoes the rest of a reply when the person had saved the same into one 
 it.live("sends a file that took a folder's place, and saves one there under its own turn", () =>
   Effect.gen(function* () {
     const world = yield* makeWorld();
-    const { here, there, workspace } = world;
+    const { here, there, workspace, online } = world;
     yield* here.put("Summary/Notes.txt", "1");
     yield* here.put("Report/Notes.txt", "1");
-    const { sync, start, until, bring } = yield* world.boot;
-    const { folderId } = yield* start;
+    const before = yield* world.boot;
+    const { folderId } = yield* before.start;
+    yield* before.stop;
+    // Its watcher rests after a try, so the message is the first to find the change.
+    const tried = yield* Deferred.make<void>();
+    online.now = false;
+    online.before = async () => void Deferred.doneUnsafe(tried, Effect.void);
+    const { sync, until, bring } = yield* world.boot;
+    yield* Deferred.await(tried);
     yield* here.remove("Summary");
     yield* here.put("Summary", "2");
+    online.now = true;
     expect(yield* bring(folderId)).toMatchObject({ ready: true, folder: { stays: [] } });
     expect(yield* there.tree).toEqual({ Summary: "2", "Report/Notes.txt": "1" });
 
