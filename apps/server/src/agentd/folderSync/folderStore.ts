@@ -99,8 +99,8 @@ const decodeFolder = Schema.decodeEffect(StoredFolderJson);
 const encodeFolder = Schema.encodeEffect(StoredFolderJson);
 
 /** Old versions kept for one folder. Over it, the oldest saves can't be undone any more. */
-const MAX_OLD_BYTES = 500 * 1024 * 1024;
-const MAX_OLD_AGE = Duration.days(30);
+export const MAX_OLD_BYTES = 500 * 1024 * 1024;
+export const MAX_OLD_AGE = Duration.days(30);
 export const MAX_SAVES = 50;
 
 /** After an Undo the old versions are in the folder again. */

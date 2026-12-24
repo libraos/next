@@ -32,6 +32,7 @@ import * as ServerConfig from "../../config.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import { ACTIVE_RUN_STATUSES } from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
+import { forkParked } from "../../serverActivation.ts";
 import { makeFolderDisk, MAX_COMPARED_FILES } from "./folderDisk.ts";
 import type { Frame } from "./folderFrames.ts";
 import { isPortableName, staysOfName } from "./folderNames.ts";
@@ -90,7 +91,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const projects = yield* ProjectService.ProjectService;
   const sink = yield* EventSink.EventSinkV2;
-  const disk = yield* makeFolderDisk;
+  const disk = yield* makeFolderDisk(paths.join(config.stateDir, "folder-copies-held"));
   // A request whose connection was lost can still be at work when the next one comes.
   const lock = yield* KeyedLock.make<string>();
 
@@ -243,6 +244,14 @@ const make = Effect.gen(function* () {
         stays: scan.stays,
       };
     },
+  );
+
+  // What comes back is a new file of the copy, which the computer's next question finds.
+  yield* forkParked(
+    disk.held.mind(
+      (root, look) => lock.withLock(paths.basename(paths.dirname(root)), look),
+      () => Effect.void,
+    ),
   );
 
   return FolderCopies.of({

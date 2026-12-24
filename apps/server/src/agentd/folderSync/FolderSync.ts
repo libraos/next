@@ -168,7 +168,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const access = yield* FolderSyncAccess.FolderSyncAccess;
-  const disk = yield* makeFolderDisk;
+  const disk = yield* makeFolderDisk(paths.join(config.stateDir, "folder-sync-held"));
   const store = yield* makeFolderStore;
   const client = yield* makeFolderCopyClient;
   const pace = yield* FolderSyncPace;
@@ -318,14 +318,21 @@ const make = Effect.gen(function* () {
   const accountChanged = yield* access.accountChanges;
   yield* forkParked(
     // The person's own files, so also those of an account that isn't signed in.
-    disk.takeLateSaves(null).pipe(
-      Effect.andThen(
-        Effect.forEach([...folders.values()], (folder) => alone(folder, run.giveBack(folder)), {
-          discard: true,
-        }),
-      ),
+    Effect.forEach([...folders.values()], (folder) => alone(folder, run.giveBack(folder)), {
+      discard: true,
+    }).pipe(
       Effect.andThen(followAccount),
       Effect.andThen(Effect.forever(accountChanged.pipe(Effect.andThen(followAccount)))),
+    ),
+  );
+
+  yield* forkParked(
+    disk.held.mind(lock.withLock, (root) =>
+      Effect.forEach(
+        [...folders.values()].filter(({ record }) => record.root === root),
+        wake,
+        { discard: true },
+      ),
     ),
   );
 

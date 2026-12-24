@@ -184,13 +184,14 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     yield* store.dropUnneeded(folder.record);
   });
 
-  /** Gives back the file a crash left out of its place: it is a file of the save it cut short. */
+  /** Ends the write a crash cut short: its file goes back, and the new one that isn't there goes. */
   const giveBack = Effect.fn("FolderSyncRun.giveBack")(
     function* (folder: OpenFolder) {
       const { root, saves } = folder.record;
       const files = saves.flatMap((save) => (save.state === "writing" ? save.files : []));
       if (files.length === 0) return;
       yield* rootIdOf(root);
+      yield* disk.held.finish(root);
       const above = new Set(files.map(({ path }) => foldersAbove(path).at(-1) ?? ""));
       for (const each of above) yield* disk.tidy(root, each).pipe(Effect.ignore);
     },
@@ -367,6 +368,8 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     }
 
     const allRead = waits.size === 0;
+    // Some program still had the file open that a save took. What it wrote is safe, and comes back.
+    for (const path of disk.held.editedIn(root)) if (!waits.has(path)) waits.set(path, "file_open");
 
     const { activity } = manifest;
     if (activity.running) {
