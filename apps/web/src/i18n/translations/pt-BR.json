@@ -15904,6 +15904,7 @@
   "50d1cbdbd61490a0": "Não foi possível configurar o gateway da sua empresa agora, e nada foi alterado. Tente novamente em instantes.",
   "64e288936e89aa61": "Ainda não enviada: sua própria chave de gateway está definida neste computador",
   "50afc71c1b141d56": "Ainda não enviada: o gateway da sua empresa foi removido deste computador",
+  "7d1173bfb0017ac0": "A chave do gateway neste computador mudou depois da pergunta, então nada foi substituído. Confirme de novo se a chave atual pode ser substituída.",
   "31e123f067e299d6": "Usar o gateway da sua empresa",
   "485a7ba04e86e039": "Substituir sua própria chave de gateway?",
   "54d97fe5ad6e434a": "Sua chave é removida do LibraOS Engine neste computador, e os novos workspaces abrem no gateway da sua empresa. Guarde uma cópia da chave se ainda precisar dela.",

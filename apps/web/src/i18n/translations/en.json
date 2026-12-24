@@ -15651,6 +15651,7 @@
   "50d1cbdbd61490a0": "Your company gateway couldn’t be set up now, and nothing was changed. Try again in a moment.",
   "64e288936e89aa61": "Not sent yet: your own gateway key is set on this computer",
   "50afc71c1b141d56": "Not sent yet: your company gateway was removed from this computer",
+  "7d1173bfb0017ac0": "The gateway key on this computer changed after you were asked, so nothing was replaced. Confirm again if the one it holds now can go.",
   "31e123f067e299d6": "Use your company gateway",
   "485a7ba04e86e039": "Replace your own gateway key?",
   "54d97fe5ad6e434a": "Your key is removed from LibraOS Engine on this computer, and new workspaces open on your company gateway. Keep a copy of the key if you still need it.",

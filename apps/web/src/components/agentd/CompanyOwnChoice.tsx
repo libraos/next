@@ -1,4 +1,4 @@
-import type { AgentdWorkspaceError, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdHeldGatewayKey, AgentdWorkspaceError, EnvironmentId } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
@@ -18,17 +18,12 @@ import { Button } from "../ui/button";
 import { workspacePlace } from "./cloudRun.logic";
 import { gatewayHost, holdsGatewayKey } from "./workspaceSource.logic";
 
-/**
- * What stands in the company gateway's way on this computer (core#2211). While LibraOS Engine
- * hasn't said, `holdsKey` is true: a key of the person's is never replaced unasked.
- */
+/** What stands in the company gateway's way on this computer (core#2211), as last read. */
 function useOwnChoice(environmentId: EnvironmentId) {
   const { data, refresh } = useAgentdWorkspaceDefaults(environmentId);
   const defaults = data?.state === "read" ? data : null;
-  const holdsKey = defaults === null || holdsGatewayKey(defaults);
   return {
-    holdsKey,
-    gateway: holdsKey ? (defaults?.gateway ?? null) : null,
+    holdsKey: defaults === null || holdsGatewayKey(defaults),
     /** Where workspaces open as it is; null when nowhere, or not known. */
     place: defaults === null ? null : (workspacePlace(defaults)?.kind ?? null),
     refresh,
@@ -45,8 +40,9 @@ export function OwnChoiceTitle({ environmentId }: { readonly environmentId: Envi
 }
 
 /**
- * The company gateway in place of the person's own choice. A key of theirs goes only once they
- * confirmed that; with none there is nothing to lose, and nothing to ask.
+ * The company gateway in place of the person's own choice. With no key of theirs there is nothing
+ * to lose, and nothing to ask. Else the server names the key it would replace, and their yes goes
+ * back with that name: a key saved since the question is kept, and asked about anew.
  */
 export function UseCompanyGatewayButton({
   environmentId,
@@ -54,24 +50,32 @@ export function UseCompanyGatewayButton({
   readonly environmentId: EnvironmentId;
 }) {
   const gt = useGT();
-  const { holdsKey, gateway, refresh } = useOwnChoice(environmentId);
+  const { refresh } = useOwnChoice(environmentId);
   const credits = useLibraosCredits(environmentId);
   const run = useAtomCommand(agentdEnvironment.workspaceGatewayKey, { reportFailure: false });
   const [asking, setAsking] = useState(false);
+  /** The key the question names. */
+  const [held, setHeld] = useState<AgentdHeldGatewayKey | null>(null);
   const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<AgentdWorkspaceError | "unanswered" | null>(null);
+  const [refused, setRefused] = useState<AgentdWorkspaceError | "unanswered" | "changed" | null>(
+    null,
+  );
 
-  async function take(replace: boolean) {
+  async function take(replace: AgentdHeldGatewayKey | null) {
     setBusy(true);
     setRefused(null);
     const result = await run({
       environmentId,
-      input: { action: "company", ...(replace ? { replace } : {}) },
+      input: { action: "company", ...(replace === null ? {} : { replace }) },
     });
     setBusy(false);
     if (result._tag !== "Success") setRefused("unanswered");
     else if (result.value.kind === "error") setRefused(result.value.error);
-    else setAsking(false);
+    else if (result.value.kind === "held") {
+      setHeld(result.value.key);
+      setAsking(true);
+      if (replace !== null) setRefused("changed");
+    } else setAsking(false);
     // Also after a refusal: what stands in the way can be another thing by now.
     refresh();
     credits.refresh();
@@ -82,6 +86,11 @@ export function UseCompanyGatewayButton({
       <p role="alert" className="order-last text-destructive text-xs">
         {refused === "unanswered" ? (
           <T>LibraOS Engine didn’t answer. Try again.</T>
+        ) : refused === "changed" ? (
+          <T>
+            The gateway key on this computer changed after you were asked, so nothing was replaced.
+            Confirm again if the one it holds now can go.
+          </T>
         ) : refused.code === "failed" ? (
           gt`LibraOS Engine couldn’t take your company gateway: ${{ reason: refused.message }}`
         ) : refused.code === "no_credential" ? (
@@ -98,11 +107,7 @@ export function UseCompanyGatewayButton({
         variant="outline"
         disabled={busy}
         onPointerDown={(event) => event.preventDefault()}
-        onClick={() => {
-          if (!holdsKey) return void take(false);
-          setRefused(null);
-          setAsking(true);
-        }}
+        onClick={() => void take(null)}
       >
         <T>Use your company gateway</T>
       </Button>
@@ -114,10 +119,11 @@ export function UseCompanyGatewayButton({
               <T>Replace your own gateway key?</T>
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {gateway === null ? null : (
+              {held === null ? null : (
                 <>
                   <T>
-                    Your gateway at <Var>{gatewayHost(gateway)}</Var>, billed by whoever runs it.
+                    Your gateway at <Var>{gatewayHost(held.origin)}</Var>, billed by whoever runs
+                    it.
                   </T>{" "}
                 </>
               )}
@@ -132,7 +138,7 @@ export function UseCompanyGatewayButton({
             <AlertDialogClose render={<Button variant="outline" />} disabled={busy}>
               <T>Cancel</T>
             </AlertDialogClose>
-            <Button disabled={busy} onClick={() => void take(true)}>
+            <Button disabled={busy || held === null} onClick={() => void take(held)}>
               <T>Replace key</T>
             </Button>
           </AlertDialogFooter>

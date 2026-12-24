@@ -238,11 +238,14 @@ export type GatewayKeyInput = Exclude<
   { readonly action: "company" }
 >;
 
+/** Engine's own answer to it. */
+type GatewayKeyAnswer = Exclude<AgentdWorkspaceGatewayKey, { readonly kind: "held" }>;
+
 /** `change`: the id of an account key's own change in Engine's history, null when it can't be told. */
-export type GatewayKeyChanged = AgentdWorkspaceGatewayKey & { readonly change?: string | null };
+export type GatewayKeyChanged = GatewayKeyAnswer & { readonly change?: string | null };
 
 /** `workspace credential set|clear --json`: exit 0 is done; else Engine's reason, never the key. */
-function workspaceGatewayKeyOf(output: Output, secret: string): AgentdWorkspaceGatewayKey {
+function workspaceGatewayKeyOf(output: Output, secret: string): GatewayKeyAnswer {
   const refusal = lines(output.stdout)
     .map((line) => workspaceErrorOf(line.error, KEY_FAILED))
     .find((error) => error !== null);
@@ -700,7 +703,7 @@ export const makeWorkspaces = ({
       input: GatewayKeyInput,
       account = false,
     ): Effect.fn.Return<GatewayKeyChanged, AgentdError> {
-      const refused = (message: string): AgentdWorkspaceGatewayKey => ({
+      const refused = (message: string): GatewayKeyAnswer => ({
         kind: "error",
         error: { code: "failed", message },
       });

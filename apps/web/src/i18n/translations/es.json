@@ -15873,6 +15873,7 @@
   "50d1cbdbd61490a0": "No se pudo configurar ahora el gateway de tu empresa y no se ha cambiado nada. Inténtalo de nuevo en un momento.",
   "64e288936e89aa61": "Aún no enviado: este ordenador tiene configurada tu propia clave de gateway",
   "50afc71c1b141d56": "Aún no enviado: el gateway de tu empresa se quitó de este ordenador",
+  "7d1173bfb0017ac0": "La clave de gateway de este ordenador cambió después de la pregunta, así que no se reemplazó nada. Confirma de nuevo si se puede reemplazar la que hay ahora.",
   "31e123f067e299d6": "Usar el gateway de tu empresa",
   "485a7ba04e86e039": "¿Reemplazar tu propia clave de gateway?",
   "54d97fe5ad6e434a": "Tu clave se quita de LibraOS Engine en este ordenador y los nuevos espacios de trabajo se abren en el gateway de tu empresa. Guarda una copia de la clave si aún la necesitas.",

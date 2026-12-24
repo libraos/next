@@ -15796,6 +15796,7 @@
   "50d1cbdbd61490a0": "Ditt företags gateway kunde inte konfigureras just nu, och inget har ändrats. Försök igen om en stund.",
   "64e288936e89aa61": "Inte skickat än: din egen gateway-nyckel är inställd på den här datorn",
   "50afc71c1b141d56": "Inte skickat än: ditt företags gateway har tagits bort från den här datorn",
+  "7d1173bfb0017ac0": "Gateway-nyckeln på den här datorn ändrades efter frågan, så ingenting ersattes. Bekräfta igen om den nuvarande nyckeln får ersättas.",
   "31e123f067e299d6": "Använd ditt företags gateway",
   "485a7ba04e86e039": "Ersätta din egen gateway-nyckel?",
   "54d97fe5ad6e434a": "Din nyckel tas bort från LibraOS Engine på den här datorn, och nya arbetsytor öppnas på ditt företags gateway. Spara en kopia av nyckeln om du fortfarande behöver den.",

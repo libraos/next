@@ -1844,6 +1844,7 @@ it("opens, wakes and sends nothing on another gateway than the company's (core#2
 });
 
 const PERSONAL_GATEWAY = "https://personal.example.com";
+const OWN_KEY = { origin: PERSONAL_GATEWAY, change: "cfg-1" };
 
 /** A chat put on Cloud while the person's own choice keeps the company gateway off (core#2211). */
 async function ownChoiceChat(name: string, holds: "a key" | "none") {
@@ -1861,6 +1862,8 @@ async function ownChoiceChat(name: string, holds: "a key" | "none") {
       Effect.sync(() => {
         taken.push(input);
         if (server.refuses !== null) return { kind: "error", error: server.refuses };
+        if (holds === "a key" && !("replace" in (input as object)))
+          return { kind: "held", key: OWN_KEY };
         Object.assign(cloud.control, {
           newOnes: "gateway",
           address: "https://gateway.example.com",
@@ -1903,11 +1906,13 @@ it("a Send on Cloud says that the person's own gateway key is in the way, and go
   await expect.element(page.getByText(/personal\.example\.com/)).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
-  expect(taken).toEqual([]);
+  const ask = { action: "company" };
+  expect(taken).toEqual([ask]);
 
   // LibraOS Engine refuses: it says so, and the message still waits.
-  server.refuses = { code: "failed", message: "A workspace is being opened." };
   await companyButton().click();
+  await expect.element(page.getByRole("button", { name: "Replace key" })).toBeVisible();
+  server.refuses = { code: "failed", message: "A workspace is being opened." };
   await page.getByRole("button", { name: "Replace key" }).click();
   await expect.element(page.getByText(/A workspace is being opened\./)).toBeVisible();
   expect(composerText()).toBe("First message");
@@ -1917,8 +1922,8 @@ it("a Send on Cloud says that the person's own gateway key is in the way, and go
   await page.getByRole("button", { name: "Replace key" }).click();
   await machine.created;
   await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
-  const yes = { action: "company", replace: true };
-  expect(taken).toEqual([yes, yes]);
+  const yes = { action: "company", replace: OWN_KEY };
+  expect(taken).toEqual([ask, ask, yes, yes]);
   expect(cloud.opens).toMatchObject([{ action: "open", limits: COMPANY_LIMITS }]);
   expect(cloud.launches[0]).toMatchObject({ initialMessage: { text: "First message" } });
 });

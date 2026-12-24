@@ -17076,6 +17076,7 @@
   "50d1cbdbd61490a0": "Nie udało się teraz skonfigurować bramy Twojej firmy i nic nie zostało zmienione. Spróbuj ponownie za chwilę.",
   "64e288936e89aa61": "Jeszcze nie wysłano: na tym komputerze jest ustawiony Twój własny klucz bramy",
   "50afc71c1b141d56": "Jeszcze nie wysłano: brama Twojej firmy została usunięta z tego komputera",
+  "7d1173bfb0017ac0": "Klucz bramy na tym komputerze zmienił się po zadaniu pytania, więc nic nie zastąpiono. Potwierdź ponownie, jeśli obecny klucz można zastąpić.",
   "31e123f067e299d6": "Użyj bramy swojej firmy",
   "485a7ba04e86e039": "Zastąpić własny klucz bramy?",
   "54d97fe5ad6e434a": "Twój klucz zostanie usunięty z LibraOS Engine na tym komputerze, a nowe przestrzenie robocze będą otwierane na bramie Twojej firmy. Zachowaj kopię klucza, jeśli nadal go potrzebujesz.",

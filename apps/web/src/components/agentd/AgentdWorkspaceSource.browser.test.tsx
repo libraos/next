@@ -173,17 +173,33 @@ it("a key of the person's own is replaced by the company's only once they confir
     gateway: "https://personal.example.com",
   });
   fake.ownChoice = true;
+  const first = { origin: "https://personal.example.com", change: "cfg-1" };
+  const later = { origin: "https://later.example.com", change: "cfg-2" };
+  const held = (key: typeof first) => ({ _tag: "Success", value: { kind: "held", key } });
+  fake.keyRun
+    .mockResolvedValueOnce(held(first))
+    .mockResolvedValueOnce(held(first))
+    // Another key was saved in a terminal while the question stood.
+    .mockResolvedValueOnce(held(later));
   await using _screen = await opening;
   await companyButton().click();
   const dialog = page.getByRole("alertdialog");
   await expect.element(dialog.getByText(/Your gateway at personal\.example\.com/)).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect.element(dialog).not.toBeInTheDocument();
-  expect(keysSent()).toEqual([]);
   await companyButton().click();
   await dialog.getByRole("button", { name: "Replace key" }).click();
+  await expect.element(dialog.getByText(/Your gateway at later\.example\.com/)).toBeVisible();
+  await expect.element(dialog.getByText(/so nothing was replaced/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Replace key" }).click();
   await expect.element(dialog).not.toBeInTheDocument();
-  expect(keysSent()).toEqual([{ action: "company", replace: true }]);
+  // Each yes names the key that was on the screen.
+  expect(keysSent()).toEqual([
+    { action: "company" },
+    { action: "company" },
+    { action: "company", replace: first },
+    { action: "company", replace: later },
+  ]);
 });
 
 it("says when the gateway comes with the LibraOS account, whose key can still be replaced (core#2155)", async () => {

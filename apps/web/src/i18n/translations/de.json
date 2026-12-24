@@ -15993,6 +15993,7 @@
   "50d1cbdbd61490a0": "Dein Firmen-Gateway konnte gerade nicht eingerichtet werden, und es wurde nichts geändert. Versuche es gleich noch einmal.",
   "64e288936e89aa61": "Noch nicht gesendet: Auf diesem Computer ist dein eigener Gateway-Schlüssel eingerichtet",
   "50afc71c1b141d56": "Noch nicht gesendet: Dein Firmen-Gateway wurde von diesem Computer entfernt",
+  "7d1173bfb0017ac0": "Der Gateway-Schlüssel auf diesem Computer hat sich nach der Frage geändert, daher wurde nichts ersetzt. Bestätige noch einmal, wenn der jetzige Schlüssel ersetzt werden darf.",
   "31e123f067e299d6": "Firmen-Gateway verwenden",
   "485a7ba04e86e039": "Deinen eigenen Gateway-Schlüssel ersetzen?",
   "54d97fe5ad6e434a": "Dein Schlüssel wird aus LibraOS Engine auf diesem Computer entfernt, und neue Workspaces werden auf deinem Firmen-Gateway geöffnet. Bewahre eine Kopie des Schlüssels auf, falls du ihn noch brauchst.",

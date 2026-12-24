@@ -15989,6 +15989,7 @@
   "50d1cbdbd61490a0": "La passerelle de votre entreprise n’a pas pu être configurée pour le moment, et rien n’a été modifié. Réessayez dans un instant.",
   "64e288936e89aa61": "Pas encore envoyé : votre propre clé de passerelle est définie sur cet ordinateur",
   "50afc71c1b141d56": "Pas encore envoyé : la passerelle de votre entreprise a été supprimée de cet ordinateur",
+  "7d1173bfb0017ac0": "La clé de passerelle de cet ordinateur a changé après la question, donc rien n’a été remplacé. Confirmez à nouveau si celle qui s’y trouve maintenant peut être remplacée.",
   "31e123f067e299d6": "Utiliser la passerelle de votre entreprise",
   "485a7ba04e86e039": "Remplacer votre propre clé de passerelle ?",
   "54d97fe5ad6e434a": "Votre clé est supprimée de LibraOS Engine sur cet ordinateur, et les nouveaux espaces de travail s’ouvrent sur la passerelle de votre entreprise. Gardez une copie de la clé si vous en avez encore besoin.",

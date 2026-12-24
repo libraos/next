@@ -1249,6 +1249,17 @@ export const AgentdWorkspaceDefaults = Schema.Union([
 ]);
 export type AgentdWorkspaceDefaults = typeof AgentdWorkspaceDefaults.Type;
 
+/**
+ * Which gateway key LibraOS Engine holds, never the key: its gateway, and the id of the gateway's
+ * last change in Engine's settings history (null when that shows none). The address alone doesn't
+ * tell one key from another for the same gateway.
+ */
+export const AgentdHeldGatewayKey = Schema.Struct({
+  origin: Schema.String.check(Schema.isMaxLength(2048)),
+  change: Schema.NullOr(Schema.String.check(Schema.isMaxLength(500))),
+});
+export type AgentdHeldGatewayKey = typeof AgentdHeldGatewayKey.Type;
+
 /** `workspace credential set`: the key is Engine's stdin and is kept nowhere here. Or `clear`. */
 export const AgentdWorkspaceGatewayKeyInput = Schema.Union([
   Schema.Struct({
@@ -1261,12 +1272,12 @@ export const AgentdWorkspaceGatewayKeyInput = Schema.Union([
   Schema.Struct({ action: Schema.Literal("clear") }),
   /**
    * The gateway of the signed-in person's company, whose key this server gets from their sign-in
-   * (core#2211). `replace` is their yes to losing the key of their own that LibraOS Engine holds:
-   * without it that one stays, and this fails.
+   * (core#2211). A key of their own that LibraOS Engine holds stays, and is answered as `held`:
+   * `replace` is their yes to losing that one, and no other.
    */
   Schema.Struct({
     action: Schema.Literal("company"),
-    replace: Schema.optionalKey(Schema.Literal(true)),
+    replace: Schema.optionalKey(AgentdHeldGatewayKey),
   }),
 ]);
 export type AgentdWorkspaceGatewayKeyInput = typeof AgentdWorkspaceGatewayKeyInput.Type;
@@ -1274,6 +1285,8 @@ export type AgentdWorkspaceGatewayKeyInput = typeof AgentdWorkspaceGatewayKeyInp
 export const AgentdWorkspaceGatewayKey = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("done") }),
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+  /** To `company` only: nothing was changed, as this key is the person's and `replace` isn't for it. */
+  Schema.Struct({ kind: Schema.Literal("held"), key: AgentdHeldGatewayKey }),
 ]);
 export type AgentdWorkspaceGatewayKey = typeof AgentdWorkspaceGatewayKey.Type;
 

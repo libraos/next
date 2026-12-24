@@ -5002,12 +5002,15 @@ it.effect(
 
           // Asked for without that yes, as where nobody saw that there is one.
           const kept = yield* gateway.workspaceGatewayKey({ action: "company" });
-          assert.strictEqual(kept.kind, "error");
+          assert.deepStrictEqual(kept, { kind: "held", key: { origin: own.url, change: null } });
           assert.deepStrictEqual(engine.held, own);
           assert.deepStrictEqual(keyRequests(cloud), []);
           assert.isTrue(yield* ownChoice);
 
-          const set = yield* gateway.workspaceGatewayKey({ action: "company", replace: true });
+          const set = yield* gateway.workspaceGatewayKey({
+            action: "company",
+            ...(kept.kind === "held" ? { replace: kept.key } : {}),
+          });
           assert.deepStrictEqual(set, { kind: "done" });
           assert.deepStrictEqual(engine.held, { url: COMPANY_GATEWAY, key: `${COMPANY_KEY}_101` });
           assert.deepStrictEqual(yield* companyGateway, HERE);
@@ -5027,11 +5030,9 @@ it.effect(
   "a yes that comes to nothing leaves the person's own key, then and later (core#2211)",
   () =>
     Effect.gen(function* () {
-      const later = { url: "https://later.example.com", key: "later-key" };
       for (const [stops, code] of [
         ["console", "unreachable"],
         ["engine", "failed"],
-        ["another key", "unreachable"],
       ] as const) {
         yield* (yield* FileSystem.FileSystem).remove(
           companyKeyFile(yield* Path.Path, (yield* ServerConfig.ServerConfig).stateDir),
@@ -5042,20 +5043,94 @@ it.effect(
         yield* company.see;
         if (stops === "console") console.refuses = { status: 503, error: "gateway_unavailable" };
         if (stops === "engine") engine.refuses = "Busy.";
-        if (stops === "another key")
-          console.whileAnswering = engine.bridge
-            .workspaceGatewayKey({ action: "set", ...later })
-            .pipe(Effect.orDie);
-        const answer = yield* company.byPerson({ action: "company", replace: true });
+        const answer = yield* company.byPerson({
+          action: "company",
+          replace: { origin: PERSONAL.url, change: null },
+        });
         assert.strictEqual(answer.kind === "error" ? answer.error.code : answer.kind, code, stops);
         console.refuses = engine.refuses = null;
-        console.whileAnswering = Effect.void;
         yield* company.runs(2);
         yield* company.see;
-        assert.deepStrictEqual(engine.held, stops === "another key" ? later : PERSONAL, stops);
+        assert.deepStrictEqual(engine.held, PERSONAL, stops);
         assert.deepStrictEqual(yield* company.setUp(HERE.limits), { ownChoice: true }, stops);
       }
     }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("a yes is for the key the person was asked about, and for none saved since", () =>
+  Effect.gen(function* () {
+    const file = companyKeyFile(yield* Path.Path, (yield* ServerConfig.ServerConfig).stateDir);
+    // Also another key for the same gateway, which its address doesn't tell.
+    for (const url of ["https://later.example.com", PERSONAL.url]) {
+      for (const saved of ["before the yes", "as Engine is asked", "as LibraOS answers"] as const) {
+        yield* (yield* FileSystem.FileSystem).remove(file, { force: true });
+        const [console, engine] = [companyConsole(), engineGateway(PERSONAL)];
+        const history = engine.bridge.workspaceGatewayChange;
+        let asEngineIsAsked: Effect.Effect<unknown> = Effect.void;
+        engine.bridge.workspaceGatewayChange = Effect.suspend(() => {
+          const first = asEngineIsAsked;
+          asEngineIsAsked = Effect.void;
+          return first.pipe(Effect.andThen(history));
+        });
+        const company = yield* companyKey(console, engine);
+        yield* company.see;
+        const asked = yield* company.byPerson({ action: "company" });
+        assert.deepStrictEqual(asked, {
+          kind: "held",
+          key: { origin: PERSONAL.url, change: null },
+        });
+        if (asked.kind !== "held") return;
+
+        const later = { url, key: "later-key" };
+        const save = engine.bridge
+          .workspaceGatewayKey({ action: "set", ...later })
+          .pipe(Effect.orDie);
+        if (saved === "before the yes") yield* save;
+        if (saved === "as LibraOS answers") console.whileAnswering = save;
+        if (saved === "as Engine is asked") asEngineIsAsked = save;
+        const again = yield* company.byPerson({ action: "company", replace: asked.key });
+        assert.deepStrictEqual(engine.held, later, saved);
+        // They are asked about that one now, and only a yes to it lets it go.
+        assert.deepStrictEqual(
+          again,
+          { kind: "held", key: { origin: url, change: "cfg-1" } },
+          saved,
+        );
+        console.whileAnswering = Effect.void;
+        yield* company.runs(2);
+        yield* company.see;
+        assert.deepStrictEqual(engine.held, later, saved);
+        assert.deepStrictEqual(yield* company.setUp(HERE.limits), { ownChoice: true }, saved);
+        if (again.kind !== "held") return;
+        const set = yield* company.byPerson({ action: "company", replace: again.key });
+        assert.strictEqual(set.kind, "done", saved);
+        assert.strictEqual(engine.held?.url, COMPANY_GATEWAY, saved);
+      }
+    }
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("a key Engine can't tell from a later one is never replaced, only removed first", () =>
+  Effect.gen(function* () {
+    const [console, engine] = [companyConsole(), engineGateway(PERSONAL)];
+    // Read by a terminal user who isn't Engine's owner.
+    engine.showsHistory = false;
+    const company = yield* companyKey(console, engine);
+    yield* company.see;
+    assert.deepStrictEqual(yield* company.setUp(HERE.limits), { ownChoice: true });
+    for (const input of [
+      { action: "company" },
+      { action: "company", replace: { origin: PERSONAL.url, change: null } },
+    ] as const) {
+      const answer = yield* company.byPerson(input);
+      assert.deepStrictEqual(engine.held, PERSONAL);
+      assert.include(answer.kind === "error" ? answer.error.message : answer.kind, "Remove key");
+    }
+    assert.deepStrictEqual(company.asked, []);
+    yield* company.byPerson({ action: "clear" });
+    assert.deepStrictEqual(yield* company.byPerson({ action: "company" }), { kind: "done" });
+    assert.strictEqual(engine.held?.url, COMPANY_GATEWAY);
+  }).pipe(Effect.provide(companyKeyLayer)),
 );
 
 it.effect(
@@ -5113,12 +5188,13 @@ it.effect("only an account on its company gateway is told of its own choice (cor
     assert.isTrue(yield* ownChoice);
     // This computer's sign-in gets no key for the team switched to.
     yield* gateway.switchTeam("acc_other");
-    const other = yield* gateway.workspaceGatewayKey({ action: "company", replace: true });
+    const replace = { origin: PERSONAL.url, change: null };
+    const other = yield* gateway.workspaceGatewayKey({ action: "company", replace });
     assert.strictEqual(other.kind === "error" ? other.error.code : other.kind, "no_credential");
     yield* gateway.switchTeam("tenant-acme");
     console.onGateway = false;
     assert.isFalse(yield* ownChoice);
-    const none = yield* gateway.workspaceGatewayKey({ action: "company", replace: true });
+    const none = yield* gateway.workspaceGatewayKey({ action: "company", replace });
     assert.strictEqual(none.kind, "error");
     assert.deepStrictEqual(engine.held, PERSONAL);
   }).pipe(Effect.provide(layer));
