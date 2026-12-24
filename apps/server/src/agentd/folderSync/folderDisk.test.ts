@@ -486,6 +486,8 @@ it.layer(layerNode)("folderDisk", (it) => {
             yield* later;
             yield* Scope.close(program, Exit.void);
             if ((yield* contentOf(`${stem} (recovered).txt`)) !== "new") lost.push(stem);
+            // Not every disk keeps an empty file of that size for free.
+            yield* fs.remove(at(`${stem}, large (recovered).dat`), { force: true });
           }
         expect(lost).toEqual([]);
 
@@ -597,14 +599,19 @@ it.layer(layerNode)("folderDisk", (it) => {
           ? "EXDEV"
           : null;
       yield* put("sub/Plan.txt", "old");
-      const editor = yield* fs.open(at("sub/Plan.txt"), { flag: "r+" });
+      const program = yield* Scope.make();
+      const editor = yield* fs
+        .open(at("sub/Plan.txt"), { flag: "r+" })
+        .pipe(Scope.provide(program));
       expect(yield* replace("sub/Plan.txt", "cloud", "old", [])).toBe("done");
       const [copied, moved] = [`${outside}/copied`, `${outside}/moved`];
       yield* fs.copy(root, copied);
       yield* disk.scan(copied, { maxFiles: 9, clearPartials: true });
       yield* later;
-      yield* fs.rename(root, moved);
       yield* editor.writeAll(text("new"));
+      // Windows moves no folder with an open file in it.
+      yield* Scope.close(program, Exit.void);
+      yield* fs.rename(root, moved);
 
       const again = yield* start;
       yield* again.scan(moved, { maxFiles: 9, clearPartials: true });

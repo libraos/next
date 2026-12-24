@@ -236,8 +236,8 @@ once you answer. Next remembers the answer for the folder.
 - **If you and the agent both changed a file, both versions are kept.** Yours stays as it is, and the
   one from Cloud is saved beside it, such as `quote (from Cloud).txt`.
 - **A document you still have open** when its file is replaced isn't lost either. In most programs you
-  can go on and save, also days later: the next time Next compares the folder with its copy, it puts
-  your version beside the new one, such as `quote (recovered).txt`.
+  can go on and save, also days later: a few minutes after you save, Next puts your version beside the
+  new one, such as `quote (recovered).txt`.
 - **A file the agent deletes stays in your folder** until you choose **Delete here too**. **Keep** puts
   it back in the copy.
 - **A file that is open in another program**, such as Word, is saved once you close it there. The chat
@@ -327,6 +327,11 @@ it, **Cloud** gets the project's repository in your own workspace, and asks for 
 repository, your message isn't sent. A line by the message box says that the project is in another
 account's cloud workspace, and **Send without a project** starts the thread in your own workspace
 without the project's files. The same goes for a project whose workspace was removed.
+
+The copy of a [folder without Git](#a-folder-without-git) belongs to the account it was made in. In
+another account, a new thread in the folder asks you first, and then gets a copy of its own in that
+account's workspace. The first copy isn't changed, and its changes are saved to the folder again once
+you are back in its account.
 
 ## Continue a chat in the cloud
 
