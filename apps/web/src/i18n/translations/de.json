@@ -25460,6 +25460,7 @@
     " in den Einstellungen dieses Rechners hinzu und versuche es erneut, oder wähle ein anderes Modell."
   ],
   "5e616378a03aae32": "Dieser LibraOS-Schlüssel kann die Nutzung nicht lesen. Melde dich ab und wieder an oder verbinde einen Schlüssel mit dem Bereich budget.",
+  "80f3fb3bc4f6412d": [["model"], " läuft in deinem Tarif nicht mehr in ", ["agent"]],
   "e06f2e6f386cc565": "Läuft auf diesem Computer, weil die Cloud die Dateien in diesem Ordner nicht öffnen kann.",
   "87f70f737714f99d": [
     "Läuft auf ",

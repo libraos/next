@@ -144,9 +144,10 @@ changed.
 On the **Enterprise** plan, LibraOS runs Claude models only in Claude Code and
 GPT models only in Codex. So **Claude Code · LibraOS** lists Claude models but no
 GPT ones, **Codex · LibraOS** the other way round, and **opencode · LibraOS** and
-**Pi · LibraOS** list neither; other models stay in every agent. A thread started
-in another agent before the plan changed stops with LibraOS's message: start a
-new thread in the matching agent.
+**Pi · LibraOS** list neither; other models stay in every agent. A chat started
+in another agent before the plan changed says that its model no longer runs there
+and doesn't send. Your message stays in the box: choose another model, or
+**Continue in Cloud** where the chat offers it.
 
 When your Enterprise team's models run on your company gateway instead of
 LibraOS, Settings and Usage show that line, with the gateway's address, in place

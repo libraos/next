@@ -1,4 +1,5 @@
 import {
+  AGENT_NOT_ALLOWED_CODE,
   libraosAgentNotAllowedMessage,
   libraosModelUseOnGatewayMessage,
   libraosPlanLimitUntil,
@@ -18,7 +19,7 @@ function finalRefusal(
   error: string | null | undefined,
 ): { readonly message: string; readonly code: string } | null {
   const notAllowed = libraosAgentNotAllowedMessage(instanceId, error);
-  if (notAllowed !== null) return { message: notAllowed, code: "agent_not_allowed" };
+  if (notAllowed !== null) return { message: notAllowed, code: AGENT_NOT_ALLOWED_CODE };
   const onGateway = libraosModelUseOnGatewayMessage(error);
   return onGateway === null ? null : { message: onGateway, code: "model_use_on_gateway" };
 }

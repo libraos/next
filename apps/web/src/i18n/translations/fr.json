@@ -25540,6 +25540,7 @@
     " dans les Réglages de cette machine et réessayez, ou choisissez un autre modèle."
   ],
   "5e616378a03aae32": "Cette clé LibraOS ne peut pas lire l’utilisation. Déconnectez-vous puis reconnectez-vous, ou connectez une clé qui a la portée budget.",
+  "80f3fb3bc4f6412d": [["model"], " ne fonctionne plus dans ", ["agent"], " avec votre offre"],
   "e06f2e6f386cc565": "S’exécute sur cet ordinateur, car Cloud ne peut pas ouvrir les fichiers de ce dossier.",
   "87f70f737714f99d": [
     "S’exécute sur ",

@@ -25398,6 +25398,7 @@
     " nas Configurações dessa máquina e tente de novo, ou escolha outro modelo."
   ],
   "5e616378a03aae32": "Esta chave do LibraOS não consegue ler o uso. Saia e entre de novo, ou conecte uma chave com o escopo budget.",
+  "80f3fb3bc4f6412d": [["model"], " não funciona mais no ", ["agent"], " com o seu plano"],
   "e06f2e6f386cc565": "É executado neste computador, porque o Cloud não consegue abrir os arquivos desta pasta.",
   "87f70f737714f99d": [
     "É executado em ",

@@ -154,6 +154,29 @@ it("tells the user to sign in only when an ACP agent answers auth_required", () 
   assert.isUndefined(knownProviderFailureMessage(sessionOpenFailure(-32603)));
 });
 
+it("says that Pi lacks the thread's model, with a code, and hides any other Pi error", () => {
+  const refusal = (message: string) =>
+    makeProviderFailure({
+      cause: Cause.fail(
+        new ProviderAdapter.ProviderAdapterTurnStartError({
+          driver: ProviderDriverKind.make("pi"),
+          threadId: ThreadId.make("thread:pi-model"),
+          providerThreadId: ProviderThreadId.make("provider-thread:pi-model"),
+          runId: RunId.make("run:pi-model"),
+          cause: { _tag: "PiRpcError", message },
+        }),
+      ),
+    });
+
+  const gone = refusal("Pi RPC set_model failed: Model not found: libraos/openai/gpt-6.3-astra.");
+  assert.equal(gone.message, "Pi no longer offers this thread's model. Choose another model.");
+  assert.equal(gone.code, "model_not_offered");
+
+  const other = refusal("Pi RPC set_model failed: private extension text.");
+  assert.include(other.message, "The provider could not start this turn");
+  assert.isNull(other.code);
+});
+
 it("surfaces Codex managed requirements rejections for simple and compound policy variants", () => {
   const codexRejection = (message: string) =>
     new ProviderAdapter.ProviderAdapterTurnStartError({

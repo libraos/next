@@ -25108,6 +25108,7 @@
     " in that machine’s Settings and retry, or choose another model."
   ],
   "5e616378a03aae32": "This LibraOS key can't read usage. Sign out and sign in again, or connect a key that has the budget scope.",
+  "80f3fb3bc4f6412d": [["model"], " no longer runs in ", ["agent"], " on your plan"],
   "e06f2e6f386cc565": "Runs on this computer, because Cloud can’t open the files in this folder.",
   "87f70f737714f99d": [
     "Runs on ",
