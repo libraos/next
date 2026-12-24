@@ -31,12 +31,13 @@ import {
   RECOVERED,
   staysOfName,
 } from "./folderNames.ts";
+import { OpenFiles } from "./openFiles.ts";
 import { RenameNew } from "./renameNew.ts";
 
 // Reads and writes one folder's files, here and in the copy. No link on the way is ever followed.
 // Another program can save at any moment, so a file is replaced only after it was moved aside and
 // still is what the caller saw, a name is taken only by a call that fails if it is in use, and the
-// old file is kept for a while: who has it open saves to that one, wherever it is by then.
+// old file is kept until nobody has it open: who does saves to that one, wherever it is by then.
 
 export class FolderDiskError extends Schema.TaggedError<FolderDiskError>()("FolderDiskError", {
   reason: Schema.Literals([
@@ -83,7 +84,7 @@ export const MAX_COMPARED_FILES = 50_000;
 
 export type OverLimit = "too_many_files" | "too_large";
 
-/** How long a file that was replaced or deleted can still get a late save. */
+/** How long a file that was replaced or deleted is kept, or longer while a program can save to it. */
 const KEPT_FOR = 24 * 60 * 60 * 1000;
 /** For all of them together: over it, the oldest go earlier. */
 const KEPT_BYTES = 500 * 1024 * 1024;
@@ -94,6 +95,8 @@ const KeptNote = Schema.Struct({
   path: Schema.String,
   hash: Schema.String,
   since: Schema.Number,
+  /** The time since the computer was started, as `OpenFiles` names it. */
+  session: Schema.optionalKey(Schema.String),
 });
 const decodeKeptNote = Schema.decodeEffect(Schema.fromJsonString(KeptNote));
 const encodeKeptNote = Schema.encodeEffect(Schema.fromJsonString(KeptNote));
@@ -150,6 +153,7 @@ export const makeFolderDisk = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const platform = yield* HostProcess.Platform;
   const renameNew = yield* RenameNew;
+  const openFiles = yield* OpenFiles;
   const { stateDir } = yield* ServerConfig.ServerConfig;
   /** Out of the sight of the person and of agents. */
   const keptPlace = paths.join(stateDir, "folder-files-kept");
@@ -396,45 +400,26 @@ export const makeFolderDisk = Effect.gen(function* () {
   });
 
   /**
-   * Deletes a kept file. A program that has it open can write to it until it is gone, so it is read
-   * once more after that: what it has then, if it isn't the same, is the answer.
+   * Whether no program can write to a kept file any more: none has it open, and where it is now none
+   * will open it.
    */
-  const letGo = Effect.fn("FolderDisk.letGo")(
-    function* ({ place, id, was }: Kept) {
-      const file = paths.join(place, id);
-      const handle = yield* fs
-        .open(file, { flag: "r" })
-        .pipe(Effect.mapError(fromPlatform(was.path, true)));
-      const now = yield* look(place, id);
-      // Saved to just now: the next look takes the file itself back.
-      if (now?.hash !== was.hash) return yield* failed(was.path, "changed");
-      yield* fs.remove(file).pipe(Effect.mapError(fromPlatform(was.path, true)));
-      const chunks: Array<Uint8Array> = [];
-      const next = handle.readAlloc(1024 * 1024);
-      const last = yield* Effect.gen(function* () {
-        for (let chunk = yield* next; Option.isSome(chunk); chunk = yield* next)
-          chunks.push(chunk.value);
-        return Buffer.concat(chunks);
-      }).pipe(Effect.option);
-      if (Option.isSome(last) && (yield* hashOf(last.value)) === was.hash) return null;
-      // When there is no telling, it is kept on as it was.
-      return { bytes: Option.getOrElse(last, () => now.bytes), mode: now.mode & 0o777 };
-    },
-    (effect) => Effect.scoped(effect),
-  );
+  const isLetGo = Effect.fn("FolderDisk.isLetGo")(function* ({ place, id, was }: Kept) {
+    if (yield* openFiles.isClosed(paths.join(place, id))) return true;
+    // One on another disk may be open on another computer, which wasn't started again.
+    if (was.session === undefined || place !== keptPlace) return false;
+    const session = yield* openFiles.session;
+    return session !== null && session !== was.session;
+  });
 
   /**
    * Looks whether a program saved to a kept file. Then that file itself goes back to the folder, so
    * that its next save is seen there too, and the answer is true. Otherwise it goes once it is
-   * `spent`.
+   * `spent`, but never while a program can still save to it: any look could be a moment too early.
    */
-  const lookAtKept = Effect.fn("FolderDisk.lookAtKept")(function* (
-    kept: Kept,
-    spent: boolean,
-  ): Effect.fn.Return<boolean, FolderDiskError> {
+  const lookAtKept = Effect.fn("FolderDisk.lookAtKept")(function* (kept: Kept, spent: boolean) {
     const { place, id, was } = kept;
     const file = paths.join(place, id);
-    const isSame = yield* look(place, id).pipe(
+    const isSame = look(place, id).pipe(
       Effect.map((now) => now?.hash === was.hash),
       // Written to just now, or too large to be the same.
       Effect.catchIf(
@@ -442,15 +427,14 @@ export const makeFolderDisk = Effect.gen(function* () {
         () => Effect.succeed(false),
       ),
     );
-    if (isSame) {
-      if (!spent) return false;
-      const late = yield* letGo(kept);
-      yield* forgetKept(kept);
-      if (late === null) return false;
-      const again = yield* keepIn(place, was, (to) =>
-        fs.writeFile(to, late.bytes, { flag: "wx", mode: late.mode }),
-      );
-      return yield* lookAtKept(again, false);
+    if (yield* isSame) {
+      if (!spent || !(yield* isLetGo(kept))) return false;
+      // Read again now that it can't change any more.
+      if (yield* isSame) {
+        yield* fs.remove(file).pipe(Effect.mapError(fromPlatform(was.path, true)));
+        yield* forgetKept(kept);
+        return false;
+      }
     }
     yield* enter(was.root, foldersAbove(was.path), true);
     yield* putBack(file, was.root, was.path);
@@ -468,7 +452,9 @@ export const makeFolderDisk = Effect.gen(function* () {
     held: string,
     hash: string,
   ) {
-    const was = { root, path, hash, since: yield* Clock.currentTimeMillis };
+    const since = yield* Clock.currentTimeMillis;
+    const session = yield* openFiles.session;
+    const was = { root, path, hash, since, ...(session && { session }) };
     const move = (place: string) => keepIn(place, was, (to) => fs.rename(at(root, held), to));
     /** For its owner only: the folder a file was in can be too. */
     const make = (place: string) =>
@@ -507,7 +493,7 @@ export const makeFolderDisk = Effect.gen(function* () {
 
   /**
    * Takes late saves back to a folder, or with null to every one, and lets the kept files go whose
-   * time is over: those of all folders, as some aren't copied any more.
+   * time is over and that nobody has open: those of all folders, as some aren't copied any more.
    */
   const takeLateSaves = Effect.fn("FolderDisk.takeLateSaves")(function* (root: string | null) {
     const inFolder =
@@ -526,7 +512,12 @@ export const makeFolderDisk = Effect.gen(function* () {
     let bytes = 0;
     for (const kept of newestFirst) {
       const isOver = now - kept.was.since > KEPT_FOR;
-      const info = yield* fs.lstat(paths.join(kept.place, kept.id)).pipe(Effect.option);
+      const looked = yield* lookAt(paths.join(kept.place, kept.id), kept.was.path).pipe(
+        Effect.option,
+      );
+      // It may be there still, and without its note it would be nobody's.
+      if (Option.isNone(looked)) continue;
+      const info = looked.value;
       if (Option.isNone(info)) {
         // Until then it can be one that another folder's sync is about to put there.
         if (isOver) yield* forgetKept(kept);

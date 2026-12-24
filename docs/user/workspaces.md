@@ -236,8 +236,8 @@ once you answer. Next remembers the answer for the folder.
 - **If you and the agent both changed a file, both versions are kept.** Yours stays as it is, and the
   one from Cloud is saved beside it, such as `quote (from Cloud).txt`.
 - **A document you still have open** when its file is replaced isn't lost either. In most programs you
-  can go on and save within a day: the next time Next compares the folder with its copy, it puts your
-  version beside the new one, such as `quote (recovered).txt`.
+  can go on and save, also days later: the next time Next compares the folder with its copy, it puts
+  your version beside the new one, such as `quote (recovered).txt`.
 - **A file the agent deletes stays in your folder** until you choose **Delete here too**. **Keep** puts
   it back in the copy.
 - **A file that is open in another program**, such as Word, is saved once you close it there. The chat
