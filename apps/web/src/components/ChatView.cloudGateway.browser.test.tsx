@@ -2126,7 +2126,7 @@ it("after a switch to a team with nothing set up, the message box asks for its s
   );
   // Approved in the browser for the team they were in before: nothing changes, and it says so.
   signIn.approve("other team");
-  await expect.element(page.getByText(/You approved the sign-in for another team/)).toBeVisible();
+  await expect.element(page.getByText("You approved another team, not Other")).toBeVisible();
   expect(people.commands()).toEqual([]);
   expect(cloud.launches).toHaveLength(0);
 

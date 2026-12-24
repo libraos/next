@@ -13,11 +13,20 @@ import { libraosConsoleUrl } from "./libraosConsole";
 /** What the sign-in is for: a chat not sent yet, the message that waits for it, or a chat to move. */
 type Waits = "chat" | "message" | "move";
 
-/** After a switch of teams Cloud needs a sign-in with the team in use (core#2188): this says so. */
+/**
+ * After a switch of teams Cloud needs a sign-in with the team in use (core#2188): this says so, and
+ * how the sign-in goes. The description beside it can be cut off, so what matters is here.
+ */
 export function CompanySignInTitle({ waits }: { readonly waits: Waits }) {
   const gt = useGT();
   const account = useLibraosGateway().data?.account ?? null;
+  const { view } = useLibraosSignIn();
   const team = libraosWorkspace(account) ?? account?.email ?? "LibraOS";
+  if (view?.kind === "waiting") return gt`Approve the sign-in for ${{ team }} in your browser`;
+  if (view?.kind === "failed")
+    return view.otherAccount
+      ? gt`You approved another team, not ${{ team }}`
+      : gt`Couldn’t sign in for ${{ team }}`;
   return waits === "message"
     ? gt`Not sent yet: Cloud needs a sign-in for ${{ team }}`
     : gt`Cloud needs a sign-in for ${{ team }}`;
@@ -33,16 +42,19 @@ export function CompanySignInDescription({ waits }: { readonly waits: Waits }) {
     case "waiting":
       return (
         <T>
-          LibraOS Console must be on this team when you approve it in your browser. Check that the
-          page shows{" "}
+          Code{" "}
           <span className="font-mono">
             <Var>{view.signIn.userCode}</Var>
           </span>
-          .
+          . LibraOS Console must be on this team when you approve.
         </T>
       );
     case "failed":
-      return <span role="alert">{view.error}</span>;
+      return (
+        <span role="alert">
+          {view.otherAccount ? gt`Switch teams in LibraOS Console, then try again.` : view.error}
+        </span>
+      );
     case "done":
       return <T>Signed in to LibraOS</T>;
     case undefined:

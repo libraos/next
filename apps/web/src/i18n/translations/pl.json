@@ -11994,8 +11994,12 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Zatwierdź w przeglądarce logowanie dla ", ["team"]],
+  "4a4240bf52a022c6": ["Zatwierdzono inny zespół, a nie ", ["team"]],
+  "7ec079ff047c2ab4": ["Nie udało się zalogować dla ", ["team"]],
   "dd34c1b8715892a0": ["Jeszcze nie wysłano: Cloud wymaga zalogowania dla ", ["team"]],
   "60340faf051cfe02": ["Cloud wymaga zalogowania dla ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Zmień zespół w LibraOS Console i spróbuj ponownie.",
   "ebc4ac8c74352f34": "Zaloguj się do LibraOS z tym zespołem albo wybierz inne miejsce w „Uruchom na”.",
   "72bea13e6acb9852": "Wiadomość zostanie wysłana, gdy tylko się zalogujesz.",
   "2f0c539883485d22": "Czat będzie kontynuowany, gdy tylko się zalogujesz.",
@@ -27773,8 +27777,8 @@
   "ddb140423fd85454": "See plans",
   "0e540d1d2d351599": "Zalogowano do LibraOS",
   "b6f62e873a169293": "Opening LibraOS in your browser…",
-  "c687d1b636de8a88": [
-    "Gdy zatwierdzasz w przeglądarce, LibraOS Console musi być ustawione na ten zespół. Sprawdź, czy strona pokazuje ",
+  "31f7b106418d2b1c": [
+    "Kod ",
     {
       "t": "span",
       "i": 1,
@@ -27783,7 +27787,7 @@
         "v": "v"
       }
     },
-    "."
+    ". Podczas zatwierdzania LibraOS Console musi być ustawione na ten zespół."
   ],
   "07bb1ddfe1f91c94": "LibraOS is open in your browser. Sign in there and click Approve.",
   "f8b3e60ec1ab4ecf": "Continue in your browser: sign in to LibraOS and click Approve.",

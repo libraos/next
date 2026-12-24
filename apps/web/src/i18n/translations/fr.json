@@ -11036,8 +11036,12 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Approuvez la connexion pour ", ["team"], " dans votre navigateur"],
+  "4a4240bf52a022c6": ["Vous avez approuvé une autre équipe, pas ", ["team"]],
+  "7ec079ff047c2ab4": ["Impossible de se connecter pour ", ["team"]],
   "dd34c1b8715892a0": ["Pas encore envoyé : Cloud nécessite une connexion pour ", ["team"]],
   "60340faf051cfe02": ["Cloud nécessite une connexion pour ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Changez d’équipe dans LibraOS Console, puis réessayez.",
   "ebc4ac8c74352f34": "Connectez-vous à LibraOS avec cette équipe, ou choisissez un autre emplacement dans « Exécuter sur ».",
   "72bea13e6acb9852": "Votre message partira dès que vous serez connecté.",
   "2f0c539883485d22": "La discussion reprendra dès que vous serez connecté.",
@@ -26201,8 +26205,8 @@
   "ddb140423fd85454": "Voir les forfaits",
   "0e540d1d2d351599": "Connecté à LibraOS",
   "b6f62e873a169293": "Ouverture de LibraOS dans votre navigateur…",
-  "c687d1b636de8a88": [
-    "LibraOS Console doit être sur cette équipe lorsque vous approuvez dans votre navigateur. Vérifiez que la page affiche ",
+  "31f7b106418d2b1c": [
+    "Code ",
     {
       "t": "span",
       "i": 1,
@@ -26211,7 +26215,7 @@
         "v": "v"
       }
     },
-    "."
+    ". LibraOS Console doit être sur cette équipe lorsque vous approuvez."
   ],
   "07bb1ddfe1f91c94": "LibraOS est ouvert dans votre navigateur. Connectez-vous et cliquez sur Approuver.",
   "f8b3e60ec1ab4ecf": "Continuez dans votre navigateur : connectez-vous à LibraOS et cliquez sur Approuver.",

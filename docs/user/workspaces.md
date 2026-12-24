@@ -261,7 +261,7 @@ and the model you last used on **Cloud** is the one you used with it. Nothing of
 is woken, updated, changed or removed.
 
 If your company runs your models on its own gateway, a team you switch to needs a sign-in of its own
-before **Cloud** works there. A line above the message box says so, for example **Cloud needs a
+before **Cloud** works there. A line by the message box says so, for example **Cloud needs a
 sign-in for Acme**, with **Sign in** beside it. Your browser opens LibraOS, where you approve the
 sign-in. LibraOS Console has to be on that same team when you approve. If it is on another one, Next
 changes nothing and asks you to switch there and try again. After the sign-in Next sets up **Cloud**

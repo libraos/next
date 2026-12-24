@@ -10972,8 +10972,12 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Aprove o login para ", ["team"], " no navegador"],
+  "4a4240bf52a022c6": ["Você aprovou outra equipe, não ", ["team"]],
+  "7ec079ff047c2ab4": ["Não foi possível entrar para ", ["team"]],
   "dd34c1b8715892a0": ["Ainda não enviada: o Cloud precisa de um login para ", ["team"]],
   "60340faf051cfe02": ["O Cloud precisa de um login para ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Mude de equipe no LibraOS Console e tente de novo.",
   "ebc4ac8c74352f34": "Entre no LibraOS com esta equipe ou escolha outro local em “Executar em”.",
   "72bea13e6acb9852": "Sua mensagem será enviada assim que você entrar.",
   "2f0c539883485d22": "O chat continuará assim que você entrar.",
@@ -26060,8 +26064,8 @@
   "ddb140423fd85454": "Ver planos",
   "0e540d1d2d351599": "Conectado ao LibraOS",
   "b6f62e873a169293": "Abrindo o LibraOS no seu navegador…",
-  "c687d1b636de8a88": [
-    "O LibraOS Console precisa estar nesta equipe quando você aprovar no navegador. Confira se a página mostra ",
+  "31f7b106418d2b1c": [
+    "Código ",
     {
       "t": "span",
       "i": 1,
@@ -26070,7 +26074,7 @@
         "v": "v"
       }
     },
-    "."
+    ". O LibraOS Console precisa estar nesta equipe quando você aprovar."
   ],
   "07bb1ddfe1f91c94": "O LibraOS está aberto no seu navegador. Entre lá e clique em Aprovar.",
   "f8b3e60ec1ab4ecf": "Continue no navegador: entre no LibraOS e clique em Aprovar.",

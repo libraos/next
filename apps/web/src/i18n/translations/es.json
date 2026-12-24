@@ -10941,8 +10941,12 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Aprueba el inicio de sesión en ", ["team"], " en tu navegador"],
+  "4a4240bf52a022c6": ["Aprobaste otro equipo, no ", ["team"]],
+  "7ec079ff047c2ab4": ["No se pudo iniciar sesión en ", ["team"]],
   "dd34c1b8715892a0": ["Aún no enviado: Cloud necesita que inicies sesión en ", ["team"]],
   "60340faf051cfe02": ["Cloud necesita que inicies sesión en ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Cambia de equipo en LibraOS Console y vuelve a intentarlo.",
   "ebc4ac8c74352f34": "Inicia sesión en LibraOS con este equipo o elige otro lugar en «Ejecutar en».",
   "72bea13e6acb9852": "Tu mensaje se enviará en cuanto hayas iniciado sesión.",
   "2f0c539883485d22": "El chat continuará en cuanto hayas iniciado sesión.",
@@ -26043,8 +26047,8 @@
   "ddb140423fd85454": "Ver planes",
   "0e540d1d2d351599": "Sesión iniciada en LibraOS",
   "b6f62e873a169293": "Abriendo LibraOS en tu navegador…",
-  "c687d1b636de8a88": [
-    "LibraOS Console debe estar en este equipo cuando lo apruebes en tu navegador. Comprueba que la página muestra ",
+  "31f7b106418d2b1c": [
+    "Código ",
     {
       "t": "span",
       "i": 1,
@@ -26053,7 +26057,7 @@
         "v": "v"
       }
     },
-    "."
+    ". LibraOS Console debe estar en este equipo cuando apruebes."
   ],
   "07bb1ddfe1f91c94": "LibraOS está abierto en tu navegador. Inicia sesión allí y haz clic en Aprobar.",
   "f8b3e60ec1ab4ecf": "Continúa en tu navegador: inicia sesión en LibraOS y haz clic en Aprobar.",

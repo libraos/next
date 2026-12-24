@@ -11035,8 +11035,12 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Bestätige die Anmeldung für ", ["team"], " im Browser"],
+  "4a4240bf52a022c6": ["Du hast ein anderes Team bestätigt, nicht ", ["team"]],
+  "7ec079ff047c2ab4": ["Anmeldung für ", ["team"], " nicht möglich"],
   "dd34c1b8715892a0": ["Noch nicht gesendet: Cloud braucht eine Anmeldung für ", ["team"]],
   "60340faf051cfe02": ["Cloud braucht eine Anmeldung für ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Wechsle in der LibraOS Console das Team und versuche es dann erneut.",
   "ebc4ac8c74352f34": "Melde dich mit diesem Team bei LibraOS an oder wähle unter „Ausführen auf“ einen anderen Ort.",
   "72bea13e6acb9852": "Deine Nachricht wird gesendet, sobald du angemeldet bist.",
   "2f0c539883485d22": "Der Chat geht weiter, sobald du angemeldet bist.",
@@ -26126,8 +26130,8 @@
   "ddb140423fd85454": "Pläne ansehen",
   "0e540d1d2d351599": "Bei LibraOS angemeldet",
   "b6f62e873a169293": "LibraOS wird im Browser geöffnet…",
-  "c687d1b636de8a88": [
-    "Die LibraOS Console muss auf dieses Team eingestellt sein, wenn du im Browser bestätigst. Prüfe, ob die Seite ",
+  "31f7b106418d2b1c": [
+    "Code ",
     {
       "t": "span",
       "i": 1,
@@ -26136,7 +26140,7 @@
         "v": "v"
       }
     },
-    " anzeigt."
+    ". Die LibraOS Console muss beim Bestätigen auf dieses Team eingestellt sein."
   ],
   "07bb1ddfe1f91c94": "LibraOS ist in deinem Browser geöffnet. Melde dich dort an und klicke auf Genehmigen.",
   "f8b3e60ec1ab4ecf": "Im Browser fortfahren: Melde dich bei LibraOS an und klicke auf Genehmigen.",

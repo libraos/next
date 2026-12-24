@@ -10898,8 +10898,12 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Godkänn inloggningen för ", ["team"], " i webbläsaren"],
+  "4a4240bf52a022c6": ["Du godkände ett annat team, inte ", ["team"]],
+  "7ec079ff047c2ab4": ["Det gick inte att logga in för ", ["team"]],
   "dd34c1b8715892a0": ["Inte skickat än: Cloud behöver en inloggning för ", ["team"]],
   "60340faf051cfe02": ["Cloud behöver en inloggning för ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Byt team i LibraOS Console och försök igen.",
   "ebc4ac8c74352f34": "Logga in på LibraOS med det här teamet eller välj en annan plats under ”Kör på”.",
   "72bea13e6acb9852": "Ditt meddelande skickas när du har loggat in.",
   "2f0c539883485d22": "Chatten fortsätter när du har loggat in.",
@@ -25911,8 +25915,8 @@
   "ddb140423fd85454": "Visa planer",
   "0e540d1d2d351599": "Inloggad på LibraOS",
   "b6f62e873a169293": "Öppnar LibraOS i webbläsaren…",
-  "c687d1b636de8a88": [
-    "LibraOS Console måste vara på det här teamet när du godkänner i webbläsaren. Kontrollera att sidan visar ",
+  "31f7b106418d2b1c": [
+    "Kod ",
     {
       "t": "span",
       "i": 1,
@@ -25921,7 +25925,7 @@
         "v": "v"
       }
     },
-    "."
+    ". LibraOS Console måste vara på det här teamet när du godkänner."
   ],
   "07bb1ddfe1f91c94": "LibraOS är öppet i din webbläsare. Logga in där och klicka på Godkänn.",
   "f8b3e60ec1ab4ecf": "Fortsätt i webbläsaren: logga in på LibraOS och klicka på Godkänn.",

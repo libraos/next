@@ -10802,8 +10802,12 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
+  "4e0704f4b690a2a5": ["Approve the sign-in for ", ["team"], " in your browser"],
+  "4a4240bf52a022c6": ["You approved another team, not ", ["team"]],
+  "7ec079ff047c2ab4": ["Couldn’t sign in for ", ["team"]],
   "dd34c1b8715892a0": ["Not sent yet: Cloud needs a sign-in for ", ["team"]],
   "60340faf051cfe02": ["Cloud needs a sign-in for ", ["team"]],
+  "2e7f7c3f0fb5b6c5": "Switch teams in LibraOS Console, then try again.",
   "ebc4ac8c74352f34": "Sign in to LibraOS with this team, or choose another place in Run on.",
   "72bea13e6acb9852": "Your message goes out once you are signed in.",
   "2f0c539883485d22": "The chat goes on once you are signed in.",
@@ -25758,8 +25762,8 @@
   "ddb140423fd85454": "See plans",
   "0e540d1d2d351599": "Signed in to LibraOS",
   "b6f62e873a169293": "Opening LibraOS in your browser…",
-  "c687d1b636de8a88": [
-    "LibraOS Console must be on this team when you approve it in your browser. Check that the page shows",
+  "31f7b106418d2b1c": [
+    "Code",
     " ",
     {
       "t": "span",
@@ -25769,7 +25773,7 @@
         "v": "v"
       }
     },
-    "."
+    ". LibraOS Console must be on this team when you approve."
   ],
   "07bb1ddfe1f91c94": "LibraOS is open in your browser. Sign in there and click Approve.",
   "f8b3e60ec1ab4ecf": "Continue in your browser: sign in to LibraOS and click Approve.",
