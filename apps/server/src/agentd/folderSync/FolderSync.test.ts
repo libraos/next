@@ -950,6 +950,76 @@ it.live("never takes a file with the same content for the copy of a conflict", (
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );
 
+it.live("takes only the copies it made for those of a conflict, also after a crash", () =>
+  Effect.gen(function* () {
+    let meanwhile: Effect.Effect<void> = Effect.void;
+    const world = yield* makeWorld({
+      copies: (real) => ({
+        ...real,
+        read: (copy, files) => real.read(copy, files).pipe(Effect.tap(() => meanwhile)),
+      }),
+    });
+    const { here, there, workspace, faults, online } = world;
+    const names = ["Memo", "Plan", "Zoo"];
+    for (const name of names) yield* here.put(`${name}.txt`, "common");
+    const before = yield* world.boot;
+    const { folderId } = yield* before.start;
+    const { end } = yield* workspace.beginTurn("a");
+    yield* before.until(({ notBack }) => notBack.turnRunning);
+    for (const name of names) {
+      yield* here.put(`${name}.txt`, "mine");
+      yield* there.put(`${name}.txt`, `${name}, cloud`);
+    }
+    // Another program makes a file like Plan's copy first, and the server ends before Zoo's.
+    meanwhile = Effect.suspend(() => {
+      meanwhile = Effect.void;
+      return here.put("Plan (from Cloud).txt", "Plan, cloud");
+    });
+    const crashed = yield* Deferred.make<void>();
+    faults.before = (move, path) =>
+      move === "link" && path === `${world.root}/Zoo (from Cloud).txt`
+        ? Deferred.succeed(crashed, undefined).pipe(Effect.andThen(Effect.never))
+        : Effect.void;
+    yield* end;
+    yield* Deferred.await(crashed);
+    online.now = false;
+    yield* before.stop;
+    faults.before = () => Effect.void;
+    // The same for Zoo's, while no server runs.
+    yield* here.put("Zoo (from Cloud).txt", "Zoo, cloud");
+
+    const after = yield* world.boot;
+    const recovered = yield* after.until(({ saves }) => saves.length === 1);
+    const memo = { path: "Memo (from Cloud).txt", change: "beside", of: "Memo.txt" };
+    expect(recovered.saves[0]?.files).toEqual([memo]);
+    expect(recovered.notBack.files).toEqual(["Plan.txt", "Zoo.txt"]);
+    yield* here.put("Plan (from Cloud).txt", "edited");
+    yield* here.put("Zoo (from Cloud).txt", "edited");
+    online.now = true;
+    const { ready, folder } = yield* after.bring(folderId);
+    expect(ready).toBe(true);
+    expect(folder.saves.map(({ files }) => files)).toEqual([
+      [
+        memo,
+        { path: "Plan (from Cloud 2).txt", change: "beside", of: "Plan.txt" },
+        { path: "Zoo (from Cloud 2).txt", change: "beside", of: "Zoo.txt" },
+      ],
+    ]);
+    const kept = {
+      "Memo.txt": "mine",
+      "Memo (from Cloud).txt": "Memo, cloud",
+      "Plan.txt": "mine",
+      "Plan (from Cloud).txt": "edited",
+      "Plan (from Cloud 2).txt": "Plan, cloud",
+      "Zoo.txt": "mine",
+      "Zoo (from Cloud).txt": "edited",
+      "Zoo (from Cloud 2).txt": "Zoo, cloud",
+    };
+    expect(yield* here.tree).toEqual(kept);
+    expect(yield* there.tree).toEqual(kept);
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
 it.live("brings back everything a reply made, however much it is together", () =>
   Effect.gen(function* () {
     const world = yield* makeWorld();

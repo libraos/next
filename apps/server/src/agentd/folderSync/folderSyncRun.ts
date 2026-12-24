@@ -32,7 +32,8 @@ import {
 
 // One sync of one folder, an Undo, and the answer to a deletion. The caller lets only one of them
 // run at a time for a folder. Every step can be cut short: the state says what is done only after
-// it is, and what was done but isn't said is found again by content.
+// it is, and what was done but isn't said is found again by content. A conflict's copy isn't: when
+// the state doesn't say that it was made, another one is.
 
 /** A copied folder as this server holds it: what is stored, and what the last look showed. */
 export interface OpenFolder {
@@ -221,6 +222,8 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       const owed = new Map(Object.entries(folder.record.owed));
       const deletions = new Map(Object.entries(folder.record.deletions));
       for (const file of save.files) {
+        // Its content alone doesn't tell it from another program's file, which can still change.
+        if (file.change === "beside" && file.made !== true) continue;
         const { path, of = path, before, after } = file;
         const found = yield* disk.find(folder.record.root, path).pipe(Effect.result);
         const here = found._tag === "Failure" ? undefined : (found.success?.hash ?? null);
@@ -282,6 +285,16 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     const keep = {
       keep: (old: Parameters<FolderStore["keepOld"]>[1]) => store.keepOld(folderId, old),
     };
+    let noted = writing;
+    /** Without this on the disk, a crash only leaves one copy too many. */
+    const noteMade = Effect.fnUntraced(function* (path: string) {
+      const files = noted.files.map((each) =>
+        each.path === path ? { ...each, made: true } : each,
+      );
+      noted = { ...noted, files };
+      folder.record = { ...folder.record, saves: replaceSave(folder.record.saves, noted) };
+      yield* store.save(folder.record).pipe(Effect.ignore);
+    });
     const work = Effect.gen(function* () {
       for (const files of batchesOf(save.files, options.sizeOf)) {
         const writes = files.filter(({ after }) => after !== null);
@@ -309,7 +322,10 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
                 )
           ).pipe(Effect.result);
           if (made._tag === "Success") {
-            if (made.success) done.push(file);
+            if (made.success) {
+              done.push(file);
+              if (file.change === "beside") yield* noteMade(path);
+            }
             // Another's file with this content took the place, and can change: it is no copy.
             else if (file.change === "beside") failures.set(path, "changed");
             else same.push(file);

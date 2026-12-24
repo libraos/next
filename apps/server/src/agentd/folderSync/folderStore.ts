@@ -34,6 +34,8 @@ export const StoredFile = Schema.Struct({
   beforeSize: NonNegativeInt,
   /** What the save put here; null when it deleted the file. */
   after: Schema.NullOr(Hash),
+  /** While `writing`: this conflict's copy is made. Another program's file can have its content. */
+  made: Schema.optionalKey(Schema.Boolean),
   /** An Undo is done with it. */
   settled: Schema.optionalKey(Schema.Boolean),
 });
