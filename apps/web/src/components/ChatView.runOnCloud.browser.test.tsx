@@ -72,6 +72,7 @@ import { act, render, stubGlobal } from "../../test/render";
 import {
   chooseCloud,
   confirmCloud,
+  leaveFilesHere,
   setRunOnTarget,
   startRunOn,
   useRunOnStore,
@@ -399,6 +400,8 @@ const pickCloud = (draftId: DraftId) =>
   act(() => {
     chooseCloud(draftId, ACCOUNT);
     confirmCloud({ perDay: 2, perMonth: 20 });
+    // The folder has no Git remote, which a Send would ask about first (core#2183).
+    leaveFilesHere(draftId);
   });
 
 async function type(text: string) {
@@ -563,6 +566,8 @@ async function mountWithPicker(draftId: DraftId, layout: keyof typeof PICKERS) {
   await picker.option("Cloud").click();
   await page.getByRole("button", { name: "Use Cloud" }).click();
   await expect.element(picker.trigger()).toHaveTextContent("Cloud");
+  // As in pickCloud above: the question of core#2183 is answered.
+  await act(() => leaveFilesHere(draftId));
   const app = stack.move();
   return { picker, [Symbol.asyncDispose]: () => app.disposeAsync() };
 }

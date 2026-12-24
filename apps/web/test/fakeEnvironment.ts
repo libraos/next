@@ -434,14 +434,38 @@ const shellSnapshot = (): OrchestrationV2ShellStreamItem => ({
     archivedThreads: [],
   },
 });
+let unreadFolder: ProjectId | null = null;
+// As the server says where it looked for a Git remote: a project without one there has none.
+const lookedForRemotes = (
+  at = projects.filter((each) => each.id !== unreadFolder),
+): OrchestrationV2ShellStreamItem => ({
+  kind: "snapshot",
+  snapshot: {
+    schemaVersion: 1,
+    snapshotSequence: sequence,
+    projects: at,
+    threads: [],
+    archivedThreads: [],
+  },
+  resolvedRepositoryIdentityRoots: at.map((each) => each.workspaceRoot),
+});
+/** The server has now looked in the `unreadFolder`, and found this Git remote or none. */
+export function findRemote(repositoryIdentity: OrchestrationProjectShell["repositoryIdentity"]) {
+  const looked = (each: OrchestrationProjectShell) => each.id === unreadFolder;
+  projects = projects.map((each) => (looked(each) ? { ...each, repositoryIdentity } : each));
+  const item = lookedForRemotes(projects.filter(looked));
+  unreadFolder = null;
+  for (const subscriber of shellSubscribers) Effect.runSync(Queue.offer(subscriber, item));
+}
 const publishSnapshots = () => {
   for (const subscriber of configSubscribers) {
     Effect.runSync(Queue.offer(subscriber, configSnapshot()));
   }
-  if (shellSubscriber !== null) {
-    sequence += 1;
-    Effect.runSync(Queue.offerAll(shellSubscriber, [shellSnapshot(), { kind: "synchronized" }]));
-  }
+  sequence += 1;
+  for (const subscriber of shellSubscribers)
+    Effect.runSync(
+      Queue.offerAll(subscriber, [shellSnapshot(), lookedForRemotes(), { kind: "synchronized" }]),
+    );
 };
 /** The server's news of a thread's move, which every client gets with the thread. */
 export function setThreadHandoff(id: ThreadId, handoff: FakeThread["handoff"]) {
@@ -530,7 +554,7 @@ const handlers: Record<string, (input: never) => unknown> = {
     }),
   [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: () =>
     subscribe<OrchestrationV2ShellStreamItem>(
-      [shellSnapshot(), { kind: "synchronized" }],
+      [shellSnapshot(), lookedForRemotes(), { kind: "synchronized" }],
       (queue) => {
         shellSubscriber = queue;
         shellSubscribers.add(queue);
@@ -656,6 +680,10 @@ export function installFakeEnvironment(
     readonly acceptCommands?: boolean;
     readonly keybindings?: ResolvedKeybindingsConfig;
     readonly extraProjects?: ReadonlyArray<Pick<OrchestrationProjectShell, "id" | "title">>;
+    /** The Git remote of `PROJECT_ID`, which has none otherwise. */
+    readonly repositoryIdentity?: OrchestrationProjectShell["repositoryIdentity"];
+    /** The project whose Git remote the server hasn't looked for yet, until `findRemote`. */
+    readonly unreadFolder?: ProjectId;
     /** Commands left unanswered even when accepting, until `rejectPendingCommand`. */
     readonly holdCommand?: (command: OrchestrationV2Command) => boolean;
     readonly providers?: ReadonlyArray<unknown>;
@@ -689,13 +717,14 @@ export function installFakeEnvironment(
   dispatched = [];
   acceptCommands = options?.acceptCommands === true;
   projects = [
-    project,
+    { ...project, repositoryIdentity: options?.repositoryIdentity ?? null },
     ...(options?.extraProjects ?? []).map((extra) => ({
       ...project,
       ...extra,
       workspaceRoot: `/workspace/${extra.title}`,
     })),
   ];
+  unreadFolder = options?.unreadFolder ?? null;
   publishSnapshots();
   holdCommand = options?.holdCommand ?? (() => false);
   return {
@@ -705,6 +734,7 @@ export function installFakeEnvironment(
       dispatched = [];
       acceptCommands = false;
       projects = [project];
+      unreadFolder = null;
       holdCommand = () => false;
       pendingDispatches = [];
       publishSnapshots();

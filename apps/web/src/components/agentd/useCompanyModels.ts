@@ -71,12 +71,15 @@ export function useCompanyModels(input: {
   readonly missing: string | null;
 } {
   const { draftId, environmentId, providersByEnvironment, active, picked, choice } = input;
-  const { sendsTo, company } = useRunOnTarget(draftId);
+  const { target, sendsTo, company } = useRunOnTarget(draftId);
   const accountsCloud = useAtomValue(cloudEnvironmentAtom);
   const inDoubt = useAtomValue(machinesInDoubtAtom);
   const engine = usePrimaryEnvironmentId();
   const accounts = useAtomValue(cloudAccountsAtom);
-  const toCompany = sendsTo?.kind === "cloud" && sendsTo.company === true;
+  // While nobody knows whether Cloud can open the folder's files, this computer's model shows, and a
+  // Send goes out with that on either side (core#2183).
+  const goesTo = company.state === "unread" ? sendsTo : target;
+  const toCompany = goesTo?.kind === "cloud" && goesTo.company === true;
   const leavesFor = sendsTo !== undefined && inDoubt.has(environmentId) ? engine : null;
   const held = useHeldModel(draftId);
   const cloud = toCompany ? accountsCloud : leavesFor === null ? environmentId : null;

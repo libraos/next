@@ -41,15 +41,32 @@ export const CloudAccounts = Schema.Record(Schema.String, CloudAccount);
 export const CLOUD_ACCOUNTS_KEY = "libraos:run-on-cloud:v1";
 export const CLOUD_WORKSPACE_NAME = "cloud";
 
+/**
+ * Whether a project's files get to Cloud, which takes them through Git (core#2183). `stay`: the
+ * folder has no Git remote. `unread`: its server hasn't looked yet.
+ */
+export type CloudFiles = "go" | "stay" | "unread";
+
 /** Where the person put one new chat in Run on, kept with its draft: a company's default yields. */
 const RunOnChoice = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("here") }),
+  /** `withoutFiles`: the machine and project whose files they chose to leave behind. */
+  Schema.Struct({
+    kind: Schema.Literal("cloud"),
+    withoutFiles: Schema.optionalKey(Schema.String),
+  }),
   Schema.Struct({ kind: Schema.Literal("machine"), environmentId: EnvironmentId }),
 ]);
 export type RunOnChoice = typeof RunOnChoice.Type;
 /** By draft. */
 export const RunOnChoices = Schema.Record(Schema.String, RunOnChoice);
 export type RunOnChoices = typeof RunOnChoices.Type;
+
+/** The person's choice; without one, a chat about files that Cloud can't open stays with them. */
+export const choiceFor = (
+  chosen: RunOnChoice | undefined,
+  files: CloudFiles,
+): RunOnChoice | undefined => chosen ?? (files === "stay" ? { kind: "here" } : undefined);
 
 /**
  * What a new chat runs on when it isn't the draft's own machine: what was picked, else Cloud for
@@ -66,8 +83,8 @@ export function runOnTargetOf(input: {
   if (company.state === "none" || target?.kind === "machine") return target;
   // Cloud, picked before LibraOS named a company gateway, waits for the same answer: whose limits.
   if (target === undefined) {
-    if (choice !== undefined) return choice.kind === "machine" ? choice : undefined;
-    if (placed) return undefined;
+    if (choice?.kind === "machine") return choice;
+    if (choice?.kind === "here" || (choice === undefined && placed)) return undefined;
   }
   return { kind: "cloud", account: company.account, company: true };
 }

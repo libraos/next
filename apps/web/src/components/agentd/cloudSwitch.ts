@@ -5,7 +5,6 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -36,13 +35,13 @@ import { canMoveThreadsAtom, threadHandoffEnvironment } from "../../state/thread
 import { environmentThreadShells } from "../../state/threads";
 import { registerThreadOverlay } from "../chat/threadOverlayRetention";
 import { readSignedInKey } from "./cloudAccounts";
+import { CHAT_STAYS, cloudFilesUnread, readCloudFiles, settleCloudFiles } from "./cloudFiles";
 import {
   type CloudRunProgress,
   cloudRunDeps,
   companyWorkspaces,
   endIfSwitched,
   recordAgreement,
-  remoteUrlOf,
   termsStand,
   workspaceLastUsed,
   writeCloudAccount,
@@ -82,7 +81,7 @@ export type CloudSwitchPhase =
       readonly kind: "running";
       /** `confirm`: the move's answer was lost, and the server finds out whether the chat arrived. */
       readonly step:
-        | Exclude<CloudRunProgress["step"], "agreement" | "github" | "send">
+        | Exclude<CloudRunProgress["step"], "agreement" | "files" | "github" | "send">
         | "ownModels"
         | "link"
         | "move"
@@ -366,21 +365,14 @@ export async function continueInCloud(
     progress("account");
     const engine = threadRef.environmentId;
     const shell = readThreadShell(threadRef);
-    const project = shell === null ? null : readProject(scopeProjectRef(engine, shell.projectId));
-    if (shell === null || project === null)
+    const folder = shell === null ? null : scopeProjectRef(engine, shell.projectId);
+    if (shell === null || folder === null || readProject(folder) === null)
       throw new Error(m(msg("This chat couldn’t be read. Close this and try again.")));
-    const scratch = isScratchProject(
-      project,
-      readEnvironment(engine)?.serverConfig?.scratchWorkspaceRoot,
-    );
-    if (!scratch && remoteUrlOf(project) === "")
-      throw new Error(
-        m(
-          msg(
-            "Cloud gets a project’s code through Git, and this project has no Git remote. Publish it, for example to GitHub, then try again.",
-          ),
-        ),
-      );
+    if (readCloudFiles(folder) === "unread") progress("folder");
+    const files = await settleCloudFiles(folder);
+    // Read after the wait, which can have found its repository.
+    const project = readProject(folder)!;
+    if (files !== "go") throw new Error(files === "stay" ? m(CHAT_STAYS) : cloudFilesUnread());
     const company = await settleCompanyCloud(
       (now) => wanted() && progress(now.state === "unread" ? "account" : "company"),
       wanted,
@@ -561,7 +553,7 @@ export async function continueInCloud(
         input: {
           threadId: threadRef.threadId,
           environmentId,
-          ...(scratch ? {} : { projectId }),
+          ...(project.isScratch ? {} : { projectId }),
           quiet: { modelSelection },
         },
       },
