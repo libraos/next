@@ -1,3 +1,4 @@
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   isLibraosGatewayInstanceId,
   type ModelSelection,
@@ -9,12 +10,16 @@ import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { type ComposerThreadTarget, useComposerDraftStore } from "../../composerDraftStore";
+import { agentdEnvironment } from "../../lib/agentdState";
 import { hasExplicitComposerModelSelection } from "../../lib/chatThreadActions";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { readProject } from "../../state/entities";
 import { readEnvironment, readEnvironmentProviders } from "../../state/environments";
 import { environmentPresentations } from "../../state/presentation";
+import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import { maySendTo } from "./cloudAccounts";
 import { hasWorkspaceGateway } from "./cloudGateway.logic";
+import { cloudMachinesAtom } from "./cloudMachines";
 
 /** The machine is a workspace on the person's own gateway, whose agents it lists by now. */
 export const listsOwnGateway = (environmentId: ScopedProjectRef["environmentId"]) =>
@@ -63,6 +68,42 @@ export function ownGatewayDefault(ref: ScopedProjectRef): ModelSelection | null 
 
 export const ownDefaultLoads = (ref: ScopedProjectRef) => ownDefaultState(ref) === "loading";
 
+// A gateway that doesn't answer Engine holds up the wait itself no longer than this.
+const RENEW_WAIT_MS = 30_000;
+
+/**
+ * Before a wait for the models of a running workspace on its own gateway that lists none: its key
+ * can have ended since it woke, and nothing else gets it a new one (core#2209). LibraOS Engine is
+ * asked once. Any answer leaves the wait as it is: an Engine without the command, one that is busy,
+ * or a key that still works.
+ */
+export async function renewOwnGatewayKey(environmentId: ScopedProjectRef["environmentId"]) {
+  const name = appAtomRegistry.get(cloudMachinesAtom).get(environmentId)?.workspace;
+  const engine = appAtomRegistry.get(primaryEnvironmentIdAtom);
+  if (name === undefined || engine === null || listsOwnGateway(environmentId)) return;
+  if (!(await maySendTo(environmentId))) return;
+  await new Promise<void>((resolve) => {
+    const settle = () => {
+      stop();
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(settle, RENEW_WAIT_MS);
+    const stop = appAtomRegistry.subscribe(
+      environmentPresentations.providersByEnvironmentAtom,
+      () => {
+        if (listsOwnGateway(environmentId)) settle();
+      },
+    );
+    void runAtomCommand(
+      appAtomRegistry,
+      agentdEnvironment.workspaceAction,
+      { environmentId: engine, input: { name, action: "renewKey" } },
+      { reportFailure: false },
+    ).finally(settle);
+  });
+}
+
 // The default is chosen right after the agents are listed, and some gateways offer none.
 const WAIT_MS = { unlisted: 90_000, unchosen: 10_000, loading: 30_000 };
 const LONGEST_WAIT_MS = 120_000;
@@ -71,7 +112,7 @@ const LONGEST_WAIT_MS = 120_000;
  * Waits for the workspace's own gateway: its default model, or with `listed` only its agents.
  * Resolves true once it is there, false when it doesn't come in time.
  */
-export function waitForOwnGateway(
+export async function waitForOwnGateway(
   ref: ScopedProjectRef,
   until: "default" | "listed" = "default",
 ): Promise<boolean> {
@@ -79,8 +120,9 @@ export function waitForOwnGateway(
     const state = ownDefaultState(ref);
     return typeof state !== "string" || (until === "listed" && state !== "unlisted") ? null : state;
   };
+  if (missing() === "unlisted") await renewOwnGatewayKey(ref.environmentId);
   const first = missing();
-  if (first === null) return Promise.resolve(true);
+  if (first === null) return true;
   let waitsFor = first;
   return new Promise((resolve) => {
     const settle = (value: boolean) => {
@@ -111,5 +153,5 @@ export function waitForOwnGateway(
 
 export const ownGatewayModelsLate = (machine: string) =>
   m(
-    msg`${{ machine }} uses your own gateway, and that gateway’s models haven’t appeared there yet. They appear once the workspace has its key for the gateway, which it gets when it wakes. LibraOS Next keeps checking; retry in a moment.`,
+    msg`The models on ${{ machine }} haven’t appeared yet. If Retry doesn’t help, save the workspace on Machines, then wake it.`,
   );

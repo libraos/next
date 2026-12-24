@@ -402,6 +402,28 @@ export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
   return failed;
 }
 
+const RENEW_FAILED = "LibraOS Engine didn’t say whether the workspace got a new key.";
+
+/** `workspace renew-key NAME --json`: whether a key was put in, never the key itself. */
+function workspaceKeyOf(output: Output): AgentdWorkspaceActionResult {
+  if (output.code !== 0 && (UNSUPPORTED.test(output.stderr) || UNSUPPORTED.test(output.stdout)))
+    return {
+      kind: "error",
+      error: {
+        code: "engine_older",
+        message:
+          "This LibraOS Engine can’t give a running workspace a new key. Update LibraOS Engine.",
+      },
+    };
+  const last = lines(output.stdout).at(-1);
+  const refusal = workspaceErrorOf(last?.error, RENEW_FAILED);
+  if (refusal !== null) return { kind: "error", error: refusal };
+  const renewed = record(last?.workspace_key)?.renewed;
+  return output.code === 0 && typeof renewed === "boolean"
+    ? { kind: "key", renewed }
+    : { kind: "error", error: { code: "failed", message: RENEW_FAILED } };
+}
+
 const ACCESS_FAILED = "LibraOS Engine didn’t say whether AI sessions may use the workspace.";
 
 /** `workspace set NAME agent-access on|off --json`: the switch as Engine now keeps it. */
@@ -707,6 +729,10 @@ export const makeWorkspaces = ({
       );
       if (!account || answer.kind !== "done") return answer;
       return { ...answer, change: onlyGatewayChange(before, yield* history) };
+    }),
+    /** Engine asks the gateway which keys still work, and goes inside only to put a new one in. */
+    renewKey: Effect.fn("AgentdWorkspaces.renewKey")(function* (name: string) {
+      return workspaceKeyOf(yield* engine(["workspace", "renew-key", name, "--json"], "2 minutes"));
     }),
     /** One connection to the workspace; called on a person's action only, never on a timer. */
     ports: Effect.fn("AgentdWorkspaces.ports")(function* (name: string) {

@@ -1595,6 +1595,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       const { action } = input;
       if (action === "checkout")
         return yield* workspaceCredentials.checkout(input.name, input.repo ?? "");
+      if (action === "renewKey") return yield* workspaces.renewKey(input.name);
       const result = yield* workspaces.act({ ...input, action });
       if (action !== "open") return result;
       return yield* workspaceCredentials.fillAfterOpen(result, input.copyGithub === true);

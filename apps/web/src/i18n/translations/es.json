@@ -9704,9 +9704,10 @@
     ["machine"],
     " usa tu propio gateway, así que los modelos de LibraOS no se ejecutan allí. Elige uno de los modelos de ese gateway."
   ],
-  "4d626934e82fdf24": [
+  "ec38b3a89a50c4cb": [
+    "Los modelos de ",
     ["machine"],
-    " usa tu propio gateway, y los modelos de ese gateway aún no han aparecido allí. Aparecen cuando el espacio de trabajo tiene su clave para el gateway, que recibe al despertarlo. LibraOS Next sigue comprobando; vuelve a intentarlo en un momento."
+    " aún no han aparecido. Si Reintentar no ayuda, guarda el espacio de trabajo en Máquinas y luego reactívalo."
   ],
   "7fcf8e319272696a": "LibraOS Engine aún no ha indicado dónde se abren los nuevos espacios de trabajo",
   "a1fb2382a20d36cd": [

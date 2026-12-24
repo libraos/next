@@ -51,7 +51,12 @@ import {
 } from "./cloudWake";
 import { type CloudWorkspaceMachine, useCloudWorkspaceMachine } from "./cloudWorkers";
 import { isCompanyWorkspace, readModelsThere, waitForModelsThere } from "./companyModel";
-import { listsOwnGateway, ownGatewayModelsLate, waitForOwnGateway } from "./ownGatewayDefault";
+import {
+  listsOwnGateway,
+  ownGatewayModelsLate,
+  renewOwnGatewayKey,
+  waitForOwnGateway,
+} from "./ownGatewayDefault";
 import { workspaceConnectCommands } from "./workspaceConnect";
 
 type GatewayMachine = CloudWorkspaceMachine;
@@ -197,6 +202,7 @@ async function giveGateway(machine: GatewayMachine): Promise<Refusal | null> {
     };
   if (answer.gateway === "workspace") {
     if (answer.restarted === true) await reconnect(environmentId);
+    await renewOwnGatewayKey(environmentId);
     // LibraOS models never run there: a Send waiting for them goes back to the message box.
     if (await waitForGatewayAgents(environmentId, hasWorkspaceGateway))
       return {

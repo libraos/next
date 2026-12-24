@@ -2107,14 +2107,15 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     }),
     act: Effect.fn("AgentdWorkspaceSessions.act")(function* (input) {
       if (input.action === "rm") return yield* lockOf(input.name)(remove(input));
-      // Opened with that key, it would be the account's before this one, which would pay for it.
-      if (input.action === "open" && (yield* libraosGateway.companyKeyLeaving) !== null)
+      // Opened with that key, or given one made with it, it would be the account's before this one,
+      // which would pay for it.
+      const byKey = input.action === "open" || input.action === "renewKey";
+      if (byKey && (yield* libraosGateway.companyKeyLeaving) !== null)
         return {
           kind: "error",
           error: {
             code: "account_changing",
-            message:
-              "LibraOS Engine still works for the account that was signed in before, so no workspace was opened. Try again in a moment.",
+            message: `LibraOS Engine still works for the account that was signed in before, so ${input.action === "open" ? "no workspace was opened" : "the workspace got no new key"}. Try again in a moment.`,
           },
         } satisfies AgentdWorkspaceActionResult;
       const result = yield* bridge.workspaceAction(input);

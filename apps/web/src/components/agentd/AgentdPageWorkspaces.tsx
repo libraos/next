@@ -987,8 +987,8 @@ function WorkspaceOutcome({ outcome: { action, result: outcome } }: { readonly o
   if (outcome.kind === "error") return <WorkspaceError error={outcome.error} />;
   // Shown on the workspace's card once the list has it.
   if (outcome.kind === "workspace") return <OpenedNotes opened={{ action, result: outcome }} />;
-  // Its CheckoutNote says it.
-  if (outcome.kind === "checked_out") return null;
+  // Its CheckoutNote says it. A key is never asked for on this page.
+  if (outcome.kind === "checked_out" || outcome.kind === "key") return null;
   const keysLeft = outcome.gatewayKeysLeft ?? [];
   return (
     <div role="status" className="space-y-1">

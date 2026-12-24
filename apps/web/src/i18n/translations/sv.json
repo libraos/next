@@ -9650,9 +9650,10 @@
     ["machine"],
     " använder din egen gateway, så LibraOS-modeller körs inte där. Välj en av den gatewayens modeller."
   ],
-  "4d626934e82fdf24": [
+  "ec38b3a89a50c4cb": [
+    "Modellerna på ",
     ["machine"],
-    " använder din egen gateway, och den gatewayens modeller har inte dykt upp där än. De dyker upp när arbetsytan har sin nyckel till gatewayen, som den får när den väcks. LibraOS Next fortsätter att kontrollera; försök igen om en stund."
+    " har inte dykt upp än. Om Försök igen inte hjälper sparar du arbetsytan under Maskiner och väcker den sedan."
   ],
   "7fcf8e319272696a": "LibraOS Engine har inte sagt var nya arbetsytor öppnas än",
   "a1fb2382a20d36cd": [
