@@ -39,8 +39,10 @@ gateway up here, with no address or key to enter. **Settings → Workspaces** th
 gateway and says it was set by your LibraOS account. The key lasts a day and renews itself while Next
 runs. If your computer was off or asleep for longer, your workspaces close until Next runs again:
 it then gets a new key and opens them by itself. Signing out, or switching to another team, removes
-the key. A gateway key you enter yourself is never replaced, and once you save or remove one here,
-your company's comes back only when you sign in again.
+the key. A gateway key you enter yourself is never replaced unless you say so. Once you save or
+remove one here, your company's comes back when you choose **Use your company gateway** on this page,
+or sign in again. If LibraOS Engine holds a key of your own, Next asks before it replaces that key.
+Keep a copy if you still need it.
 
 If you are signed in to LibraOS but LibraOS Engine on this computer isn't connected to your
 account yet, the section says "Sign-in didn’t finish on this computer" and offers **Finish
@@ -199,6 +201,11 @@ company sets the spending limits, so there is no price or limit to confirm. If y
 gateway is ready, the line above the message box says it is being set up, and your message goes once
 it is. If LibraOS Engine is set to another gateway, nothing is opened there and your message stays in
 the box.
+
+If a gateway key of your own is set on this computer, new threads run on this computer until you pick
+**Cloud**. A message you send there waits, and the line above the message box says that your key is
+the reason. Choose **Use your company gateway** to replace the key, after a confirmation, or **Use
+your own gateway** to run the thread there and keep it.
 
 The message box shows the model such a thread runs on. Once your workspace has been connected, the
 model picker lists the models of your company's gateway. If you haven't picked one, a new thread

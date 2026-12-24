@@ -91,7 +91,7 @@ export type CloudSwitchPhase =
       readonly step:
         | Exclude<
             CloudRunProgress["step"],
-            "agreement" | "files" | "copyAsk" | "github" | "signIn" | "send"
+            "agreement" | "files" | "copyAsk" | "github" | "signIn" | "ownChoice" | "send"
           >
         | "ownModels"
         | "link"

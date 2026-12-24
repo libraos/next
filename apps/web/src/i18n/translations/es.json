@@ -15867,7 +15867,16 @@
   "9f3003b6e419db64": "Los workers de tu espacio de trabajo en la nube no recibieron la clave de LibraOS. Vuelve a intentarlo en un minuto.",
   "14a4081f7a59632d": "LibraOS Engine no pudo saber si los workers de tu espacio de trabajo en la nube tienen un modelo. Vuelve a intentarlo en un minuto.",
   "270a6f0b7b5dd1a1": "LibraOS aún no ha indicado dónde se ejecutan tus chats. También puedes elegir un lugar en «Ejecutar en».",
+  "3ee2cd4e35700149": "Tú configuraste o quitaste el gateway en este ordenador, así que no se usa el gateway de tu empresa. Puedes recuperarlo en Ajustes → Espacios de trabajo.",
   "90a21f9e097805ab": ["LibraOS Engine no pudo usar el gateway de tu empresa: ", ["reason"]],
+  "a9611f0c5d1937b9": "La sesión de LibraOS de este ordenador es de otro equipo. Cierra sesión, vuelve a iniciarla con este equipo e inténtalo de nuevo.",
+  "50d1cbdbd61490a0": "No se pudo configurar ahora el gateway de tu empresa y no se ha cambiado nada. Inténtalo de nuevo en un momento.",
+  "64e288936e89aa61": "Aún no enviado: este ordenador tiene configurada tu propia clave de gateway",
+  "50afc71c1b141d56": "Aún no enviado: el gateway de tu empresa se quitó de este ordenador",
+  "31e123f067e299d6": "Usar el gateway de tu empresa",
+  "485a7ba04e86e039": "¿Reemplazar tu propia clave de gateway?",
+  "54d97fe5ad6e434a": "Tu clave se quita de LibraOS Engine en este ordenador y los nuevos espacios de trabajo se abren en el gateway de tu empresa. Guarda una copia de la clave si aún la necesitas.",
+  "7309360052694cc0": "Usar LibraOS Cloud",
   "7877cccef034ca1e": "El gateway de tu empresa aún no está configurado en este ordenador. También puedes elegir otro lugar en «Ejecutar en».",
   "16ade089dd931f53": "Este archivo no está en la carpeta de este equipo.",
   "cbec718baa50ee24": [
@@ -26918,6 +26927,7 @@
   "ccb394d24f9776f6": "Inicia sesión en LibraOS o usa un gateway propio.",
   "85ca12ce5003cc4d": "LibraOS Cloud, cuando termine el inicio de sesión en este ordenador.",
   "0bbc687eeff5c4b5": "Usar tu propio gateway",
+  "5f4f03c6bc872783": "Tú configuraste o quitaste el gateway en este ordenador, así que no se usa el gateway de tu empresa.",
   "a7cada74ffde72c4": [
     [
       "count",

@@ -1,0 +1,175 @@
+import type { AgentdWorkspaceError, EnvironmentId } from "@t3tools/contracts";
+import { T, useGT, Var } from "gt-react";
+import { useState } from "react";
+
+import { agentdEnvironment, useAgentdWorkspaceDefaults } from "../../lib/agentdState";
+import { useLibraosCredits } from "../../lib/libraosGatewayState";
+import { useAtomCommand } from "../../state/use-atom-command";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../ui/alert-dialog";
+import { Button } from "../ui/button";
+import { workspacePlace } from "./cloudRun.logic";
+import { gatewayHost, holdsGatewayKey } from "./workspaceSource.logic";
+
+/**
+ * What stands in the company gateway's way on this computer (core#2211). While LibraOS Engine
+ * hasn't said, `holdsKey` is true: a key of the person's is never replaced unasked.
+ */
+function useOwnChoice(environmentId: EnvironmentId) {
+  const { data, refresh } = useAgentdWorkspaceDefaults(environmentId);
+  const defaults = data?.state === "read" ? data : null;
+  const holdsKey = defaults === null || holdsGatewayKey(defaults);
+  return {
+    holdsKey,
+    gateway: holdsKey ? (defaults?.gateway ?? null) : null,
+    /** Where workspaces open as it is; null when nowhere, or not known. */
+    place: defaults === null ? null : (workspacePlace(defaults)?.kind ?? null),
+    refresh,
+  };
+}
+
+/** Why a message for Cloud waits. */
+export function OwnChoiceTitle({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  return useOwnChoice(environmentId).holdsKey ? (
+    <T>Not sent yet: your own gateway key is set on this computer</T>
+  ) : (
+    <T>Not sent yet: your company gateway was removed from this computer</T>
+  );
+}
+
+/**
+ * The company gateway in place of the person's own choice. A key of theirs goes only once they
+ * confirmed that; with none there is nothing to lose, and nothing to ask.
+ */
+export function UseCompanyGatewayButton({
+  environmentId,
+}: {
+  readonly environmentId: EnvironmentId;
+}) {
+  const gt = useGT();
+  const { holdsKey, gateway, refresh } = useOwnChoice(environmentId);
+  const credits = useLibraosCredits(environmentId);
+  const run = useAtomCommand(agentdEnvironment.workspaceGatewayKey, { reportFailure: false });
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<AgentdWorkspaceError | "unanswered" | null>(null);
+
+  async function take(replace: boolean) {
+    setBusy(true);
+    setRefused(null);
+    const result = await run({
+      environmentId,
+      input: { action: "company", ...(replace ? { replace } : {}) },
+    });
+    setBusy(false);
+    if (result._tag !== "Success") setRefused("unanswered");
+    else if (result.value.kind === "error") setRefused(result.value.error);
+    else setAsking(false);
+    // Also after a refusal: what stands in the way can be another thing by now.
+    refresh();
+    credits.refresh();
+  }
+
+  const failure =
+    refused === null ? null : (
+      <p role="alert" className="order-last text-destructive text-xs">
+        {refused === "unanswered" ? (
+          <T>LibraOS Engine didn’t answer. Try again.</T>
+        ) : refused.code === "failed" ? (
+          gt`LibraOS Engine couldn’t take your company gateway: ${{ reason: refused.message }}`
+        ) : refused.code === "no_credential" ? (
+          gt`This computer’s LibraOS sign-in is for another team. Sign out and in again with this one, then try again.`
+        ) : (
+          gt`Your company gateway couldn’t be set up now, and nothing was changed. Try again in a moment.`
+        )}
+      </p>
+    );
+  return (
+    <>
+      <Button
+        size="xs"
+        variant="outline"
+        disabled={busy}
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={() => {
+          if (!holdsKey) return void take(false);
+          setRefused(null);
+          setAsking(true);
+        }}
+      >
+        <T>Use your company gateway</T>
+      </Button>
+      {asking ? null : failure}
+      <AlertDialog open={asking} onOpenChange={(open) => (busy ? undefined : setAsking(open))}>
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              <T>Replace your own gateway key?</T>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {gateway === null ? null : (
+                <>
+                  <T>
+                    Your gateway at <Var>{gatewayHost(gateway)}</Var>, billed by whoever runs it.
+                  </T>{" "}
+                </>
+              )}
+              <T>
+                Your key is removed from LibraOS Engine on this computer, and new workspaces open on
+                your company gateway. Keep a copy of the key if you still need it.
+              </T>
+            </AlertDialogDescription>
+            {failure}
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" />} disabled={busy}>
+              <T>Cancel</T>
+            </AlertDialogClose>
+            <Button disabled={busy} onClick={() => void take(true)}>
+              <T>Replace key</T>
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
+    </>
+  );
+}
+
+/** What a message waiting for that can do: take the company gateway, or go on without it. */
+export function OwnChoiceButtons({
+  environmentId,
+  onOwnCloud,
+  runHere,
+}: {
+  readonly environmentId: EnvironmentId;
+  /** Goes to Cloud where workspaces open as it is. */
+  readonly onOwnCloud: () => void;
+  /** Shown where none can open as it is. */
+  readonly runHere: React.ReactNode;
+}) {
+  const { place } = useOwnChoice(environmentId);
+  return (
+    <>
+      <UseCompanyGatewayButton environmentId={environmentId} />
+      {place === null ? (
+        runHere
+      ) : (
+        <Button
+          size="xs"
+          variant="ghost"
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={onOwnCloud}
+        >
+          {place === "gateway" ? <T>Use your own gateway</T> : <T>Use LibraOS Cloud</T>}
+        </Button>
+      )}
+    </>
+  );
+}

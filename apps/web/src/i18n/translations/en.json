@@ -15645,7 +15645,16 @@
   "9f3003b6e419db64": "Your cloud workspace’s workers didn’t get the LibraOS key. Try again in a minute.",
   "14a4081f7a59632d": "LibraOS Engine couldn’t tell whether your cloud workspace’s workers have a model. Try again in a minute.",
   "270a6f0b7b5dd1a1": "LibraOS hasn’t said yet where your chats run. You can also choose a place in Run on.",
+  "3ee2cd4e35700149": "You set or removed the gateway on this computer yourself, so your company gateway isn’t used. You can bring it back in Settings → Workspaces.",
   "90a21f9e097805ab": ["LibraOS Engine couldn’t take your company gateway: ", ["reason"]],
+  "a9611f0c5d1937b9": "This computer’s LibraOS sign-in is for another team. Sign out and in again with this one, then try again.",
+  "50d1cbdbd61490a0": "Your company gateway couldn’t be set up now, and nothing was changed. Try again in a moment.",
+  "64e288936e89aa61": "Not sent yet: your own gateway key is set on this computer",
+  "50afc71c1b141d56": "Not sent yet: your company gateway was removed from this computer",
+  "31e123f067e299d6": "Use your company gateway",
+  "485a7ba04e86e039": "Replace your own gateway key?",
+  "54d97fe5ad6e434a": "Your key is removed from LibraOS Engine on this computer, and new workspaces open on your company gateway. Keep a copy of the key if you still need it.",
+  "7309360052694cc0": "Use LibraOS Cloud",
   "7877cccef034ca1e": "Your company gateway isn’t set up on this computer yet. You can also choose another place in Run on.",
   "16ade089dd931f53": "This file isn’t in the folder on this computer.",
   "cbec718baa50ee24": [
@@ -26606,6 +26615,7 @@
   "ccb394d24f9776f6": "Sign in to LibraOS, or use a gateway of your own.",
   "85ca12ce5003cc4d": "LibraOS Cloud, once sign-in finishes on this computer.",
   "0bbc687eeff5c4b5": "Use your own gateway",
+  "5f4f03c6bc872783": "You set or removed the gateway on this computer yourself, so your company gateway isn’t used.",
   "a7cada74ffde72c4": [
     [
       "count",

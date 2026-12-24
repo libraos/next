@@ -53,7 +53,6 @@ import {
   type AgentdWorkspaceTaskInput,
   type AgentdWorkspaceTasks,
   type AgentdWorkspaceDefaults,
-  type AgentdWorkspaceGatewayKeyInput,
   type AgentdWorkspacePorts,
   type AgentdCloudReposInput,
   type AgentdCloudConfigureInput,
@@ -119,6 +118,7 @@ import { makeSchedules } from "./agentdSchedules.ts";
 import {
   type GatewayChange,
   type GatewayKeyChanged,
+  type GatewayKeyInput,
   type HeldGatewayKey,
   makeWorkspaces,
 } from "./agentdWorkspaces.ts";
@@ -235,7 +235,7 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceDefaults: () => Effect.Effect<AgentdWorkspaceDefaults, AgentdError>;
     /** `workspace credential set` / `clear`; the key goes to Engine on stdin. */
     readonly workspaceGatewayKey: (
-      input: AgentdWorkspaceGatewayKeyInput,
+      input: GatewayKeyInput,
       account?: boolean,
     ) => Effect.Effect<GatewayKeyChanged, AgentdError>;
     /** The gateway key Engine holds and whether it is the account's; null when it doesn't answer. */

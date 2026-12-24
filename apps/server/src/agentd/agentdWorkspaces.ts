@@ -232,6 +232,12 @@ export function savedGatewayKeyInput(
   return { action: "set", url: saved.base, key: saved.key };
 }
 
+/** What Engine itself takes; the company gateway's key is got first (companyGatewayKey.ts). */
+export type GatewayKeyInput = Exclude<
+  AgentdWorkspaceGatewayKeyInput,
+  { readonly action: "company" }
+>;
+
 /** `change`: the id of an account key's own change in Engine's history, null when it can't be told. */
 export type GatewayKeyChanged = AgentdWorkspaceGatewayKey & { readonly change?: string | null };
 
@@ -691,7 +697,7 @@ export const makeWorkspaces = ({
     gatewayChange: history.pipe(Effect.map(gatewayChangeOf)),
     /** `account`: a sign-in's key, which Engine then tells from one the person set. */
     gatewayKey: Effect.fn("AgentdWorkspaces.gatewayKey")(function* (
-      input: AgentdWorkspaceGatewayKeyInput,
+      input: GatewayKeyInput,
       account = false,
     ): Effect.fn.Return<GatewayKeyChanged, AgentdError> {
       const refused = (message: string): AgentdWorkspaceGatewayKey => ({

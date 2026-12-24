@@ -15980,10 +15980,19 @@
   "9f3003b6e419db64": "Les workers de votre espace de travail cloud n’ont pas reçu la clé LibraOS. Réessayez dans une minute.",
   "14a4081f7a59632d": "LibraOS Engine n’a pas pu savoir si les workers de votre espace de travail cloud ont un modèle. Réessayez dans une minute.",
   "270a6f0b7b5dd1a1": "LibraOS n’a pas encore indiqué où s’exécutent vos discussions. Vous pouvez aussi choisir un emplacement dans « Exécuter sur ».",
+  "3ee2cd4e35700149": "Vous avez vous-même défini ou supprimé la passerelle sur cet ordinateur ; celle de votre entreprise n’est donc pas utilisée. Vous pouvez la rétablir dans Paramètres → Espaces de travail.",
   "90a21f9e097805ab": [
     "LibraOS Engine n’a pas pu utiliser la passerelle de votre entreprise : ",
     ["reason"]
   ],
+  "a9611f0c5d1937b9": "La connexion à LibraOS sur cet ordinateur est celle d’une autre équipe. Déconnectez-vous, reconnectez-vous avec cette équipe, puis réessayez.",
+  "50d1cbdbd61490a0": "La passerelle de votre entreprise n’a pas pu être configurée pour le moment, et rien n’a été modifié. Réessayez dans un instant.",
+  "64e288936e89aa61": "Pas encore envoyé : votre propre clé de passerelle est définie sur cet ordinateur",
+  "50afc71c1b141d56": "Pas encore envoyé : la passerelle de votre entreprise a été supprimée de cet ordinateur",
+  "31e123f067e299d6": "Utiliser la passerelle de votre entreprise",
+  "485a7ba04e86e039": "Remplacer votre propre clé de passerelle ?",
+  "54d97fe5ad6e434a": "Votre clé est supprimée de LibraOS Engine sur cet ordinateur, et les nouveaux espaces de travail s’ouvrent sur la passerelle de votre entreprise. Gardez une copie de la clé si vous en avez encore besoin.",
+  "7309360052694cc0": "Utiliser LibraOS Cloud",
   "7877cccef034ca1e": "La passerelle de votre entreprise n’est pas encore configurée sur cet ordinateur. Vous pouvez aussi choisir un autre emplacement dans « Exécuter sur ».",
   "16ade089dd931f53": "Ce fichier n’est pas dans le dossier de cet ordinateur.",
   "cbec718baa50ee24": [
@@ -27078,6 +27087,7 @@
   "ccb394d24f9776f6": "Connectez-vous à LibraOS ou utilisez votre propre passerelle.",
   "85ca12ce5003cc4d": "LibraOS Cloud, une fois la connexion terminée sur cet ordinateur.",
   "0bbc687eeff5c4b5": "Utiliser votre propre passerelle",
+  "5f4f03c6bc872783": "Vous avez vous-même défini ou supprimé la passerelle sur cet ordinateur ; celle de votre entreprise n’est donc pas utilisée.",
   "a7cada74ffde72c4": [
     [
       "count",

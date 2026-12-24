@@ -9,6 +9,7 @@ import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
 import { WorkspacesOffText } from "./AgentdWorkspaceAccess";
 import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
+import { UseCompanyGatewayButton } from "./CompanyOwnChoice";
 import { CloudWorkersSignIn } from "./CloudWorkersSetup";
 import { isLibraosJobApi } from "./GitHubAppInstall";
 import { LibraosAccountNeeded } from "./LibraosSignIn";
@@ -193,6 +194,17 @@ export function WorkspaceSourceSettings({
             <p className="text-muted-foreground">
               <WorkspacesOffText />
             </p>
+          ) : null}
+          {credits.data?.gateway?.ownChoice === true ? (
+            <div className="space-y-2 text-xs">
+              <p className="text-muted-foreground">
+                <T>
+                  You set or removed the gateway on this computer yourself, so your company gateway
+                  isn’t used.
+                </T>
+              </p>
+              <UseCompanyGatewayButton environmentId={environmentId} />
+            </div>
           ) : null}
           {source.kind === "signIn" ? (
             <LibraosAccountNeeded

@@ -1259,6 +1259,15 @@ export const AgentdWorkspaceGatewayKeyInput = Schema.Union([
   /** A gateway saved in Providers: the server reads its address and key, so neither is typed twice. */
   Schema.Struct({ action: Schema.Literal("use"), gatewayId: CustomGatewayId }),
   Schema.Struct({ action: Schema.Literal("clear") }),
+  /**
+   * The gateway of the signed-in person's company, whose key this server gets from their sign-in
+   * (core#2211). `replace` is their yes to losing the key of their own that LibraOS Engine holds:
+   * without it that one stays, and this fails.
+   */
+  Schema.Struct({
+    action: Schema.Literal("company"),
+    replace: Schema.optionalKey(Schema.Literal(true)),
+  }),
 ]);
 export type AgentdWorkspaceGatewayKeyInput = typeof AgentdWorkspaceGatewayKeyInput.Type;
 

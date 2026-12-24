@@ -4981,6 +4981,149 @@ it.effect(
     }).pipe(Effect.provide(companyKeyLayer)),
 );
 
+/** Whether the credits answer says that the person's own choice of gateway stands here. */
+const ownChoice = Effect.gen(function* () {
+  const credits = yield* (yield* LibraosGateway.LibraosGateway).credits;
+  return credits?.gateway?.ownChoice === true;
+});
+
+it.effect(
+  "the person's own gateway key gives way to the company's with their yes (core#2211)",
+  () =>
+    Effect.gen(function* () {
+      // Also theirs for the company gateway's own address.
+      for (const own of [PERSONAL, OWN_THERE]) {
+        const { engine, cloud, logs, layer } = companySetup(engineGateway(own));
+        yield* Effect.gen(function* () {
+          const gateway = yield* LibraosGateway.LibraosGateway;
+          yield* signIn();
+          assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+          assert.isTrue(yield* ownChoice);
+
+          // Asked for without that yes, as where nobody saw that there is one.
+          const kept = yield* gateway.workspaceGatewayKey({ action: "company" });
+          assert.strictEqual(kept.kind, "error");
+          assert.deepStrictEqual(engine.held, own);
+          assert.deepStrictEqual(keyRequests(cloud), []);
+          assert.isTrue(yield* ownChoice);
+
+          const set = yield* gateway.workspaceGatewayKey({ action: "company", replace: true });
+          assert.deepStrictEqual(set, { kind: "done" });
+          assert.deepStrictEqual(engine.held, { url: COMPANY_GATEWAY, key: `${COMPANY_KEY}_101` });
+          assert.deepStrictEqual(yield* companyGateway, HERE);
+          assert.isFalse(yield* ownChoice);
+          // Theirs is there until the company's is.
+          assert.deepStrictEqual(engine.told, [`set ${COMPANY_GATEWAY}`]);
+          // It is the account's now, and leaves with it.
+          yield* gateway.disconnect;
+          assert.isNull(engine.held);
+          for (const secret of [COMPANY_KEY, own.key]) assert.notInclude(logs.join("\n"), secret);
+        }).pipe(Effect.provide(layer));
+      }
+    }),
+);
+
+it.effect(
+  "a yes that comes to nothing leaves the person's own key, then and later (core#2211)",
+  () =>
+    Effect.gen(function* () {
+      const later = { url: "https://later.example.com", key: "later-key" };
+      for (const [stops, code] of [
+        ["console", "unreachable"],
+        ["engine", "failed"],
+        ["another key", "unreachable"],
+      ] as const) {
+        yield* (yield* FileSystem.FileSystem).remove(
+          companyKeyFile(yield* Path.Path, (yield* ServerConfig.ServerConfig).stateDir),
+          { force: true },
+        );
+        const [console, engine] = [companyConsole(), engineGateway(PERSONAL)];
+        const company = yield* companyKey(console, engine);
+        yield* company.see;
+        if (stops === "console") console.refuses = { status: 503, error: "gateway_unavailable" };
+        if (stops === "engine") engine.refuses = "Busy.";
+        if (stops === "another key")
+          console.whileAnswering = engine.bridge
+            .workspaceGatewayKey({ action: "set", ...later })
+            .pipe(Effect.orDie);
+        const answer = yield* company.byPerson({ action: "company", replace: true });
+        assert.strictEqual(answer.kind === "error" ? answer.error.code : answer.kind, code, stops);
+        console.refuses = engine.refuses = null;
+        console.whileAnswering = Effect.void;
+        yield* company.runs(2);
+        yield* company.see;
+        assert.deepStrictEqual(engine.held, stops === "another key" ? later : PERSONAL, stops);
+        assert.deepStrictEqual(yield* company.setUp(HERE.limits), { ownChoice: true }, stops);
+      }
+    }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect(
+  "after Remove key the company gateway comes back once it is asked for (core#2211)",
+  () => {
+    const { engine, layer } = companySetup();
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* signIn();
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      yield* gateway.workspaceGatewayKey({ action: "clear" });
+      assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+      assert.isTrue(yield* ownChoice);
+      const set = yield* gateway.workspaceGatewayKey({ action: "company" });
+      assert.deepStrictEqual(set, { kind: "done" });
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      assert.strictEqual(engine.held?.key, `${COMPANY_KEY}_102`);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("finishing the sign-in after Remove key sets the company gateway too (core#2211)", () =>
+  Effect.gen(function* () {
+    for (const own of [null, PERSONAL]) {
+      let linked = true;
+      const { engine, layer } = companySetup(undefined, {
+        cloudKey: cloudKeyMade,
+        // Set up at the first sign-in, then taken out of Engine.
+        cloudSetup: {
+          get problem() {
+            return linked ? null : ("setup" as const);
+          },
+        },
+      });
+      yield* Effect.gen(function* () {
+        const gateway = yield* LibraosGateway.LibraosGateway;
+        yield* signIn();
+        yield* gateway.workspaceGatewayKey({ action: "clear" });
+        if (own !== null) yield* engine.bridge.workspaceGatewayKey({ action: "set", ...own });
+        assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+        linked = false;
+        assert.isTrue(Exit.isSuccess(yield* signIn("cloud")));
+        assert.deepStrictEqual(yield* companyGateway, own === null ? HERE : NOT_HERE);
+        assert.strictEqual(engine.held?.url, own === null ? COMPANY_GATEWAY : PERSONAL.url);
+      }).pipe(Effect.provide(layer));
+    }
+  }),
+);
+
+it.effect("only an account on its company gateway is told of its own choice (core#2211)", () => {
+  const { console, engine, layer } = companySetup(engineGateway(PERSONAL));
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    yield* signIn();
+    assert.isTrue(yield* ownChoice);
+    // This computer's sign-in gets no key for the team switched to.
+    yield* gateway.switchTeam("acc_other");
+    const other = yield* gateway.workspaceGatewayKey({ action: "company", replace: true });
+    assert.strictEqual(other.kind === "error" ? other.error.code : other.kind, "no_credential");
+    yield* gateway.switchTeam("tenant-acme");
+    console.onGateway = false;
+    assert.isFalse(yield* ownChoice);
+    const none = yield* gateway.workspaceGatewayKey({ action: "company", replace: true });
+    assert.strictEqual(none.kind, "error");
+    assert.deepStrictEqual(engine.held, PERSONAL);
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("a workspace the gateway closes just after the new key is named too (core#2165)", () => {
   const { console, layer } = companySetup();
   console.workspaces = [{ name: "early", state: "saved", saved_reason: "entitlement_closed" }];

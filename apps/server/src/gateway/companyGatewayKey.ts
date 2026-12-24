@@ -16,6 +16,7 @@ import * as Semaphore from "effect/Semaphore";
 import type {
   GatewayChange,
   GatewayKeyChanged,
+  GatewayKeyInput,
   HeldGatewayKey,
 } from "../agentd/agentdWorkspaces.ts";
 import type { DeviceAccount } from "./deviceSignIn.ts";
@@ -54,7 +55,10 @@ const OurKey = Schema.Struct({
   account: Account,
 });
 type OurKey = typeof OurKey.Type;
-/** left: the person set or cleared the gateway in Settings, so none is set until they sign in. */
+/**
+ * left: the person set or cleared the gateway in Settings, so none is set until they sign in or ask
+ * for it there.
+ */
 const CompanyKeyRecord = Schema.Union([
   OurKey,
   Schema.Struct({ state: Schema.Literal("left"), account: Account }),
@@ -94,6 +98,11 @@ const UNSAID =
   "it already holds a gateway key and doesn’t say who set it, so that key was kept. If it isn’t yours, run libraos-engine workspace credential clear in a terminal.";
 const NOT_SAVED =
   "Your choice couldn’t be saved on this computer, so nothing was changed. Check that its disk isn’t full, then try again.";
+
+// The app says these in the person's language, by their codes.
+const OTHER_SIGN_IN =
+  "This computer’s LibraOS sign-in is for another team, which gets no key for this one.";
+const NOT_SET = "Your company gateway couldn’t be set up now.";
 
 /** What is known of the connected account's key since the server started or it was connected. */
 const nothingKnown = (revision: number) => ({
@@ -139,7 +148,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
   readonly changed: Effect.Effect<GatewayChange | null, AgentdError>;
   /** `account` marks the key as the sign-in's. */
   readonly change: (
-    input: AgentdWorkspaceGatewayKeyInput,
+    input: GatewayKeyInput,
     account?: boolean,
   ) => Effect.Effect<GatewayKeyChanged, AgentdError>;
   readonly signIn: Effect.Effect<CompanySignIn>;
@@ -156,6 +165,11 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
   let lastLook = yield* Clock.currentTimeMillis;
   /** The latest credits answer, until it is followed: one can come while another still is. */
   let heard: CompanyKeySeen | null = null;
+  /**
+   * The person's yes to the company's key, for the next look only: `replace` also in place of a key
+   * of their own. A key they set after it is never replaced on its word.
+   */
+  let agreed: "set" | "replace" | null = null;
   /** Engine couldn't be asked or told something this time. */
   let busy = false;
   /** How long to wait before that is tried again. */
@@ -236,7 +250,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     return key.account === true ? "ours" : "unsaid";
   });
 
-  const change = (input: AgentdWorkspaceGatewayKeyInput, account?: boolean) =>
+  const change = (input: GatewayKeyInput, account?: boolean) =>
     deps.change(input, account).pipe(
       Effect.map((result) =>
         result.kind === "done"
@@ -271,7 +285,12 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
   const free = Effect.fn("CompanyGatewayKey.free")(function* (
     owner: Effect.Success<ReturnType<typeof holder>>,
     record: OurKey | null,
+    yes: typeof agreed = null,
   ) {
+    if (yes === "replace" && (owner === "person" || owner === "unsaid")) {
+      known.personal = owner === "person";
+      return true;
+    }
     if (owner === "person") {
       known.personal = true;
       known.issued = null;
@@ -301,7 +320,10 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     return answer;
   });
 
-  const follow = Effect.fn("CompanyGatewayKey.follow")(function* (seen: CompanyKeySeen | null) {
+  const follow = Effect.fn("CompanyGatewayKey.follow")(function* (
+    seen: CompanyKeySeen | null,
+    yes: typeof agreed,
+  ) {
     const revision = yield* deps.revision;
     if (known.revision !== revision) known = nothingKnown(revision);
     const account = yield* deps.account;
@@ -323,7 +345,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
       if (ours !== null) yield* remove(ours);
       return;
     }
-    if (record?.state === "left" && sameAccount(record.account, account)) return;
+    if (yes === null && record?.state === "left" && sameAccount(record.account, account)) return;
     if (ours === null && (known.said === null || known.said === "unissued")) return;
     if (known.personal) return;
 
@@ -373,7 +395,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
       known.confirmed = true;
       return;
     }
-    if (!(yield* free(owner, ours))) return;
+    if (!(yield* free(owner, ours, yes))) return;
 
     if (known.issued === null || now >= known.issued.endsAt - RENEW_BEFORE) {
       known.issued = null;
@@ -395,12 +417,14 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     const same = (yield* changed) === since;
     // Console's new key ended ours, and whose an ended one is Engine no longer says.
     const stillOurs = after === "unsaid" && owner === "ours" && same && since !== null;
-    if (!stillOurs && !(yield* free(after, ours))) return;
+    if (!stillOurs && !(yield* free(after, ours, yes))) return;
     if (!same) return;
     const next = { origin, keyId, endsAt, account: accountOf(account) };
     // Before Engine has it: a stop in between must not leave a key that reads as the person's.
     yield* write({ ...next, state: "setting", change: ours?.change ?? null });
     const { reason, id } = yield* change({ action: "set", url: origin, key }, true);
+    // Theirs until now, with their yes. Whose it is after a refusal, the next look asks.
+    known.personal = false;
     known.problem = reason;
     if (reason !== null) return;
     yield* write({ ...next, state: "set", change: id });
@@ -411,9 +435,10 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
 
   const followed = Effect.suspend(() => {
     const seen = heard;
-    heard = null;
+    const yes = agreed;
+    heard = agreed = null;
     busy = false;
-    return follow(seen);
+    return follow(seen, yes);
   }).pipe(
     Effect.catchCause((cause) =>
       Effect.logWarning("LibraOS Gateway: could not follow the company gateway's key", { cause }),
@@ -429,6 +454,25 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     Effect.sync(() => {
       if (seen !== null) heard = seen;
     });
+
+  /** The person asks for the company gateway in Settings, or as they send (core#2211). */
+  const take = Effect.fn("CompanyGatewayKey.take")(function* (replace: boolean) {
+    const revision = yield* deps.revision;
+    // As after a sign-in: Console is asked now, also right after its last answer.
+    const said = known.revision === revision ? known.said : null;
+    known = { ...nothingKnown(revision), said };
+    agreed = replace ? "replace" : "set";
+    yield* followed;
+    const record = yield* read;
+    if (record?.state === "set" && known.confirmed) return { kind: "done" as const };
+    const error =
+      known.problem !== null
+        ? { code: "failed" as const, message: known.problem }
+        : (yield* deps.signIn) === "other"
+          ? { code: "no_credential" as const, message: OTHER_SIGN_IN }
+          : { code: "unreachable" as const, message: NOT_SET };
+    return { kind: "error" as const, error };
+  });
 
   return {
     /** True while a key set here is recorded, so a start knows to look after it. */
@@ -463,10 +507,14 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
       Effect.ignore,
       lock.withPermits(1),
     ),
-    /** The person's own set or clear in Settings: once Engine takes it, ours is forgotten. */
+    /**
+     * The person's own set or clear in Settings: once Engine takes it, ours is forgotten. Or their
+     * wish for the company's key, which leaves the choice they made before.
+     */
     byPerson: Effect.fn("CompanyGatewayKey.byPerson")(function* (
       input: AgentdWorkspaceGatewayKeyInput,
     ) {
+      if (input.action === "company") return yield* take(input.replace === true);
       const before = yield* read;
       const current = known.revision === (yield* deps.revision);
       // Also while LibraOS hasn't said: it can still name a gateway the person just set aside.
@@ -522,7 +570,8 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
         return { setUp: "here", workspaceLimits, origin: mine.origin };
       const signIn = yield* deps.signIn;
       if (signIn === "wait") return { setUp: "pending", workspaceLimits };
-      if (mine?.state === "left" || personal) return {};
+      if (mine?.state === "left" || personal)
+        return account?.viewer === true ? {} : { ownChoice: true };
       if (signIn === "other")
         return account?.viewer === true ? {} : { needsSignIn: true, workspaceLimits };
       return { setUp: problem === null ? "pending" : { problem }, workspaceLimits };

@@ -17070,7 +17070,16 @@
   "9f3003b6e419db64": "Workers w Twoim obszarze roboczym w chmurze nie dostali klucza LibraOS. Spróbuj ponownie za minutę.",
   "14a4081f7a59632d": "LibraOS Engine nie ustalił, czy workers w Twoim obszarze roboczym w chmurze mają model. Spróbuj ponownie za minutę.",
   "270a6f0b7b5dd1a1": "LibraOS nie podał jeszcze, gdzie działają Twoje czaty. Możesz też wybrać miejsce w „Uruchom na”.",
+  "3ee2cd4e35700149": "Brama na tym komputerze została ustawiona lub usunięta przez Ciebie, dlatego brama Twojej firmy nie jest używana. Możesz ją przywrócić w Ustawienia → Przestrzenie robocze.",
   "90a21f9e097805ab": ["LibraOS Engine nie mógł użyć bramy Twojej firmy: ", ["reason"]],
+  "a9611f0c5d1937b9": "Logowanie do LibraOS na tym komputerze dotyczy innego zespołu. Wyloguj się, zaloguj ponownie w tym zespole i spróbuj jeszcze raz.",
+  "50d1cbdbd61490a0": "Nie udało się teraz skonfigurować bramy Twojej firmy i nic nie zostało zmienione. Spróbuj ponownie za chwilę.",
+  "64e288936e89aa61": "Jeszcze nie wysłano: na tym komputerze jest ustawiony Twój własny klucz bramy",
+  "50afc71c1b141d56": "Jeszcze nie wysłano: brama Twojej firmy została usunięta z tego komputera",
+  "31e123f067e299d6": "Użyj bramy swojej firmy",
+  "485a7ba04e86e039": "Zastąpić własny klucz bramy?",
+  "54d97fe5ad6e434a": "Twój klucz zostanie usunięty z LibraOS Engine na tym komputerze, a nowe przestrzenie robocze będą otwierane na bramie Twojej firmy. Zachowaj kopię klucza, jeśli nadal go potrzebujesz.",
+  "7309360052694cc0": "Użyj LibraOS Cloud",
   "7877cccef034ca1e": "Brama Twojej firmy nie jest jeszcze skonfigurowana na tym komputerze. Możesz też wybrać inne miejsce w „Uruchom na”.",
   "16ade089dd931f53": "Tego pliku nie ma w folderze na tym komputerze.",
   "cbec718baa50ee24": [
@@ -28658,6 +28667,7 @@
   "ccb394d24f9776f6": "Zaloguj się do LibraOS albo użyj własnej bramy.",
   "85ca12ce5003cc4d": "LibraOS Cloud, gdy logowanie na tym komputerze zostanie dokończone.",
   "0bbc687eeff5c4b5": "Użyj własnej bramy",
+  "5f4f03c6bc872783": "Brama na tym komputerze została ustawiona lub usunięta przez Ciebie, dlatego brama Twojej firmy nie jest używana.",
   "a7cada74ffde72c4": [
     [
       "count",

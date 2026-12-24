@@ -118,13 +118,14 @@ import { updateCloudServer } from "./cloudServer";
 import {
   companyCloudProblem,
   companySignedIn,
+  ownChoiceLeft,
   readCompanyCloud,
   readCompanyCloudAgain,
   readSignedIn,
   settleCompanyCloud,
   useCompanyCloud,
 } from "./companyCloud";
-import { type CompanyCloud, isOnCompanyGateway } from "./companyCloud.logic";
+import { type CompanyCloud, isOnCompanyGateway, isOwnChoice } from "./companyCloud.logic";
 import { readModelsThere, waitForModelsThere } from "./companyModel";
 import { cloudFilesUnread, readCloudFiles, settleCloudFiles, useCloudFiles } from "./cloudFiles";
 import type { QueuedSendEnd } from "./cloudWake";
@@ -184,7 +185,8 @@ export function writeCloudAccount(
 export interface CloudRunProgress {
   /**
    * `files`: asks the person what to do about files that Cloud can't open. `signIn`: waits for them
-   * to sign in to LibraOS with the team in use (core#2188).
+   * to sign in to LibraOS with the team in use (core#2188). `ownChoice`: asks whether the company
+   * gateway may take the place of their own choice (core#2211).
    */
   readonly step:
     | CloudRunStep
@@ -195,6 +197,7 @@ export interface CloudRunProgress {
     | "account"
     | "company"
     | "signIn"
+    | "ownChoice"
     | "models"
     | "github"
     | "send";
@@ -445,8 +448,9 @@ export const leaveFilesHere = (draftId: DraftId) =>
 /** Choosing Cloud: the first time for an account, the price and limits are confirmed first. */
 export function chooseCloud(draftId: DraftId, account: string) {
   const company = readCompanyCloud();
-  // The company gateway's limits are the company's: nothing to confirm (core#2155).
-  if (company.account !== null && isOnCompanyGateway(company))
+  // The company gateway's limits are the company's: nothing to confirm (core#2155). Where the
+  // person's own choice stands in its way, the Send asks (core#2211).
+  if (company.account !== null && (isOnCompanyGateway(company) || isOwnChoice(company)))
     setRunOnTarget(draftId, { kind: "cloud", account: company.account, company: true });
   // Whose limits isn't known yet: the Send waits for that, and asks then if they are the person's.
   else if (company.state === "unread") setRunOnTarget(draftId, { kind: "cloud", account });
@@ -455,12 +459,31 @@ export function chooseCloud(draftId: DraftId, account: string) {
   else setRunOnTarget(draftId, { kind: "cloud", account });
 }
 
+/**
+ * Cloud on the person's own choice for this computer, not on their company gateway (core#2211).
+ * False while its price and limits are still to be confirmed: the message then waits in the box.
+ */
+export function chooseOwnCloud(draftId: DraftId): boolean {
+  const account = readSignedIn();
+  const confirmed = account !== null && readCloudAccount(account) !== null;
+  if (confirmed) setRunOnTarget(draftId, { kind: "cloud", account, company: false });
+  else {
+    stopRunOn(draftId);
+    askOwnTerms(draftId);
+  }
+  return confirmed;
+}
+
 export function confirmCloud(limits: CloudLimits | null) {
   const confirming = useRunOnStore.getState().confirming;
   useRunOnStore.setState({ confirming: null });
   if (confirming === null || limits === null) return;
   writeCloudAccount(confirming.account, { limits });
-  setRunOnTarget(confirming.draftId, { kind: "cloud", account: confirming.account });
+  setRunOnTarget(confirming.draftId, {
+    kind: "cloud",
+    account: confirming.account,
+    ...(isOwnChoice(readCompanyCloud()) ? { company: false } : {}),
+  });
 }
 
 /** The person's own Cloud has a price and limits, which they confirm; false when signed out. */
@@ -985,6 +1008,9 @@ export const companyWorkspaces =
   async () => {
     const there = await deps.readWorkspaces();
     if (isCompanyPlace(there.place, gateway.origin)) return there;
+    // The person can have set a key of their own in a terminal since LibraOS was asked.
+    const company = await readCompanyCloudAgain(true);
+    if (isOwnChoice(company)) throw new Error(companyCloudProblem(company));
     throw new Error(
       there.place.kind === "cloud"
         ? companyCloudProblem({ state: "none", account: null })
@@ -1193,9 +1219,25 @@ export async function startRunOn(input: {
           current,
         );
       let company = await settle();
-      while (current() && company.state === "signIn") {
-        progress({ step: "signIn" });
-        await person(companySignedIn());
+      // Cloud only stood in for an answer LibraOS hadn't given, and nobody picked it.
+      const guessed =
+        (accountUnread || unread) && useRunOnStore.getState().targets[draftId] === undefined;
+      while (current() && (company.state === "signIn" || (isOwnChoice(company) && !guessed))) {
+        if (isOwnChoice(company)) {
+          // Run on goes on showing where the message would go, also when Cloud was the default.
+          target = { kind: "cloud", account: company.account, company: true };
+          setKeyed("targets", draftId, target);
+          // The question names what LibraOS Engine holds now, which a terminal can have changed.
+          if (engine !== null)
+            appAtomRegistry.refresh(
+              agentdEnvironment.workspaceDefaults({ environmentId: engine, input: {} }),
+            );
+          progress({ step: "ownChoice" });
+          await person(ownChoiceLeft());
+        } else {
+          progress({ step: "signIn" });
+          await person(companySignedIn());
+        }
         // Switched to yet another team instead: this message was for the one before it.
         endIfSwitched(pending.signedIn);
         company = await settle();
@@ -1373,6 +1415,9 @@ export async function startRunOn(input: {
       const elsewhere = { place: pending.place, workspace } as const;
       return setKeyed("progress", draftId, { step: "files", elsewhere });
     }
+    // Cloud was the default until now: Retry and the next Send ask about their own key, and don't
+    // go out from here instead (core#2211).
+    if (gateway !== null && isOwnChoice(readCompanyCloud())) setKeyed("targets", draftId, target);
     const step = useRunOnStore.getState().progress[draftId]?.step ?? "workspace";
     setKeyed("progress", draftId, {
       step,

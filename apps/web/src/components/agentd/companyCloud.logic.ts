@@ -9,7 +9,13 @@ import { type CloudLimits, originOf } from "./cloudRun.logic";
  * in.
  */
 export type CompanyCloud =
-  | { readonly state: "none"; readonly account: string | null }
+  | { readonly state: "none"; readonly account: string | null; readonly ownChoice?: never }
+  /**
+   * It is on one, but this computer keeps to the person's own choice: a gateway key of theirs in
+   * LibraOS Engine, or none since they removed the company's (core#2211). All is as for an account
+   * on none, except that a chat they put on Cloud asks whether to use the company gateway.
+   */
+  | { readonly state: "none"; readonly account: string; readonly ownChoice: true }
   /**
    * Not known yet: the app just started where an account on a company gateway was signed in, or
    * LibraOS hasn't said yet whether this account is on one.
@@ -32,6 +38,12 @@ export type CompanyCloud =
 /** The account is on its company gateway, whether or not it can be used from here yet. */
 export const isOnCompanyGateway = ({ state }: CompanyCloud) =>
   state === "here" || state === "pending" || state === "signIn";
+
+/** The account's company gateway isn't used on this computer, by the person's own choice. */
+export const isOwnChoice = (
+  company: CompanyCloud,
+): company is Extract<CompanyCloud, { readonly ownChoice: true }> =>
+  company.state === "none" && company.ownChoice === true;
 
 /** By account: its limits and gateway when last read, or null for one not on a company gateway. */
 export const CompanyAccounts = Schema.Record(
@@ -69,7 +81,13 @@ export function companyCloudOf(input: {
   readonly remembered: CompanyAccounts[string] | undefined;
 }): CompanyCloud {
   const { account, expected, credits, reading, remembered } = input;
-  const { setUp, needsSignIn, workspaceLimits: limits, url = null } = credits?.gateway ?? {};
+  const {
+    setUp,
+    needsSignIn,
+    ownChoice,
+    workspaceLimits: limits,
+    url = null,
+  } = credits?.gateway ?? {};
   if (needsSignIn === true && limits !== undefined)
     return { state: "signIn", account, limits, origin: null, problem: null };
   // Enough by itself: the plans can have failed.
@@ -82,7 +100,8 @@ export function companyCloudOf(input: {
       problem: typeof setUp === "string" ? null : setUp.problem,
     };
   // Nothing says that it could be on one, and no account waits for that.
-  if (!expected) return { state: "none", account: credits === undefined ? null : account };
+  if (!expected && ownChoice !== true)
+    return { state: "none", account: credits === undefined ? null : account };
   // As it last was: a LibraOS that doesn't answer moves no chat to this computer.
   if (credits === undefined && remembered) {
     const { origin, ...limits } = remembered;
@@ -92,7 +111,8 @@ export function companyCloudOf(input: {
   // gateway again and forgets that there was none.
   const none =
     credits === undefined ? remembered === null && !reading : !reading || remembered === null;
-  return { state: none ? "none" : "unread", account };
+  if (!none) return { state: "unread", account };
+  return ownChoice === true ? { state: "none", account, ownChoice } : { state: "none", account };
 }
 
 /** After a sign-in: "no company gateway" was said of the one before it. */

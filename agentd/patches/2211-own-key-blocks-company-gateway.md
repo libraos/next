@@ -1,0 +1,27 @@
+# 2211: A gateway key of the person's own no longer blocks their company gateway without a word
+
+An account on a company gateway couldn't use Cloud while LibraOS Engine held a gateway key the person had set by hand, and nothing said so. A Send on Cloud now names that key and offers the company gateway in its place, after one confirmation. **Settings → Workspaces** offers it too, also after **Remove key**, and finishing the sign-in there sets it.
+
+What a reader of the code would not guess:
+
+- **The yes is good for one try.** `agreed` in `companyGatewayKey.ts` is read once, by the next look. If LibraOS or Engine can't do it then, the person's key stays and they are asked again. A yes that waited could later replace a key they set after it.
+- **Their key is replaced, not cleared first.** Engine's `credential set` takes the place of the old key in one step, and only once Console has given the company's. An outage in between leaves them the key they had.
+- **`company` without `replace` fails on a key of the person's.** The app leaves `replace` out when Engine said it holds none, and that can be old news.
+- **For the app such an account is on no company gateway** (`state: "none"`, with `ownChoice`), so its new chats, terms and models stay as they were. Only a chat put on Cloud asks. A run target with `company: false` is the answer "on my own gateway", for that chat.
+- **An approval for Cloud Workers counts as a sign-in**, when it is for the account connected here. That is what **Finish sign-in** asks for. The company's key comes back then as after a full sign-in, and a key of the person's own still stays.
+- **On another team than the one this computer signed in with** no key can be got, and the app says to sign in with that team first.
+
+Ours (no upstream counterpart):
+
+- `packages/contracts/src/libraosGateway.ts`, `agentd.ts`: `ownChoice` on the credits answer's `gateway`, and the `company` action.
+- `apps/server/src/gateway/companyGatewayKey.ts`, `gatewayCredits.ts`, `LibraosGateway.ts` (+ test): the yes, and the finished sign-in.
+- `apps/server/src/agentd/agentdWorkspaces.ts`, `AgentdBridge.ts`: Engine's own command never gets `company`.
+- `apps/web/src/components/agentd/CompanyOwnChoice.tsx`: the question, the button and why it failed.
+- `apps/web/src/components/agentd/companyCloud.logic.ts` (+ test), `companyCloud.ts`, `cloudRun.logic.ts`, `cloudRun.ts`, `cloudSwitch.ts`, `runOnEntries.ts`, `useRunOnSend.tsx`: the Send that waits for the answer.
+- `apps/web/src/components/agentd/AgentdWorkspaceSource.tsx` (+ browser test): the offer in Settings.
+- `apps/web/src/components/ChatView.cloudGateway.browser.test.tsx`: the sends, in the app.
+- `docs/user/workspaces.md`.
+
+Upstream files changed:
+
+- `apps/web/src/i18n/translations/*.json`: the new copy, in every language.

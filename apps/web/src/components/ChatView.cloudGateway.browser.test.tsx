@@ -19,6 +19,7 @@ import {
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceError,
   EnvironmentId,
   type LibraosCompanyGateway,
   LibraosGatewayError,
@@ -340,7 +341,7 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     listFails: false,
     state: "running" as AgentdWorkspace["state"],
     /** Where new workspaces open: where this one is, the person's own gateway, or not said. */
-    newOnes: "here" as "here" | "gateway" | "unread",
+    newOnes: "here" as "here" | "gateway" | "unread" | "nowhere",
     /** Engine's other workspaces. */
     others: [] as AgentdWorkspace[],
     /** The workspace isn't there: Cloud has to open one. */
@@ -398,9 +399,13 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
           ? { state: "unsupported" }
           : {
               state: "read",
-              provider: opensOnGateway() ? "gateway" : "cloud",
-              credential: opensOnGateway() ? "key_file" : "account",
-              gateway: control.address,
+              provider: opensOnGateway() || control.newOnes === "nowhere" ? "gateway" : "cloud",
+              credential: opensOnGateway()
+                ? "key_file"
+                : control.newOnes === "nowhere"
+                  ? "none"
+                  : "account",
+              gateway: control.newOnes === "nowhere" ? null : control.address,
               agreementAccepted: agreed(),
               availableUsd: null,
               pricePerHour: 0.15,
@@ -1402,7 +1407,9 @@ const desktopApp = () =>
  */
 /** What of the company gateway LibraOS answers, which a test can change. */
 type GatewayAnswer = {
-  -readonly [K in "setUp" | "needsSignIn" | "usageCounted"]?: LibraosCompanyGateway[K];
+  -readonly [
+    K in "setUp" | "needsSignIn" | "ownChoice" | "usageCounted"
+  ]?: LibraosCompanyGateway[K];
 };
 
 async function enterpriseDraft(
@@ -1834,6 +1841,143 @@ it("opens, wakes and sends nothing on another gateway than the company's (core#2
   expect(composerText()).toBe("First message");
   expect(cloud.actions).toEqual([]);
   expect(cloud.launches).toHaveLength(0);
+});
+
+const PERSONAL_GATEWAY = "https://personal.example.com";
+
+/** A chat put on Cloud while the person's own choice keeps the company gateway off (core#2211). */
+async function ownChoiceChat(name: string, holds: "a key" | "none") {
+  await using stack = new AsyncDisposableStack();
+  stack.use(workspaceOnOwnGateway({ listed: true, there: COMPANY }));
+  const cloud = stack.use(cloudWorkspace(Promise.resolve(), CLOUD));
+  cloud.control.none = true;
+  Object.assign(cloud.control, { newOnes: "gateway", address: PERSONAL_GATEWAY });
+  if (holds === "none") cloud.control.newOnes = "nowhere";
+  const gateway: GatewayAnswer = { ownChoice: true };
+  const taken: unknown[] = [];
+  const server = { refuses: null as AgentdWorkspaceError | null };
+  stack.use(
+    answerRpc(WS_METHODS.agentdWorkspaceGatewayKey, (input: unknown) =>
+      Effect.sync(() => {
+        taken.push(input);
+        if (server.refuses !== null) return { kind: "error", error: server.refuses };
+        Object.assign(cloud.control, {
+          newOnes: "gateway",
+          address: "https://gateway.example.com",
+        });
+        delete gateway.ownChoice;
+        gateway.setUp = "here";
+        return { kind: "done" };
+      }),
+    ),
+  );
+  const { draftId } = stack.use(await enterpriseDraft(name, gateway));
+  await vi.waitFor(() => expect(readCompanyCloud()).toMatchObject({ ownChoice: true }));
+  const machine = stack.use(await freshCloudMachine(true));
+  await act(() => chooseCloud(draftId, ACCOUNT));
+  // The company sets the limits, so there is no price to confirm yet.
+  expect(useRunOnStore.getState().confirming).toBeNull();
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  const opened = stack.move();
+  return {
+    cloud,
+    taken,
+    server,
+    machine,
+    draftId,
+    [Symbol.asyncDispose]: () => opened.disposeAsync(),
+  };
+}
+const companyButton = () => page.getByRole("button", { name: "Use your company gateway" });
+const OWN_KEY_SET = "Not sent yet: your own gateway key is set on this computer";
+
+it("a Send on Cloud says that the person's own gateway key is in the way, and goes out on the company gateway once they agreed to lose it (core#2211)", async () => {
+  await using chat = await ownChoiceChat("own-key-replaced", "a key");
+  const { cloud, taken, server, machine } = chat;
+  await expect.element(page.getByText(OWN_KEY_SET)).toBeVisible();
+  expect(composerText()).toBe("First message");
+
+  // Asked first, with the gateway named; No changes nothing.
+  await companyButton().click();
+  await expect.element(page.getByText(/personal\.example\.com/)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  expect(taken).toEqual([]);
+
+  // LibraOS Engine refuses: it says so, and the message still waits.
+  server.refuses = { code: "failed", message: "A workspace is being opened." };
+  await companyButton().click();
+  await page.getByRole("button", { name: "Replace key" }).click();
+  await expect.element(page.getByText(/A workspace is being opened\./)).toBeVisible();
+  expect(composerText()).toBe("First message");
+  expect(cloud.actions).toEqual([]);
+
+  server.refuses = null;
+  await page.getByRole("button", { name: "Replace key" }).click();
+  await machine.created;
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  const yes = { action: "company", replace: true };
+  expect(taken).toEqual([yes, yes]);
+  expect(cloud.opens).toMatchObject([{ action: "open", limits: COMPANY_LIMITS }]);
+  expect(cloud.launches[0]).toMatchObject({ initialMessage: { text: "First message" } });
+});
+
+it("that Send can also go to the person's own gateway, whose key stays (core#2211)", async () => {
+  await using chat = await ownChoiceChat("own-key-kept", "a key");
+  const { cloud, taken, machine } = chat;
+  await expect.element(page.getByText(OWN_KEY_SET)).toBeVisible();
+  await page.getByRole("button", { name: "Use your own gateway" }).click();
+  // Its price and limits are the person's, confirmed as for any other Cloud of theirs.
+  await page.getByRole("button", { name: "Use Cloud" }).click();
+  expect(composerText()).toBe("First message");
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("{Enter}");
+  await machine.created;
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.opens).toMatchObject([
+    {
+      action: "open",
+      limits: [
+        { per: "day", usd: 2 },
+        { per: "month", usd: 20 },
+      ],
+    },
+  ]);
+  expect(taken).toEqual([]);
+});
+
+it("a key set in a terminal since LibraOS was asked is named too, and the next Send asks about it (core#2211)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true, there: COMPANY });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  Object.assign(cloud.control, { none: true, newOnes: "gateway", address: PERSONAL_GATEWAY });
+  const gateway: GatewayAnswer = { setUp: "here" };
+  await using _draft = await enterpriseDraft("own-key-in-terminal", gateway);
+  await vi.waitFor(() => expect(readCompanyCloud().state).toBe("here"));
+  delete gateway.setUp;
+  gateway.ownChoice = true;
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByText(/^You set or removed the gateway on this computer yourself/))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect.element(page.getByText(OWN_KEY_SET)).toBeVisible();
+  expect(composerText()).toBe("First message");
+  expect(cloud.actions).toEqual([]);
+  expect(cloud.launches).toHaveLength(0);
+});
+
+it("a Send on Cloud after the company gateway was removed sets it again without a question (core#2211)", async () => {
+  await using chat = await ownChoiceChat("company-gateway-removed", "none");
+  const { cloud, taken, machine } = chat;
+  await expect
+    .element(page.getByText("Not sent yet: your company gateway was removed from this computer"))
+    .toBeVisible();
+  await companyButton().click();
+  await machine.created;
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(taken).toEqual([{ action: "company" }]);
 });
 
 const FIRST = { email: "first@example.com", workspace: "Acme", accountId: "acc_acme" };
