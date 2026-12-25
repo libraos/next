@@ -784,7 +784,7 @@ async function ensureProjectOn(
   if (cloud !== null && options.without !== null)
     return homeProjectOn(environmentId, options.without);
   // On that very workspace already.
-  if (project.environmentId === environmentId) return refOf(project);
+  if (project.environmentId === environmentId && inWorkspace(project)) return refOf(project);
   const source = cloud === null ? project : repositoryProject(project);
   const remoteUrl = remoteUrlOf(source);
   if (remoteUrl === "") {
@@ -881,18 +881,13 @@ export function cloudRunDeps(
   files: FilesToCloud,
 ): Omit<CloudRunDeps, "askAgreement" | "askGitHub" | "checkTerms" | "start"> {
   const copies = files === "copy";
-  const leavesFiles = files === "left-behind";
-  const remoteUrl = leavesFiles ? "" : remoteUrlOf(repositoryProject(source));
+  // "Send without a project" stands, also when the project's remote is found after it (core#2196).
+  const leavesProject = files === "left-behind" && inWorkspace(source);
+  const remoteUrl = leavesProject ? "" : remoteUrlOf(repositoryProject(source));
   const repo = githubRepositoryOf(remoteUrl);
-  const scratch = isScratchProject(source, scratchRootOf(source.environmentId));
-  // What the person said stands, also when the project's remote is found after it (core#2196).
-  const without = leavesFiles
-    ? scratch || inWorkspace(source)
-      ? "no-project"
-      : "left-behind"
-    : scratch && remoteUrl === ""
-      ? "no-project"
-      : null;
+  const noProject = leavesProject || isScratchProject(source, scratchRootOf(source.environmentId));
+  const leftBehind = noProject ? "no-project" : files === "left-behind" ? "left-behind" : null;
+  const without = remoteUrl === "" ? leftBehind : null;
   return {
     checkProject: (workspace) => {
       if (copies || remoteUrl !== "" || without !== null) return;
@@ -1362,7 +1357,7 @@ export async function startRunOn(input: {
           const repository =
             (projectRef.environmentId === source.environmentId &&
               projectRef.projectId === source.id) ||
-            (!leaves && remoteUrlOf(repositoryProject(source)) !== "");
+            (!(leaves && inWorkspace(source)) && remoteUrlOf(repositoryProject(source)) !== "");
           const before = drafts.getDraftSession(draftId);
           if (before !== null) carryFanoutSelections(before, projectRef.environmentId);
           drafts.setDraftThreadContext(draftId, {
