@@ -434,18 +434,38 @@ const LIBRAOS_SHAPE: GatewayShape = {
     gatewayAgentModels(models, agent === "claude" ? "anthropic" : "openai"),
 };
 
-function codexLaunchArgs(shape: GatewayShape): string {
+function codexConnection(shape: GatewayShape): ReadonlyArray<readonly [string, string]> {
   const prefix = `model_providers.${shape.providerId}`;
   // By this exact name Codex takes a provider for OpenAI's own and asks it for
   // /v1/responses/compact, which gateways lack.
   const name = shape.name === "OpenAI" ? `OpenAI (${new URL(shape.base).host})` : shape.name;
   return [
-    codexConfigArg("model_provider", shape.providerId),
-    codexConfigArg(`${prefix}.name`, name),
-    codexConfigArg(`${prefix}.base_url`, shape.base),
-    ...(shape.keyEnv === null ? [] : [codexConfigArg(`${prefix}.env_key`, shape.keyEnv)]),
-    codexConfigArg(`${prefix}.wire_api`, "responses"),
-  ].join(" ");
+    ["model_provider", shape.providerId],
+    [`${prefix}.name`, name],
+    [`${prefix}.base_url`, shape.base],
+    ...(shape.keyEnv === null ? [] : [[`${prefix}.env_key`, shape.keyEnv] as const]),
+    [`${prefix}.wire_api`, "responses"],
+  ];
+}
+
+const codexLaunchArgs = (shape: GatewayShape): string =>
+  codexConnection(shape)
+    .map(([key, value]) => codexConfigArg(key, value))
+    .join(" ");
+
+/** A Codex agent's stored arguments with `shape`'s connection; the ones the person added stay. */
+function withCodexConnection(config: Record<string, unknown>, shape: GatewayShape): string {
+  const written = (key: string) =>
+    new RegExp(`-c '${key.replaceAll(".", "\\.")}="(?:[^"\\\\]|\\\\.)*"'`, "g");
+  let args = typeof config.launchArgs === "string" ? config.launchArgs : "";
+  // Codex refuses to start on a key variable that isn't set.
+  if (shape.keyEnv === null)
+    args = args.replace(written(`model_providers.${shape.providerId}.env_key`), "");
+  for (const [key, value] of codexConnection(shape)) {
+    const fresh = codexConfigArg(key, value);
+    args = written(key).test(args) ? args.replace(written(key), () => fresh) : `${args} ${fresh}`;
+  }
+  return args.trim();
 }
 
 export const codexGatewayLaunchArgs = (): string => codexLaunchArgs(LIBRAOS_SHAPE);
@@ -876,7 +896,10 @@ export function extendCustomGatewayInstances(
           ? {
               config: {
                 ...(isRecord(existing.config) ? existing.config : {}),
-                launchArgs: codexLaunchArgs(shape),
+                launchArgs: withCodexConnection(
+                  isRecord(existing.config) ? existing.config : {},
+                  shape,
+                ),
               },
             }
           : {}),
@@ -1149,7 +1172,8 @@ export function customGatewayModels(
 
 /**
  * A custom gateway's agents sending `key` to its current address: each one there gets the variables
- * and Antigravity key a new one would; the rest of what the person set (on or off, name) stays.
+ * and Antigravity key a new one would. The rest of what the person set stays: on or off, name, their
+ * own variables, Codex arguments and opencode settings.
  */
 export function withCustomGatewayKey(
   current: ProviderInstanceConfigMap,
@@ -1158,19 +1182,40 @@ export function withCustomGatewayKey(
     readonly piAgentDir: string;
   },
 ): ProviderInstanceConfigMap {
+  const shape = customShape(gateway, gateway.key !== null);
+  const opencodeModels = customGatewaySplit(gateway.modelAgents)(gateway.models, "opencode");
   const next: Record<string, ProviderInstanceConfig> = { ...current };
   for (const { instanceId, instance } of customGatewayInstances(gateway)) {
     const existing = current[instanceId];
     if (existing === undefined) continue;
     const config = isRecord(existing.config) ? existing.config : {};
     const fresh = isRecord(instance.config) ? instance.config : {};
+    const stored = existing.environment ?? [];
+    const connection = (instance.environment ?? []).map((variable) => {
+      if (variable.name !== OPENCODE_CONFIG_ENV) return variable;
+      const inline = stored.find(({ name }) => name === OPENCODE_CONFIG_ENV)?.value;
+      return plain(
+        OPENCODE_CONFIG_ENV,
+        patchOpencodeGatewayConfig(
+          shape,
+          typeof inline === "string" ? inline : undefined,
+          opencodeModels,
+          true,
+        ),
+      );
+    });
     next[instanceId] = {
       ...existing,
-      environment: instance.environment ?? [],
+      environment: [
+        ...stored.filter(({ name }) => !connection.some((variable) => variable.name === name)),
+        ...connection,
+      ],
       config: {
         ...config,
         ...(fresh.apiKey === undefined ? {} : { apiKey: fresh.apiKey }),
-        ...(fresh.launchArgs === undefined ? {} : { launchArgs: fresh.launchArgs }),
+        ...(instanceId === shape.ids.codex
+          ? { launchArgs: withCodexConnection(config, shape) }
+          : {}),
       },
     };
   }
@@ -1205,7 +1250,7 @@ export function withCustomGateway(
     const config = isRecord(codex.config) ? codex.config : {};
     named[ids.codex] = {
       ...named[ids.codex]!,
-      config: { ...config, launchArgs: codexLaunchArgs(shape) },
+      config: { ...config, launchArgs: withCodexConnection(config, shape) },
     };
   }
   const list = models ?? customGatewayModels(current, gateway.id);

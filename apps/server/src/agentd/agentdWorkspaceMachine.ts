@@ -142,11 +142,7 @@ export function modelGatewayCommand(
 /** Whose key the workers inside hold (`HeldWorkersKey`); null when the server didn't take its gateway. */
 export function modelGatewayAnswerOf(output: Output): HeldWorkersKey | null {
   const answer = output.code === 0 ? lastJson(output.stdout) : null;
-  if (answer?.modelGateway !== "on") return null;
-  const { workersKey } = answer;
-  return workersKey === "given" || workersKey === "other" || workersKey === "none"
-    ? workersKey
-    : "unknown";
+  return answer?.modelGateway === "on" ? heldOf(answer.workersKey) : null;
 }
 
 /**
@@ -193,6 +189,50 @@ export const workersKeyClearCommand = (name: string) => ({
   args: ["workspace", "set", name, "model-key", "--clear", "--json"],
   stdin: "",
 });
+
+/** Engine's file, under the home inside, for a key `model-key` put in: the person's, or an app's. */
+export const SET_KEY_FILE = ".config/libraos/model-key";
+/** Console's hint is `lk_` and six characters; a shorter one could fit another key too. */
+export const KEY_HINT_LENGTH = 9;
+
+/**
+ * Whose key that file holds, by the hints of the keys this computer gave: a key the person set
+ * later is in the same file. A plain script, for a server inside of any version; the hints are on
+ * stdin and the key never leaves. `none` only when the folders were there to look in. Its last
+ * line is `{"workersKey":"given"|"other"|"none"|"unknown"}`.
+ */
+export function workersKeyHeldCommand(name: string, givenKeyHints: ReadonlyArray<string>) {
+  const given = givenKeyHints
+    .filter((hint) => hint.length >= KEY_HINT_LENGTH && /^[A-Za-z0-9_-]+$/.test(hint))
+    .map((hint) => `  ${hint}*) HELD=given ;;\n`)
+    .join("");
+  return {
+    args: exec(name, ["sh", "-s"]),
+    stdin: `KEY_FILE="\${HOME:-}/${SET_KEY_FILE}"
+UNSEEN=0
+[ -n "\${HOME:-}" ] && [ -d "$HOME" ] || UNSEEN=1
+for DIR in "\${HOME:-}" "\${HOME:-}/.config" "\${KEY_FILE%/*}"; do
+  if { [ -e "$DIR" ] || [ -L "$DIR" ]; } && { [ ! -d "$DIR" ] || [ ! -x "$DIR" ]; }; then UNSEEN=1; fi
+done
+if [ "$UNSEEN" = 1 ]; then HELD=unknown
+elif [ ! -e "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ]; then HELD=none
+elif KEY="$(cat "$KEY_FILE" 2>/dev/null)"; then case "$KEY" in
+${given}  *) HELD=other ;;
+esac
+else HELD=unknown
+fi
+printf '{"workersKey":"%s"}\\n' "$HELD"
+`,
+  };
+}
+
+const heldOf = (workersKey: unknown): HeldWorkersKey =>
+  workersKey === "given" || workersKey === "other" || workersKey === "none"
+    ? workersKey
+    : "unknown";
+
+export const workersKeyHeldOf = (output: Output): HeldWorkersKey =>
+  output.code === 0 ? heldOf(lastJson(output.stdout)?.workersKey) : "unknown";
 
 /** Whether the workers inside have a model: a usable key file, or a Claude or Codex sign-in. */
 export const workersModelCommand = (name: string) => ({

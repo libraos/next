@@ -129,6 +129,28 @@ describe("workspaceDefaultModel", () => {
     });
   });
 
+  it("never picks an agent that is off, and takes Gemini where nothing else is offered (core#2143)", () => {
+    const claude = listing("gw-workspace-claude", ["claude-opus-5-6"])["gw-workspace-claude"];
+    const current = {
+      "gw-workspace-claude": { ...claude, enabled: false },
+      ...listing("gw-workspace-codex", ["gpt-9.2-sol"]),
+      ...listing("gw-workspace-antigravity", ["gemini-3.1-pro"]),
+    };
+    const codex = { instanceId: "gw-workspace-codex", model: "gpt-9.2-sol" };
+    expect(workspaceDefaultModel(current as never, null)).toEqual(codex);
+    // A default on an agent turned off since can start no thread either.
+    const off = {
+      instanceId: ProviderInstanceId.make("gw-workspace-claude"),
+      model: "claude-opus-5-6",
+    };
+    expect(workspaceDefaultModel(current as never, off)).toEqual(codex);
+    const geminiOnly = listing("gw-workspace-antigravity", ["gemini-3.1-pro"]) as never;
+    expect(workspaceDefaultModel(geminiOnly, null)).toEqual({
+      instanceId: "gw-workspace-antigravity",
+      model: "gemini-3.1-pro",
+    });
+  });
+
   it("keeps a default the person chose that is still there, and replaces one that went", () => {
     const current = {
       ...listing("gw-workspace-claude", ["claude-haiku-5-5"]),
