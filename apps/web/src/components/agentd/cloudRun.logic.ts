@@ -332,7 +332,7 @@ export const CloudCheckouts = Schema.Record(Schema.String, AgentdGitHubRepositor
 export const withRepository = (project: EnvironmentProject, repo: string): EnvironmentProject => ({
   ...project,
   repositoryIdentity: {
-    canonicalKey: `github.com/${repo}`,
+    canonicalKey: `github.com/${repo.toLowerCase()}`,
     locator: {
       source: "git-remote",
       remoteName: "origin",

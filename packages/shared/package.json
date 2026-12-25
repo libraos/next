@@ -226,6 +226,10 @@
       "types": "./src/notebookOutput.ts",
       "import": "./src/notebookOutput.ts"
     },
+    "./agentdWorkspaceCheckout": {
+      "types": "./src/agentdWorkspaceCheckout.ts",
+      "import": "./src/agentdWorkspaceCheckout.ts"
+    },
     "./agentdThreadTask": {
       "types": "./src/agentdThreadTask.ts",
       "import": "./src/agentdThreadTask.ts"

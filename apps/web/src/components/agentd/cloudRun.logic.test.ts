@@ -32,6 +32,7 @@ import {
   sameTerms,
   standingOf,
   withLastUsed,
+  withRepository,
   workspacePlace,
 } from "./cloudRun.logic";
 
@@ -606,6 +607,11 @@ describe("githubRepositoryOf", () => {
     expect(githubRepositoryOf("https://gitlab.com/acme/widgets.git")).toBeNull();
     expect(githubRepositoryOf("https://github.com/acme/widgets/extra")).toBeNull();
   });
+});
+
+it("withRepository names the repository as a live server's identity does", () => {
+  const project = withRepository({} as Parameters<typeof withRepository>[0], "Acme/Widgets");
+  expect(project.repositoryIdentity?.canonicalKey).toBe("github.com/acme/widgets");
 });
 
 describe("placeProject", () => {

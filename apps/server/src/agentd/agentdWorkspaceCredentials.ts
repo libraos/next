@@ -8,6 +8,11 @@ import {
   type AgentdWorkspaceFilled,
   type AgentdWorkspaceToSet,
 } from "@t3tools/contracts";
+import {
+  OTHER_REPOSITORY,
+  workspaceCheckoutDir,
+  workspaceCheckoutScript,
+} from "@t3tools/shared/agentdWorkspaceCheckout";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -35,7 +40,6 @@ const GIT_REFUSED =
 // that hasn't let this sign-in through its single sign-on.
 const NO_ACCESS =
   /Could not resolve to a Repository|Repository not found|requested URL returned error: 403|organization SAML enforcement/i;
-const OTHER_REPOSITORY = "libraos-next: another repository is there";
 const isRepository = Schema.is(AgentdGitHubRepository);
 const CHECKED = ["ready", "not_set", "not_signed_in", "unknown"] as const;
 const SOURCES = ["workspace_key", "person", "sign_in", "console"] as const;
@@ -211,33 +215,17 @@ export const makeWorkspaceCredentials = ({
   });
 
   const checkOutNow = Effect.fnUntraced(function* (name: string, repo: string) {
-    const dir = `src/${repo.slice(repo.indexOf("/") + 1)}`;
+    const dir = workspaceCheckoutDir(repo);
     const command = yield* binary;
-    // A folder named after the repository can be another owner's (core#2196). Both forms of its
-    // remote, as Git can be told to write either one for the other.
-    const isIt = `{ git -C ${dir} config --get remote.origin.url; git -C ${dir} remote get-url origin; } 2>/dev/null | grep -Eiq '(^|[/@.])github\\.com(:[0-9]+)?[:/]+${repo.replaceAll(".", "\\.")}(\\.git)?/*$'`;
-    const cloneWith = (clone: string) =>
+    const cloneWith = (clone?: string) =>
       runProcess({
         command,
-        args: [
-          "workspace",
-          "exec",
-          name,
-          "--",
-          "sh",
-          "-c",
-          `if test -d ${dir}; then ${isIt} || { echo '${OTHER_REPOSITORY}' >&2; exit 1; }; else ${clone} ${dir}; fi && libraos-engine workspace setup --repo ${dir}`,
-        ],
+        args: ["workspace", "exec", name, "--", "sh", "-c", workspaceCheckoutScript(repo, clone)],
         timeout: "20 minutes",
         maxOutputBytes: 65_536,
         outputMode: "truncate",
       }).pipe(Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })));
-    let output = yield* cloneWith(`gh repo clone ${repo}`);
-    if (output.code !== 0 && output.stderr.includes(OTHER_REPOSITORY))
-      return refused(
-        "failed",
-        `The folder ~/${dir} in workspace ${name} isn’t a checkout of ${repo}, so nothing was changed there. Rename or move that folder in the workspace, then try again.`,
-      );
+    let output = yield* cloneWith();
     if (output.code !== 0 && GH_SIGNED_OUT.test(output.stderr + output.stdout)) {
       output = yield* cloneWith(`GIT_TERMINAL_PROMPT=0 git clone https://github.com/${repo}.git`);
       if (output.code !== 0 && GIT_REFUSED.test(output.stderr + output.stdout))
@@ -254,6 +242,12 @@ export const makeWorkspaceCredentials = ({
           `The GitHub account workspace ${name} is signed in to can’t open ${repo}. Sign in with an account that can under Machines → ${name} → Credentials, then try again.`,
         );
     }
+    // A folder named after the repository can be another owner's (core#2196).
+    if (output.code !== 0 && output.stderr.includes(OTHER_REPOSITORY))
+      return refused(
+        "failed",
+        `The folder ~/${dir} in workspace ${name} isn’t a checkout of ${repo}, so nothing was changed there. Rename or move that folder in the workspace, then try again.`,
+      );
     if (output.code === 0)
       return {
         kind: "checked_out",
