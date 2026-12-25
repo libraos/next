@@ -126,7 +126,7 @@ import {
   useCompanyCloud,
 } from "./companyCloud";
 import { type CompanyCloud, isOnCompanyGateway, isOwnChoice } from "./companyCloud.logic";
-import { readModelsThere, waitForModelsThere } from "./companyModel";
+import { modelsLoad, readModelsThere, waitForModelsThere } from "./companyModel";
 import { cloudFilesUnread, readCloudFiles, settleCloudFiles, useCloudFiles } from "./cloudFiles";
 import type { QueuedSendEnd } from "./cloudWake";
 import {
@@ -1514,10 +1514,12 @@ export function finishRunOn(draftId: DraftId, now: SentTo): RunOnEnd {
     return "edited";
   if (send.missing !== undefined) return { missing: send.missing };
   if (lacksAgent) return "unavailable-there";
+  const unavailable = pending.cloud && !pending.here ? "unavailable" : "unavailable-there";
+  if (modelsLoad(pending.projectRef.environmentId, now.models)) return unavailable;
   const { sentTo } = send;
   if (sentTo === null) return "ready";
   if (!Equal.equals(sentTo.choice, now.choice)) return "edited";
   if (modelsKey(sentTo.models) === modelsKey(now.models)) return "ready";
   if (!send.picked && listsOwnGateway(pending.projectRef.environmentId)) return "own-gateway";
-  return pending.cloud && !pending.here ? "unavailable" : "unavailable-there";
+  return unavailable;
 }

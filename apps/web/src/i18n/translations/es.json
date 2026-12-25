@@ -6846,6 +6846,7 @@
   "67a503b54c93e830": "Cargando mensajes",
   "1d71de619ed453a1": "Preparando el worktree",
   "52f5ed5ec694cc56": ["El gateway de tu empresa no tiene ", ["models"], ". Elige otro modelo."],
+  "ed0225243f73bcce": "El modelo que elegiste aún no está listo. Reintenta en un momento o elige otro modelo.",
   "9c56cbf99bb32118": "Los modelos de LibraOS no se ejecutan en este espacio de trabajo. Elige otro modelo.",
   "14e47f82040ceff1": "La API del portapapeles no está disponible al copiar el comando.",
   "fe23c9028563a843": "No se pudo copiar el comando al portapapeles.",
@@ -25569,6 +25570,8 @@
   "a945a6b908426a80": "Límite alcanzado",
   "e1bcdbdf8a2b48ae": "Excedente activo",
   "9ac2e6108b1e077c": "Elige otro modelo.",
+  "3572efb134408f75": [["model"], " aún no está listo en ", ["machine"]],
+  "268a176aeef741a7": "Este hilo mantiene el modelo que elegiste. Reintenta en un momento o elige otro modelo.",
   "a2ba193e74ee5e1b": "esta máquina",
   "b10f221842c07d3e": ["Los modelos de LibraOS no se ejecutan en ", ["machine"]],
   "bc8113185141f629": [

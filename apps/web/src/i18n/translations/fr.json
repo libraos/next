@@ -6912,6 +6912,7 @@
     ["models"],
     ". Choisissez un autre modèle."
   ],
+  "ed0225243f73bcce": "Le modèle choisi n’est pas encore prêt. Réessayez dans un instant ou choisissez un autre modèle.",
   "9c56cbf99bb32118": "Les modèles LibraOS ne fonctionnent pas dans cet espace de travail. Choisis un autre modèle.",
   "14e47f82040ceff1": "L’API Presse-papiers n’est pas disponible pour copier la commande.",
   "fe23c9028563a843": "Impossible de copier la commande dans le presse-papiers.",
@@ -25735,6 +25736,8 @@
   "a945a6b908426a80": "Limite atteinte",
   "e1bcdbdf8a2b48ae": "Dépassement activé",
   "9ac2e6108b1e077c": "Choisissez un autre modèle.",
+  "3572efb134408f75": [["model"], " n’est pas encore prêt sur ", ["machine"]],
+  "268a176aeef741a7": "Ce fil garde le modèle que vous avez choisi. Réessayez dans un instant ou choisissez un autre modèle.",
   "a2ba193e74ee5e1b": "cette machine",
   "b10f221842c07d3e": ["Les modèles LibraOS ne fonctionnent pas sur ", ["machine"]],
   "bc8113185141f629": [

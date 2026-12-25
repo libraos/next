@@ -181,7 +181,13 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
                   )
                   .map((provider) =>
                     loadingProviders.get(environmentId)?.includes(provider.instanceId)
-                      ? { ...provider, availability: "unavailable" as const }
+                      ? {
+                          ...provider,
+                          enabled: false,
+                          availability: "unavailable" as const,
+                          status: "error" as const,
+                          models: [],
+                        }
                       : provider,
                   )
                   .map((provider) =>
@@ -3192,15 +3198,18 @@ async function saveWorkspace(control: { state: AgentdWorkspace["state"] }) {
   await readEngineAgain();
 }
 
-it("a new chat on the company gateway's own workspace shows what it runs, also when its Send wakes that (core#2179)", async () => {
-  await using chat = await companyDraft("company-on-workspace", "connected");
-  await act(() =>
-    useComposerDraftStore.getState().setDraftThreadContext(chat.draftId, {
+const moveToWorkspace = (draftId: DraftId) =>
+  act(() =>
+    useComposerDraftStore.getState().setDraftThreadContext(draftId, {
       projectRef: scopeProjectRef(CLOUD, HOME),
       environmentSelection: "manual",
       loadBalancedEnvironmentId: null,
     }),
   );
+
+it("a new chat on the company gateway's own workspace shows what it runs, also when its Send wakes that (core#2179)", async () => {
+  await using chat = await companyDraft("company-on-workspace", "connected");
+  await moveToWorkspace(chat.draftId);
   await vi.waitFor(() => expect(pickerLabel()).toContain("Opus 5.6"));
   // Back again, its server first has to load the agent.
   loadingProviders.set(CLOUD, [OPUS_THERE.instanceId]);
@@ -3217,6 +3226,98 @@ it("a new chat on the company gateway's own workspace shows what it runs, also w
 
 it("a list read before the workspace went to sleep refuses no model: the Send wakes it, then says what is missing (core#2179)", async () => {
   await using chat = await companyDraft("company-stale-list", "connected");
+  await pick(chat.draftId, { ...ASTRA, model: "gpt-5.4" });
+  const missing = page.getByText("Your company gateway doesn’t have GPT-5.4");
+  await expect.element(missing).toBeVisible();
+  await saveWorkspace(chat.cloud.control);
+  await expect.element(missing).not.toBeInTheDocument();
+  await chat.send("First message");
+  await vi.waitFor(() => expect(chat.cloud.actions).toEqual(["wake"]));
+  await act(() => reconnect(CLOUD));
+  await expect.element(missing).toBeVisible();
+  expect(composerText()).toBe("First message");
+  expect(chat.cloud.launches).toHaveLength(0);
+});
+
+it.for(["for the workspace", "on the workspace"] as const)(
+  "a picked model stays while its agent loads after a reconnect, and nothing else runs (chat %s) (core#2182)",
+  async (where) => {
+    await using chat = await companyDraft(`company-pick-loads-${where.length}`, "connected");
+    const onIt = where === "on the workspace";
+    if (onIt) await moveToWorkspace(chat.draftId);
+    await pick(chat.draftId, { ...ASTRA_THERE, options: LOW });
+    await vi.waitFor(() => expect(pickerLabel()).toMatch(/GPT-6\.3 Astra.*Low/));
+    loadingProviders.set(CLOUD, [ASTRA_THERE.instanceId]);
+    await readMachineAgain(CLOUD);
+    await vi.waitFor(() =>
+      expect(
+        readEnvironmentProviders(CLOUD)?.find((each) => each.instanceId === ASTRA_THERE.instanceId)
+          ?.availability,
+      ).toBe("unavailable"),
+    );
+    await chat.send("First message");
+    if (onIt)
+      await expect
+        .element(page.getByText(/GPT-6\.3 Astra isn’t ready on Cloud yet/i))
+        .toBeVisible();
+    expect(pickerLabel()).toMatch(/Astra/i);
+    expect(composerText()).toBe("First message");
+    expect(chat.cloud.launches).toHaveLength(0);
+
+    loadingProviders.delete(CLOUD);
+    await readMachineAgain(CLOUD);
+    if (onIt) await page.getByRole("button", { name: "Submit message", exact: true }).click();
+    await chat.sent({ ...ASTRA_THERE, options: LOW });
+  },
+);
+
+const lastUsedCompanyModel = (selection: ModelSelection) =>
+  act(() =>
+    writeCloudAccount(readCompanyCloud().account!, {
+      limits: { perDay: 50, perMonth: 400 },
+      model: selection,
+    }),
+  );
+
+it("a model last used that only the company gateway has shows and runs while the workspace's list isn't known (core#2182)", async () => {
+  await using chat = await companyDraft("company-last-used-asleep", "asleep");
+  await lastUsedCompanyModel(OWN_DEFAULT);
+  await vi.waitFor(() => expect(pickerLabel()).toMatch(/Haiku 5\.5/));
+  await chat.send("First message");
+  await chat.sent(OWN_DEFAULT);
+});
+
+it("a model last used stays shown while its agent loads on the connected workspace (core#2182)", async () => {
+  await using chat = await companyDraft("company-last-used-loads", "connected");
+  await lastUsedCompanyModel(ASTRA_THERE);
+  await vi.waitFor(() => expect(pickerLabel()).toContain("GPT-6.3 Astra"));
+  loadingProviders.set(CLOUD, [ASTRA_THERE.instanceId]);
+  await readMachineAgain(CLOUD);
+  await chat.send("First message");
+  expect(pickerLabel()).toMatch(/Astra/i);
+  expect(chat.cloud.launches).toHaveLength(0);
+  loadingProviders.delete(CLOUD);
+  await readMachineAgain(CLOUD);
+  await chat.sent(ASTRA_THERE);
+});
+
+it("a model last used that the company gateway no longer has isn't replaced unseen (core#2182)", async () => {
+  await using chat = await companyDraft("company-last-used-gone", "asleep", {
+    there: [{ ...WORKSPACE_CLAUDE, models: [model(OPUS.model, "Opus 5.6")] }],
+  });
+  await lastUsedCompanyModel(OWN_DEFAULT);
+  await vi.waitFor(() => expect(pickerLabel()).toMatch(/Haiku 5\.5/));
+  await chat.send("First message");
+  await expect
+    .element(page.getByText("Your company gateway doesn’t have Claude Haiku 5.5"))
+    .toBeVisible();
+  expect(composerText()).toBe("First message");
+  expect(chat.cloud.launches).toHaveLength(0);
+});
+
+it("a chat on the workspace isn't refused by a list from before it went to sleep: its Send wakes it and asks (core#2182)", async () => {
+  await using chat = await companyDraft("company-stale-list-there", "connected");
+  await moveToWorkspace(chat.draftId);
   await pick(chat.draftId, { ...ASTRA, model: "gpt-5.4" });
   const missing = page.getByText("Your company gateway doesn’t have GPT-5.4");
   await expect.element(missing).toBeVisible();

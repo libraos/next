@@ -20,6 +20,7 @@ import {
   ownAccountThere,
   usesOwnAccount,
 } from "./cloudSwitch.logic";
+import { modelThere } from "./companyModel.logic";
 
 const provider = (
   instanceId: string,
@@ -158,6 +159,22 @@ describe("cloudModelPlan", () => {
       "other/model-v1",
       "acme/model-v1",
     ]);
+  });
+
+  it("moves a new chat's gateway model to the agent the gateway serves it in now (core#2182)", () => {
+    const codex = provider("gw-workspace-codex", "codex", ["claude-opus-5-6", "gpt-5.4"]);
+    const claude = provider("gw-workspace-claude", "claudeAgent", ["claude-opus-5-6"]);
+    const goesTo = (model: string) =>
+      modelThere({ instanceId: codex.instanceId, model }, codex, {
+        providers: [codex, claude],
+        modelAgents: MODEL_AGENTS,
+        company: true,
+      });
+    // Codex still lists Opus from before the gateway gave it to Claude Code only.
+    expect(goesTo("claude-opus-5-6")).toMatchObject({
+      to: { instanceId: claude.instanceId, model: "claude-opus-5-6" },
+    });
+    expect(goesTo("gpt-5.4")).toMatchObject({ to: { instanceId: codex.instanceId } });
   });
 
   it("names a model listed by its id only, and one that is in no list any more", () => {
