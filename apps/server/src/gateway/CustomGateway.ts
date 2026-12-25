@@ -518,9 +518,6 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
           const updated = { ...gateway, url };
           const models = customGatewayModels(current.providerInstances, id) ?? [];
           yield* Effect.gen(function* () {
-            yield* secrets
-              .set(customGatewayKeySecret(id), textEncoder.encode(input.key))
-              .pipe(Effect.catch(storageFailure("store the gateway's key")));
             if (current.providerInstances[customGatewayInstanceIds(id).pi] !== undefined)
               yield* writePi(updated, true, models);
             yield* settings
@@ -539,6 +536,10 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
                 },
               )
               .pipe(Effect.catch(storageFailure("save the gateway and its agents")));
+            // Last: a stored key says the agents have it, so a try that fell short runs again.
+            yield* secrets
+              .set(customGatewayKeySecret(id), textEncoder.encode(input.key))
+              .pipe(Effect.catch(storageFailure("store the gateway's key")));
           }).pipe(Effect.uninterruptible);
           yield* probeMcp(updated, input.key);
           return { kind: "updated" } as const;

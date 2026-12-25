@@ -147,9 +147,12 @@ export type WorkspaceModelGatewayState =
 
 const CLAUDE_MODEL = /claude/i;
 const LIBRAOS_DEFAULT_MODEL = DEFAULT_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")];
+const GEMINI_MODEL = /gemini/i;
 const OPENAI_MODEL = /^(?:openai\/)?(?:gpt-|o\d|codex)/i;
 
+/** The models an agent lists; none for one turned off, which no thread can use. */
 const listedSlugs = (current: ProviderInstanceConfigMap, instanceId: ProviderInstanceId) => {
+  if (current[instanceId]?.enabled === false) return [];
   const config = current[instanceId]?.config as { readonly customModels?: unknown } | undefined;
   const models = Array.isArray(config?.customModels) ? config.customModels : [];
   return models.flatMap((model: unknown) =>
@@ -163,14 +166,20 @@ const listedSlugs = (current: ProviderInstanceConfigMap, instanceId: ProviderIns
 
 /**
  * New threads' default on the workspace's gateway: LibraOS's own default model, else the first Claude
- * model, on its Claude Code, else a GPT model on its Codex. A gateway can list its dearest model
- * first (core#2179). Null when the default chosen is still there, or the gateway offers neither.
+ * model, on its Claude Code, else a GPT model on its Codex, else a Gemini model on its Antigravity.
+ * A gateway can list its dearest model first (core#2179). Null when the default chosen is still
+ * there and on, or no agent that is on lists one of these.
  */
 export function workspaceDefaultModel(
   current: ProviderInstanceConfigMap,
   chosen: ModelSelection | null,
 ): ModelSelection | null {
-  if (chosen !== null && Object.hasOwn(current, chosen.instanceId)) return null;
+  if (
+    chosen !== null &&
+    Object.hasOwn(current, chosen.instanceId) &&
+    current[chosen.instanceId]?.enabled !== false
+  )
+    return null;
   const ids = customGatewayInstanceIds(WORKSPACE_GATEWAY_ID);
   const claudes = listedSlugs(current, ids.claude).filter((slug) => CLAUDE_MODEL.test(slug));
   const claude =
@@ -178,7 +187,9 @@ export function workspaceDefaultModel(
     claudes[0];
   if (claude !== undefined) return { instanceId: ids.claude, model: claude };
   const codex = listedSlugs(current, ids.codex).find((slug) => OPENAI_MODEL.test(slug));
-  return codex === undefined ? null : { instanceId: ids.codex, model: codex };
+  if (codex !== undefined) return { instanceId: ids.codex, model: codex };
+  const gemini = listedSlugs(current, ids.antigravity).find((slug) => GEMINI_MODEL.test(slug));
+  return gemini === undefined ? null : { instanceId: ids.antigravity, model: gemini };
 }
 
 export class WorkspaceModelGateway extends Context.Service<

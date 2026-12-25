@@ -10,6 +10,7 @@ import {
   AgentdNotFoundError,
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
+  type AgentdWorkspaceActionResult,
   type AgentdWorkspaceDefaults,
   type AgentdWorkspaceMachine,
   type AgentdWorkspaceMachineInput,
@@ -410,6 +411,7 @@ process.stdin.on("end", () => {
     if (fs.existsSync("own-gateway")) console.log('{"gateway":"kept"}');
     else { fs.writeFileSync("gateway-key", handed.key); console.log('{"gateway":"stored"}'); }
   } else if (stdin.includes("relay workspace model-gateway")) {
+    if (scenario === "marker_fails") { process.stderr.write("Could not keep the gateway here.\\n"); process.exit(1); }
     const told = stdin.split("\\n").find((line) => line.startsWith("{"));
     fs.writeFileSync("model-gateway", told);
     const held = fs.existsSync("workers-key") ? fs.readFileSync("workers-key", "utf8") : null;
@@ -544,6 +546,7 @@ describe("AgentdWorkspaceSessions machine", () => {
       // Engine's `workspace rm`: what it was asked, and whether it removes the workspace.
       const actions: Array<AgentdWorkspaceActionInput> = [];
       let removes = true;
+      let renew = (): AgentdWorkspaceActionResult => ({ kind: "key", renewed: false });
       let ownGateway = options.ownGateway;
       let keyLeaving: string | null = null;
       const libraosGateway = {
@@ -574,6 +577,7 @@ describe("AgentdWorkspaceSessions machine", () => {
             actions.push(input);
             if (input.action === "wake")
               return { kind: "workspace", workspace: workspace("running") };
+            if (input.action === "renewKey") return renew();
             return removes
               ? { kind: "removed", name: input.name, gatewayConfirmed: true, remains: [] }
               : { kind: "error", error: { code: "failed", message: "Engine refused." } };
@@ -712,6 +716,8 @@ describe("AgentdWorkspaceSessions machine", () => {
         linked,
         dropped,
         failLinks: (error: PeerRelayError) => void (linkFailure = error),
+        /** What Engine's `workspace renew-key` does. */
+        onRenewKey: (next: typeof renew) => void (renew = next),
         engineRefusesRemove: () => void (removes = false),
         /** Engine's list says the workspace is on the person's own gateway from now on. */
         onOwnGateway: (origin: string | null) => void (ownGateway = origin),
@@ -1107,6 +1113,7 @@ describe("AgentdWorkspaceSessions machine", () => {
           "adopt",
           "model",
           "workers?",
+          "update",
           "launch",
           "pair",
         ]);
@@ -1123,6 +1130,7 @@ describe("AgentdWorkspaceSessions machine", () => {
           "identity",
           "model",
           "workers?",
+          "update",
           "launch",
         ]);
         before = calls().length;
@@ -1133,7 +1141,12 @@ describe("AgentdWorkspaceSessions machine", () => {
           workers: "ready",
           restarted: false,
         });
-        expect(calls().slice(before).map(step)).toEqual(["identity", "model", "workers?"]);
+        expect(calls().slice(before).map(step)).toEqual([
+          "identity",
+          "model",
+          "workers?",
+          "update",
+        ]);
         expect(consoleRelay.gatewayKeys()).toEqual([]);
       }).pipe(Effect.scoped),
   );
@@ -1263,6 +1276,96 @@ describe("AgentdWorkspaceSessions machine", () => {
           expect(NodeFS.readFileSync(workersKey, "utf8")).toBe("lk_person-own-key");
           expect(calls().slice(before).map(step)).not.toContain("workers clear");
         } else expect(NodeFS.existsSync(workersKey)).toBe(false);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "Engine puts the gateway's key in for the workers once the move cleared LibraOS's (core#2143)",
+    () =>
+      Effect.gen(function* () {
+        const m = yield* machines({ gateway: true, workers: "missing" });
+        expect((yield* connectApproved(m.run)).kind).toBe("connected");
+        m.onOwnGateway(null);
+        const workersKey = NodePath.join(m.home, "workers-key");
+        m.onRenewKey(() => {
+          // Engine puts none in beside another key.
+          if (NodeFS.existsSync(workersKey)) return { kind: "key", renewed: false };
+          NodeFS.writeFileSync(NodePath.join(m.home, "workers-signed-in"), "");
+          return { kind: "key", renewed: true };
+        });
+        expect(yield* m.run("gateway")).toMatchObject({
+          gateway: "workspace",
+          restarted: true,
+          workers: "ready",
+        });
+        expect(NodeFS.existsSync(workersKey)).toBe(false);
+        expect(m.actions).toEqual([{ name: "dev", action: "renewKey" }]);
+        // The workers have a route: nothing more is asked.
+        expect(yield* m.run("gateway")).toMatchObject({ workers: "ready" });
+        expect(m.actions).toHaveLength(1);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("asks Engine again when it couldn't put the gateway's key in at the move", () =>
+    Effect.gen(function* () {
+      const m = yield* machines({ gateway: true, workers: "missing" });
+      expect((yield* connectApproved(m.run)).kind).toBe("connected");
+      m.onOwnGateway(null);
+      m.onRenewKey(() => ({ kind: "error", error: { code: "failed", message: "No answer." } }));
+      expect(yield* m.run("gateway")).toMatchObject({ workers: "unknown" });
+      m.onRenewKey(() => {
+        NodeFS.writeFileSync(NodePath.join(m.home, "workers-signed-in"), "");
+        return { kind: "key", renewed: true };
+      });
+      expect(yield* m.run("gateway")).toMatchObject({ workers: "ready" });
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(["first connect", "connect", "wake", "gateway"] as const)(
+    "a %s says so when the server inside couldn't keep its gateway, and starts nothing on the old route (core#2143)",
+    (how) =>
+      Effect.gen(function* () {
+        const m = yield* machines({
+          gateway: true,
+          ownGateway: OWN_GATEWAY,
+          ...(how === "first connect" ? { scenario: "marker_fails" } : {}),
+        });
+        if (how !== "first connect") {
+          expect((yield* connectApproved(m.run)).kind).toBe("connected");
+          NodeFS.writeFileSync(NodePath.join(m.home, "scenario"), "marker_fails");
+        }
+        const before = m.calls().length;
+        const answer = yield* how === "first connect"
+          ? connectApproved(m.run)
+          : how === "wake"
+            ? m.wake()
+            : m.run(how);
+        expect(answer).toMatchObject({ kind: "error", error: { code: "failed" } });
+        expect(m.calls().slice(before).map(step)).not.toContain("launch");
+        // A first connection that can't be used leaves no computer on the account.
+        expect(m.consoleRelay.hostRevoked()).toBe(how === "first connect");
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each([
+    { how: "gateway", busy: false },
+    { how: "wake", busy: false },
+    { how: "gateway", busy: true },
+  ] as const)(
+    "an older server running on $how is replaced so it reads its gateway, chat running: $busy (core#2143)",
+    ({ how, busy }) =>
+      Effect.gen(function* () {
+        const m = yield* machines({ gateway: true, ownGateway: OWN_GATEWAY });
+        // The person's own key: the server isn't restarted to drop one of LibraOS's.
+        NodeFS.writeFileSync(NodePath.join(m.home, "own-gateway"), "");
+        expect((yield* connectApproved(m.run)).kind).toBe("connected");
+        const file = NodePath.join(m.home, "inside");
+        NodeFS.writeFileSync(file, JSON.stringify({ version: "0.7.1", busy }));
+        const answer = yield* how === "wake" ? m.wake() : m.run("gateway");
+        if (how === "gateway") expect(answer).toMatchObject({ restarted: !busy });
+        expect(JSON.parse(NodeFS.readFileSync(file, "utf8"))).toMatchObject({
+          version: busy ? "0.7.1" : "0.7.2",
+        });
       }).pipe(Effect.scoped),
   );
 
