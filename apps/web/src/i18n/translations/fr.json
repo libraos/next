@@ -9803,6 +9803,7 @@
   "049a205453b9f83e": "Utiliser les modèles de l’entreprise",
   "dee39d3ee306dc9d": "Le chat continue dans la copie de ce dossier dans Cloud. Ce que l’agent y modifie est enregistré dans le dossier de cet ordinateur.",
   "cfe9158e013cf832": "Ce dossier est copié dans votre espace de travail cloud, où l’agent travaille dessus. Ce qu’il modifie est enregistré tout seul dans le dossier de cet ordinateur.",
+  "e08606a0fb8951f4": "Les images, fichiers et citations joints ne suivent pas. Ajoutez-les de nouveau dans le cloud.",
   "4552217de7cf1f5d": "Consomme moins de votre forfait que sur cet ordinateur.",
   "34a8f3048017313c": "Ensuite, elle utilise les modèles de l’entreprise et le forfait de votre équipe.",
   "b184d18b761defda": "Cette discussion est longue : seuls ses messages les plus récents suivent. Les plus anciens restent sur cet ordinateur.",
@@ -11059,6 +11060,32 @@
   "9d5a9dd0e5689155": "Déplacement de la discussion…",
   "335794c02277dbcb": "Vérification de l’arrivée de la discussion…",
   "bec1a4d946d0909b": "En attente des modèles de votre propre compte…",
+  "39a9da67837127ed": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Cette discussion contient un message qui n’a pas encore été envoyé. Son texte passe dans la zone de saisie de la discussion dans le cloud, d’où vous l’enverrez.",
+        "other": [
+          "Cette discussion contient ",
+          ["count"],
+          " messages qui n’ont pas encore été envoyés. Leur texte passe, dans cet ordre, dans la zone de saisie de la discussion dans le cloud, d’où vous l’enverrez."
+        ]
+      }
+    ]
+  ],
+  "97a7a1baeac4f91e": "Messages pas encore envoyés",
+  "de7daf68cdbbd113": "Pas de texte, seulement des pièces jointes",
+  "1837a43df56a303c": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "et 1 autre",
+        "other": ["et ", ["count"], " autres"]
+      }
+    ]
+  ],
   "a1c0b5a62064befc": "Modèles pour continuer",
   "623035cc0a46458f": "Modèles de l’entreprise",
   "302e0f6b37a4aea4": "Sans connexion. Ensuite, elle utilise le forfait de votre équipe.",
@@ -16026,6 +16053,19 @@
       }
     ]
   ],
+  "1a0005a66fa745b9": "Cette discussion est archivée. Désarchivez-la, puis réessayez.",
+  "3daf9475affcbcc6": "Cette discussion est arrivée ici via un lien limité. Faites-en d’abord un fil normal, puis réessayez.",
+  "a39863bf0f8d90c5": "Cette discussion est déjà en cours de déplacement, ou a déjà été déplacée.",
+  "21c461fa2eed4a42": "Cet ordinateur n’est plus lié à votre espace de travail cloud. Réessayez.",
+  "f49f36eb91b974c3": "Votre espace de travail cloud n’a pas le projet de cette discussion. Ajoutez-le là-bas, puis réessayez.",
+  "9c51b9dfffd32a91": "Un message a été envoyé entre-temps dans cette discussion : elle reste donc sur cet ordinateur. Pour la déplacer maintenant, réessayez.",
+  "d514e0c038de05ea": "Des sous-agents travaillent encore dans cette discussion. Attendez qu’ils aient terminé ou arrêtez-les, puis réessayez.",
+  "2fa6337e4a8bb3bf": "Le dossier de cette discussion n’est pas un dépôt Git avec un commit : elle ne peut donc pas être déplacée.",
+  "b048a766edf3d606": "Cette discussion contient plus de travail non poussé qu’un déplacement ne peut en emporter. Poussez sa branche, puis réessayez.",
+  "a530f2508d781e3e": "Quelque chose doit changer dans le dépôt Git de ce projet avant de déplacer la discussion.",
+  "54facaebb297197a": "Le dossier de cette discussion ne peut pas suivre en l’état.",
+  "23181c8cafe878b4": "Votre espace de travail cloud n’a pas accepté la discussion.",
+  "0ecbd2de13ae5c57": "La discussion n’a pas pu être déplacée vers le cloud.",
   "62e8625206223cb0": "This project has no Git remote to clone there",
   "305cbba21d3aac90": "Still loading",
   "be7fc7ca331b40fa": "This app can’t add projects there",

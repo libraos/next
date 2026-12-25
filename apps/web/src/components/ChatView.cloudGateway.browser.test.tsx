@@ -23,6 +23,7 @@ import {
   EnvironmentId,
   type LibraosCompanyGateway,
   LibraosGatewayError,
+  MessageId,
   type LibraosGatewayStatus,
   type ModelSelection,
   type OrchestrationProjectShell,
@@ -3872,6 +3873,11 @@ async function companyChats() {
   );
   stack.use(answerRpc(WS_METHODS.threadHandoffAdopt, () => Effect.succeed({})));
   stack.use(
+    answerRpc(WS_METHODS.threadHandoffStays, () =>
+      Effect.succeed({ olderMessages: false, attachments: false }),
+    ),
+  );
+  stack.use(
     answerRpc(WS_METHODS.projectsEnsureScratch, () => Effect.succeed({ projectId: PROJECT_ID })),
   );
   const gateway: GatewayAnswer = { setUp: "here", usageCounted: true };
@@ -4399,6 +4405,122 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
       ]);
       expect(chats.steps.filter((step) => step === "link")).toHaveLength(1);
       expect(useCloudSwitchStore.getState().open).toBeNull();
+    },
+  "takes the text of messages not sent yet to the message box in Cloud, and says why a chat stayed (core#2258)":
+    async (chats) => {
+      const chat = ThreadId.make("claude-in-pi");
+      const from = { environmentId: ENVIRONMENT_ID, threadId: chat };
+      const there = { environmentId: CLOUD, threadId: ThreadId.make("own") };
+      const draft = (ref: typeof from) =>
+        useComposerDraftStore.getState().getComposerDraft(ref)?.prompt ?? "";
+      const waiting = (id: string, text: string, attached = false) => ({
+        messageId: MessageId.make(id),
+        text,
+        attached,
+      });
+      let queued = [
+        waiting("q1", "First, run the tests"),
+        waiting("q2", "Then look at this: [plan.png](t3-context://v1/image/image_1)", true),
+      ];
+      using _stays = answerRpc(WS_METHODS.threadHandoffStays, () =>
+        Effect.sync(() => ({ olderMessages: false, attachments: false, queued })),
+      );
+      const move = { environmentId: CLOUD, label: "Cloud" } as const;
+      await chats.open(chat);
+      await expect
+        .element(dialog().getByText(/^This chat has 2 messages that haven’t been sent yet/))
+        .toBeVisible();
+      await expect.element(dialog().getByText("First, run the tests")).toBeVisible();
+      await expect.element(dialog().getByText("Then look at this: plan.png")).toBeVisible();
+      await expect.element(dialog().getByText(/^Attached images, files and quotes/)).toBeVisible();
+      await userEvent.click(dialog().getByRole("button", { name: "Cancel", exact: true }));
+      expect(chats.steps).toEqual([]);
+
+      // One is sent while the chat moves: it stays, in the person's words, and nothing is copied.
+      const { start } = chats.answers;
+      chats.answers.start = () =>
+        Effect.fail(
+          new ThreadHandoffError({
+            reason: "refused",
+            code: "message_sent",
+            message: "English for an agent.",
+          }),
+        );
+      await chats.open(chat);
+      await confirm();
+      await expect
+        .element(dialog().getByText(/^A message was sent in this chat in the meantime/))
+        .toBeVisible();
+      await expect.element(dialog().getByText("English for an agent.")).not.toBeInTheDocument();
+      expect(chats.moves.at(-1)).toMatchObject({ quiet: { queued: ["q1", "q2"] } });
+      expect(draft(there)).toBe("");
+      expect(draft(from)).toBe("");
+
+      // Retry shows what is queued now. The reply is still being written, so the chat moves later,
+      // and a message taken out of the queue before then doesn't go along.
+      queued = [waiting("q2", "Then look at this"), waiting("q3", "And say what you found")];
+      chats.answers.start = start;
+      await userEvent.click(dialog().getByRole("button", { name: "Retry" }));
+      await expect.element(dialog().getByText("And say what you found")).toBeVisible();
+      expect(chats.moves).toHaveLength(1);
+      await confirm();
+      await moved(chats, HAIKU_THERE, 2);
+      expect(chats.moves.at(-1)).toMatchObject({ quiet: { queued: ["q2", "q3"] } });
+      await expect.element(dialog()).not.toBeInTheDocument();
+      act(() => setThreadHandoff(chat, { ...move, state: "pending", handoffId: "handoff-1" }));
+      expect(draft(there)).toBe("");
+      act(() => useComposerDraftStore.getState().setPrompt(from, "Written here, not queued"));
+      queued = queued.slice(1);
+      act(() =>
+        setThreadHandoff(chat, {
+          ...move,
+          state: "departed",
+          handoffId: "handoff-1",
+          threadId: there.threadId,
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(draft(there)).toBe("And say what you found\n\nWritten here, not queued"),
+      );
+      expect(draft(from)).toBe("");
+      act(() => useComposerDraftStore.getState().clearComposerContent(there));
+
+      // Moved at once, the chat opens there with the text in its message box, and sends nothing.
+      act(() => setThreadHandoff(chat, undefined));
+      chats.answers.start = () =>
+        lostReply(chat, {
+          ...move,
+          state: "departed",
+          handoffId: "handoff-2",
+          threadId: there.threadId,
+        });
+      await chats.open(chat);
+      await expect
+        .element(dialog().getByText(/^This chat has a message that hasn’t been sent yet/))
+        .toBeVisible();
+      const sent = messagesSent().length;
+      await confirm();
+      await vi.waitFor(() => expect(chats.path()).toBe(`/${CLOUD}/own`));
+      await vi.waitFor(() => expect(composerText()).toBe("And say what you found"));
+      expect(messagesSent()).toHaveLength(sent);
+      expect(chats.cloud.launches).toEqual([]);
+      act(() => useComposerDraftStore.getState().clearComposerContent(there));
+
+      // A refusal this app doesn't know, and one whose reason only the server has.
+      act(() => setThreadHandoff(chat, undefined));
+      for (const [code, says] of [
+        ["from_a_newer_server", "The chat couldn’t be moved to Cloud."],
+        ["git_state", /has to change before the chat moves/],
+      ] as const) {
+        chats.answers.start = () =>
+          Effect.fail(
+            new ThreadHandoffError({ reason: "refused", code, message: "Resolve a.ts first." }),
+          );
+        await chats.open(chat);
+        await confirm();
+        await expect.element(dialog().getByText(says)).toBeVisible();
+        await expect.element(dialog().getByText("Resolve a.ts first.")).toBeVisible();
+      }
     },
 };
 

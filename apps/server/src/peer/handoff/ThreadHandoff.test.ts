@@ -1098,6 +1098,7 @@ it.live.each([
           olderMessages: false,
           attachments: true,
           files: true,
+          queued: [],
         });
         const moved = yield* a.handoff.start({
           threadId,
@@ -1222,6 +1223,374 @@ it.live("a failed move keeps which one it was, and says the other machine didn't
       expect((yield* a.handoff.stays(threadId)).olderMessages).toBe(true);
     }),
   ).pipe(Effect.provide(layerTestHost)),
+);
+
+/** The laptop's chat in a folder without Git, so a move there needs no repository. */
+const queueingLaptop = Effect.fnUntraced(function* (
+  holdTurn: Effect.Effect<void>,
+  beforeCall?: Parameters<typeof makeLaptop>[8],
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-queue-handoff-" });
+  const scratch = path.join(root, "laptop-state", "scratch");
+  const folder = path.join(scratch, "login");
+  yield* fs.makeDirectory(folder, { recursive: true });
+  yield* fs.makeDirectory(path.join(root, "laptop"));
+  const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+  const there = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+  const b = yield* serveBox(root, path.join(root, "box-state"), there, []);
+  const a = yield* makeLaptop(
+    path.join(root, "laptop"),
+    turns,
+    holdTurn,
+    undefined,
+    undefined,
+    [projectAt("project:laptop", scratch)],
+    undefined,
+    undefined,
+    beforeCall,
+  );
+  yield* linkTo(a.links, b, "full-access");
+  yield* a.handoff.start_();
+  yield* createThread(a, folder);
+  const send = (
+    text: string,
+    type: "start_immediately" | "queue_after_active",
+    attachments: ReadonlyArray<ChatAttachment> = [],
+  ) =>
+    a.orchestrator
+      .dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make(`command:send:${text}`),
+        threadId,
+        messageId: MessageId.make(text),
+        text,
+        attachments,
+        dispatchMode: { type },
+      })
+      .pipe(Effect.as(MessageId.make(text)));
+  yield* send("LONG", "start_immediately");
+  const running = (yield* until(a.orchestrator, threadId, (projection) =>
+    projection.providerTurns.some((turn) => turn.status === "running"),
+  )).runs[0]!;
+  /** Stops the turn, which holds what is queued. */
+  const stop = a.orchestrator
+    .dispatch({
+      type: "run.interrupt",
+      commandId: CommandId.make("command:stop"),
+      threadId,
+      runId: running.id,
+      holdQueue: true,
+    })
+    .pipe(
+      Effect.andThen(
+        until(a.orchestrator, threadId, ({ runs }) => runs[0]!.status === "interrupted"),
+      ),
+    );
+  const move = (queued?: ReadonlyArray<MessageId>) =>
+    a.handoff.start({
+      threadId,
+      environmentId: box.environmentId,
+      quiet: { modelSelection, ...(queued === undefined ? {} : { queued }) },
+    });
+  const thread = a.orchestrator.getThreadProjection(threadId);
+  const queue = thread.pipe(
+    Effect.map(({ runs }) =>
+      runs.flatMap((run) =>
+        run.status === "queued" ? [[run.userMessageId, run.queueHeld === true]] : [],
+      ),
+    ),
+  );
+  const arrived = Effect.gen(function* () {
+    const { handoff } = (yield* until(a.orchestrator, threadId, (projection) =>
+      ["departed", "failed"].includes(projection.thread.handoff?.state ?? ""),
+    )).thread;
+    if (handoff?.state !== "departed") return yield* Effect.die(handoff);
+    expect(yield* Ref.get(there)).toEqual([]);
+    const { messages } = yield* b.orchestrator.getThreadProjection(handoff.threadId);
+    return messages.filter(({ role }) => role === "user").map(({ text }) => text);
+  });
+  return { a, turns, send, stop, move, thread, queue, arrived };
+});
+
+it.live(
+  "a move takes a held queue its user was shown, and refuses one they weren't (core#2258)",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { a, turns, send, stop, move, thread, queue, arrived } = yield* queueingLaptop(
+          Effect.never,
+        );
+        const first = yield* send("FIRST", "queue_after_active");
+        const second = yield* send("SECOND", "queue_after_active");
+        yield* stop;
+        const held = [
+          [first, true],
+          [second, true],
+        ];
+        expect(yield* queue).toEqual(held);
+        expect((yield* a.handoff.stays(threadId)).queued).toEqual([
+          { messageId: first, text: "FIRST", attached: false },
+          { messageId: second, text: "SECOND", attached: false },
+        ]);
+
+        for (const shown of [undefined, [first]]) {
+          expect(yield* Effect.flip(move(shown))).toMatchObject({ code: "message_sent" });
+          expect((yield* thread).thread.handoff).toBeUndefined();
+          expect(yield* queue).toEqual(held);
+        }
+
+        expect((yield* move([first, second])).state).toBe("departed");
+        // Nobody sent them, so the conversation there doesn't have them, and they stay readable here.
+        expect(yield* arrived).toEqual(["LONG"]);
+        expect(yield* queue).toEqual(held);
+        expect((yield* a.handoff.stays(threadId)).queued).toHaveLength(2);
+        expect(yield* Ref.get(turns)).toHaveLength(1);
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live.each(["before the move", "while the move waits for a reply"])(
+  "a message removed from the queue %s doesn't go along, nor do its files (core#2258)",
+  (when) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const releases = yield* Queue.unbounded<void>();
+        const imported = yield* Ref.make<object>({});
+        const { a, send, stop, move, thread, arrived } = yield* queueingLaptop(
+          Queue.take(releases),
+          (tool, input) => (tool === "thread_import" ? Ref.set(imported, input) : Effect.void),
+        );
+        const photo = {
+          type: "image" as const,
+          id: ChatAttachmentId.make(createAttachmentId(threadId)!),
+          name: "removed.png",
+          mimeType: "image/png",
+          sizeBytes: PNG.length,
+        };
+        yield* fs.makeDirectory(a.attachmentsDir, { recursive: true });
+        yield* fs.writeFile(path.join(a.attachmentsDir, `${photo.id}.png`), PNG);
+        const removed = yield* send("REMOVED", "queue_after_active", [photo]);
+        const steered = yield* send("STEERED", "queue_after_active");
+        const kept = yield* send("KEPT", "queue_after_active");
+        const { runs } = yield* thread;
+        const runOf = (id: MessageId) => runs.find((run) => run.userMessageId === id)!.id;
+        const remove = a.orchestrator.dispatch({
+          type: "queued-run.cancel",
+          commandId: CommandId.make("command:remove"),
+          threadId,
+          runId: runOf(removed),
+        });
+        // Sent into the reply, it was delivered, though its own turn is cancelled like a removed one.
+        yield* a.orchestrator.dispatch({
+          type: "queued-message.promote-to-steer",
+          commandId: CommandId.make("command:steer"),
+          threadId,
+          queuedRunId: runOf(steered),
+          targetRunId: runs[0]!.id,
+        });
+
+        if (when === "before the move") {
+          yield* stop;
+          yield* remove;
+          expect(yield* a.handoff.stays(threadId)).toEqual({
+            olderMessages: false,
+            attachments: false,
+            files: false,
+            queued: [{ messageId: kept, text: "KEPT", attached: false }],
+          });
+          expect((yield* move([kept])).state).toBe("departed");
+        } else {
+          expect((yield* move([removed, kept])).state).toBe("pending");
+          yield* remove;
+          yield* Queue.offer(releases, undefined);
+        }
+        expect(yield* arrived).toEqual(["LONG", "STEERED"]);
+        expect(yield* Ref.get(imported)).not.toHaveProperty("messageAttachments");
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("what a rewind discarded doesn't go along (core#2258)", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const releases = yield* Queue.unbounded<void>();
+      const imported = yield* Ref.make<object>({});
+      const { a, send, move, thread, arrived } = yield* queueingLaptop(
+        Queue.take(releases),
+        (tool, input) => (tool === "thread_import" ? Ref.set(imported, input) : Effect.void),
+      );
+      const photo = {
+        type: "image" as const,
+        id: ChatAttachmentId.make(createAttachmentId(threadId)!),
+        name: "removed.png",
+        mimeType: "image/png",
+        sizeBytes: PNG.length,
+      };
+      yield* fs.makeDirectory(a.attachmentsDir, { recursive: true });
+      yield* fs.writeFile(path.join(a.attachmentsDir, `${photo.id}.png`), PNG);
+      const removed = yield* send("REMOVED", "queue_after_active", [photo]);
+      const steered = yield* send("STEERED", "queue_after_active");
+      const { runs } = yield* thread;
+      const runOf = (id: MessageId) => runs.find((run) => run.userMessageId === id)!.id;
+      yield* a.orchestrator.dispatch({
+        type: "queued-run.cancel",
+        commandId: CommandId.make("command:remove"),
+        threadId,
+        runId: runOf(removed),
+      });
+      yield* a.orchestrator.dispatch({
+        type: "queued-message.promote-to-steer",
+        commandId: CommandId.make("command:steer"),
+        threadId,
+        queuedRunId: runOf(steered),
+        targetRunId: runs[0]!.id,
+      });
+      const ended = (id: MessageId) =>
+        until(a.orchestrator, threadId, ({ runs }) =>
+          runs.some(
+            (run) =>
+              run.userMessageId === id && run.status === "completed" && run.checkpointId !== null,
+          ),
+        );
+      yield* Queue.offer(releases, undefined);
+      const first = yield* ended(runs[0]!.userMessageId);
+      const kept = first.checkpoints.find(({ id }) => id === first.runs[0]!.checkpointId)!;
+      const later = yield* send("LATER", "start_immediately");
+      yield* Queue.offer(releases, undefined);
+      const both = yield* ended(later);
+      yield* a.sink.write({
+        events: both.runs
+          .filter((run) => run.status === "completed")
+          .map((run, index) => ({
+            type: "subagent.updated",
+            threadId,
+            id: EventId.make(`event:subagent:${index}`),
+            occurredAt: run.requestedAt,
+            payload: {
+              id: NodeId.make(`node:subagent:${index}`),
+              threadId,
+              runId: run.id,
+              parentNodeId: run.rootNodeId!,
+              origin: "provider_native",
+              createdBy: "agent",
+              driver: first.providerThreads[0]!.driver,
+              providerInstanceId: run.providerInstanceId,
+              providerThreadId: null,
+              childThreadId: null,
+              nativeTaskRef: null,
+              prompt: `TASK_OF_${run.userMessageId}`,
+              title: null,
+              model: null,
+              status: "completed",
+              result: "Done.",
+              startedAt: null,
+              completedAt: null,
+              updatedAt: run.requestedAt,
+            },
+          })),
+      });
+      yield* a.orchestrator.dispatch({
+        type: "checkpoint.rollback",
+        commandId: CommandId.make("command:rewind"),
+        threadId,
+        checkpointId: kept.id,
+        scopeId: kept.scopeId,
+        restoreFiles: false,
+      });
+      yield* until(a.orchestrator, threadId, ({ runs }) =>
+        [removed, steered, later].every((id) =>
+          runs.some((run) => run.userMessageId === id && run.status === "rolled_back"),
+        ),
+      );
+
+      expect(yield* a.handoff.stays(threadId)).toMatchObject({ files: false, queued: [] });
+      expect((yield* move([])).state).toBe("departed");
+      expect(yield* arrived).toEqual(["LONG", "STEERED"]);
+      const sent = yield* Ref.get(imported);
+      expect(sent).not.toHaveProperty("messageAttachments");
+      expect(JSON.stringify(sent)).toContain("TASK_OF_LONG");
+      expect(JSON.stringify(sent)).not.toContain("TASK_OF_LATER");
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a move that fails leaves the queue as it was (core#2258)", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const releases = yield* Queue.unbounded<void>();
+      const { a, send, stop, move, thread, queue } = yield* queueingLaptop(
+        Queue.take(releases),
+        () => Effect.fail(PeerMcpClient.transportFailure.sessionNotStarted),
+      );
+      const held = yield* send("HELD", "queue_after_active");
+      yield* stop;
+      expect(yield* Effect.flip(move([held]))).toMatchObject({ unanswered: true });
+      expect((yield* thread).thread.handoff).toMatchObject({ state: "failed", quiet: true });
+      expect(yield* queue).toEqual([[held, true]]);
+
+      // One that would have gone out after the reply still does.
+      yield* a.orchestrator.dispatch({
+        type: "queue.resume",
+        commandId: CommandId.make("command:resume"),
+        threadId,
+      });
+      yield* until(a.orchestrator, threadId, ({ runs }) =>
+        runs.some((run) => run.userMessageId === held && run.status === "running"),
+      );
+      const next = yield* send("NEXT", "queue_after_active");
+      expect((yield* move([next])).state).toBe("pending");
+      yield* Queue.offer(releases, undefined);
+      yield* until(a.orchestrator, threadId, ({ runs }) =>
+        runs.some((run) => run.userMessageId === next && run.status === "running"),
+      );
+      expect((yield* thread).thread.handoff).toMatchObject({ state: "failed", quiet: true });
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live(
+  "a move that waits for a reply takes the queue behind it, unless a message is sent (core#2258)",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const releases = yield* Queue.unbounded<void>();
+        const { a, turns, send, move, thread, queue, arrived } = yield* queueingLaptop(
+          Queue.take(releases),
+        );
+        const release = Queue.offer(releases, undefined);
+        const starts = (id: MessageId) =>
+          until(
+            a.orchestrator,
+            threadId,
+            ({ thread, runs }) =>
+              thread.handoff === undefined &&
+              runs.some((run) => run.userMessageId === id && run.status === "running"),
+          );
+        const first = yield* send("FIRST", "queue_after_active");
+        expect((yield* move([first])).state).toBe("pending");
+        // Sent after they chose to move: it keeps the chat here, and the queue goes on.
+        const later = yield* send("LATER", "queue_after_active");
+        yield* release;
+        yield* starts(first);
+        // One they were shown has gone out since.
+        expect(yield* Effect.flip(move([first, later]))).toMatchObject({ code: "message_sent" });
+        expect((yield* thread).thread.handoff).toBeUndefined();
+
+        expect((yield* move([later])).state).toBe("pending");
+        yield* release;
+        expect(yield* arrived).toEqual(["LONG", "FIRST"]);
+        expect(yield* queue).toEqual([[later, true]]);
+        expect(yield* Ref.get(turns)).toHaveLength(2);
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
 );
 
 it.live("a thread outside git does not arrive without its files", () =>

@@ -9803,6 +9803,7 @@
   "049a205453b9f83e": "Firmenmodelle verwenden",
   "dee39d3ee306dc9d": "Der Chat geht in der Kopie dieses Ordners in der Cloud weiter. Was der Agent dort ändert, wird in den Ordner auf diesem Computer zurückgespeichert.",
   "cfe9158e013cf832": "Dieser Ordner wird in deinen Cloud-Workspace kopiert, wo der Agent damit arbeitet. Was er ändert, wird automatisch in den Ordner auf diesem Computer zurückgespeichert.",
+  "e08606a0fb8951f4": "Angehängte Bilder, Dateien und Zitate gehen nicht mit. Füge sie in der Cloud erneut hinzu.",
   "4552217de7cf1f5d": "Verbraucht weniger von deinem Plan als auf diesem Computer.",
   "34a8f3048017313c": "Danach nutzt er Firmenmodelle und den Plan deines Teams.",
   "b184d18b761defda": "Dieser Chat ist lang, daher gehen nur seine neuesten Nachrichten mit. Die älteren bleiben auf diesem Computer.",
@@ -11058,6 +11059,32 @@
   "9d5a9dd0e5689155": "Der Chat wird verschoben…",
   "335794c02277dbcb": "Es wird geprüft, ob der Chat angekommen ist…",
   "bec1a4d946d0909b": "Warten auf die Modelle deines eigenen Kontos…",
+  "39a9da67837127ed": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Dieser Chat enthält eine Nachricht, die noch nicht gesendet wurde. Ihr Text kommt in das Eingabefeld des Chats in der Cloud, und du sendest sie dort.",
+        "other": [
+          "Dieser Chat enthält ",
+          ["count"],
+          " Nachrichten, die noch nicht gesendet wurden. Ihr Text kommt in dieser Reihenfolge in das Eingabefeld des Chats in der Cloud, und du sendest sie dort."
+        ]
+      }
+    ]
+  ],
+  "97a7a1baeac4f91e": "Noch nicht gesendete Nachrichten",
+  "de7daf68cdbbd113": "Kein Text, nur Anhänge",
+  "1837a43df56a303c": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "und 1 weitere",
+        "other": ["und ", ["count"], " weitere"]
+      }
+    ]
+  ],
   "a1c0b5a62064befc": "Modelle zum Fortsetzen",
   "623035cc0a46458f": "Firmenmodelle",
   "302e0f6b37a4aea4": "Keine Anmeldung. Danach nutzt er den Plan deines Teams.",
@@ -16030,6 +16057,19 @@
       }
     ]
   ],
+  "1a0005a66fa745b9": "Dieser Chat ist archiviert. Hole ihn aus dem Archiv und versuche es dann erneut.",
+  "3daf9475affcbcc6": "Dieser Chat kam über eine eingeschränkte Verknüpfung hierher. Mache ihn zuerst zu einem normalen Thread und versuche es dann erneut.",
+  "a39863bf0f8d90c5": "Dieser Chat wird bereits verschoben oder wurde es schon.",
+  "21c461fa2eed4a42": "Dieser Computer ist nicht mehr mit deinem Cloud-Workspace verknüpft. Versuche es erneut.",
+  "f49f36eb91b974c3": "Dein Cloud-Workspace hat das Projekt dieses Chats nicht. Füge es dort hinzu und versuche es dann erneut.",
+  "9c51b9dfffd32a91": "In diesem Chat wurde inzwischen eine Nachricht gesendet, daher bleibt er auf diesem Computer. Versuche es erneut, um ihn jetzt zu verschieben.",
+  "d514e0c038de05ea": "In diesem Chat arbeiten noch Subagenten. Warte, bis sie fertig sind, oder stoppe sie und versuche es dann erneut.",
+  "2fa6337e4a8bb3bf": "Der Ordner dieses Chats ist kein Git-Repository mit einem Commit, daher kann er nicht verschoben werden.",
+  "b048a766edf3d606": "Dieser Chat hat mehr noch nicht gepushte Arbeit, als mitgehen kann. Pushe seinen Branch und versuche es dann erneut.",
+  "a530f2508d781e3e": "Im Git-Repository dieses Projekts muss sich etwas ändern, bevor der Chat verschoben werden kann.",
+  "54facaebb297197a": "Der Ordner dieses Chats kann so nicht mitgehen.",
+  "23181c8cafe878b4": "Dein Cloud-Workspace hat den Chat nicht angenommen.",
+  "0ecbd2de13ae5c57": "Der Chat konnte nicht in die Cloud verschoben werden.",
   "62e8625206223cb0": "This project has no Git remote to clone there",
   "305cbba21d3aac90": "Still loading",
   "be7fc7ca331b40fa": "This app can’t add projects there",

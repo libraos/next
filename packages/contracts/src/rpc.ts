@@ -56,6 +56,7 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import {
   EnvironmentId,
   IsoDateTime,
+  MessageId,
   NonNegativeInt,
   ProjectId,
   ThreadId,
@@ -1455,6 +1456,14 @@ const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
 
+const ThreadHandoffQueuedMessage = Schema.Struct({
+  messageId: MessageId,
+  text: Schema.String,
+  /** It has files, images or quotes, which its text alone doesn't hold. */
+  attached: Schema.Boolean,
+});
+export type ThreadHandoffQueuedMessage = typeof ThreadHandoffQueuedMessage.Type;
+
 /** What a move of the thread now would leave on this environment, for the user to know before it. */
 const WsThreadHandoffStaysRpc = Rpc.make(WS_METHODS.threadHandoffStays, {
   payload: Schema.Struct({ threadId: ThreadId }),
@@ -1465,6 +1474,8 @@ const WsThreadHandoffStaysRpc = Rpc.make(WS_METHODS.threadHandoffStays, {
     attachments: Schema.Boolean,
     /** Its messages have files that go along, to a machine with `threadImportFiles`. */
     files: Schema.optionalKey(Schema.Boolean),
+    /** Its messages not sent yet, in the order they would go out. */
+    queued: Schema.optionalKey(Schema.Array(ThreadHandoffQueuedMessage)),
   }),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });

@@ -370,12 +370,16 @@ once it is done. Nothing runs in the cloud until you send the next message.
   **Cloud**, as long as no chat is running in it. While one is running, the workspace stays as it is,
   and the app says before the move that the images and files stay here. If the update fails, the chat
   goes on with the version that is there.
+- **Messages not sent yet.** If messages are still queued in the chat, the app shows them before the
+  move. Their text goes to the message box of the chat in the cloud, in the same order, and you send
+  it there. Images, files and quotes attached to them don't go along, so add them again there. A
+  message you send while the chat is moving, or while it waits for a reply, keeps the chat here.
 - **What stays here.** Files Git ignores, changes to `.env` files, and `node_modules` stay on this
   computer, and the chat names those Git doesn't ignore. A very long chat takes its newest messages,
   and very large attachments stay; the app says so before the chat moves.
 
 You can cancel until the chat itself starts to move. If a step fails, the chat stays here as it was,
-and **Retry** goes on from there. A chat can't move back to this computer yet.
+with its queued messages, and **Retry** goes on from there. A chat can't move back to this computer yet.
 
 To reach your workspace, this computer becomes one of its devices, which counts toward your plan's
 devices. It stops being one when you remove or disconnect the workspace, sign out of LibraOS, or

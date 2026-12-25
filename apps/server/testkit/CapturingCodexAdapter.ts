@@ -247,7 +247,8 @@ export const makeCapturingCodexAdapter = (
             }),
           respondToRuntimeRequest: () => Effect.void,
           readThreadSnapshot: () => unimplemented("readThreadSnapshot unused in this test"),
-          rollbackThread: () => unimplemented("rollbackThread unused in this test"),
+          rollbackThread: ({ providerThread }) =>
+            Effect.succeed({ providerThread, turns: [], messages: [], runtimeRequests: [] }),
           forkThread: () => unimplemented("forkThread unused in this test"),
         };
       }),
