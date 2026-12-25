@@ -305,26 +305,24 @@ export class PeerLinkRequestError extends Schema.TaggedError<PeerLinkRequestErro
 }
 
 /** Why a move was refused, for clients to say in the user's language; `message` is English. */
-export const THREAD_HANDOFF_REFUSALS = [
-  "not_found",
-  "archived",
-  "limited_link",
-  "already_moving",
-  "not_linked",
-  "project_required",
+export type ThreadHandoffRefusal =
+  | "not_found"
+  | "archived"
+  | "limited_link"
+  | "already_moving"
+  | "not_linked"
+  | "project_required"
   /** A message was sent, or queued, after the user chose to move. */
-  "message_sent",
-  "subagents_working",
-  "not_git",
-  "too_large",
+  | "message_sent"
+  | "subagents_working"
+  | "not_git"
+  | "too_large"
   /** Its Git state can't go along as it is; `message` says what to change. */
-  "git_state",
+  | "git_state"
   /** Its folder outside Git can't go along as it is; `message` says why. */
-  "folder",
+  | "folder"
   /** The other environment answered no; `message` is its reason. */
-  "refused_there",
-] as const;
-export type ThreadHandoffRefusal = (typeof THREAD_HANDOFF_REFUSALS)[number];
+  | "refused_there";
 
 /**
  * Moving a thread to a linked environment failed or was refused. The message
