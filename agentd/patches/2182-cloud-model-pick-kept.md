@@ -8,7 +8,8 @@ What a reader of the code would not guess:
 - A gateway's model that is only shown, as the one last used, is held the same way.
 - A model last used that this computer has no equivalent of is shown and sent as it was. The gateway confirms it once the workspace is awake, or the message stays in the box with the reason.
 - The workspace's list refuses a model only while the workspace is connected, also for a chat that is already on it.
-- `modelAgents` decides which agent runs a gateway's model, also when another agent still lists it.
+- `modelAgents` decides which agent runs a gateway's model, also when another agent still lists it, and before an agent lists any.
+- A queued Send reads whether its agent has loaded from the machine its draft is on. That is the destination: a chat that only goes to Cloud takes the Run on steps, and a draft moved meanwhile isn't sent.
 
 Ours (no upstream counterpart):
 

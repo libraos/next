@@ -177,6 +177,25 @@ describe("cloudModelPlan", () => {
     expect(goesTo("gpt-5.4")).toMatchObject({ to: { instanceId: codex.instanceId } });
   });
 
+  it("refuses a model the gateway doesn't serve to its agent, also before that lists any (core#2182)", () => {
+    const codex = provider("gw-workspace-codex", "codex", []);
+    const claude = provider("gw-workspace-claude", "claudeAgent", ["claude-opus-5-6"]);
+    const goesTo = (model: string, providers: ReadonlyArray<ServerProvider>) =>
+      modelThere({ instanceId: codex.instanceId, model }, codex, {
+        providers,
+        modelAgents: MODEL_AGENTS,
+        company: true,
+      });
+    expect(goesTo("claude-opus-5-6", [codex])).toHaveProperty("missing");
+    expect(goesTo("claude-opus-5-6", [codex, claude])).toMatchObject({
+      to: { instanceId: claude.instanceId },
+    });
+    // One it does serve there stays while the list is still empty.
+    expect(goesTo("gpt-5.4", [codex, claude])).toMatchObject({
+      to: { instanceId: codex.instanceId, model: "gpt-5.4" },
+    });
+  });
+
   it("names a model listed by its id only, and one that is in no list any more", () => {
     const [choice] = [provider("gw-workspace-pi", "pi", ["gw_workspace/gemini-3.8-flash"])].map(
       (pi) =>

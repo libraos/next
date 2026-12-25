@@ -89,9 +89,8 @@ function runsThere(
   if (!company) return !libraos || provider !== undefined;
   if (libraos || provider === undefined) return false;
   return isWorkspaceGatewayInstanceId(instanceId)
-    ? provider.models.length === 0 ||
-        (provider.models.some(({ slug }) => slug === model) &&
-          gatewayServes(provider, model, modelAgents))
+    ? (provider.models.length === 0 || provider.models.some(({ slug }) => slug === model)) &&
+        gatewayServes(provider, model, modelAgents)
     : // The person's own account, once the workspace is signed in to it too.
       provider.auth.status === "authenticated";
 }

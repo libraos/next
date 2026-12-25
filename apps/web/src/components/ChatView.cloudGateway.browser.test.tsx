@@ -41,6 +41,7 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
+import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
@@ -94,7 +95,7 @@ import {
   machineWorkspacesAtom,
   markCloudMachine,
 } from "./agentd/cloudMachines";
-import { reconnect, useCloudWakeStore } from "./agentd/cloudWake";
+import { reconnect, useCloudWakeStore, watchQueuedSend } from "./agentd/cloudWake";
 import { readCompanyCloud, settleCompanyCloud } from "./agentd/companyCloud";
 import { companyAccount } from "./agentd/companyCloud.logic";
 import { cancelCloudSwitch, openCloudSwitch, useCloudSwitchStore } from "./agentd/cloudSwitch";
@@ -3239,6 +3240,18 @@ it("a list read before the workspace went to sleep refuses no model: the Send wa
   expect(chat.cloud.launches).toHaveLength(0);
 });
 
+/** The machine lists the agent, but hasn't loaded it. */
+const agentStillLoads = async (environmentId: EnvironmentId, { instanceId }: ModelSelection) => {
+  loadingProviders.set(environmentId, [instanceId]);
+  await readMachineAgain(environmentId);
+  await vi.waitFor(() =>
+    expect(
+      readEnvironmentProviders(environmentId)?.find((each) => each.instanceId === instanceId)
+        ?.availability,
+    ).toBe("unavailable"),
+  );
+};
+
 it.for(["for the workspace", "on the workspace"] as const)(
   "a picked model stays while its agent loads after a reconnect, and nothing else runs (chat %s) (core#2182)",
   async (where) => {
@@ -3247,14 +3260,7 @@ it.for(["for the workspace", "on the workspace"] as const)(
     if (onIt) await moveToWorkspace(chat.draftId);
     await pick(chat.draftId, { ...ASTRA_THERE, options: LOW });
     await vi.waitFor(() => expect(pickerLabel()).toMatch(/GPT-6\.3 Astra.*Low/));
-    loadingProviders.set(CLOUD, [ASTRA_THERE.instanceId]);
-    await readMachineAgain(CLOUD);
-    await vi.waitFor(() =>
-      expect(
-        readEnvironmentProviders(CLOUD)?.find((each) => each.instanceId === ASTRA_THERE.instanceId)
-          ?.availability,
-      ).toBe("unavailable"),
-    );
+    await agentStillLoads(CLOUD, ASTRA_THERE);
     await chat.send("First message");
     if (onIt)
       await expect
@@ -3270,6 +3276,66 @@ it.for(["for the workspace", "on the workspace"] as const)(
     await chat.sent({ ...ASTRA_THERE, options: LOW });
   },
 );
+
+it("a Send with a picked model while the workspace is disconnected never runs a fallback as that comes back with the agent still loading (core#2182)", async () => {
+  await using chat = await companyDraft("company-pick-reconnects", "connected");
+  await moveToWorkspace(chat.draftId);
+  await pick(chat.draftId, { ...ASTRA_THERE, options: LOW });
+  await vi.waitFor(() => expect(pickerLabel()).toMatch(/GPT-6\.3 Astra.*Low/));
+  loadingProviders.set(CLOUD, [ASTRA_THERE.instanceId]);
+  await saveWorkspace(chat.cloud.control);
+  await chat.send("First message");
+  await vi.waitFor(() =>
+    expect(
+      readEnvironmentProviders(CLOUD)?.find((each) => each.instanceId === ASTRA_THERE.instanceId)
+        ?.availability,
+    ).toBe("unavailable"),
+  );
+  expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
+  // Another Send while it waits starts nothing else either.
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("{Enter}");
+  expect(pickerLabel()).toMatch(/Astra/i);
+  expect(composerText()).toBe("First message");
+  expect(chat.cloud.launches).toHaveLength(0);
+
+  loadingProviders.delete(CLOUD);
+  await readMachineAgain(CLOUD);
+  await chat.sent({ ...ASTRA_THERE, options: LOW });
+});
+
+it.for([
+  ["this computer", ENVIRONMENT_ID, "ready"],
+  ["the workspace", CLOUD, "unavailable"],
+] as const)(
+  "a queued Send to the workspace goes by the agents there: the agent still loads on %s (core#2182)",
+  async ([, loadsOn, end]) => {
+    await using chat = await companyDraft(`company-queued-loads-${end}`, "connected");
+    using _loading = { [Symbol.dispose]: () => loadingProviders.delete(ENVIRONMENT_ID) };
+    await moveToWorkspace(chat.draftId);
+    await pick(chat.draftId, ASTRA_THERE);
+    // Both machines list the agent, so that reading the wrong one shows.
+    hiddenProviders.set(ENVIRONMENT_ID, []);
+    await agentStillLoads(loadsOn, ASTRA_THERE);
+    const finish = watchQueuedSend(
+      chat.draftId,
+      Atom.make(null),
+      () => [ASTRA_THERE],
+      () => {},
+    );
+    expect(finish()).toBe(end);
+  },
+);
+
+it("a Send from this computer to the workspace goes out though its agent still loads here (core#2182)", async () => {
+  await using chat = await companyDraft("company-source-loads", "connected");
+  using _loading = { [Symbol.dispose]: () => loadingProviders.delete(ENVIRONMENT_ID) };
+  await pick(chat.draftId, { ...ASTRA, options: LOW });
+  await vi.waitFor(() => expect(pickerLabel()).toMatch(/GPT-6\.3 Astra.*Low/));
+  await agentStillLoads(ENVIRONMENT_ID, ASTRA);
+  await chat.send("First message");
+  await chat.sent({ ...ASTRA_THERE, options: LOW });
+});
 
 const lastUsedCompanyModel = (selection: ModelSelection) =>
   act(() =>
