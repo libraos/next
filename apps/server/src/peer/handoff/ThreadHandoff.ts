@@ -12,6 +12,8 @@ import {
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   type OrchestratorMcpFailure,
   ThreadHandoffError,
+  type ThreadHandoffQueuedMessage,
+  type ThreadHandoffRefusal,
   type OrchestrationV2AppThread,
   type OrchestrationV2QuietMove,
   type OrchestrationV2ThreadHandoff,
@@ -41,6 +43,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { IsFolderCopy } from "../../agentd/folderSync/folderCopyLookup.ts";
+import { isAutomatic, queuedMessages, queueLeftBehind } from "../../agentd/queuedMove.ts";
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as ServerConfig from "../../config.ts";
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
@@ -132,10 +135,13 @@ export class ThreadHandoff extends Context.Service<
     /** Runs moves whose turn ended, and settles any a restart cut short. */
     readonly start_: () => Effect.Effect<void, never, Scope.Scope>;
     /** What a move of the thread now would leave here, for its user to know before it. */
-    readonly stays: (
-      threadId: ThreadId,
-    ) => Effect.Effect<
-      { readonly olderMessages: boolean; readonly attachments: boolean; readonly files: boolean },
+    readonly stays: (threadId: ThreadId) => Effect.Effect<
+      {
+        readonly olderMessages: boolean;
+        readonly attachments: boolean;
+        readonly files: boolean;
+        readonly queued: ReadonlyArray<ThreadHandoffQueuedMessage>;
+      },
       ThreadHandoffError
     >;
     /** Settles one thread's move now: what the follower does when its turn ends. */
@@ -143,11 +149,35 @@ export class ThreadHandoff extends Context.Service<
   }
 >()("t3/peer/handoff/ThreadHandoff") {}
 
+const notFound = () =>
+  new ThreadHandoffError({
+    reason: "not_found",
+    code: "not_found" satisfies ThreadHandoffRefusal,
+    message: "The thread was not found.",
+  });
+
 const STILL_FENCED =
   "This thread arrived over a limited link. Its user here makes it a normal thread before it can move on.";
 
 const SUBAGENTS_STILL_WORK =
   "Background subagents are still working in this thread. Move it once they finish, or stop them and move it: it brings their reports and, where it can, the files they changed so far.";
+
+/** A refusal clients say in the user's language by its code (core#2258). */
+const refusal = (code: ThreadHandoffRefusal, message: string) =>
+  new ThreadHandoffError({ reason: "refused", code, message });
+
+const sentMeanwhile = () =>
+  refusal("message_sent", "A message sent in the meantime keeps this thread here.");
+
+const packRefusal = (error: HandoffGit.HandoffGitError) =>
+  refusal(
+    error._tag === "HandoffNotARepositoryError"
+      ? "not_git"
+      : error._tag === "HandoffTooLargeError"
+        ? "too_large"
+        : "git_state",
+    error.message,
+  );
 
 /** For a user to read: what the call itself says is advice for an agent. */
 const unanswered = (cause?: OrchestratorMcpFailure) =>
@@ -222,6 +252,7 @@ const fromRemote = (cause: OrchestratorMcpFailure) =>
     ? unanswered(cause)
     : new ThreadHandoffError({
         reason: "failed",
+        code: "refused_there" satisfies ThreadHandoffRefusal,
         message: refusesArgument(cause, "scratch")
           ? "Update LibraOS Next on the other machine before moving a No project thread."
           : refusesArgument(cause, "subagentBranches")
@@ -232,13 +263,14 @@ const fromRemote = (cause: OrchestratorMcpFailure) =>
 
 const failedMove = (
   handoff: Extract<OrchestrationV2ThreadHandoff, { readonly state: "pending" | "departing" }>,
-  error: Pick<ThreadHandoffError, "message" | "unanswered">,
+  error: Pick<ThreadHandoffError, "message" | "unanswered" | "code">,
 ): Extract<OrchestrationV2ThreadHandoff, { readonly state: "failed" }> => ({
   state: "failed",
   handoffId: handoff.handoffId,
   environmentId: handoff.environmentId,
   label: handoff.label,
   lastError: error.message,
+  ...(error.code === undefined ? {} : { code: error.code }),
   ...(handoff.quiet === undefined ? {} : { quiet: true }),
   ...(error.unanswered === undefined ? {} : { unanswered: true }),
 });
@@ -472,7 +504,11 @@ const make = Effect.gen(function* () {
     if (requested !== undefined) return requested;
     const match = yield* inspectRemoteProject(scope, environmentId, thread.projectId);
     if (match.projectId !== null) return match.projectId;
-    return yield* new ThreadHandoffError({ reason: "project_required", message: match.reason });
+    return yield* new ThreadHandoffError({
+      reason: "project_required",
+      code: "project_required" satisfies ThreadHandoffRefusal,
+      message: match.reason,
+    });
   });
 
   /** The thread's subagents, newest last, each with the thread it ran in. */
@@ -577,11 +613,12 @@ const make = Effect.gen(function* () {
 
   /**
    * What a move takes of the thread's history: its newest messages, and the files of theirs that
-   * can travel. A file that can't is named in its message instead.
+   * can travel. A file that can't is named in its message instead. Nobody sent the `queued` ones.
    */
   const history = Effect.fn("ThreadHandoff.history")(function* (
     threadId: ThreadId,
     reports: ReadonlyArray<string>,
+    queued: ReadonlyArray<MessageId> = [],
   ) {
     const records = yield* threads
       .getThreadRecords(threadId, ["messages"], {
@@ -616,6 +653,7 @@ const make = Effect.gen(function* () {
     for (const message of records.messages.toReversed()) {
       if (
         message.streaming ||
+        queued.includes(message.id) ||
         message.notification !== undefined ||
         message.delegatedCompletion !== undefined ||
         (message.text.trim() === "" && message.attachments.length === 0)
@@ -788,10 +826,28 @@ const make = Effect.gen(function* () {
     );
   };
 
+  const sentByUser = (threadId: ThreadId) =>
+    threads
+      .getThreadRecords(threadId, ["runs", "messages"], { messageRoles: ["user"] })
+      .pipe(Effect.mapError(notFound));
+
   const stays: ThreadHandoff["Service"]["stays"] = Effect.fn("ThreadHandoff.stays")(
     function* (threadId) {
       const reports = subagentReports(yield* subagentsOf(threadId), []);
-      return (yield* history(threadId, reports)).stays;
+      const queued = queuedMessages(yield* sentByUser(threadId));
+      const { stays } = yield* history(
+        threadId,
+        reports,
+        queued.map(({ id }) => id),
+      );
+      return {
+        ...stays,
+        queued: queued.map(({ id, text, attachments, context }) => ({
+          messageId: id,
+          text: context?.guest?.text ?? text,
+          attached: attachments.length > 0 || (context?.records.length ?? 0) > 0,
+        })),
+      };
     },
   );
 
@@ -896,6 +952,7 @@ const make = Effect.gen(function* () {
         if (!project) {
           return yield* new ThreadHandoffError({
             reason: "refused",
+            code: "folder" satisfies ThreadHandoffRefusal,
             message: "The No project folder is unavailable.",
           });
         }
@@ -906,6 +963,15 @@ const make = Effect.gen(function* () {
         ).pipe(
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
+          Effect.mapError(
+            (cause) =>
+              new ThreadHandoffError({
+                reason: cause.reason,
+                code: "folder" satisfies ThreadHandoffRefusal,
+                message: cause.message,
+                cause,
+              }),
+          ),
         );
         scratch = yield* upload(scope, handoff.environmentId, archive);
         leftOut = archive.leftOut;
@@ -923,9 +989,7 @@ const make = Effect.gen(function* () {
               })
               .pipe(
                 // A folder outside git is refused too: moving only the conversation leaves its files behind.
-                Effect.mapError(
-                  (error) => new ThreadHandoffError({ reason: "refused", message: error.message }),
-                ),
+                Effect.mapError(packRefusal),
                 Effect.catch(orSentBundle),
               );
       const uploaded =
@@ -955,11 +1019,15 @@ const make = Effect.gen(function* () {
         : extras.some((extra) => extra.commit !== null && extra.lfs)
           ? ` Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
           : "";
-      const { carried } = yield* history(threadId, [
-        ...subagentReports(subagents, extras),
-        ...(handoff.quiet !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
-        ...leftOutNotice(packed?.leftOut ?? leftOut),
-      ]);
+      const { carried } = yield* history(
+        threadId,
+        [
+          ...subagentReports(subagents, extras),
+          ...(handoff.quiet !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
+          ...leftOutNotice(packed?.leftOut ?? leftOut),
+        ],
+        handoff.quiet?.queued,
+      );
       const messageAttachments = yield* uploadAttachments(scope, handoff, carried);
       const importArgs = {
         source: {
@@ -1170,9 +1238,6 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const notFound = () =>
-    new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." });
-
   const requestCards = (threadId: ThreadId) =>
     threads
       .getThreadRecords(threadId, ["turnItems"], {
@@ -1315,21 +1380,15 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError(notFound));
       const thread = records.thread;
       if (thread.archivedAt !== null) {
-        return yield* new ThreadHandoffError({
-          reason: "refused",
-          message: "Unarchive the thread to move it.",
-        });
+        return yield* refusal("archived", "Unarchive the thread to move it.");
       }
       // Moving on over a broader link would shed the limit this thread arrived with.
       if (thread.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin)) {
-        return yield* new ThreadHandoffError({ reason: "refused", message: STILL_FENCED });
+        return yield* refusal("limited_link", STILL_FENCED);
       }
       const current = thread.handoff?.state ?? null;
       if (current === "pending" || current === "departing" || current === "departed") {
-        return yield* new ThreadHandoffError({
-          reason: "refused",
-          message: `This thread's move is already ${current}.`,
-        });
+        return yield* refusal("already_moving", `This thread's move is already ${current}.`);
       }
       const request =
         input.turnItemId === undefined
@@ -1345,10 +1404,7 @@ const make = Effect.gen(function* () {
         (candidate) => candidate.environmentId === input.environmentId,
       );
       if (link === undefined) {
-        return yield* new ThreadHandoffError({
-          reason: "refused",
-          message: "That environment is not linked.",
-        });
+        return yield* refusal("not_linked", "That environment is not linked.");
       }
       // The project the agent named holds only for the machine it suggested.
       const projectHint =
@@ -1362,7 +1418,18 @@ const make = Effect.gen(function* () {
         projectHint,
       );
       const handoffId = (yield* random.uuidV4()).replaceAll("-", "");
-      const busy = records.runs.some((run) =>
+      let { runs } = records;
+      let quiet = input.quiet;
+      if (quiet !== undefined) {
+        // Read again: asking the other machine about its projects took time.
+        const now = yield* sentByUser(input.threadId);
+        const queued = queueLeftBehind(now, quiet.queued ?? []);
+        if (queued === null) return yield* sentMeanwhile();
+        // What waits in the queue doesn't hold this move up, only a turn does.
+        runs = now.runs.filter((run) => run.status !== "queued");
+        quiet = { modelSelection: quiet.modelSelection, ...(queued.length > 0 ? { queued } : {}) };
+      }
+      const busy = runs.some((run) =>
         ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES.some((status) => status === run.status),
       );
       const base = {
@@ -1373,14 +1440,14 @@ const make = Effect.gen(function* () {
         ...(request?.continuationPrompt === undefined
           ? {}
           : { continuationPrompt: request.continuationPrompt }),
-        ...(input.quiet === undefined ? {} : { quiet: input.quiet }),
+        ...(quiet === undefined ? {} : { quiet }),
       };
       // Once the move starts, the server owns it even if the client stops waiting.
       return yield* Effect.gen(function* () {
         if (busy) {
           // The agent that asked is still in its turn; anything else the user stops first,
           // unless they chose to go on there after it.
-          if (request === undefined && input.quiet === undefined) {
+          if (request === undefined && quiet === undefined) {
             return yield* new ThreadHandoffError({
               reason: "refused",
               message: "The thread is running a turn. Stop it, then move it.",
@@ -1397,22 +1464,39 @@ const make = Effect.gen(function* () {
           const settled = yield* threads
             .getThreadRecords(input.threadId, [])
             .pipe(Effect.mapError(notFound));
-          if (settled.thread.handoff === undefined) {
-            return yield* new ThreadHandoffError({
-              reason: "refused",
-              message: "A message sent in the meantime keeps this thread here.",
-            });
-          }
+          if (settled.thread.handoff === undefined) return yield* sentMeanwhile();
           return settled.thread.handoff;
         }
         if (yield* subagentsStillWork(input.threadId)) {
-          return yield* new ThreadHandoffError({
-            reason: "refused",
-            message: SUBAGENTS_STILL_WORK,
-          });
+          return yield* refusal("subagents_working", SUBAGENTS_STILL_WORK);
         }
         const moving: OrchestrationV2ThreadHandoff = { state: "departing", ...base };
-        yield* setHandoff(input.threadId, current, moving, "departing", undefined, request?.id);
+        yield* setHandoff(
+          input.threadId,
+          current,
+          moving,
+          "departing",
+          undefined,
+          request?.id,
+        ).pipe(
+          // One sent since the look above, which the update refuses too.
+          Effect.catchIf(
+            () => quiet !== undefined,
+            (error) =>
+              sentByUser(input.threadId).pipe(
+                Effect.flatMap(({ runs }) =>
+                  runs.some(
+                    (run) =>
+                      ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES.some(
+                        (status) => status === run.status,
+                      ) && !quiet?.queued?.includes(run.userMessageId),
+                  )
+                    ? sentMeanwhile()
+                    : error,
+                ),
+              ),
+          ),
+        );
         if (request === undefined) {
           yield* closeOpenRequests(input.threadId).pipe(Effect.ignoreCause({ log: true }));
         }
@@ -1512,10 +1596,20 @@ const make = Effect.gen(function* () {
             ? undefined
             : Option.getOrUndefined(DateTime.make(handoff.acceptedAt))) ??
           records.runs.at(-1)?.requestedAt;
+        const { quiet } = handoff;
         const writtenSince = records.messages.some(
-          (message) => asked !== undefined && DateTime.isGreaterThan(message.createdAt, asked),
+          (message) =>
+            asked !== undefined &&
+            DateTime.isGreaterThan(message.createdAt, asked) &&
+            (quiet === undefined || !isAutomatic(message)),
         );
-        if (writtenSince || records.runs.some((run) => run.status === "queued")) {
+        const queued =
+          quiet !== undefined
+            ? queueLeftBehind(records, quiet.queued ?? [])
+            : records.runs.some((run) => run.status === "queued")
+              ? null
+              : [];
+        if (writtenSince || queued === null) {
           yield* setHandoff(threadId, "pending", null, "cancel-by-user", handoff.handoffId);
           return;
         }
@@ -1523,12 +1617,21 @@ const make = Effect.gen(function* () {
           yield* failMove(
             threadId,
             "pending",
-            failedMove(handoff, { message: SUBAGENTS_STILL_WORK }),
+            failedMove(handoff, refusal("subagents_working", SUBAGENTS_STILL_WORK)),
           );
           return;
         }
         const { acceptedAt: _accepted, ...moving } = handoff;
-        yield* setHandoff(threadId, "pending", { ...moving, state: "departing" }, "departing");
+        yield* setHandoff(
+          threadId,
+          "pending",
+          {
+            ...moving,
+            ...(quiet === undefined ? {} : { quiet: { ...quiet, queued } }),
+            state: "departing",
+          },
+          "departing",
+        );
       }
       const now = yield* threads.getThreadRecords(threadId, []);
       if (now.thread.handoff?.state === "departing") {

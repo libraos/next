@@ -9669,6 +9669,7 @@
   "049a205453b9f83e": "Använd företagets modeller",
   "dee39d3ee306dc9d": "Chatten fortsätter i den här mappens kopia i Cloud. Det agenten ändrar där sparas i mappen på den här datorn.",
   "cfe9158e013cf832": "Den här mappen kopieras till din molnarbetsyta, där agenten arbetar med den. Det den ändrar sparas av sig självt i mappen på den här datorn.",
+  "e08606a0fb8951f4": "Bifogade bilder, filer och citat följer inte med. Lägg till dem igen i molnet.",
   "4552217de7cf1f5d": "Använder mindre av din plan än på den här datorn.",
   "34a8f3048017313c": "Därefter använder den företagets modeller och teamets plan.",
   "b184d18b761defda": "Den här chatten är lång, så bara de nyaste meddelandena följer med. De äldre stannar på den här datorn.",
@@ -10921,6 +10922,32 @@
   "9d5a9dd0e5689155": "Flyttar chatten…",
   "335794c02277dbcb": "Kontrollerar om chatten har kommit fram…",
   "bec1a4d946d0909b": "Väntar på modellerna för ditt eget konto…",
+  "39a9da67837127ed": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Den här chatten har ett meddelande som inte har skickats än. Texten hamnar i inmatningsfältet för chatten i molnet, och du skickar det där.",
+        "other": [
+          "Den här chatten har ",
+          ["count"],
+          " meddelanden som inte har skickats än. Texten hamnar i den här ordningen i inmatningsfältet för chatten i molnet, och du skickar den där."
+        ]
+      }
+    ]
+  ],
+  "97a7a1baeac4f91e": "Meddelanden som inte har skickats än",
+  "de7daf68cdbbd113": "Ingen text, bara bilagor",
+  "1837a43df56a303c": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "och 1 till",
+        "other": ["och ", ["count"], " till"]
+      }
+    ]
+  ],
   "a1c0b5a62064befc": "Modeller att fortsätta med",
   "623035cc0a46458f": "Företagets modeller",
   "302e0f6b37a4aea4": "Ingen inloggning. Därefter används teamets plan.",
@@ -15833,6 +15860,19 @@
       }
     ]
   ],
+  "1a0005a66fa745b9": "Den här chatten är arkiverad. Avarkivera den och försök sedan igen.",
+  "3daf9475affcbcc6": "Den här chatten kom hit via en begränsad länk. Gör den till en vanlig tråd först och försök sedan igen.",
+  "a39863bf0f8d90c5": "Den här chatten flyttas redan eller har redan flyttats.",
+  "21c461fa2eed4a42": "Den här datorn är inte längre länkad till din molnarbetsyta. Försök igen.",
+  "f49f36eb91b974c3": "Din molnarbetsyta har inte den här chattens projekt. Lägg till det där och försök sedan igen.",
+  "9c51b9dfffd32a91": "Ett meddelande skickades i den här chatten under tiden, så den stannar på den här datorn. Försök igen om du vill flytta den nu.",
+  "d514e0c038de05ea": "Subagenter arbetar fortfarande i den här chatten. Vänta tills de är klara eller stoppa dem och försök sedan igen.",
+  "2fa6337e4a8bb3bf": "Den här chattens mapp är inte ett Git-arkiv med en commit, så den kan inte flyttas.",
+  "b048a766edf3d606": "Den här chatten har mer arbete som inte har pushats än vad som kan följa med. Pusha dess gren och försök sedan igen.",
+  "a530f2508d781e3e": "Något i projektets Git-arkiv måste ändras innan chatten kan flyttas.",
+  "54facaebb297197a": "Den här chattens mapp kan inte följa med som den är.",
+  "23181c8cafe878b4": "Din molnarbetsyta tog inte emot chatten.",
+  "0ecbd2de13ae5c57": "Det gick inte att flytta chatten till molnet.",
   "62e8625206223cb0": "This project has no Git remote to clone there",
   "305cbba21d3aac90": "Still loading",
   "be7fc7ca331b40fa": "This app can’t add projects there",

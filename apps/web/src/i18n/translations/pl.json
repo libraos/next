@@ -10740,6 +10740,7 @@
   "049a205453b9f83e": "Użyj modeli firmowych",
   "dee39d3ee306dc9d": "Czat jest kontynuowany w kopii tego folderu w Cloud. To, co agent tam zmieni, jest zapisywane w folderze na tym komputerze.",
   "cfe9158e013cf832": "Ten folder zostanie skopiowany do Twojego obszaru roboczego w chmurze, gdzie pracuje na nim agent. To, co zmieni, samo zapisze się w folderze na tym komputerze.",
+  "e08606a0fb8951f4": "Załączone obrazy, pliki i cytaty nie przeniosą się. Dodaj je ponownie w chmurze.",
   "4552217de7cf1f5d": "Zużywa mniej z Twojego planu niż na tym komputerze.",
   "34a8f3048017313c": "Od tej pory używa modeli firmowych i planu Twojego zespołu.",
   "b184d18b761defda": "Ten czat jest długi, więc przeniosą się tylko najnowsze wiadomości. Starsze zostaną na tym komputerze.",
@@ -12017,6 +12018,47 @@
   "9d5a9dd0e5689155": "Przenoszenie czatu…",
   "335794c02277dbcb": "Sprawdzanie, czy czat dotarł…",
   "bec1a4d946d0909b": "Oczekiwanie na modele Twojego własnego konta…",
+  "39a9da67837127ed": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "W tym czacie jest wiadomość, która nie została jeszcze wysłana. Jej tekst trafi do pola wiadomości czatu w chmurze i tam ją wyślesz.",
+        "one": [
+          "W tym czacie jest ",
+          ["count"],
+          " wiadomość, która nie została jeszcze wysłana. Jej tekst trafi do pola wiadomości czatu w chmurze i tam ją wyślesz."
+        ],
+        "few": [
+          "W tym czacie są ",
+          ["count"],
+          " wiadomości, które nie zostały jeszcze wysłane. Ich tekst trafi w tej kolejności do pola wiadomości czatu w chmurze i tam go wyślesz."
+        ],
+        "many": [
+          "W tym czacie jest ",
+          ["count"],
+          " wiadomości, które nie zostały jeszcze wysłane. Ich tekst trafi w tej kolejności do pola wiadomości czatu w chmurze i tam go wyślesz."
+        ],
+        "other": [
+          "W tym czacie jest ",
+          ["count"],
+          " wiadomości, które nie zostały jeszcze wysłane. Ich tekst trafi w tej kolejności do pola wiadomości czatu w chmurze i tam go wyślesz."
+        ]
+      }
+    ]
+  ],
+  "97a7a1baeac4f91e": "Wiadomości jeszcze niewysłane",
+  "de7daf68cdbbd113": "Bez tekstu, tylko załączniki",
+  "1837a43df56a303c": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "i jeszcze 1",
+        "other": ["i jeszcze ", ["count"]]
+      }
+    ]
+  ],
   "a1c0b5a62064befc": "Modele do kontynuacji",
   "623035cc0a46458f": "Modele firmowe",
   "302e0f6b37a4aea4": "Bez logowania. Od tej pory używa planu Twojego zespołu.",
@@ -17116,6 +17158,19 @@
       }
     ]
   ],
+  "1a0005a66fa745b9": "Ten czat jest zarchiwizowany. Przywróć go z archiwum i spróbuj ponownie.",
+  "3daf9475affcbcc6": "Ten czat trafił tu przez ograniczone powiązanie. Najpierw zmień go w zwykły wątek, a potem spróbuj ponownie.",
+  "a39863bf0f8d90c5": "Ten czat jest już przenoszony albo został przeniesiony.",
+  "21c461fa2eed4a42": "Ten komputer nie jest już powiązany z Twoim obszarem roboczym w chmurze. Spróbuj ponownie.",
+  "f49f36eb91b974c3": "W Twoim obszarze roboczym w chmurze nie ma projektu tego czatu. Dodaj go tam i spróbuj ponownie.",
+  "9c51b9dfffd32a91": "W międzyczasie w tym czacie wysłano wiadomość, więc zostaje on na tym komputerze. Aby przenieść go teraz, spróbuj ponownie.",
+  "d514e0c038de05ea": "W tym czacie nadal pracują subagenci. Poczekaj, aż skończą, albo zatrzymaj ich i spróbuj ponownie.",
+  "2fa6337e4a8bb3bf": "Folder tego czatu nie jest repozytorium Git z commitem, więc nie można go przenieść.",
+  "b048a766edf3d606": "Ten czat ma więcej niewypchniętej pracy, niż można przenieść. Wypchnij jego gałąź i spróbuj ponownie.",
+  "a530f2508d781e3e": "Zanim czat się przeniesie, trzeba coś zmienić w repozytorium Git tego projektu.",
+  "54facaebb297197a": "Folder tego czatu nie może się przenieść w obecnym stanie.",
+  "23181c8cafe878b4": "Twój obszar roboczy w chmurze nie przyjął czatu.",
+  "0ecbd2de13ae5c57": "Nie udało się przenieść czatu do chmury.",
   "62e8625206223cb0": "This project has no Git remote to clone there",
   "305cbba21d3aac90": "Still loading",
   "be7fc7ca331b40fa": "This app can’t add projects there",

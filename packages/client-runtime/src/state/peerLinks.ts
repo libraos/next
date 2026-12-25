@@ -216,6 +216,8 @@ export function createThreadHandoffEnvironmentAtoms<R, E>(
     stays: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:thread-handoff:stays",
       tag: WS_METHODS.threadHandoffStays,
+      // The queue changes between two looks at the same chat.
+      staleTimeMs: 0,
       idleTtlMs: 0,
     }),
     start: createEnvironmentRpcCommand(runtime, {

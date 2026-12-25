@@ -9723,6 +9723,7 @@
   "049a205453b9f83e": "Usar los modelos de la empresa",
   "dee39d3ee306dc9d": "El chat continúa en la copia de esta carpeta en Cloud. Lo que el agente cambia allí se guarda en la carpeta de este equipo.",
   "cfe9158e013cf832": "Esta carpeta se copia en tu espacio de trabajo en la nube, donde el agente trabaja con ella. Lo que cambia se guarda solo en la carpeta de este equipo.",
+  "e08606a0fb8951f4": "Las imágenes, los archivos y las citas adjuntos no van con él. Vuelve a añadirlos en la nube.",
   "4552217de7cf1f5d": "Consume menos de tu plan que en este ordenador.",
   "34a8f3048017313c": "A partir de entonces usa los modelos de la empresa y el plan de tu equipo.",
   "b184d18b761defda": "Este chat es largo, así que solo van sus mensajes más recientes. Los anteriores se quedan en este ordenador.",
@@ -10964,6 +10965,32 @@
   "9d5a9dd0e5689155": "Moviendo el chat…",
   "335794c02277dbcb": "Comprobando si el chat ha llegado…",
   "bec1a4d946d0909b": "Esperando los modelos de tu propia cuenta…",
+  "39a9da67837127ed": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Este chat tiene un mensaje que aún no se ha enviado. Su texto pasa al cuadro de mensaje del chat en la nube y lo envías allí.",
+        "other": [
+          "Este chat tiene ",
+          ["count"],
+          " mensajes que aún no se han enviado. Su texto pasa, en este orden, al cuadro de mensaje del chat en la nube y lo envías allí."
+        ]
+      }
+    ]
+  ],
+  "97a7a1baeac4f91e": "Mensajes aún no enviados",
+  "de7daf68cdbbd113": "Sin texto, solo adjuntos",
+  "1837a43df56a303c": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "y 1 más",
+        "other": ["y ", ["count"], " más"]
+      }
+    ]
+  ],
   "a1c0b5a62064befc": "Modelos para continuar",
   "623035cc0a46458f": "Modelos de la empresa",
   "302e0f6b37a4aea4": "Sin iniciar sesión. A partir de entonces usa el plan de tu equipo.",
@@ -15910,6 +15937,19 @@
       }
     ]
   ],
+  "1a0005a66fa745b9": "Este chat está archivado. Desarchívalo y vuelve a intentarlo.",
+  "3daf9475affcbcc6": "Este chat llegó aquí a través de un vínculo limitado. Conviértelo primero en un hilo normal y vuelve a intentarlo.",
+  "a39863bf0f8d90c5": "Este chat ya se está moviendo o ya se ha movido.",
+  "21c461fa2eed4a42": "Este ordenador ya no está vinculado a tu espacio de trabajo en la nube. Vuelve a intentarlo.",
+  "f49f36eb91b974c3": "Tu espacio de trabajo en la nube no tiene el proyecto de este chat. Añádelo allí y vuelve a intentarlo.",
+  "9c51b9dfffd32a91": "Mientras tanto se envió un mensaje en este chat, así que se queda en este ordenador. Para moverlo ahora, vuelve a intentarlo.",
+  "d514e0c038de05ea": "Todavía hay subagentes trabajando en este chat. Espera a que terminen o deténlos y vuelve a intentarlo.",
+  "2fa6337e4a8bb3bf": "La carpeta de este chat no es un repositorio Git con un commit, así que no se puede mover.",
+  "b048a766edf3d606": "Este chat tiene más trabajo sin subir del que se puede llevar. Haz push de su rama y vuelve a intentarlo.",
+  "a530f2508d781e3e": "Hay que cambiar algo en el repositorio Git de este proyecto antes de mover el chat.",
+  "54facaebb297197a": "La carpeta de este chat no puede ir con él tal como está.",
+  "23181c8cafe878b4": "Tu espacio de trabajo en la nube no aceptó el chat.",
+  "0ecbd2de13ae5c57": "No se pudo mover el chat a la nube.",
   "62e8625206223cb0": "This project has no Git remote to clone there",
   "305cbba21d3aac90": "Still loading",
   "be7fc7ca331b40fa": "This app can’t add projects there",

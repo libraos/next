@@ -12004,9 +12004,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         );
       }
       const next = command.handoff?.state ?? null;
+      const left = command.handoff?.state === "departing" ? command.handoff.quiet?.queued : [];
       if (
         next === "departing" &&
-        projection.runs.some((run) => isActiveRun(run) || run.status === "queued")
+        projection.runs.some(
+          (run) =>
+            isActiveRun(run) || (run.status === "queued" && !left?.includes(run.userMessageId)),
+        )
       ) {
         return yield* reject("A thread moves only while no turn runs or waits on it.");
       }
@@ -12089,6 +12093,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               failure: failed.lastError,
               updatedAt: now,
             },
+          });
+        }
+      }
+      if (next === "departed") {
+        // Held, what stays queued here no longer shows as work to come (core#2258).
+        for (const run of projection.runs) {
+          if (run.status !== "queued" || run.queueHeld === true) continue;
+          yield* emit(
+            events,
+            command,
+          )({
+            type: "run.updated",
+            threadId: command.threadId,
+            runId: run.id,
+            ...(run.rootNodeId === null ? {} : { nodeId: run.rootNodeId }),
+            providerInstanceId: run.providerInstanceId,
+            occurredAt: now,
+            payload: { ...run, queueHeld: true },
           });
         }
       }
@@ -19495,8 +19517,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (
       (command.type === "message.dispatch" && command.steerFollowUpOfRunId !== undefined) ||
       (command.type === "thread.handoff.update" &&
-        command.expected === "pending" &&
-        (command.handoff === null || command.handoff.state === "failed"))
+        ((command.expected === "pending" && command.handoff === null) ||
+          command.handoff?.state === "failed"))
     ) {
       yield* mapDispatchError(command)(
         startNextQueuedRun(command.threadId, { latestRunEnded: true }),

@@ -15,6 +15,7 @@ import {
   type ScopedThreadRef,
   type ServerProvider,
   ThreadHandoffError,
+  type ThreadHandoffQueuedMessage,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
@@ -77,7 +78,9 @@ import {
   settleCompanyCloud,
   useCompanyCloud,
 } from "./companyCloud";
+import { moveProblem } from "./moveProblem";
 import { listsOwnGateway, ownGatewayModelsLate, renewOwnGatewayKey } from "./ownGatewayDefault";
+import { keepsQueuedText, owesQueuedText, queuedTextGoesWith } from "./queuedAlong";
 import { cancelGitHubSignIn, nextGitHubSignIn } from "./workspaceGitHub";
 
 // Continue in Cloud (core#2172): a chat of this computer goes on in the person's cloud workspace.
@@ -117,7 +120,14 @@ export type CloudSwitchPhase =
       readonly instanceId: ProviderInstanceId;
       readonly account: "Claude" | "ChatGPT";
     }
-  | { readonly kind: "failed"; readonly error: string };
+  | {
+      readonly kind: "failed";
+      readonly error: string;
+      /** What the server said, in English, where it says more. */
+      readonly detail?: string;
+      /** A message came in between: a next try shows first what goes along now (core#2258). */
+      readonly sentMeanwhile?: boolean;
+    };
 
 /** What the person chose in the confirmation. */
 export interface CloudSwitchChoice {
@@ -130,6 +140,8 @@ export interface CloudSwitchChoice {
   readonly account: string | null;
   /** They saw that the chat's folder is copied, and what of it goes (core#2185). */
   readonly copyShown: boolean;
+  /** The messages not sent yet that they saw, whose text goes to the message box there. */
+  readonly queued: ReadonlyArray<ThreadHandoffQueuedMessage>;
 }
 
 interface CloudSwitch {
@@ -144,6 +156,7 @@ export const COMPANY_MODELS: CloudSwitchChoice = {
   agent: null,
   account: null,
   copyShown: false,
+  queued: [],
 };
 
 export const useCloudSwitchStore = create<{ readonly open: CloudSwitch | null }>(() => ({
@@ -189,6 +202,9 @@ registerThreadOverlay((shown) => {
 function setPhase(phase: CloudSwitchPhase) {
   useCloudSwitchStore.setState(({ open }) => ({ open: open && { ...open, phase } }));
 }
+
+/** Back to the confirmation, which says what goes along as it is now. */
+export const confirmAgain = () => setPhase({ kind: "confirm" });
 
 const canMoveAtom = (engine: EnvironmentId | null) =>
   canMoveThreadsAtom(engine ?? ("" as EnvironmentId));
@@ -593,6 +609,7 @@ export async function continueInCloud(
     endIfSwitched(signedIn);
     progress("move");
     const earlier = readThreadShell(threadRef)?.handoff?.handoffId;
+    owesQueuedText(threadRef, earlier, choice.queued);
     const moved = await runAtomCommand(
       appAtomRegistry,
       threadHandoffEnvironment.start,
@@ -602,7 +619,12 @@ export async function continueInCloud(
           threadId: threadRef.threadId,
           environmentId,
           ...(project.isScratch ? {} : { projectId }),
-          quiet: { modelSelection },
+          quiet: {
+            modelSelection,
+            ...(choice.queued.length === 0
+              ? {}
+              : { queued: choice.queued.map(({ messageId }) => messageId) }),
+          },
         },
       },
       { reportFailure: false },
@@ -616,13 +638,22 @@ export async function continueInCloud(
         handoff = await moveOutcome(threadRef, { earlier, started: isMoveError(error) }, wanted);
         if (!wanted()) return;
       }
-      if (handoff === null || handoff.state === "failed")
-        throw new Error(
-          handoff?.unanswered === true || (isMoveError(error) && error.unanswered === true)
-            ? m(msg("Your cloud workspace didn’t answer. Try again in a moment."))
-            : (handoff?.lastError ?? thrownErrorMessage(error, m) ?? m(msg("An error occurred."))),
-        );
+      if (handoff === null || handoff.state === "failed") {
+        keepsQueuedText(threadRef);
+        const failure =
+          handoff !== null
+            ? { ...handoff, message: handoff.lastError }
+            : isMoveError(error) && error;
+        if (!failure) throw new Error(thrownErrorMessage(error, m) ?? m(msg("An error occurred.")));
+        running = null;
+        return setPhase({
+          kind: "failed",
+          ...moveProblem(m, failure),
+          sentMeanwhile: failure.code === "message_sent",
+        });
+      }
     }
+    if (handoff !== null) queuedTextGoesWith(threadRef, handoff.handoffId);
     running = null;
     useCloudSwitchStore.setState({ open: null });
     // Still waiting for the running turn: the chat's own notice says so, and follows it there.

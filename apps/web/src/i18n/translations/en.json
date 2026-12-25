@@ -9576,6 +9576,7 @@
   "049a205453b9f83e": "Use company models",
   "dee39d3ee306dc9d": "The chat goes on in this folder’s copy in Cloud. What the agent changes there is saved back to the folder on this computer.",
   "cfe9158e013cf832": "This folder is copied to your cloud workspace, where the agent works on it. What it changes is saved back to the folder on this computer by itself.",
+  "e08606a0fb8951f4": "Attached images, files and quotes don’t go along. Add them again in Cloud.",
   "4552217de7cf1f5d": "Uses less of your plan than on this computer.",
   "34a8f3048017313c": "From then on it uses company models and your team’s plan.",
   "b184d18b761defda": "This chat is long, so only its newest messages go along. The older ones stay on this computer.",
@@ -10825,6 +10826,32 @@
   "9d5a9dd0e5689155": "Moving the chat…",
   "335794c02277dbcb": "Checking whether the chat arrived…",
   "bec1a4d946d0909b": "Waiting for your own account’s models…",
+  "39a9da67837127ed": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "This chat has a message that hasn’t been sent yet. Its text goes to the message box of the chat in Cloud, and you send it there.",
+        "other": [
+          "This chat has ",
+          ["count"],
+          " messages that haven’t been sent yet. Their text goes to the message box of the chat in Cloud, in this order, and you send it there."
+        ]
+      }
+    ]
+  ],
+  "97a7a1baeac4f91e": "Messages not sent yet",
+  "de7daf68cdbbd113": "No text, only attachments",
+  "1837a43df56a303c": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "and 1 more",
+        "other": ["and ", ["count"], " more"]
+      }
+    ]
+  ],
   "a1c0b5a62064befc": "Models to go on with",
   "623035cc0a46458f": "Company models",
   "302e0f6b37a4aea4": "No sign-in. From then on it uses your team’s plan.",
@@ -15688,6 +15715,19 @@
       }
     ]
   ],
+  "1a0005a66fa745b9": "This chat is archived. Unarchive it, then try again.",
+  "3daf9475affcbcc6": "This chat came here over a limited link. Make it a normal thread first, then try again.",
+  "a39863bf0f8d90c5": "This chat is already moving, or has moved.",
+  "21c461fa2eed4a42": "This computer isn’t linked to your cloud workspace any more. Try again.",
+  "f49f36eb91b974c3": "Your cloud workspace doesn’t have this chat’s project. Add it there, then try again.",
+  "9c51b9dfffd32a91": "A message was sent in this chat in the meantime, so it stays on this computer. To move it now, try again.",
+  "d514e0c038de05ea": "Subagents are still working in this chat. Wait until they finish, or stop them, then try again.",
+  "2fa6337e4a8bb3bf": "This chat’s folder isn’t a Git repository with a commit, so it can’t move.",
+  "b048a766edf3d606": "This chat has more work that isn’t pushed than a move takes. Push its branch, then try again.",
+  "a530f2508d781e3e": "Something in this project’s Git repository has to change before the chat moves.",
+  "54facaebb297197a": "This chat’s folder can’t go along as it is.",
+  "23181c8cafe878b4": "Your cloud workspace didn’t take the chat.",
+  "0ecbd2de13ae5c57": "The chat couldn’t be moved to Cloud.",
   "62e8625206223cb0": "This project has no Git remote to clone there",
   "305cbba21d3aac90": "Still loading",
   "be7fc7ca331b40fa": "This app can’t add projects there",

@@ -11,7 +11,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { Navigate, useNavigate } from "@tanstack/react-router";
-import { mSource, msg, useGT } from "gt-react";
+import { mSource, msg, useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, MonitorUpIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -31,6 +31,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { openCloudSwitch, readCanContinueInCloud } from "../agentd/cloudSwitch";
+import { moveProblem } from "../agentd/moveProblem";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
 type HandoffShell = Pick<EnvironmentThreadShell, "environmentId" | "id" | "handoff"> & {
@@ -85,6 +86,7 @@ export function useThreadHandoffBannerItem(
   shell: HandoffShell | null | undefined,
 ): ComposerBannerStackItem | null {
   const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
   const adopt = useAtomCommand(threadHandoffEnvironment.adopt, { reportFailure: false });
@@ -217,8 +219,9 @@ export function useThreadHandoffBannerItem(
         ),
       };
     }
-    case "failed":
+    case "failed": {
       if (dismissed.has(handoff.handoffId)) return null;
+      const { error, detail } = moveProblem(messages, { ...handoff, message: handoff.lastError });
       return {
         id,
         variant: "error",
@@ -226,7 +229,9 @@ export function useThreadHandoffBannerItem(
         title: gt`Could not move to ${{ machine }}`,
         description: handoff.unanswered
           ? gt`${{ machine }} didn’t answer. The chat is still here: go on with it, or try again in a moment.`
-          : handoff.lastError,
+          : handoff.quiet
+            ? [error, detail].filter(Boolean).join(" ")
+            : handoff.lastError,
         ...(canMove
           ? {
               actions: (
@@ -258,5 +263,6 @@ export function useThreadHandoffBannerItem(
           });
         },
       };
+    }
   }
 }

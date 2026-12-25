@@ -7,11 +7,12 @@ import {
   type ModelSelection,
   type ScopedThreadRef,
   type ServerProvider,
+  type ThreadHandoffQueuedMessage,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import { CloudIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useLibraosCredits } from "../../lib/libraosGatewayState";
 import { useThreadShell } from "../../state/entities";
@@ -59,6 +60,7 @@ import {
   type CloudSwitchChoice,
   type CloudSwitchPhase,
   COMPANY_MODELS,
+  confirmAgain,
   continueInCloud,
   goOnWithAccount,
   openCloudSwitch,
@@ -84,6 +86,7 @@ import {
   CompanySignInDescription,
   CompanySignInTitle,
 } from "./CompanySignIn";
+import { queuedText, startQueuedAlong } from "./queuedAlong";
 import { ApproveWorkspaceSignIn, cloudStepTitle } from "./useRunOnSend";
 import {
   GitHubSignInOtherWays,
@@ -127,6 +130,8 @@ export function ContinueInCloudStrip({ threadRef }: { readonly threadRef: Scoped
 }
 
 export function ContinueInCloudHost() {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a move ends on the server, also with no dialog open
+  useEffect(startQueuedAlong, []);
   const open = useCloudSwitchStore((state) => state.open);
   const shell = useThreadShell(open?.threadRef ?? null);
   if (open === null || shell === null) return null;
@@ -226,7 +231,8 @@ function ContinueInCloudDialog({
     );
   const moving = phase.kind === "running" && phase.step === "move";
   const confirming = phase.kind === "running" && phase.step === "confirm";
-  const company = () => start({ ...COMPANY_MODELS, copyShown: choice.copyShown });
+  const company = () =>
+    start({ ...COMPANY_MODELS, copyShown: choice.copyShown, queued: choice.queued });
   // Also when that was found only after they chose to continue: there is nothing to retry.
   const asks = phase.kind === "confirm" || phase.kind === "failed";
   // Asked for now, whatever was said about the folder's new chats before (core#2185).
@@ -310,6 +316,11 @@ function ContinueInCloudDialog({
               <p role="alert" className="text-destructive text-sm">
                 {reasonText(phase.error)}
               </p>
+              {phase.detail === undefined ? null : (
+                <p className="mt-1 break-words text-muted-foreground text-xs">
+                  {reasonText(phase.detail)}
+                </p>
+              )}
             </DialogPanel>
             <DialogFooter>
               <Button size="sm" variant="outline" onClick={cancelCloudSwitch}>
@@ -320,7 +331,10 @@ function ContinueInCloudDialog({
                   <T>Use company models</T>
                 </Button>
               ) : null}
-              <Button size="sm" onClick={() => start(choice)}>
+              <Button
+                size="sm"
+                onClick={() => (phase.sentMeanwhile ? confirmAgain() : start(choice))}
+              >
                 <T>Retry</T>
               </Button>
             </DialogFooter>
@@ -409,6 +423,49 @@ function FolderGoesAlong({
   );
 }
 
+const SHOWN_QUEUED = 3;
+
+/** The chat's messages not sent yet: they go to the message box there, and nothing sends them. */
+function QueuedGoAlong({ queued }: { readonly queued: ReadonlyArray<ThreadHandoffQueuedMessage> }) {
+  const gt = useGT();
+  const count = queued.length;
+  const texts = queued.map((message) => ({ id: message.messageId, text: queuedText(message) }));
+  const more = count - SHOWN_QUEUED;
+  return (
+    <div className="space-y-1.5">
+      <p>
+        {gt`${plural(
+          { count },
+          {
+            "=1": "This chat has a message that hasn’t been sent yet. Its text goes to the message box of the chat in Cloud, and you send it there.",
+            other: part`This chat has ${{ count }} messages that haven’t been sent yet. Their text goes to the message box of the chat in Cloud, in this order, and you send it there.`,
+          },
+        )}`}
+      </p>
+      <ol
+        aria-label={gt`Messages not sent yet`}
+        className="space-y-1 border-border border-l-2 pl-2.5 text-muted-foreground"
+      >
+        {texts.slice(0, SHOWN_QUEUED).map(({ id, text }) => (
+          <li key={id} className="line-clamp-2 break-words">
+            {text === "" ? gt`No text, only attachments` : text.slice(0, 300)}
+          </li>
+        ))}
+      </ol>
+      {more > 0 ? (
+        <p className="text-muted-foreground">
+          {gt`${plural({ count: more }, { "=1": "and 1 more", other: part`and ${{ count: more }} more` })}`}
+        </p>
+      ) : null}
+      {queued.some(({ attached }) => attached) ? (
+        <p>
+          <T>Attached images, files and quotes don’t go along. Add them again in Cloud.</T>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function Confirmation({
   shell,
   choice,
@@ -433,17 +490,21 @@ function Confirmation({
   const running = shell.runtime?.activeRunId != null;
   const filesStay = useFilesStay();
   const copy = useFolderCopy(shell);
-  const stays = useEnvironmentQuery(
+  const { data: stays, isPending } = useEnvironmentQuery(
     threadHandoffEnvironment.stays({
       environmentId: shell.environmentId,
       input: { threadId: shell.id },
     }),
-  ).data;
+  );
+  const queued = stays?.queued ?? [];
+  // Something waits or runs in the chat: whether it is a message not sent yet is said first.
+  const reading = isPending && shell.source.handoffBlocked === true;
 
   return (
     <>
       <DialogPanel>
         <div className="space-y-3 text-sm">
+          {queued.length === 0 ? null : <QueuedGoAlong queued={queued} />}
           {copy === null ? null : <FolderGoesAlong plan={copy} />}
           {own ? (
             <RadioGroup
@@ -516,7 +577,7 @@ function Confirmation({
         <Cancel />
         <Button
           size="sm"
-          disabled={plan?.kind === "missing" && picked === null}
+          disabled={reading || (plan?.kind === "missing" && picked === null)}
           onClick={() =>
             onStart({
               models,
@@ -524,6 +585,7 @@ function Confirmation({
               agent: plan?.kind === "same" ? plan.agent : null,
               account: null,
               copyShown: copy !== null,
+              queued,
             })
           }
         >

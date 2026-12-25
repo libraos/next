@@ -192,7 +192,14 @@ const OrchestrationV2ThreadHandoffBundle = Schema.Struct({
  * A move the thread's user made to go on there themselves (Switch to Cloud): it takes this model
  * and starts no turn, which their next message does.
  */
-export const OrchestrationV2QuietMove = Schema.Struct({ modelSelection: ModelSelection });
+export const OrchestrationV2QuietMove = Schema.Struct({
+  modelSelection: ModelSelection,
+  /**
+   * The queued messages its user was shown. They stay queued here, where nothing sends them any
+   * more, and the client puts their text in the message box there. Any other one keeps it here.
+   */
+  queued: Schema.optionalKey(Schema.Array(MessageId)),
+});
 export type OrchestrationV2QuietMove = typeof OrchestrationV2QuietMove.Type;
 
 /**
@@ -236,6 +243,8 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     environmentId: EnvironmentId,
     label: Schema.String,
     lastError: Schema.String,
+    /** The `ThreadHandoffError` code it ended with. */
+    code: Schema.optionalKey(Schema.String),
     /** It was a `quiet` move, so trying again asks as that one did. */
     quiet: Schema.optionalKey(Schema.Literal(true)),
     /** The other environment didn't answer; clients say so in the user's language. */
@@ -4259,8 +4268,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
   /**
    * Sets where a thread is in a move to a linked environment, or clears it
    * (`handoff: null`). Moving to `pending` or `departing` requires none in
-   * progress, and `departing` requires no live or queued run, so a turn and
-   * a move never overlap. `expected` is the state this transition is from.
+   * progress, and `departing` requires no live or queued run but the ones a
+   * quiet move leaves here, so a turn and a move never overlap. `expected` is the state this transition is from.
    */
   Schema.Struct({
     type: Schema.Literal("thread.handoff.update"),
