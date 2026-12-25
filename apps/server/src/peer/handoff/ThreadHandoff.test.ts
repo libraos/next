@@ -1416,6 +1416,112 @@ it.live.each(["before the move", "while the move waits for a reply"])(
     ).pipe(Effect.provide(layerTestHost)),
 );
 
+it.live("what a rewind discarded doesn't go along (core#2258)", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const releases = yield* Queue.unbounded<void>();
+      const imported = yield* Ref.make<object>({});
+      const { a, send, move, thread, arrived } = yield* queueingLaptop(
+        Queue.take(releases),
+        (tool, input) => (tool === "thread_import" ? Ref.set(imported, input) : Effect.void),
+      );
+      const photo = {
+        type: "image" as const,
+        id: ChatAttachmentId.make(createAttachmentId(threadId)!),
+        name: "removed.png",
+        mimeType: "image/png",
+        sizeBytes: PNG.length,
+      };
+      yield* fs.makeDirectory(a.attachmentsDir, { recursive: true });
+      yield* fs.writeFile(path.join(a.attachmentsDir, `${photo.id}.png`), PNG);
+      const removed = yield* send("REMOVED", "queue_after_active", [photo]);
+      const steered = yield* send("STEERED", "queue_after_active");
+      const { runs } = yield* thread;
+      const runOf = (id: MessageId) => runs.find((run) => run.userMessageId === id)!.id;
+      yield* a.orchestrator.dispatch({
+        type: "queued-run.cancel",
+        commandId: CommandId.make("command:remove"),
+        threadId,
+        runId: runOf(removed),
+      });
+      yield* a.orchestrator.dispatch({
+        type: "queued-message.promote-to-steer",
+        commandId: CommandId.make("command:steer"),
+        threadId,
+        queuedRunId: runOf(steered),
+        targetRunId: runs[0]!.id,
+      });
+      const ended = (id: MessageId) =>
+        until(a.orchestrator, threadId, ({ runs }) =>
+          runs.some(
+            (run) =>
+              run.userMessageId === id && run.status === "completed" && run.checkpointId !== null,
+          ),
+        );
+      yield* Queue.offer(releases, undefined);
+      const first = yield* ended(runs[0]!.userMessageId);
+      const kept = first.checkpoints.find(({ id }) => id === first.runs[0]!.checkpointId)!;
+      const later = yield* send("LATER", "start_immediately");
+      yield* Queue.offer(releases, undefined);
+      const both = yield* ended(later);
+      yield* a.sink.write({
+        events: both.runs
+          .filter((run) => run.status === "completed")
+          .map((run, index) => ({
+            type: "subagent.updated",
+            threadId,
+            id: EventId.make(`event:subagent:${index}`),
+            occurredAt: run.requestedAt,
+            payload: {
+              id: NodeId.make(`node:subagent:${index}`),
+              threadId,
+              runId: run.id,
+              parentNodeId: run.rootNodeId!,
+              origin: "provider_native",
+              createdBy: "agent",
+              driver: first.providerThreads[0]!.driver,
+              providerInstanceId: run.providerInstanceId,
+              providerThreadId: null,
+              childThreadId: null,
+              nativeTaskRef: null,
+              prompt: `TASK_OF_${run.userMessageId}`,
+              title: null,
+              model: null,
+              status: "completed",
+              result: "Done.",
+              startedAt: null,
+              completedAt: null,
+              updatedAt: run.requestedAt,
+            },
+          })),
+      });
+      yield* a.orchestrator.dispatch({
+        type: "checkpoint.rollback",
+        commandId: CommandId.make("command:rewind"),
+        threadId,
+        checkpointId: kept.id,
+        scopeId: kept.scopeId,
+        restoreFiles: false,
+      });
+      yield* until(a.orchestrator, threadId, ({ runs }) =>
+        [removed, steered, later].every((id) =>
+          runs.some((run) => run.userMessageId === id && run.status === "rolled_back"),
+        ),
+      );
+
+      expect(yield* a.handoff.stays(threadId)).toMatchObject({ files: false, queued: [] });
+      expect((yield* move([])).state).toBe("departed");
+      expect(yield* arrived).toEqual(["LONG", "STEERED"]);
+      const sent = yield* Ref.get(imported);
+      expect(sent).not.toHaveProperty("messageAttachments");
+      expect(JSON.stringify(sent)).toContain("TASK_OF_LONG");
+      expect(JSON.stringify(sent)).not.toContain("TASK_OF_LATER");
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
 it.live("a move that fails leaves the queue as it was (core#2258)", () =>
   Effect.scoped(
     Effect.gen(function* () {

@@ -26,20 +26,23 @@ export function queuedMessages(thread: Queue): ReadonlyArray<OrchestrationV2Conv
 }
 
 /**
- * Whether nobody sent the message: it is still queued, or was removed from the queue, which keeps
- * it with its cancelled run. One steered into a turn belongs to that turn's run instead.
+ * Whether something of the thread isn't part of its conversation: what is still queued, what was
+ * removed from the queue, which keeps it with its cancelled run, and what a rewind discarded. A
+ * message steered into a turn belongs to that turn's run instead.
  */
-export function neverSent(
+export function outsideConversation(
   runs: OrchestrationV2ThreadProjection["runs"],
-): (message: Pick<OrchestrationV2ConversationMessage, "runId">) => boolean {
-  const unsent = new Set(
+): (part: Pick<OrchestrationV2ConversationMessage, "runId">) => boolean {
+  const outside = new Set(
     runs.flatMap((run) =>
-      run.status === "queued" || (run.status === "cancelled" && run.startedAt === null)
+      run.status === "queued" ||
+      run.status === "rolled_back" ||
+      (run.status === "cancelled" && run.startedAt === null)
         ? [run.id]
         : [],
     ),
   );
-  return ({ runId }) => runId !== null && unsent.has(runId);
+  return ({ runId }) => runId !== null && outside.has(runId);
 }
 
 /**

@@ -45,7 +45,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { IsFolderCopy } from "../../agentd/folderSync/folderCopyLookup.ts";
 import {
   isAutomatic,
-  neverSent,
+  outsideConversation,
   queuedMessages,
   queueLeftBehind,
 } from "../../agentd/queuedMove.ts";
@@ -516,11 +516,13 @@ const make = Effect.gen(function* () {
     });
   });
 
-  /** The thread's subagents, newest last, each with the thread it ran in. */
+  /** The subagents of the thread's conversation, newest last, each with the thread it ran in. */
   const subagentsOf = Effect.fn("ThreadHandoff.subagentsOf")(function* (threadId: ThreadId) {
-    const { subagents } = yield* threads
-      .getThreadRecords(threadId, ["subagents"])
-      .pipe(Effect.orElseSucceed(() => ({ subagents: [] })));
+    const records = yield* threads
+      .getThreadRecords(threadId, ["runs", "subagents"])
+      .pipe(Effect.orElseSucceed(() => ({ runs: [], subagents: [] })));
+    const outside = outsideConversation(records.runs);
+    const subagents = records.subagents.filter((subagent) => !outside(subagent));
     const listed = yield* Effect.forEach(
       subagents.slice(-MAX_SUBAGENTS_CARRIED),
       (subagent) =>
@@ -618,7 +620,8 @@ const make = Effect.gen(function* () {
 
   /**
    * What a move takes of the thread's history: its newest messages, and the files of theirs that
-   * can travel. A file that can't is named in its message instead. What nobody sent isn't part of it.
+   * can travel. A file that can't is named in its message instead. What nobody sent, or a rewind
+   * discarded, isn't part of it.
    */
   const history = Effect.fn("ThreadHandoff.history")(function* (
     threadId: ThreadId,
@@ -640,7 +643,7 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
-    const unsent = neverSent(records.runs);
+    const outside = outsideConversation(records.runs);
     interface Carried {
       readonly message: OrchestratorMcpImportedMessage;
       readonly attachments: ReadonlyArray<ChatImageAttachment | ChatFileAttachment>;
@@ -658,7 +661,7 @@ const make = Effect.gen(function* () {
     for (const message of records.messages.toReversed()) {
       if (
         message.streaming ||
-        unsent(message) ||
+        outside(message) ||
         message.notification !== undefined ||
         message.delegatedCompletion !== undefined ||
         (message.text.trim() === "" && message.attachments.length === 0)
