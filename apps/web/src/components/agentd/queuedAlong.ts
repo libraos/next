@@ -39,8 +39,12 @@ const KEY = "libraos:queued-along:v1";
 const NONE: OwedTexts = {};
 const owedAtom = storedAtom(KEY, NONE, OwedTexts);
 
-const forget = (key: string) =>
+const owedNow = () => readLocalStorageValue(KEY, NONE, OwedTexts);
+
+function forget(key: string) {
+  if (owedNow()[key] === undefined) return;
   writeLocalStorageValue(KEY, ({ [key]: _done, ...others }: OwedTexts) => others, NONE, OwedTexts);
+}
 
 /** The text as the message box there can hold it: what was attached to it goes by its name. */
 export const queuedText = ({ text }: Pick<ThreadHandoffQueuedMessage, "text">) =>
@@ -88,7 +92,7 @@ async function bring(key: string, from: ScopedThreadRef, to: ScopedThreadRef) {
   });
   const queued = (await Effect.runPromise(rereadQuery(appAtomRegistry, stays, "5 seconds")))
     ?.queued;
-  const owed = readLocalStorageValue(KEY, NONE, OwedTexts)[key];
+  const owed = owedNow()[key];
   // Another window of this app was first.
   if (owed === undefined) return;
   forget(key);
