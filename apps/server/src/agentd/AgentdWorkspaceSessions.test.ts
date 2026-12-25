@@ -339,7 +339,7 @@ process.stdin.on("end", () => {
   }
   // Engine's own model key for the workers inside: the key on stdin, kept in "workers-key".
   if (sub === "check") {
-    const ready = fs.existsSync("workers-signed-in") || fs.existsSync("workers-key");
+    const ready = fs.existsSync("workers-signed-in") || (fs.existsSync("workers-key") && !fs.existsSync("workers-key-unusable"));
     console.log(JSON.stringify({ check: { name, item: rest[0], state: ready ? "ready" : "not_signed_in" } }));
     process.exit(0);
   }
@@ -355,7 +355,7 @@ process.stdin.on("end", () => {
     fs.rmSync("inside-home", { recursive: true, force: true });
     fs.mkdirSync("inside-home/.config/libraos", { recursive: true });
     if (fs.existsSync("workers-key")) fs.copyFileSync("workers-key", "inside-home/.config/libraos/model-key");
-    process.stdout.write(require("node:child_process").execFileSync("sh", ["-s"], { input: stdin, env: { ...process.env, HOME: process.cwd() + "/inside-home" } }));
+    process.stdout.write(require("node:child_process").execFileSync("sh", ["-s"], { input: stdin, env: { ...process.env, HOME: fs.existsSync("no-home") ? undefined : process.cwd() + "/inside-home" } }));
     process.exit(0);
   }
   if (stdin.includes('"installed"')) {
@@ -384,10 +384,14 @@ process.stdin.on("end", () => {
       : "Remote LibraOS Next server did not become ready on 127.0.0.1:3773.\\n");
     process.exit(1);
   } else if (launch) {
+    fs.writeFileSync("runner", version);
     fs.writeFileSync("inside", JSON.stringify({ version }));
     console.log(JSON.stringify({ remotePort: 3773, serverKind: "managed" }));
   }
   else if (stdin.includes("relay workspace identity")) {
+    // The setup before it replaces the running server's CLI, and the new one can't migrate under it.
+    if (version) fs.writeFileSync("runner", version);
+    if (inside().migrates && version > inside().version) { process.stderr.write("Another server owns the database.\\n"); process.exit(1); }
     // A server of this build says whose Gateway key it has; an older one says nothing.
     const gateway = fs.existsSync("own-gateway") ? "own" : gatewayKey !== null ? "handed" : "none";
     console.log(JSON.stringify({
@@ -1109,11 +1113,11 @@ describe("AgentdWorkspaceSessions machine", () => {
           false,
         );
         expect(calls().map(step)).toEqual([
+          "update",
           "identity",
           "adopt",
           "model",
           "workers?",
-          "update",
           "launch",
           "pair",
         ]);
@@ -1127,10 +1131,10 @@ describe("AgentdWorkspaceSessions machine", () => {
         let before = calls().length;
         yield* wake();
         expect(calls().slice(before).map(step)).toEqual([
+          "update",
           "identity",
           "model",
           "workers?",
-          "update",
           "launch",
         ]);
         before = calls().length;
@@ -1142,10 +1146,10 @@ describe("AgentdWorkspaceSessions machine", () => {
           restarted: false,
         });
         expect(calls().slice(before).map(step)).toEqual([
+          "update",
           "identity",
           "model",
           "workers?",
-          "update",
         ]);
         expect(consoleRelay.gatewayKeys()).toEqual([]);
       }).pipe(Effect.scoped),
@@ -1347,25 +1351,121 @@ describe("AgentdWorkspaceSessions machine", () => {
       }).pipe(Effect.scoped),
   );
 
-  it.effect.each([
-    { how: "gateway", busy: false },
-    { how: "wake", busy: false },
-    { how: "gateway", busy: true },
-  ] as const)(
-    "an older server running on $how is replaced so it reads its gateway, chat running: $busy (core#2143)",
+  it.effect.each(
+    (["first connect", "connect", "wake", "gateway"] as const).flatMap((how) => [
+      { how, busy: false },
+      { how, busy: true },
+    ]),
+  )(
+    "an older server running on $how gives way before this version's CLI is installed, chat running: $busy (core#2143)",
     ({ how, busy }) =>
       Effect.gen(function* () {
         const m = yield* machines({ gateway: true, ownGateway: OWN_GATEWAY });
         // The person's own key: the server isn't restarted to drop one of LibraOS's.
         NodeFS.writeFileSync(NodePath.join(m.home, "own-gateway"), "");
-        expect((yield* connectApproved(m.run)).kind).toBe("connected");
+        if (how !== "first connect") expect((yield* connectApproved(m.run)).kind).toBe("connected");
+        const older = { version: "0.7.1", busy, migrates: true };
         const file = NodePath.join(m.home, "inside");
-        NodeFS.writeFileSync(file, JSON.stringify({ version: "0.7.1", busy }));
-        const answer = yield* how === "wake" ? m.wake() : m.run("gateway");
-        if (how === "gateway") expect(answer).toMatchObject({ restarted: !busy });
-        expect(JSON.parse(NodeFS.readFileSync(file, "utf8"))).toMatchObject({
-          version: busy ? "0.7.1" : "0.7.2",
+        const runner = NodePath.join(m.home, "runner");
+        NodeFS.writeFileSync(file, JSON.stringify(older));
+        NodeFS.writeFileSync(runner, older.version);
+        const before = m.calls().length;
+        const answer = yield* how === "first connect"
+          ? busy
+            ? m.run("connect")
+            : connectApproved(m.run)
+          : how === "wake"
+            ? m.wake()
+            : m.run(how);
+        const steps = m.calls().slice(before).map(step);
+        expect(steps[0]).toBe("update");
+        if (how === "gateway")
+          expect(answer).toMatchObject({ gateway: "workspace", restarted: !busy });
+        else if (how === "wake") expect(answer.kind).toBe("workspace");
+        else if (how === "first connect" && busy) {
+          expect(answer).toMatchObject({
+            error: { message: expect.stringContaining("A chat is") },
+          });
+          expect(m.consoleRelay.registrations).toEqual([]);
+        } else expect(answer.kind).toBe("connected");
+        if (busy) {
+          // The server, its chat and its own CLI are as they were.
+          expect(JSON.parse(NodeFS.readFileSync(file, "utf8"))).toEqual(older);
+          expect(NodeFS.readFileSync(runner, "utf8")).toBe("0.7.1");
+          expect(steps).not.toContain("launch");
+          expect(steps).not.toContain("stop");
+        } else {
+          expect(JSON.parse(NodeFS.readFileSync(file, "utf8"))).toEqual({ version: "0.7.2" });
+          expect(steps.indexOf("launch")).toBeLessThan(steps.indexOf("identity"));
+          expect(steps).toContain("model");
+        }
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each([
+    { scenario: "new_version_fails", launched: ["0.7.2", "0.7.1"] },
+    // Its database may be half upgraded: another launch would end it.
+    { scenario: "new_version_upgrades", launched: ["0.7.2"] },
+  ])("a wake launches nothing more after a failed update ($scenario, core#2143)", (failure) =>
+    Effect.gen(function* () {
+      const m = yield* machines({ gateway: true, ownGateway: OWN_GATEWAY });
+      expect((yield* connectApproved(m.run)).kind).toBe("connected");
+      NodeFS.writeFileSync(NodePath.join(m.home, "inside"), JSON.stringify({ version: "0.7.1" }));
+      NodeFS.writeFileSync(NodePath.join(m.home, "scenario"), failure.scenario);
+      const before = m.calls().length;
+      yield* m.wake();
+      const versions = m
+        .calls()
+        .slice(before)
+        .filter((call) => "launchedHostId" in call)
+        .map((call) => /^T3_ARCHIVE_VERSION='(.+)'$/m.exec(String(call.stdin))?.[1]);
+      expect(versions).toEqual(failure.launched);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect.each([
+    { holds: "the person's", usable: true },
+    { holds: "the person's", usable: false },
+    { holds: "its own", usable: true },
+  ])(
+    "a new key for a server that lost its own leaves the workers $holds key as it should, usable: $usable (core#2143)",
+    ({ holds, usable }) =>
+      Effect.gen(function* () {
+        const { run, home, consoleRelay, secrets } = yield* machines({
+          gateway: true,
+          workers: "missing",
         });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        const workersKey = NodePath.join(home, "workers-key");
+        if (holds === "the person's") NodeFS.writeFileSync(workersKey, "lk_person-own-key");
+        if (!usable) NodeFS.writeFileSync(NodePath.join(home, "workers-key-unusable"), "");
+        NodeFS.rmSync(NodePath.join(home, "gateway-key"));
+        // The record still says this computer set the workers' key.
+        expect(record(secrets)?.workersKey).toBe(true);
+        expect(yield* run("gateway")).toMatchObject({
+          gateway: "given",
+          workers: holds === "its own" ? "set" : usable ? "ready" : "failed",
+        });
+        expect(NodeFS.readFileSync(workersKey, "utf8")).toBe(
+          holds === "its own" ? `${TEST_WORKSPACE_GATEWAY_KEY}-2` : "lk_person-own-key",
+        );
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true, false]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(["disconnect", "remove"] as const)(
+    "%s clears no workers key when the workspace can't say where its home is (core#2143)",
+    (end) =>
+      Effect.gen(function* () {
+        const { run, remove, home, calls } = yield* machines({ gateway: true, workers: "missing" });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        const workersKey = NodePath.join(home, "workers-key");
+        NodeFS.writeFileSync(workersKey, "lk_person-own-key");
+        NodeFS.writeFileSync(NodePath.join(home, "no-home"), "");
+        yield* end === "disconnect" ? run("disconnect") : remove();
+        expect(calls().map(step)).toContain("workers held?");
+        expect(calls().map(step)).not.toContain("workers clear");
+        expect(NodeFS.readFileSync(workersKey, "utf8")).toBe("lk_person-own-key");
       }).pipe(Effect.scoped),
   );
 
@@ -1587,6 +1687,7 @@ describe("AgentdWorkspaceSessions machine", () => {
           "identity",
           "adopt",
           "workers?",
+          "workers held?",
           "gateway",
           "workers",
           "proof",
@@ -1597,8 +1698,8 @@ describe("AgentdWorkspaceSessions machine", () => {
         ]);
         // One key, made once: the server's and the workers'. Never an argument, answer or log line.
         expect(consoleRelay.gatewayKeys()).toHaveLength(1);
-        expect(all[4]?.rest).toEqual(["model-key", "--json"]);
-        expect(all[4]?.stdin).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}\n`);
+        expect(all[5]?.rest).toEqual(["model-key", "--json"]);
+        expect(all[5]?.stdin).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}\n`);
         expect(NodeFS.readFileSync(NodePath.join(home, "workers-key"), "utf8")).toBe(
           TEST_WORKSPACE_GATEWAY_KEY,
         );
@@ -1648,6 +1749,7 @@ describe("AgentdWorkspaceSessions machine", () => {
         expect(after.map(step)).toEqual([
           "identity",
           "workers?",
+          "workers held?",
           "gateway",
           "workers",
           "proof",
@@ -1656,7 +1758,7 @@ describe("AgentdWorkspaceSessions machine", () => {
           "launch",
         ]);
         const second = `${TEST_WORKSPACE_GATEWAY_KEY}-2`;
-        expect(after[7]?.launchedGatewayKey).toBe(second);
+        expect(after[8]?.launchedGatewayKey).toBe(second);
         expect(NodeFS.readFileSync(NodePath.join(home, "workers-key"), "utf8")).toBe(second);
         expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
           { id: "gk1", revoked: true },
@@ -1739,6 +1841,7 @@ describe("AgentdWorkspaceSessions machine", () => {
           "identity",
           "adopt",
           "workers?",
+          "workers held?",
           "workers",
           "launch",
           "pair",
@@ -1754,7 +1857,12 @@ describe("AgentdWorkspaceSessions machine", () => {
           gateway: "present",
           workers: "set",
         });
-        expect(calls().slice(before).map(step)).toEqual(["identity", "workers?", "workers"]);
+        expect(calls().slice(before).map(step)).toEqual([
+          "identity",
+          "workers?",
+          "workers held?",
+          "workers",
+        ]);
         expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2", workersKey: true });
         const removing = calls().length;
         expect((yield* remove()).kind).toBe("removed");

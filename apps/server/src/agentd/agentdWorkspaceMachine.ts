@@ -196,10 +196,10 @@ export const SET_KEY_FILE = ".config/libraos/model-key";
 export const KEY_HINT_LENGTH = 9;
 
 /**
- * Whose key that file holds, by the hints of the keys this computer gave: asked right before a
- * clear, since one the person set later is in the same file. A plain script, so the server inside
- * may be of any version; the hints are on stdin and the key never leaves. Its last line is
- * `{"workersKey":"given"|"other"|"none"|"unknown"}`.
+ * Whose key that file holds, by the hints of the keys this computer gave: a key the person set
+ * later is in the same file. A plain script, for a server inside of any version; the hints are on
+ * stdin and the key never leaves. `none` only when the folders were there to look in. Its last
+ * line is `{"workersKey":"given"|"other"|"none"|"unknown"}`.
  */
 export function workersKeyHeldCommand(name: string, givenKeyHints: ReadonlyArray<string>) {
   const given = givenKeyHints
@@ -208,8 +208,14 @@ export function workersKeyHeldCommand(name: string, givenKeyHints: ReadonlyArray
     .join("");
   return {
     args: exec(name, ["sh", "-s"]),
-    stdin: `KEY_FILE="$HOME/${SET_KEY_FILE}"
-if [ ! -e "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ]; then HELD=none
+    stdin: `KEY_FILE="\${HOME:-}/${SET_KEY_FILE}"
+UNSEEN=0
+[ -n "\${HOME:-}" ] && [ -d "$HOME" ] || UNSEEN=1
+for DIR in "\${HOME:-}" "\${HOME:-}/.config" "\${KEY_FILE%/*}"; do
+  if { [ -e "$DIR" ] || [ -L "$DIR" ]; } && { [ ! -d "$DIR" ] || [ ! -x "$DIR" ]; }; then UNSEEN=1; fi
+done
+if [ "$UNSEEN" = 1 ]; then HELD=unknown
+elif [ ! -e "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ]; then HELD=none
 elif KEY="$(cat "$KEY_FILE" 2>/dev/null)"; then case "$KEY" in
 ${given}  *) HELD=other ;;
 esac

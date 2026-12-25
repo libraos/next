@@ -1,6 +1,17 @@
+// oxlint-disable effecttsgo/node-builtin-import -- the script for the workers' key runs in a real shell, over a temporary home.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
 import { describe, expect, it } from "@effect/vitest";
 
-import { execFailureOf, workspaceServerRelease } from "./agentdWorkspaceMachine.ts";
+import {
+  execFailureOf,
+  workersKeyHeldCommand,
+  workersKeyHeldOf,
+  workspaceServerRelease,
+} from "./agentdWorkspaceMachine.ts";
 
 const SUMS = [
   `${"b".repeat(64)}  libraos-next-0.7.2-linux-x64.tar.gz`,
@@ -87,5 +98,34 @@ describe("execFailureOf", () => {
     const stop = execFailureOf("dev", "stop", failed("workspace exec: remote diagnostic"));
     expect(stop.code).toBe("unreachable");
     expect(stop.message).not.toContain("remote diagnostic");
+  });
+});
+
+describe("workersKeyHeldCommand", () => {
+  it("says none only for a home it could look in (core#2143)", () => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "workers-key-"));
+    try {
+      const file = NodePath.join(root, "a-file");
+      NodeFS.writeFileSync(file, "");
+      const held = (home: string | undefined) => {
+        const ran = NodeChildProcess.spawnSync("sh", ["-s"], {
+          input: workersKeyHeldCommand("dev", ["lk_abcdef"]).stdin,
+          env: { ...process.env, HOME: home },
+          encoding: "utf8",
+        });
+        return workersKeyHeldOf({ stdout: ran.stdout, stderr: ran.stderr, code: ran.status });
+      };
+      for (const home of [undefined, "", file, NodePath.join(root, "missing")])
+        expect(held(home)).toBe("unknown");
+      expect(held(root)).toBe("none");
+      const folder = NodePath.join(root, ".config", "libraos");
+      NodeFS.mkdirSync(folder, { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(folder, "model-key"), "lk_abcdef-given");
+      expect(held(root)).toBe("given");
+      NodeFS.writeFileSync(NodePath.join(folder, "model-key"), "lk_person-own-key");
+      expect(held(root)).toBe("other");
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
