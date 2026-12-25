@@ -13,6 +13,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { Button } from "../ui/button";
+import { cloudModelName } from "./cloudSwitch.logic";
 
 /** The provider's and model's names as a machine that has the instance shows them; else their ids. */
 function chosenProviderNames(
@@ -45,6 +46,8 @@ export function useMissingProviderBanner(input: {
   readonly ownGateway: boolean;
   /** Names the chosen models that the company gateway doesn't have (core#2179). */
   readonly missing: string | null;
+  /** Names the chosen model whose agent the machine still loads (core#2182). */
+  readonly loading: string | null;
   readonly providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>;
 }): ComposerBannerStackItem | null {
   const gt = useGT();
@@ -61,9 +64,36 @@ export function useMissingProviderBanner(input: {
       title: gt`Your company gateway doesn’t have ${{ models: input.missing }}`,
       description: gt`Choose another model.`,
     };
-  if (environmentId === null || instanceId === undefined) return null;
-  const names = chosenProviderNames(instanceId, input.model, input.providersByEnvironment.values());
+  if (environmentId === null) return null;
   const machine = input.machine ?? gt`this machine`;
+  const retry = () => {
+    setRetrying(true);
+    void refreshProviders({ environmentId, input: { refreshModels: true } }).finally(() =>
+      setRetrying(false),
+    );
+  };
+  const actions = (
+    <Button
+      size="xs"
+      variant="outline"
+      disabled={retrying}
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={retry}
+    >
+      <T>Retry</T>
+    </Button>
+  );
+  if (input.loading !== null)
+    return {
+      id: "missing-provider",
+      variant: "warning",
+      icon: <CircleAlertIcon className="size-4" aria-hidden="true" />,
+      title: gt`${{ model: cloudModelName(input.loading) }} isn’t ready on ${{ machine }} yet`,
+      description: gt`This thread keeps the model you chose. Retry in a moment, or choose another model.`,
+      actions,
+    };
+  if (instanceId === undefined) return null;
+  const names = chosenProviderNames(instanceId, input.model, input.providersByEnvironment.values());
   // LibraOS models never come there, so there is nothing to retry (core#2138).
   if (input.ownGateway)
     return {
@@ -74,12 +104,6 @@ export function useMissingProviderBanner(input: {
       description: gt`${{ machine }} uses your own gateway, so LibraOS models don’t run there. Choose one of that gateway’s models.`,
     };
   const model = names.model ?? gt`the chosen model`;
-  const retry = () => {
-    setRetrying(true);
-    void refreshProviders({ environmentId, input: { refreshModels: true } }).finally(() =>
-      setRetrying(false),
-    );
-  };
   const gateway = isLibraosGatewayInstanceId(instanceId);
   return {
     id: "missing-provider",
@@ -91,16 +115,6 @@ export function useMissingProviderBanner(input: {
     description: gateway
       ? gt`This thread keeps ${{ model }} and won’t switch to another provider. A cloud workspace gets LibraOS models as it connects, so retry in a moment. On another machine, connect LibraOS in its Settings, or choose another model.`
       : gt`This thread keeps ${{ model }} and won’t switch to another provider. Add ${{ provider: names.provider }} in that machine’s Settings and retry, or choose another model.`,
-    actions: (
-      <Button
-        size="xs"
-        variant="outline"
-        disabled={retrying}
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={retry}
-      >
-        <T>Retry</T>
-      </Button>
-    ),
+    actions,
   };
 }

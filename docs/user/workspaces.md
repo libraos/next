@@ -216,6 +216,10 @@ goes out with the same model from your company's gateway, at the same effort. If
 have that model, your message stays in the box, and the app says which model is missing so you can
 choose another.
 
+A model you picked stays picked while your workspace reconnects and loads its models. If you send
+before that model is ready, your message waits, or it stays in the box and the app says why. It never
+goes out with another model instead.
+
 If your workspaces aren't on a company gateway, you set the limits yourself: the first time you pick
 **Cloud**, Next shows what the workspace costs an hour while it runs, that models are billed
 separately, and the daily and monthly limits ($2 and $20 unless you change them). On a gateway of
@@ -419,7 +423,7 @@ its own when you connect it, so the other computer and the phones paired with it
 
 **Disconnect** removes the workspace from your account's machines, revokes the LibraOS key it was
 given (and takes it out of its workers' settings while it runs), signs it out, and stops LibraOS
-Next inside. Its disk and work stay. It shows on a saved workspace too, so you can remove one you
+Next inside. Its disk and work stay, and so does a model key you set there yourself. It shows on a saved workspace too, so you can remove one you
 can't wake. The button says **Disconnecting…** until LibraOS confirms the removal; the app keeps
 asking, even after it restarts, and then removes the workspace from this app's machines. If it can
 no longer ask, it says so: remove the workspace on My computers in LibraOS, then choose **Connect

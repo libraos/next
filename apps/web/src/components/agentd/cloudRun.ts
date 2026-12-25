@@ -129,7 +129,8 @@ import {
   useCompanyCloud,
 } from "./companyCloud";
 import { type CompanyCloud, isOnCompanyGateway, isOwnChoice } from "./companyCloud.logic";
-import { readModelsThere, waitForModelsThere } from "./companyModel";
+import { modelsLoad, readModelsThere, waitForModelsThere } from "./companyModel";
+import { gatewayLoads } from "./companyModel.logic";
 import { cloudFilesUnread, readCloudFiles, settleCloudFiles, useCloudFiles } from "./cloudFiles";
 import type { QueuedSendEnd } from "./cloudWake";
 import {
@@ -395,8 +396,8 @@ interface PendingSend {
     readonly picked: boolean;
     /** The machine it was sent from, whose names its models have. */
     readonly from: EnvironmentId | null;
-    /** Names those of its models that the company gateway lacks: it goes back to the box. */
-    missing?: string;
+    /** The gateway didn't list all its models as the draft moved: asked again as it goes out. */
+    asksAgain?: Parameters<typeof readModelsThere>[1];
     finishWatching: () => "ready" | "edited" | "attachments-cancelled";
   } | null;
   projectRef: ScopedProjectRef | null;
@@ -1380,7 +1381,7 @@ export async function startRunOn(input: {
           if (send !== null && there !== null && "models" in there)
             setSentModels(draftId, send, there.models);
           else if (send !== null && there !== null && "missing" in there) {
-            send.missing = there.missing;
+            send.asksAgain = sentModels(send, gateway !== null);
             // A picked one stays chosen, shown as missing; the default there replaces a shown one.
             if (!send.picked) seedDraftModelSelection(draftId, projectRef);
           } else if (send?.selection != null && !edited && !ownDefault)
@@ -1528,12 +1529,22 @@ export function finishRunOn(draftId: DraftId, now: SentTo): RunOnEnd {
     (pending.cloud && signedInChanged(pending.signedIn))
   )
     return "edited";
-  if (send.missing !== undefined) return { missing: send.missing };
+  const unavailable = pending.cloud && !pending.here ? "unavailable" : "unavailable-there";
+  if (send.asksAgain !== undefined) {
+    const { environmentId } = pending.projectRef;
+    const there = readModelsThere(environmentId, send.asksAgain);
+    if (there !== null && "models" in there && modelsKey(there.models) === modelsKey(now.models))
+      return modelsLoad(environmentId, now.models) ? unavailable : "ready";
+    // An agent that still loads may have it: nothing says yet that the gateway doesn't.
+    const loads = gatewayLoads(readEnvironmentProviders(environmentId) ?? []);
+    return there !== null && "missing" in there && !loads ? there : unavailable;
+  }
   if (lacksAgent) return "unavailable-there";
+  if (modelsLoad(pending.projectRef.environmentId, now.models)) return unavailable;
   const { sentTo } = send;
   if (sentTo === null) return "ready";
   if (!Equal.equals(sentTo.choice, now.choice)) return "edited";
   if (modelsKey(sentTo.models) === modelsKey(now.models)) return "ready";
   if (!send.picked && listsOwnGateway(pending.projectRef.environmentId)) return "own-gateway";
-  return pending.cloud && !pending.here ? "unavailable" : "unavailable-there";
+  return unavailable;
 }

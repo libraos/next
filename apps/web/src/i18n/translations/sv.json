@@ -6780,6 +6780,7 @@
   "67a503b54c93e830": "Meddelanden läses in",
   "1d71de619ed453a1": "Förbereder worktree",
   "52f5ed5ec694cc56": ["Ditt företags gateway har inte ", ["models"], ". Välj en annan modell."],
+  "ed0225243f73bcce": "Modellen du valde är inte redo än. Försök igen om en stund, eller välj en annan modell.",
   "9c56cbf99bb32118": "LibraOS-modeller körs inte i den här arbetsytan. Välj en annan modell.",
   "14e47f82040ceff1": "Urklipps-API:t är inte tillgängligt vid kopiering av kommandot.",
   "fe23c9028563a843": "Kunde inte kopiera kommandot till urklipp.",
@@ -25443,6 +25444,8 @@
   "a945a6b908426a80": "Gränsen nådd",
   "e1bcdbdf8a2b48ae": "Överförbrukning på",
   "9ac2e6108b1e077c": "Välj en annan modell.",
+  "3572efb134408f75": [["model"], " är inte redo på ", ["machine"], " än"],
+  "268a176aeef741a7": "Den här tråden behåller modellen du valde. Försök igen om en stund, eller välj en annan modell.",
   "a2ba193e74ee5e1b": "den här datorn",
   "b10f221842c07d3e": ["LibraOS-modeller körs inte på ", ["machine"]],
   "bc8113185141f629": [

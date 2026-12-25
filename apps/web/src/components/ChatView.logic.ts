@@ -562,12 +562,13 @@ export function resolveComposerProviderSelection(input: {
   );
   // A model chosen for a new thread whose instance this machine lacks, as after its draft moved
   // to another machine, stays chosen: another provider would run a model nobody chose (core#2069).
+  // So does one whose instance the machine lists but hasn't loaded, as it reconnects (core#2182).
   const missingInstanceId =
     input.chosen === true &&
     requestedInstanceId != null &&
     input.lockedProvider === null &&
     input.entries.length > 0 &&
-    !input.entries.some((entry) => entry.instanceId === requestedInstanceId)
+    !input.entries.some((entry) => entry.instanceId === requestedInstanceId && entry.isAvailable)
       ? requestedInstanceId
       : undefined;
   const requestedDriverKind =

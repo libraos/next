@@ -195,15 +195,9 @@ export function cloudModelPlan(input: {
   const listed = there.flatMap((provider) => {
     if (!offers(provider)) return [];
     if (!provider.enabled || provider.availability === "unavailable") return [];
-    const agent = agentOf(provider.driver);
     return provider.models.flatMap((model) => {
       const { id, maker, bare } = modelId(provider, model.slug);
-      if (
-        models === "company" &&
-        agent !== undefined &&
-        !customGatewayOffers(modelAgents, gatewayId(provider, model.slug), agent)
-      )
-        return [];
+      if (models === "company" && !gatewayServes(provider, model.slug, modelAgents)) return [];
       const same =
         id === wanted.id
           ? 2
@@ -287,6 +281,16 @@ function gatewayId(provider: ServerProvider, slug: string) {
     null,
     new Set(),
   ).id;
+}
+
+/** The gateway serves the model to this agent, which can still list it from before that changed. */
+export function gatewayServes(
+  provider: ServerProvider,
+  slug: string,
+  modelAgents: CustomGatewaySetting["modelAgents"],
+): boolean {
+  const agent = agentOf(provider.driver);
+  return agent === undefined || customGatewayOffers(modelAgents, gatewayId(provider, slug), agent);
 }
 
 /** Whether two sign-ins are one account's; null while either doesn't say whose it is. */

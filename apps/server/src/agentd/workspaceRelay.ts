@@ -89,14 +89,19 @@ export const withGatewayKeyHint = (
     ? record
     : { ...record, gatewayKeyHints: { ...record.gatewayKeyHints, [keyId]: hint } };
 
-/** The record once Console confirms a key revoked. */
+/**
+ * The record once Console confirms a key revoked. While Engine's workers may hold a key this
+ * computer gave, every hint stays: it tells that key from one the person sets.
+ */
 export const withoutGatewayKey = (
   record: WorkspaceHostRecord,
   keyId: string,
 ): WorkspaceHostRecord => {
   const { gatewayKeyId, oldGatewayKeyIds, gatewayKeyHints, ...rest } = record;
   const old = (oldGatewayKeyIds ?? []).filter((id) => id !== keyId);
-  const hints = Object.entries(gatewayKeyHints ?? {}).filter(([id]) => id !== keyId);
+  const hints = Object.entries(gatewayKeyHints ?? {}).filter(
+    ([id]) => id !== keyId || record.workersKey === true,
+  );
   return {
     ...rest,
     ...(gatewayKeyId === undefined || gatewayKeyId === keyId ? {} : { gatewayKeyId }),

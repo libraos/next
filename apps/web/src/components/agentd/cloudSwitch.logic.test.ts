@@ -20,6 +20,7 @@ import {
   ownAccountThere,
   usesOwnAccount,
 } from "./cloudSwitch.logic";
+import { companyDefaultModel, modelThere } from "./companyModel.logic";
 
 const provider = (
   instanceId: string,
@@ -158,6 +159,63 @@ describe("cloudModelPlan", () => {
       "other/model-v1",
       "acme/model-v1",
     ]);
+  });
+
+  it("moves a new chat's gateway model to the agent the gateway serves it in now (core#2182)", () => {
+    const codex = provider("gw-workspace-codex", "codex", ["claude-opus-5-6", "gpt-5.4"]);
+    const claude = provider("gw-workspace-claude", "claudeAgent", ["claude-opus-5-6"]);
+    const goesTo = (model: string) =>
+      modelThere({ instanceId: codex.instanceId, model }, codex, {
+        providers: [codex, claude],
+        modelAgents: MODEL_AGENTS,
+        company: true,
+      });
+    // Codex still lists Opus from before the gateway gave it to Claude Code only.
+    expect(goesTo("claude-opus-5-6")).toMatchObject({
+      to: { instanceId: claude.instanceId, model: "claude-opus-5-6" },
+    });
+    expect(goesTo("gpt-5.4")).toMatchObject({ to: { instanceId: codex.instanceId } });
+  });
+
+  it("refuses a model the gateway doesn't serve to its agent, also before that lists any (core#2182)", () => {
+    const codex = provider("gw-workspace-codex", "codex", []);
+    const claude = provider("gw-workspace-claude", "claudeAgent", ["claude-opus-5-6"]);
+    const goesTo = (model: string, providers: ReadonlyArray<ServerProvider>) =>
+      modelThere({ instanceId: codex.instanceId, model }, codex, {
+        providers,
+        modelAgents: MODEL_AGENTS,
+        company: true,
+      });
+    expect(goesTo("claude-opus-5-6", [codex])).toHaveProperty("missing");
+    expect(goesTo("claude-opus-5-6", [codex, claude])).toMatchObject({
+      to: { instanceId: claude.instanceId },
+    });
+    // One it does serve there stays while the list is still empty.
+    expect(goesTo("gpt-5.4", [codex, claude])).toMatchObject({
+      to: { instanceId: codex.instanceId, model: "gpt-5.4" },
+    });
+  });
+
+  it("starts a new chat with the last used model in the agent that has it now, not in one that loads (core#2182)", () => {
+    const loading = {
+      ...provider("gw-workspace-codex", "codex", []),
+      availability: "unavailable" as const,
+    };
+    const claude = provider("gw-workspace-claude", "claudeAgent", ["claude-opus-5-6"]);
+    const pi = provider("gw-workspace-pi", "pi", ["gw_workspace/qwen3-coder"]);
+    const startsWith = (model: string) =>
+      companyDefaultModel(
+        { providers: [loading, claude, pi], modelAgents: MODEL_AGENTS, company: true },
+        { project: null, lastUsed: { instanceId: loading.instanceId, model } },
+        () => loading,
+      );
+    expect(startsWith("claude-opus-5-6")).toMatchObject({ instanceId: claude.instanceId });
+    // Served by the loading agent too, or by none that is ready: it stays until that has loaded.
+    expect(startsWith("qwen3-coder")).toMatchObject({ instanceId: loading.instanceId });
+    expect(startsWith("gemini-3-pro")).toMatchObject({
+      instanceId: loading.instanceId,
+      model: "gemini-3-pro",
+    });
   });
 
   it("names a model listed by its id only, and one that is in no list any more", () => {

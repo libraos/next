@@ -26,6 +26,7 @@ import { LibraosGateway } from "../gateway/LibraosGateway.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
+import { KEY_HINT_LENGTH, SET_KEY_FILE } from "./agentdWorkspaceMachine.ts";
 import { gatewayOriginOf } from "./agentdWorkspaces.ts";
 
 /** Present while this server is a workspace's on its own gateway; names the gateway when known. */
@@ -34,10 +35,6 @@ const workspaceModelGatewayFile = (path: Path.Path, stateDir: string) =>
 
 /** Engine's file for the workspace's key inside, under the home folder. */
 const WORKSPACE_KEY_FILE = ".config/libraos/workspace-model-key";
-/** Engine's file for a key `workspace set NAME model-key` put in: the person's, or an app's. */
-const SET_KEY_FILE = ".config/libraos/model-key";
-/** Console's hint is `lk_` and six characters; a shorter one could fit another key too. */
-const KEY_HINT_LENGTH = 9;
 
 export class WorkspaceModelGatewayError extends Schema.TaggedError<WorkspaceModelGatewayError>()(
   "WorkspaceModelGatewayError",
@@ -150,9 +147,12 @@ export type WorkspaceModelGatewayState =
 
 const CLAUDE_MODEL = /claude/i;
 const LIBRAOS_DEFAULT_MODEL = DEFAULT_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")];
+const GEMINI_MODEL = /gemini/i;
 const OPENAI_MODEL = /^(?:openai\/)?(?:gpt-|o\d|codex)/i;
 
+/** The models an agent lists; none for one turned off, which no thread can use. */
 const listedSlugs = (current: ProviderInstanceConfigMap, instanceId: ProviderInstanceId) => {
+  if (current[instanceId]?.enabled === false) return [];
   const config = current[instanceId]?.config as { readonly customModels?: unknown } | undefined;
   const models = Array.isArray(config?.customModels) ? config.customModels : [];
   return models.flatMap((model: unknown) =>
@@ -166,14 +166,20 @@ const listedSlugs = (current: ProviderInstanceConfigMap, instanceId: ProviderIns
 
 /**
  * New threads' default on the workspace's gateway: LibraOS's own default model, else the first Claude
- * model, on its Claude Code, else a GPT model on its Codex. A gateway can list its dearest model
- * first (core#2179). Null when the default chosen is still there, or the gateway offers neither.
+ * model, on its Claude Code, else a GPT model on its Codex, else a Gemini model on its Antigravity.
+ * A gateway can list its dearest model first (core#2179). Null when the default chosen is still
+ * there and on, or no agent that is on lists one of these.
  */
 export function workspaceDefaultModel(
   current: ProviderInstanceConfigMap,
   chosen: ModelSelection | null,
 ): ModelSelection | null {
-  if (chosen !== null && Object.hasOwn(current, chosen.instanceId)) return null;
+  if (
+    chosen !== null &&
+    Object.hasOwn(current, chosen.instanceId) &&
+    current[chosen.instanceId]?.enabled !== false
+  )
+    return null;
   const ids = customGatewayInstanceIds(WORKSPACE_GATEWAY_ID);
   const claudes = listedSlugs(current, ids.claude).filter((slug) => CLAUDE_MODEL.test(slug));
   const claude =
@@ -181,7 +187,9 @@ export function workspaceDefaultModel(
     claudes[0];
   if (claude !== undefined) return { instanceId: ids.claude, model: claude };
   const codex = listedSlugs(current, ids.codex).find((slug) => OPENAI_MODEL.test(slug));
-  return codex === undefined ? null : { instanceId: ids.codex, model: codex };
+  if (codex !== undefined) return { instanceId: ids.codex, model: codex };
+  const gemini = listedSlugs(current, ids.antigravity).find((slug) => GEMINI_MODEL.test(slug));
+  return gemini === undefined ? null : { instanceId: ids.antigravity, model: gemini };
 }
 
 export class WorkspaceModelGateway extends Context.Service<

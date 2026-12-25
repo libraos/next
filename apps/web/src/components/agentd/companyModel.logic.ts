@@ -14,7 +14,12 @@ import {
 } from "@t3tools/contracts";
 
 import { originOf } from "./cloudRun.logic";
-import { cloudModelName, cloudModelPlan, companyModelsRead } from "./cloudSwitch.logic";
+import {
+  cloudModelName,
+  cloudModelPlan,
+  companyModelsRead,
+  gatewayServes,
+} from "./cloudSwitch.logic";
 
 // Which model a new chat runs on in a workspace on a gateway (core#2179). Whether two agents' models
 // are one is Continue in Cloud's rule (`cloudModelPlan`), for both.
@@ -76,7 +81,7 @@ export function libraosModel(
 /** The model runs on the workspace as it was picked. */
 function runsThere(
   { instanceId, model }: ModelSelection,
-  { providers, company }: GatewayWorkspace,
+  { providers, company, modelAgents }: GatewayWorkspace,
 ): boolean {
   const provider = providers.find((each) => each.instanceId === instanceId);
   const libraos = isLibraosGatewayInstanceId(instanceId);
@@ -84,7 +89,8 @@ function runsThere(
   if (!company) return !libraos || provider !== undefined;
   if (libraos || provider === undefined) return false;
   return isWorkspaceGatewayInstanceId(instanceId)
-    ? provider.models.length === 0 || provider.models.some(({ slug }) => slug === model)
+    ? (provider.models.length === 0 || provider.models.some(({ slug }) => slug === model)) &&
+        gatewayServes(provider, model, modelAgents)
     : // The person's own account, once the workspace is signed in to it too.
       provider.auth.status === "authenticated";
 }
@@ -120,19 +126,28 @@ export function companyDefaultModel(
     if (selection === null) continue;
     const there = modelThere(selection, from(selection), workspace);
     if ("to" in there) return there.to;
+    // Its agent there still loads: the choice stays until the gateway can confirm it (core#2182).
+    if (
+      isWorkspaceGatewayInstanceId(selection.instanceId) &&
+      agentLoads(workspace.providers, [selection.instanceId])
+    )
+      return selection;
   }
   const plan = samePlan(LIBRAOS_DEFAULT, undefined, workspace);
   return (plan.kind === "same" ? plan.choice : plan.choices[0])?.selection ?? null;
 }
 
-/** The same before the workspace's models are known, of this computer's LibraOS models. */
+/**
+ * The same before the workspace's models are known: what was last used, as this computer's LibraOS
+ * model where it has the same one, else as it was, for the gateway to confirm (core#2182).
+ */
 export function companyDefaultHere(
   here: ReadonlyArray<ServerProvider>,
   lastUsed: ModelSelection | null,
   from: (selection: ModelSelection) => ServerProvider | undefined,
 ): ModelSelection | null {
   return (
-    (lastUsed && libraosModel(lastUsed, from(lastUsed), here)) ??
+    (lastUsed && (libraosModel(lastUsed, from(lastUsed), here) ?? lastUsed)) ??
     libraosModel(LIBRAOS_DEFAULT, undefined, here)
   );
 }
@@ -174,12 +189,23 @@ export function modelsThere(
     : { models: eachOnce(there.flatMap((each) => ("to" in each ? [each.to] : []))) };
 }
 
+const loaded = (provider: ServerProvider) => provider.availability !== "unavailable";
+
+/** An agent of the gateway still loads, as after a reconnect: a missing model may be its. */
+export const gatewayLoads = (providers: ReadonlyArray<ServerProvider>): boolean =>
+  providers.some((each) => isWorkspaceGatewayInstanceId(each.instanceId) && !loaded(each));
+
+/** The machine lists one of these models' agents, but hasn't loaded it. */
+export const agentLoads = (
+  providers: ReadonlyArray<ServerProvider>,
+  instanceIds: ReadonlyArray<string>,
+): boolean => providers.some((each) => instanceIds.includes(each.instanceId) && !loaded(each));
+
 /** The workspace has said whether it has these: each is ready, or every agent has its models. */
 export const saysWhatItHas = (
   providers: ReadonlyArray<ServerProvider>,
   models: ReadonlyArray<ModelSelection>,
 ): boolean => {
-  const loaded = (provider: ServerProvider) => provider.availability !== "unavailable";
   return (
     (models.length > 0 &&
       models.every((selection) => {
@@ -190,7 +216,6 @@ export const saysWhatItHas = (
           provider.models.some(({ slug }) => slug === selection.model)
         );
       })) ||
-    (companyModelsRead(providers) &&
-      providers.every((each) => !isWorkspaceGatewayInstanceId(each.instanceId) || loaded(each)))
+    (companyModelsRead(providers) && !gatewayLoads(providers))
   );
 };

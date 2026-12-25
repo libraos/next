@@ -3,6 +3,7 @@ import { assert, it } from "@effect/vitest";
 import {
   type ProviderInstanceConfig,
   ProviderInstanceId,
+  ServerSettingsError,
   type ServerSettings,
 } from "@t3tools/contracts";
 import { CommandAvailability } from "@t3tools/shared/shell";
@@ -917,6 +918,103 @@ it.effect(
       );
       // Its models were read with the workspace's key, at its own gateway only.
       assert.isTrue(asked.every(({ url }) => url.startsWith(URL)));
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "a rotated workspace key keeps what the person added, and a rotation that failed runs again (core#2143)",
+  () => {
+    const { layer, secrets } = setup((url) =>
+      url.endsWith("/v1/models")
+        ? Response.json({ data: [{ id: "claude-haiku-5-5" }, { id: "gpt-9.2-sol" }] })
+        : new Response("{}", { status: 404 }),
+    );
+    return Effect.gen(function* () {
+      const settings = yield* ServerSettingsService;
+      let failing = false;
+      const gateways = yield* CustomGateway.make().pipe(
+        Effect.provideService(
+          ServerSettingsService,
+          ServerSettingsService.of({
+            ...settings,
+            updateProviderInstances: (update, patch) =>
+              failing
+                ? Effect.fail(
+                    new ServerSettingsError({
+                      settingsPath: "settings.json",
+                      operation: "write-file",
+                    }),
+                  )
+                : settings.updateProviderInstances(update, patch),
+          }),
+        ),
+      );
+      const sync = (key: string) => gateways.syncWorkspace({ url: URL, key });
+      assert.deepStrictEqual(yield* sync("cgwk-one"), { kind: "added" });
+      const mine = { name: "MINE", value: "1", sensitive: false };
+      const added = `-c 'model_reasoning_effort="high"'`;
+      yield* settings.updateProviderInstances((current) =>
+        Object.fromEntries(
+          Object.entries(current).map(([id, entry]) => {
+            if (!id.startsWith("gw-workspace-")) return [id, entry];
+            const config = entry.config as { launchArgs?: string };
+            return [
+              id,
+              {
+                ...entry,
+                environment: [
+                  ...(entry.environment ?? []).map((variable) =>
+                    variable.name === "OPENCODE_CONFIG_CONTENT"
+                      ? {
+                          ...variable,
+                          value: JSON.stringify({
+                            ...JSON.parse(String(variable.value)),
+                            theme: "mine",
+                          }),
+                        }
+                      : variable,
+                  ),
+                  mine,
+                ],
+                config: id.endsWith("-codex")
+                  ? { ...config, launchArgs: `${config.launchArgs} ${added}` }
+                  : config,
+              },
+            ];
+          }),
+        ),
+      );
+      failing = true;
+      yield* Effect.flip(sync("cgwk-two"));
+      failing = false;
+      assert.deepStrictEqual(yield* sync("cgwk-two"), { kind: "updated" });
+      assert.strictEqual(
+        new TextDecoder().decode(secrets.get("custom-gateway-key-workspace")),
+        "cgwk-two",
+      );
+      // A refresh writes the Codex arguments too.
+      yield* gateways.refreshModels(CustomGateway.WORKSPACE_GATEWAY_ID);
+      const current = yield* settings.getSettings;
+      const valueOf = (agent: string, name: string) =>
+        instance(current, `gw-workspace-${agent}`)?.environment?.find(
+          (variable) => variable.name === name,
+        )?.value;
+      for (const agent of ["claude", "codex", "opencode", "pi", "antigravity"])
+        assert.strictEqual(valueOf(agent, "MINE"), "1", agent);
+      assert.strictEqual(valueOf("claude", "ANTHROPIC_API_KEY"), "cgwk-two");
+      for (const agent of ["codex", "opencode", "pi"])
+        assert.strictEqual(valueOf(agent, "CUSTOM_GATEWAY_API_KEY"), "cgwk-two", agent);
+      assert.strictEqual(
+        JSON.parse(String(valueOf("opencode", "OPENCODE_CONFIG_CONTENT"))).theme,
+        "mine",
+      );
+      const codex = instance(current, "gw-workspace-codex")?.config as
+        | { readonly launchArgs?: string }
+        | undefined;
+      const launchArgs = codex?.launchArgs ?? "";
+      assert.isTrue(launchArgs.endsWith(added));
+      assert.strictEqual(launchArgs.split("base_url").length, 2);
     }).pipe(Effect.provide(layer));
   },
 );

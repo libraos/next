@@ -1,4 +1,8 @@
-import type { EnvironmentId, ModelSelection } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  isWorkspaceGatewayInstanceId,
+  type ModelSelection,
+} from "@t3tools/contracts";
 import type { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -8,6 +12,7 @@ import { cloudAccountsAtom } from "./cloudMachines";
 import { readCompanyCloud } from "./companyCloud";
 import type { CompanyCloud } from "./companyCloud.logic";
 import {
+  agentLoads,
   agentOfSelection,
   companyDefaultModel,
   gatewayWorkspaceOf,
@@ -61,7 +66,10 @@ export function readModelsThere(
   if (workspace === null || !(workspace.company || sent.picked)) return null;
   const machines = appAtomRegistry.get(environmentPresentations.providersByEnvironmentAtom);
   const from = (selection: ModelSelection) => agentOfSelection(machines, sent.from, selection);
-  if (sent.models === null || (!sent.picked && !sent.models.some(from))) {
+  // A gateway's model was shown, though its agent may be gone there: it isn't replaced (core#2182).
+  const showed = (selection: ModelSelection) =>
+    isWorkspaceGatewayInstanceId(selection.instanceId) || from(selection) !== undefined;
+  if (sent.models === null || (!sent.picked && !sent.models.some(showed))) {
     const lastUsed = lastUsedIn(appAtomRegistry.get(cloudAccountsAtom), company);
     const model = workspace.company
       ? companyDefaultModel(workspace, { project: null, lastUsed }, from)
@@ -71,6 +79,13 @@ export function readModelsThere(
   const found = modelsThere(sent.models, from, workspace);
   return "missing" in found && !workspace.company ? null : found;
 }
+
+/** One of these models' agents still loads on the machine, so a Send with it can't go out yet. */
+export const modelsLoad = (environmentId: EnvironmentId, models: ReadonlyArray<ModelSelection>) =>
+  agentLoads(
+    readEnvironmentProviders(environmentId) ?? [],
+    models.map(({ instanceId }) => instanceId),
+  );
 
 const MODELS_WAIT_MS = 30_000;
 

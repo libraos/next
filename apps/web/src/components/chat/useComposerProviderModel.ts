@@ -8,6 +8,7 @@ import {
   hasExplicitComposerModelSelection,
 } from "../../lib/chatThreadActions";
 import {
+  isWorkspaceGatewayInstanceId,
   type ModelSelection,
   type ProjectId,
   ProviderDriverKind,
@@ -86,7 +87,9 @@ export function useComposerProviderModel(
     lockedInstanceId,
     chosen:
       draftModelSelectionApplies(draftModelState, threadStarted) &&
-      hasExplicitComposerModelSelection(draftModelState),
+      (hasExplicitComposerModelSelection(draftModelState) ||
+        (shownModelSelection != null &&
+          isWorkspaceGatewayInstanceId(shownModelSelection.instanceId))),
   });
   // A choice this machine lacks stays shown, and unsendable, rather than another provider's model.
   const missingSelection =
@@ -112,13 +115,18 @@ export function useComposerProviderModel(
   });
   const selectedProviderModels = selection.selectedProviderEntry?.models ?? NO_PROVIDER_MODELS;
   const selectedModel = missingSelection?.model ?? modelState.selectedModel;
-  const composerProviderState = getComposerProviderState({
+  const providerState = getComposerProviderState({
     provider: selectedProvider,
     model: selectedModel,
     models: selectedProviderModels,
     promptInjectionState,
     modelOptions: modelState.modelOptions?.[selectedInstanceId],
   });
+  // No list here says which options the model has, so it keeps those it was picked with.
+  const composerProviderState =
+    missingSelection === undefined
+      ? providerState
+      : { ...providerState, modelOptionsForDispatch: missingSelection.options };
   return {
     providerInstanceEntries,
     ...selection,
