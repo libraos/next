@@ -1254,7 +1254,11 @@ const queueingLaptop = Effect.fnUntraced(function* (
   yield* linkTo(a.links, b, "full-access");
   yield* a.handoff.start_();
   yield* createThread(a, folder);
-  const send = (text: string, type: "start_immediately" | "queue_after_active") =>
+  const send = (
+    text: string,
+    type: "start_immediately" | "queue_after_active",
+    attachments: ReadonlyArray<ChatAttachment> = [],
+  ) =>
     a.orchestrator
       .dispatch({
         type: "message.dispatch",
@@ -1264,7 +1268,7 @@ const queueingLaptop = Effect.fnUntraced(function* (
         threadId,
         messageId: MessageId.make(text),
         text,
-        attachments: [],
+        attachments,
         dispatchMode: { type },
       })
       .pipe(Effect.as(MessageId.make(text)));
@@ -1283,9 +1287,7 @@ const queueingLaptop = Effect.fnUntraced(function* (
     })
     .pipe(
       Effect.andThen(
-        until(a.orchestrator, threadId, ({ runs }) =>
-          runs.every((run) => run.status === "queued" || run.status === "interrupted"),
-        ),
+        until(a.orchestrator, threadId, ({ runs }) => runs[0]!.status === "interrupted"),
       ),
     );
   const move = (queued?: ReadonlyArray<MessageId>) =>
@@ -1347,6 +1349,69 @@ it.live(
         expect(yield* queue).toEqual(held);
         expect((yield* a.handoff.stays(threadId)).queued).toHaveLength(2);
         expect(yield* Ref.get(turns)).toHaveLength(1);
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live.each(["before the move", "while the move waits for a reply"])(
+  "a message removed from the queue %s doesn't go along, nor do its files (core#2258)",
+  (when) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const releases = yield* Queue.unbounded<void>();
+        const imported = yield* Ref.make<object>({});
+        const { a, send, stop, move, thread, arrived } = yield* queueingLaptop(
+          Queue.take(releases),
+          (tool, input) => (tool === "thread_import" ? Ref.set(imported, input) : Effect.void),
+        );
+        const photo = {
+          type: "image" as const,
+          id: ChatAttachmentId.make(createAttachmentId(threadId)!),
+          name: "removed.png",
+          mimeType: "image/png",
+          sizeBytes: PNG.length,
+        };
+        yield* fs.makeDirectory(a.attachmentsDir, { recursive: true });
+        yield* fs.writeFile(path.join(a.attachmentsDir, `${photo.id}.png`), PNG);
+        const removed = yield* send("REMOVED", "queue_after_active", [photo]);
+        const steered = yield* send("STEERED", "queue_after_active");
+        const kept = yield* send("KEPT", "queue_after_active");
+        const { runs } = yield* thread;
+        const runOf = (id: MessageId) => runs.find((run) => run.userMessageId === id)!.id;
+        const remove = a.orchestrator.dispatch({
+          type: "queued-run.cancel",
+          commandId: CommandId.make("command:remove"),
+          threadId,
+          runId: runOf(removed),
+        });
+        // Sent into the reply, it was delivered, though its own turn is cancelled like a removed one.
+        yield* a.orchestrator.dispatch({
+          type: "queued-message.promote-to-steer",
+          commandId: CommandId.make("command:steer"),
+          threadId,
+          queuedRunId: runOf(steered),
+          targetRunId: runs[0]!.id,
+        });
+
+        if (when === "before the move") {
+          yield* stop;
+          yield* remove;
+          expect(yield* a.handoff.stays(threadId)).toEqual({
+            olderMessages: false,
+            attachments: false,
+            files: false,
+            queued: [{ messageId: kept, text: "KEPT", attached: false }],
+          });
+          expect((yield* move([kept])).state).toBe("departed");
+        } else {
+          expect((yield* move([removed, kept])).state).toBe("pending");
+          yield* remove;
+          yield* Queue.offer(releases, undefined);
+        }
+        expect(yield* arrived).toEqual(["LONG", "STEERED"]);
+        expect(yield* Ref.get(imported)).not.toHaveProperty("messageAttachments");
       }),
     ).pipe(Effect.provide(layerTestHost)),
 );

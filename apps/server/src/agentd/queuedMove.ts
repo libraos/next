@@ -26,6 +26,23 @@ export function queuedMessages(thread: Queue): ReadonlyArray<OrchestrationV2Conv
 }
 
 /**
+ * Whether nobody sent the message: it is still queued, or was removed from the queue, which keeps
+ * it with its cancelled run. One steered into a turn belongs to that turn's run instead.
+ */
+export function neverSent(
+  runs: OrchestrationV2ThreadProjection["runs"],
+): (message: Pick<OrchestrationV2ConversationMessage, "runId">) => boolean {
+  const unsent = new Set(
+    runs.flatMap((run) =>
+      run.status === "queued" || (run.status === "cancelled" && run.startedAt === null)
+        ? [run.id]
+        : [],
+    ),
+  );
+  return ({ runId }) => runId !== null && unsent.has(runId);
+}
+
+/**
  * Everything queued, for a move whose user was shown the messages `shown`; null when one they
  * weren't shown is queued, or one they were has been sent. An automatic one keeps nothing here: the
  * app doesn't show it in the queue, so a refusal for it could never be understood.

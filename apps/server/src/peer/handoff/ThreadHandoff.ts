@@ -43,7 +43,12 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { IsFolderCopy } from "../../agentd/folderSync/folderCopyLookup.ts";
-import { isAutomatic, queuedMessages, queueLeftBehind } from "../../agentd/queuedMove.ts";
+import {
+  isAutomatic,
+  neverSent,
+  queuedMessages,
+  queueLeftBehind,
+} from "../../agentd/queuedMove.ts";
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as ServerConfig from "../../config.ts";
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
@@ -613,15 +618,14 @@ const make = Effect.gen(function* () {
 
   /**
    * What a move takes of the thread's history: its newest messages, and the files of theirs that
-   * can travel. A file that can't is named in its message instead. Nobody sent the `queued` ones.
+   * can travel. A file that can't is named in its message instead. What nobody sent isn't part of it.
    */
   const history = Effect.fn("ThreadHandoff.history")(function* (
     threadId: ThreadId,
     reports: ReadonlyArray<string>,
-    queued: ReadonlyArray<MessageId> = [],
   ) {
     const records = yield* threads
-      .getThreadRecords(threadId, ["messages"], {
+      .getThreadRecords(threadId, ["runs", "messages"], {
         messageRoles: ["user", "assistant"],
         // One more than can go, to know whether any stays.
         recentMessageLimit: MAX_MESSAGES_CARRIED + 1,
@@ -636,6 +640,7 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
+    const unsent = neverSent(records.runs);
     interface Carried {
       readonly message: OrchestratorMcpImportedMessage;
       readonly attachments: ReadonlyArray<ChatImageAttachment | ChatFileAttachment>;
@@ -653,7 +658,7 @@ const make = Effect.gen(function* () {
     for (const message of records.messages.toReversed()) {
       if (
         message.streaming ||
-        queued.includes(message.id) ||
+        unsent(message) ||
         message.notification !== undefined ||
         message.delegatedCompletion !== undefined ||
         (message.text.trim() === "" && message.attachments.length === 0)
@@ -835,11 +840,7 @@ const make = Effect.gen(function* () {
     function* (threadId) {
       const reports = subagentReports(yield* subagentsOf(threadId), []);
       const queued = queuedMessages(yield* sentByUser(threadId));
-      const { stays } = yield* history(
-        threadId,
-        reports,
-        queued.map(({ id }) => id),
-      );
+      const { stays } = yield* history(threadId, reports);
       return {
         ...stays,
         queued: queued.map(({ id, text, attachments, context }) => ({
@@ -1019,15 +1020,11 @@ const make = Effect.gen(function* () {
         : extras.some((extra) => extra.commit !== null && extra.lfs)
           ? ` Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
           : "";
-      const { carried } = yield* history(
-        threadId,
-        [
-          ...subagentReports(subagents, extras),
-          ...(handoff.quiet !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
-          ...leftOutNotice(packed?.leftOut ?? leftOut),
-        ],
-        handoff.quiet?.queued,
-      );
+      const { carried } = yield* history(threadId, [
+        ...subagentReports(subagents, extras),
+        ...(handoff.quiet !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
+        ...leftOutNotice(packed?.leftOut ?? leftOut),
+      ]);
       const messageAttachments = yield* uploadAttachments(scope, handoff, carried);
       const importArgs = {
         source: {
