@@ -321,7 +321,7 @@ export function watchQueuedSend(
     // Back on a gateway, the composer shows the same models as that gateway has them.
     const there = sent === null ? null : readModelsThere(sent.from, sent);
     if (there !== null && "missing" in there) return there;
-    if (sent !== null && modelsLoad(sent.from, goesTo)) return "unavailable";
+    if (machine !== undefined && modelsLoad(machine, goesTo)) return "unavailable";
     if (now === models || (there !== null && now === modelsKey(there.models))) return "ready";
     if (unpicked === null || !listsOwnGateway(unpicked.environmentId)) return "unavailable";
     const own = ownGatewayDefault(unpicked);

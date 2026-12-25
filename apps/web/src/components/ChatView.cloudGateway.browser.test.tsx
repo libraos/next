@@ -3305,12 +3305,14 @@ it("a Send with a picked model while the workspace is disconnected never runs a 
 });
 
 it.for([
-  ["this computer", ENVIRONMENT_ID, "ready"],
-  ["the workspace", CLOUD, "unavailable"],
+  ["this computer", ENVIRONMENT_ID, "new", "ready"],
+  ["the workspace", CLOUD, "new", "unavailable"],
+  ["this computer", ENVIRONMENT_ID, "started", "ready"],
+  ["the workspace", CLOUD, "started", "unavailable"],
 ] as const)(
-  "a queued Send to the workspace goes by the agents there: the agent still loads on %s (core#2182)",
-  async ([, loadsOn, end]) => {
-    await using chat = await companyDraft(`company-queued-loads-${end}`, "connected");
+  "a queued Send to the workspace goes by the agents there: the agent still loads on %s (%s, %s chat) (core#2182)",
+  async ([, loadsOn, chatIs, end]) => {
+    await using chat = await companyDraft(`company-queued-loads-${chatIs}-${end}`, "connected");
     using _loading = { [Symbol.dispose]: () => loadingProviders.delete(ENVIRONMENT_ID) };
     await moveToWorkspace(chat.draftId);
     await pick(chat.draftId, ASTRA_THERE);
@@ -3318,7 +3320,7 @@ it.for([
     hiddenProviders.set(ENVIRONMENT_ID, []);
     await agentStillLoads(loadsOn, ASTRA_THERE);
     const finish = watchQueuedSend(
-      chat.draftId,
+      chatIs === "new" ? chat.draftId : scopeThreadRef(CLOUD, ThreadId.make("company-started")),
       Atom.make(null),
       () => [ASTRA_THERE],
       () => {},
@@ -3332,9 +3334,89 @@ it("a Send from this computer to the workspace goes out though its agent still l
   using _loading = { [Symbol.dispose]: () => loadingProviders.delete(ENVIRONMENT_ID) };
   await pick(chat.draftId, { ...ASTRA, options: LOW });
   await vi.waitFor(() => expect(pickerLabel()).toMatch(/GPT-6\.3 Astra.*Low/));
-  await agentStillLoads(ENVIRONMENT_ID, ASTRA);
+  // This computer lists the agent the Send goes to as well, so that reading its list shows.
+  hiddenProviders.set(ENVIRONMENT_ID, []);
+  await agentStillLoads(ENVIRONMENT_ID, ASTRA_THERE);
   await chat.send("First message");
   await chat.sent({ ...ASTRA_THERE, options: LOW });
+});
+
+/** Holds the wait for the workspace's models, until `end` lets it run out. */
+function modelsWait() {
+  const { setTimeout } = window;
+  const waits: Array<() => void> = [];
+  const spy = vi.spyOn(window, "setTimeout").mockImplementation(((run: () => void, ms?: number) => {
+    if (ms === 30_000) waits.push(run);
+    return setTimeout(run, ms);
+  }) as typeof window.setTimeout);
+  return {
+    end: async (draftId: DraftId) => {
+      await vi.waitFor(() =>
+        expect(useRunOnStore.getState().progress[draftId]?.step).toBe("models"),
+      );
+      await vi.waitFor(() => expect(waits.length).toBeGreaterThan(0));
+      await act(() => {
+        for (const run of waits.splice(0)) run();
+      });
+    },
+    [Symbol.dispose]: () => spy.mockRestore(),
+  };
+}
+
+it.for([
+  ["this computer's", ASTRA],
+  ["the workspace's", ASTRA_THERE],
+] as const)(
+  "a Send whose model still loads on the workspace as the wait ends stays in the box, and goes out once it has (picked as %s) (core#2182)",
+  async ([, picked]) => {
+    await using chat = await companyDraft(`company-wait-ends-${picked.instanceId}`, "connected");
+    await pick(chat.draftId, { ...picked, options: LOW });
+    await vi.waitFor(() => expect(pickerLabel()).toMatch(/GPT-6\.3 Astra.*Low/));
+    await agentStillLoads(CLOUD, ASTRA_THERE);
+    using wait = modelsWait();
+    await chat.send("First message");
+    await wait.end(chat.draftId);
+    await expect
+      .element(page.getByText(/isn’t available on your cloud workspace right now/))
+      .toBeVisible();
+    await expect.element(page.getByText(/GPT-6\.3 Astra isn’t ready on Cloud yet/i)).toBeVisible();
+    expect(useRunOnStore.getState().progress[chat.draftId]).toBeUndefined();
+    expect(composerText()).toBe("First message");
+    expect(chat.cloud.launches).toHaveLength(0);
+
+    loadingProviders.delete(CLOUD);
+    await readMachineAgain(CLOUD);
+    await vi.waitFor(() => expect(pickerLabel()).toMatch(/GPT-6\.3 Astra.*Low/));
+    expect(page.getByText(/Your company gateway doesn’t have/).elements()).toHaveLength(0);
+    await page.getByRole("button", { name: "Submit message", exact: true }).click();
+    await chat.sent({ ...ASTRA_THERE, options: LOW });
+  },
+);
+
+it("a Send whose chat was left as the wait ended goes out on the way back, once its model has loaded (core#2182)", async () => {
+  await using chat = await companyDraft("company-wait-ends-left", "connected");
+  const open = (draftId: DraftId) =>
+    act(() => chat.router.navigate({ to: "/draft/$draftId", params: { draftId } }));
+  await pick(chat.draftId, { ...ASTRA, options: LOW });
+  await vi.waitFor(() => expect(pickerLabel()).toMatch(/GPT-6\.3 Astra.*Low/));
+  await agentStillLoads(CLOUD, ASTRA_THERE);
+  using wait = modelsWait();
+  await chat.send("First message");
+  await vi.waitFor(() =>
+    expect(useRunOnStore.getState().progress[chat.draftId]?.step).toBe("models"),
+  );
+  await open(newDraft("company-wait-ends-other", WIDGET.id));
+  await vi.waitFor(() => expect(composerText()).toBe(""));
+  await wait.end(chat.draftId);
+  await vi.waitFor(() =>
+    expect(useRunOnStore.getState().progress[chat.draftId]?.step).toBe("send"),
+  );
+  loadingProviders.delete(CLOUD);
+  await readMachineAgain(CLOUD);
+  expect(chat.cloud.launches).toHaveLength(0);
+  await open(chat.draftId);
+  await chat.sent({ ...ASTRA_THERE, options: LOW });
+  expect(page.getByText(/Your company gateway doesn’t have/).elements()).toHaveLength(0);
 });
 
 const lastUsedCompanyModel = (selection: ModelSelection) =>

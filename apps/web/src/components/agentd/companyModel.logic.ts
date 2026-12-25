@@ -124,14 +124,14 @@ export function companyDefaultModel(
 ): ModelSelection | null {
   for (const selection of [project, lastUsed]) {
     if (selection === null) continue;
+    const there = modelThere(selection, from(selection), workspace);
+    if ("to" in there) return there.to;
     // Its agent there still loads: the choice stays until the gateway can confirm it (core#2182).
     if (
       isWorkspaceGatewayInstanceId(selection.instanceId) &&
       agentLoads(workspace.providers, [selection.instanceId])
     )
       return selection;
-    const there = modelThere(selection, from(selection), workspace);
-    if ("to" in there) return there.to;
   }
   const plan = samePlan(LIBRAOS_DEFAULT, undefined, workspace);
   return (plan.kind === "same" ? plan.choice : plan.choices[0])?.selection ?? null;

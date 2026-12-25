@@ -20,7 +20,7 @@ import {
   ownAccountThere,
   usesOwnAccount,
 } from "./cloudSwitch.logic";
-import { modelThere } from "./companyModel.logic";
+import { companyDefaultModel, modelThere } from "./companyModel.logic";
 
 const provider = (
   instanceId: string,
@@ -193,6 +193,28 @@ describe("cloudModelPlan", () => {
     // One it does serve there stays while the list is still empty.
     expect(goesTo("gpt-5.4", [codex, claude])).toMatchObject({
       to: { instanceId: codex.instanceId, model: "gpt-5.4" },
+    });
+  });
+
+  it("starts a new chat with the last used model in the agent that has it now, not in one that loads (core#2182)", () => {
+    const loading = {
+      ...provider("gw-workspace-codex", "codex", []),
+      availability: "unavailable" as const,
+    };
+    const claude = provider("gw-workspace-claude", "claudeAgent", ["claude-opus-5-6"]);
+    const pi = provider("gw-workspace-pi", "pi", ["gw_workspace/qwen3-coder"]);
+    const startsWith = (model: string) =>
+      companyDefaultModel(
+        { providers: [loading, claude, pi], modelAgents: MODEL_AGENTS, company: true },
+        { project: null, lastUsed: { instanceId: loading.instanceId, model } },
+        () => loading,
+      );
+    expect(startsWith("claude-opus-5-6")).toMatchObject({ instanceId: claude.instanceId });
+    // Served by the loading agent too, or by none that is ready: it stays until that has loaded.
+    expect(startsWith("qwen3-coder")).toMatchObject({ instanceId: loading.instanceId });
+    expect(startsWith("gemini-3-pro")).toMatchObject({
+      instanceId: loading.instanceId,
+      model: "gemini-3-pro",
     });
   });
 

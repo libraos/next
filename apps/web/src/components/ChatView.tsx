@@ -3478,9 +3478,12 @@ export default function ChatView(props: ChatViewProps) {
     selections: fanoutSelectionsAtom,
     sendsTo: composerSendsTo,
     // agentd: as a queued wake, it waits for the host's answer; a refusal ends the wait (core#2082),
-    // as does a model that never comes there, which sendThroughGateway returns (core#2138).
+    // as does a model that never comes there, which sendThroughGateway returns (core#2138), or one
+    // whose agent there still loads (core#2182).
     ready:
-      (draftSendReady || (draftSettled && (ownGatewayLacking !== null || pickLoads))) &&
+      (draftSendReady ||
+        (draftSettled &&
+          (ownGatewayLacking !== null || pickLoads || companyModels.loading !== null))) &&
       (canOperateThread || operateScopeDenied),
     send: sendThroughGateway,
     changed: draftChangedWhilePreparing,
