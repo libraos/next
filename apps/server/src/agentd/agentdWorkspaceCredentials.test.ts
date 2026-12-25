@@ -1,3 +1,9 @@
+// oxlint-disable effecttsgo/node-builtin-import -- the checkout script runs in a real shell and Git
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -394,13 +400,13 @@ describe("fillAfterOpen", () => {
   );
 });
 
-const CHECKOUT =
-  "test -d src/app || gh repo clone example/app src/app && libraos-engine workspace setup --repo src/app";
 const withRepo = (toSet: ReadonlyArray<AgentdWorkspaceToSet>) =>
   ({
     ...opened(toSet),
     workspace: { ...OPENED, repo: "example/app" },
   }) satisfies AgentdWorkspaceActionResult;
+
+const { PATH } = process.env;
 
 describe("checking the repository out", () => {
   it.effect("follows a GitHub sign-in brought in after the open skipped the clone", () =>
@@ -414,7 +420,15 @@ describe("checking the repository out", () => {
       expect(result).toMatchObject({ checkout: { error: null } });
       expect(calls.at(-1)).toEqual({
         command: "/opt/engine",
-        args: ["workspace", "exec", "dev", "--", "sh", "-c", CHECKOUT],
+        args: [
+          "workspace",
+          "exec",
+          "dev",
+          "--",
+          "sh",
+          "-c",
+          expect.stringContaining("else gh repo clone example/app src/app; fi"),
+        ],
         stdin: undefined,
       });
     }),
@@ -472,11 +486,19 @@ describe("checking the repository out", () => {
     Effect.gen(function* () {
       const signedOut = out("", 4, "To get started with GitHub CLI, please run:  gh auth login");
       const plain = (said: string, code: number) =>
-        fakeRunner({
-          "/opt/engine workspace exec dev -- sh -c test -d src/app || gh": signedOut,
-          "/opt/engine workspace exec dev -- sh -c test -d src/app || GIT_TERMINAL_PROMPT=0 git clone https://github.com/example/app.git":
-            out("", code, said),
-        }).credentials.checkout("dev", "example/app");
+        makeWorkspaceCredentials({
+          binary: Effect.succeed("/opt/engine"),
+          runProcess: ({ args }) =>
+            Effect.succeed(
+              (args
+                .at(-1)!
+                .includes(
+                  "GIT_TERMINAL_PROMPT=0 git clone https://github.com/example/app.git src/app",
+                )
+                ? out("", code, said)
+                : signedOut) as never,
+            ),
+        }).checkout("dev", "example/app");
       expect(yield* plain("Cloning into 'src/app'...", 0)).toMatchObject({ kind: "checked_out" });
       const refusal = yield* plain(
         "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
@@ -538,6 +560,60 @@ describe("checking the repository out", () => {
         "checked_out",
         "checked_out",
       ]);
+    }),
+  );
+
+  // The real script, in a home folder that has a checkout at ~/src/app already.
+  it.effect("takes a folder that is there only when its remote is that repository", () =>
+    Effect.gen(function* () {
+      const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "workspace-checkout-"));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => NodeFS.rmSync(home, { recursive: true, force: true })),
+      );
+      const app = NodePath.join(home, "src/app");
+      const bin = NodePath.join(home, "bin");
+      NodeFS.mkdirSync(app, { recursive: true });
+      NodeFS.mkdirSync(bin);
+      NodeFS.writeFileSync(NodePath.join(bin, "libraos-engine"), "#!/bin/sh\n", { mode: 0o755 });
+      const env = {
+        PATH: `${bin}:${PATH}`,
+        HOME: home,
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_CEILING_DIRECTORIES: home,
+      };
+      const { checkout } = makeWorkspaceCredentials({
+        binary: Effect.succeed("/opt/engine"),
+        runProcess: ({ args }) =>
+          Effect.sync(() => {
+            const ran = NodeChildProcess.spawnSync("sh", ["-c", args.at(-1)!], {
+              cwd: home,
+              env,
+              encoding: "utf8",
+            });
+            return out(ran.stdout, ran.status ?? 1, ran.stderr) as never;
+          }),
+      });
+      const other = { kind: "error", error: { code: "failed" } };
+      expect(yield* checkout("dev", "alice/app")).toMatchObject(other);
+      NodeChildProcess.spawnSync("git", ["init", "-q", app], { env });
+      NodeChildProcess.spawnSync("git", ["-C", app, "remote", "add", "origin", "x"], { env });
+      for (const [remote, same] of [
+        ["https://github.com/alice/app.git", true],
+        ["https://github.com/Alice/App", true],
+        ["git@github.com:alice/app.git", true],
+        ["ssh://git@ssh.github.com:443/alice/app.git", true],
+        ["https://github.com/bob/app.git", false],
+        ["https://github.com/malice/app.git", false],
+        ["https://github.com/alice/app-old.git", false],
+        ["https://gitlab.com/alice/app.git", false],
+      ] as const) {
+        NodeChildProcess.spawnSync("git", ["-C", app, "remote", "set-url", "origin", remote], {
+          env,
+        });
+        expect(yield* checkout("dev", "alice/app"), remote).toMatchObject(
+          same ? { kind: "checked_out" } : other,
+        );
+      }
     }),
   );
 

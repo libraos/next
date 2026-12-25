@@ -4,7 +4,6 @@ import {
   ProjectId,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -21,7 +20,6 @@ import {
   ProjectElsewhereError,
   type WorkspacePlace,
   agreementNeeded,
-  checkedOutFrom,
   cloudWorkspaceName,
   ensureRunOnTarget,
   githubRepositoryOf,
@@ -607,46 +605,6 @@ describe("githubRepositoryOf", () => {
     expect(githubRepositoryOf("https://github.com/acme/widgets")).toBe("acme/widgets");
     expect(githubRepositoryOf("https://gitlab.com/acme/widgets.git")).toBeNull();
     expect(githubRepositoryOf("https://github.com/acme/widgets/extra")).toBeNull();
-  });
-});
-
-describe("the project on this computer a workspace's copy was checked out from (core#2191)", () => {
-  const HERE = EnvironmentId.make("env-here");
-  const project = (
-    repo: string,
-    title = "widget",
-    environmentId = HERE,
-  ): Pick<
-    EnvironmentProject,
-    "environmentId" | "title" | "workspaceRoot" | "repositoryIdentity"
-  > => ({
-    environmentId,
-    title,
-    workspaceRoot: `/home/me/code/${title}`,
-    repositoryIdentity: {
-      canonicalKey: `github.com/${repo}`,
-      locator: {
-        source: "git-remote",
-        remoteName: "origin",
-        remoteUrl: `https://github.com/${repo}.git`,
-      },
-    },
-  });
-  const ALICE = project("alice/widget");
-  const copy = { title: "widget", workspaceRoot: "/home/dev/src/widget" };
-
-  it("has its repository's name as the folder and its title", () => {
-    expect(checkedOutFrom(copy, [project("alice/gadget", "gadget"), ALICE], HERE)).toBe(ALICE);
-  });
-
-  it.each([
-    ["another title", { ...copy, title: "home" }, [ALICE]],
-    ["another folder", { ...copy, workspaceRoot: "/home/dev/widget" }, [ALICE]],
-    ["a project of another machine", copy, [project("alice/widget", "widget", MACHINE)]],
-    ["a project with no remote", copy, [{ ...ALICE, repositoryIdentity: null }]],
-    ["projects of two repositories", copy, [ALICE, project("bob/widget")]],
-  ])("isn't guessed from %s", (_what, from, projects) => {
-    expect(checkedOutFrom(from, projects, HERE)).toBeNull();
   });
 });
 

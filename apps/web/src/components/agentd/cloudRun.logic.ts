@@ -323,28 +323,23 @@ export const remoteUrlOf = ({
 export const checkoutFolder = (repo: string) => `/src/${repo.slice(repo.indexOf("/") + 1)}`;
 
 /**
- * The project on this computer that one in a workspace was checked out from, told by what the
- * checkout keeps: the repository's name as its folder, and the title. Null when projects of several
- * repositories fit: another one's files are worse than none.
+ * OWNER/REPO of each project this app had a workspace check out, by machine and project: what is
+ * left to tell its repository by once that server can't be asked (core#2196).
  */
-export function checkedOutFrom<
-  TProject extends Pick<
-    EnvironmentProject,
-    "environmentId" | "title" | "workspaceRoot" | "repositoryIdentity"
-  >,
->(
-  copy: Pick<TProject, "title" | "workspaceRoot">,
-  projects: ReadonlyArray<TProject>,
-  computer: EnvironmentId,
-): TProject | null {
-  const from = new Map<string, TProject>();
-  for (const project of projects) {
-    if (project.environmentId !== computer || project.title !== copy.title) continue;
-    const repo = githubRepositoryOf(remoteUrlOf(project));
-    if (repo !== null && copy.workspaceRoot.endsWith(checkoutFolder(repo))) from.set(repo, project);
-  }
-  return from.size === 1 ? [...from.values()][0]! : null;
-}
+export const CloudCheckouts = Schema.Record(Schema.String, AgentdGitHubRepository);
+
+/** The project with the GitHub repository it was checked out from. */
+export const withRepository = (project: EnvironmentProject, repo: string): EnvironmentProject => ({
+  ...project,
+  repositoryIdentity: {
+    canonicalKey: `github.com/${repo}`,
+    locator: {
+      source: "git-remote",
+      remoteName: "origin",
+      remoteUrl: `https://github.com/${repo}.git`,
+    },
+  },
+});
 
 /** Only a workspace this computer holds the key of can be woken and connected from here. */
 const reachableThere = ({ workspaces, place }: CloudWorkspaces) =>
