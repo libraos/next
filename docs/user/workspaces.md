@@ -216,6 +216,10 @@ goes out with the same model from your company's gateway, at the same effort. If
 have that model, your message stays in the box, and the app says which model is missing so you can
 choose another.
 
+A model you picked stays picked while your workspace reconnects and loads its models. If you send
+before that model is ready, your message waits, or it stays in the box and the app says why. It never
+goes out with another model instead.
+
 If your workspaces aren't on a company gateway, you set the limits yourself: the first time you pick
 **Cloud**, Next shows what the workspace costs an hour while it runs, that models are billed
 separately, and the daily and monthly limits ($2 and $20 unless you change them). On a gateway of

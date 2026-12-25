@@ -113,6 +113,7 @@ import {
   useCompanyModels,
   useListedModelSettings,
 } from "./agentd/useCompanyModels";
+import { agentLoads } from "./agentd/companyModel.logic";
 import { useWakeOnSend } from "./agentd/useWakeOnSend";
 import { useFolderOnSend } from "./agentd/useFolderOnSend";
 import { useFolderChatEnd, useFolderNotBack } from "./agentd/FolderSyncLines";
@@ -1831,8 +1832,10 @@ export default function ChatView(props: ChatViewProps) {
       lockedInstanceId: activeRuntime?.providerInstanceId ?? activeThreadModelInstanceId,
       chosen:
         composerModelSelectionApplies &&
-        composerModelSelectionExplicit &&
-        composerSelectedModelSelection !== null,
+        composerSelectedModelSelection !== null &&
+        (composerModelSelectionExplicit ||
+          (companyModels.shown !== null &&
+            isWorkspaceGatewayInstanceId(companyModels.shown.instanceId))),
     });
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
@@ -3325,10 +3328,25 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   // agentd: a workspace on its own gateway never gets these chosen models' providers (core#2138).
-  const ownGatewayLacking = ownGatewayLacks(providerStatuses, [
-    ...(missingInstanceId === undefined ? [] : [missingInstanceId]),
-    ...(multipleModelSelections ?? []).map((selection) => selection.instanceId),
-  ]);
+  const ownGatewayLacking =
+    companyModels.asks || companyModels.loading !== null
+      ? null
+      : ownGatewayLacks(providerStatuses, [
+          ...(missingInstanceId === undefined ? [] : [missingInstanceId]),
+          ...(multipleModelSelections ?? []).map((selection) => selection.instanceId),
+        ]);
+  // agentd: a picked model whose agent still loads stays, and isn't sent until it has (core#2182).
+  const pickLoads =
+    multipleModelSelections === null &&
+    missingInstanceId !== undefined &&
+    agentLoads(providerStatuses, [missingInstanceId]);
+  // A list from before the workspace went offline refuses nothing: the Send wakes it and asks.
+  const asksOnWake = activeEnvironmentUnavailable && (companyModels.asks || pickLoads);
+  const loadingModel =
+    runsOnCompanyCloud || activeEnvironmentUnavailable
+      ? null
+      : (companyModels.loading ??
+        (pickLoads ? (composerSelectedModelSelection?.model ?? null) : null));
   const draftSettled =
     isLocalDraftThread &&
     !isSendBusy &&
@@ -3347,13 +3365,14 @@ export default function ChatView(props: ChatViewProps) {
       providerEnvironmentId === undefined
         ? null
         : (environmentById.get(providerEnvironmentId)?.label ?? null),
-    instanceId: runsOnCompanyCloud ? undefined : missingInstanceId,
+    instanceId: runsOnCompanyCloud || asksOnWake ? undefined : missingInstanceId,
     model:
       composerSelectedModelSelection?.instanceId === missingInstanceId
         ? (composerSelectedModelSelection?.model ?? null)
         : null,
     ownGateway: ownGatewayLacking === "libraos",
     missing: companyModels.missing,
+    loading: loadingModel,
     providersByEnvironment,
   });
   // A held send waits until the host has said what this connection may do; a refusal ends the wait.
@@ -3459,9 +3478,12 @@ export default function ChatView(props: ChatViewProps) {
     selections: fanoutSelectionsAtom,
     sendsTo: composerSendsTo,
     // agentd: as a queued wake, it waits for the host's answer; a refusal ends the wait (core#2082),
-    // as does a model that never comes there, which sendThroughGateway returns (core#2138).
+    // as does a model that never comes there, which sendThroughGateway returns (core#2138), or one
+    // whose agent there still loads (core#2182).
     ready:
-      (draftSendReady || (draftSettled && ownGatewayLacking !== null)) &&
+      (draftSendReady ||
+        (draftSettled &&
+          (ownGatewayLacking !== null || pickLoads || companyModels.loading !== null))) &&
       (canOperateThread || operateScopeDenied),
     send: sendThroughGateway,
     changed: draftChangedWhilePreparing,
@@ -4891,10 +4913,12 @@ export default function ChatView(props: ChatViewProps) {
                                                 : (projectCloneSendBlockReason ??
                                                   (companyModels.missing !== null
                                                     ? gt`Your company gateway doesn’t have ${{ models: companyModels.missing }}. Choose another model.`
-                                                    : ownGatewayLacking === "libraos" &&
-                                                        !runsOnCompanyCloud
-                                                      ? gt`LibraOS models don’t run on this workspace. Choose another model.`
-                                                      : null))))
+                                                    : loadingModel !== null
+                                                      ? gt`The model you chose isn’t ready yet. Retry in a moment, or choose another model.`
+                                                      : ownGatewayLacking === "libraos" &&
+                                                          !runsOnCompanyCloud
+                                                        ? gt`LibraOS models don’t run on this workspace. Choose another model.`
+                                                        : null))))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}
@@ -4920,7 +4944,7 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 environmentUnavailable={activeEnvironmentUnavailableState}
                                 sendWakesEnvironment={wakeOnSend.sendWakes}
-                                runsElsewhere={runsOnCompanyCloud}
+                                runsElsewhere={runsOnCompanyCloud || asksOnWake}
                                 activePendingApproval={activePendingApproval}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}

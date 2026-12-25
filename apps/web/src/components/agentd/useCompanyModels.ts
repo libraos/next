@@ -22,6 +22,7 @@ import {
   companyDefaultHere,
   companyDefaultModel,
   eachOnce,
+  gatewayLoads,
   gatewayWorkspaceOf,
   libraosModel,
   modelThere,
@@ -69,6 +70,10 @@ export function useCompanyModels(input: {
   readonly choice: ReadonlyArray<ModelSelection> | null;
   /** The names of picked models that the company gateway doesn't have. */
   readonly missing: string | null;
+  /** The same of a chat on the workspace while an agent there still loads, which may have them. */
+  readonly loading: string | null;
+  /** The chat is on the company's workspace, whose list is old: its Send wakes that and asks. */
+  readonly asks: boolean;
 } {
   const { draftId, environmentId, providersByEnvironment, active, picked, choice } = input;
   const { target, sendsTo, company } = useRunOnTarget(draftId);
@@ -89,7 +94,8 @@ export function useCompanyModels(input: {
   );
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(cloud ?? environmentId));
   const { connection } = useEnvironmentConnection(cloud);
-  if (draftId === null) return { lists: null, shown: null, choice, missing: null };
+  if (draftId === null)
+    return { lists: null, shown: null, choice, missing: null, loading: null, asks: false };
 
   const here = providersByEnvironment.get(leavesFor ?? environmentId) ?? NO_PROVIDERS;
   const workspace =
@@ -132,13 +138,18 @@ export function useCompanyModels(input: {
             : null;
   const picks = choice ?? (picked && active !== null ? [active] : []);
   // A list read before the workspace went to sleep refuses nothing: the Send wakes it and asks.
-  const refuses = there?.company === true && (!toCompany || connection?.phase === "connected");
-  const picksThere = refuses ? modelsThere(picks, from, there) : null;
+  const connected = connection?.phase === "connected";
+  const picksThere = there?.company === true && connected ? modelsThere(picks, from, there) : null;
+  const lacks = picksThere !== null && "missing" in picksThere ? picksThere.missing : null;
+  const loads = there !== null && gatewayLoads(there.providers);
   return {
     lists: toCompany && there !== null ? cloud : leavesFor,
     shown,
     choice: choice && followAll(choice, follow),
-    missing: picksThere !== null && "missing" in picksThere ? picksThere.missing : null,
+    missing: loads ? null : lacks,
+    // A chat that only goes there waits for those agents as it is sent.
+    loading: loads && !toCompany ? lacks : null,
+    asks: there?.company === true && !toCompany && !connected,
   };
 }
 

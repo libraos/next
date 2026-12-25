@@ -6843,6 +6843,7 @@
   "67a503b54c93e830": "Carregando mensagens",
   "1d71de619ed453a1": "Preparando o worktree",
   "52f5ed5ec694cc56": ["O gateway da sua empresa não tem ", ["models"], ". Escolha outro modelo."],
+  "ed0225243f73bcce": "O modelo escolhido ainda não está pronto. Tente de novo em instantes ou escolha outro modelo.",
   "9c56cbf99bb32118": "Os modelos da LibraOS não rodam neste workspace. Escolha outro modelo.",
   "14e47f82040ceff1": "A API da área de transferência não está disponível ao copiar o comando.",
   "fe23c9028563a843": "Falha ao copiar o comando para a área de transferência.",
@@ -25586,6 +25587,8 @@
   "a945a6b908426a80": "Limite atingido",
   "e1bcdbdf8a2b48ae": "Excedente ativado",
   "9ac2e6108b1e077c": "Escolha outro modelo.",
+  "3572efb134408f75": [["model"], " ainda não está pronto em ", ["machine"]],
+  "268a176aeef741a7": "Esta conversa mantém o modelo que você escolheu. Tente de novo em instantes ou escolha outro modelo.",
   "a2ba193e74ee5e1b": "esta máquina",
   "b10f221842c07d3e": ["Os modelos da LibraOS não rodam em ", ["machine"]],
   "bc8113185141f629": [

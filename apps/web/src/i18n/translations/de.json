@@ -6914,6 +6914,7 @@
   "67a503b54c93e830": "Nachrichten werden geladen",
   "1d71de619ed453a1": "Worktree wird vorbereitet",
   "52f5ed5ec694cc56": ["Dein Firmen-Gateway hat ", ["models"], " nicht. Wähle ein anderes Modell."],
+  "ed0225243f73bcce": "Das gewählte Modell ist noch nicht bereit. Versuche es gleich noch einmal oder wähle ein anderes Modell.",
   "9c56cbf99bb32118": "LibraOS-Modelle laufen in diesem Workspace nicht. Wähle ein anderes Modell.",
   "14e47f82040ceff1": "Die Zwischenablage-API ist beim Kopieren des Befehls nicht verfügbar.",
   "fe23c9028563a843": "Der Befehl konnte nicht in die Zwischenablage kopiert werden.",
@@ -25646,6 +25647,8 @@
   "a945a6b908426a80": "Limit erreicht",
   "e1bcdbdf8a2b48ae": "Mehrverbrauch aktiv",
   "9ac2e6108b1e077c": "Wähle ein anderes Modell.",
+  "3572efb134408f75": [["model"], " ist auf ", ["machine"], " noch nicht bereit"],
+  "268a176aeef741a7": "Dieser Thread behält das gewählte Modell. Versuche es gleich noch einmal oder wähle ein anderes Modell.",
   "a2ba193e74ee5e1b": "diesem Rechner",
   "b10f221842c07d3e": ["LibraOS-Modelle laufen nicht auf ", ["machine"]],
   "bc8113185141f629": [

@@ -33,7 +33,7 @@ import {
   waitForEnvironment,
   wakeCloudWorkspace,
 } from "./cloudRun";
-import { readModelsThere, waitForModelsThere } from "./companyModel";
+import { modelsLoad, readModelsThere, waitForModelsThere } from "./companyModel";
 import {
   listsOwnGateway,
   ownDefaultLoads,
@@ -316,10 +316,12 @@ export function watchQueuedSend(
     if (finishEdits() !== "ready" || rechosen || placeOf(target) !== place) return "edited";
     // Another account signed in after LibraOS Engine was asked, while the composer wasn't ready.
     if (machine !== undefined && mayBeAnothers(machine)) return "edited";
-    const now = modelsKey(sendsTo());
+    const goesTo = sendsTo();
+    const now = modelsKey(goesTo);
     // Back on a gateway, the composer shows the same models as that gateway has them.
     const there = sent === null ? null : readModelsThere(sent.from, sent);
     if (there !== null && "missing" in there) return there;
+    if (machine !== undefined && modelsLoad(machine, goesTo)) return "unavailable";
     if (now === models || (there !== null && now === modelsKey(there.models))) return "ready";
     if (unpicked === null || !listsOwnGateway(unpicked.environmentId)) return "unavailable";
     const own = ownGatewayDefault(unpicked);

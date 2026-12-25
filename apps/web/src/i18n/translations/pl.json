@@ -7610,6 +7610,7 @@
   "67a503b54c93e830": "Wczytywanie wiadomości",
   "1d71de619ed453a1": "Przygotowywanie worktree",
   "52f5ed5ec694cc56": ["Brama Twojej firmy nie ma modelu ", ["models"], ". Wybierz inny model."],
+  "ed0225243f73bcce": "Wybrany model nie jest jeszcze gotowy. Spróbuj ponownie za chwilę albo wybierz inny model.",
   "9c56cbf99bb32118": "Modele LibraOS nie działają w tym obszarze roboczym. Wybierz inny model.",
   "14e47f82040ceff1": "Clipboard API jest niedostępne podczas kopiowania polecenia.",
   "fe23c9028563a843": "Nie udało się skopiować polecenia do schowka.",
@@ -27259,6 +27260,8 @@
   "a945a6b908426a80": "Osiągnięto limit",
   "e1bcdbdf8a2b48ae": "Nadwyżka włączona",
   "9ac2e6108b1e077c": "Wybierz inny model.",
+  "3572efb134408f75": ["Model ", ["model"], " nie jest jeszcze gotowy na ", ["machine"]],
+  "268a176aeef741a7": "Ten wątek zostaje przy wybranym modelu. Spróbuj ponownie za chwilę albo wybierz inny model.",
   "a2ba193e74ee5e1b": "tej maszynie",
   "b10f221842c07d3e": ["Modele LibraOS nie działają na ", ["machine"]],
   "bc8113185141f629": [
