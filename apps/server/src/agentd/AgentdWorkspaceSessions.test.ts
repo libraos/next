@@ -349,6 +349,14 @@ process.stdin.on("end", () => {
     console.log(JSON.stringify({ set: { name, item: rest[0], state: rest.includes("--clear") ? "cleared" : "set" } }));
     process.exit(0);
   }
+  // Whose key the workers hold: the script itself runs, over a home with Engine's key file.
+  if (stdin.includes('{"workersKey"')) {
+    fs.rmSync("inside-home", { recursive: true, force: true });
+    fs.mkdirSync("inside-home/.config/libraos", { recursive: true });
+    if (fs.existsSync("workers-key")) fs.copyFileSync("workers-key", "inside-home/.config/libraos/model-key");
+    process.stdout.write(require("node:child_process").execFileSync("sh", ["-s"], { input: stdin, env: { ...process.env, HOME: process.cwd() + "/inside-home" } }));
+    process.exit(0);
+  }
   if (stdin.includes('"installed"')) {
     if (fs.existsSync("installed")) console.log(JSON.stringify({ installed: fs.readFileSync("installed", "utf8") }));
     process.exit(0);
@@ -854,6 +862,7 @@ describe("AgentdWorkspaceSessions machine", () => {
       return Array.isArray(call.rest) && call.rest.includes("--clear")
         ? "workers clear"
         : "workers";
+    if (stdin.includes('{"workersKey"')) return "workers held?";
     return (
       /relay workspace (\w+)/.exec(stdin)?.[1] ??
       (stdin.includes('STATE_KEY="$1"')
@@ -1222,6 +1231,58 @@ describe("AgentdWorkspaceSessions machine", () => {
       }).pipe(Effect.scoped),
   );
 
+  it.effect.each([
+    { end: "disconnect", holds: "the person's" },
+    { end: "remove", holds: "the person's" },
+    { end: "disconnect", holds: "its own" },
+    { end: "remove", holds: "its own" },
+  ] as const)(
+    "$end after a move whose clear failed leaves the workers $holds key as it should (core#2143)",
+    ({ end, holds }) =>
+      Effect.gen(function* () {
+        const { run, remove, calls, home, secrets, onOwnGateway } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        onOwnGateway(null);
+        const scenario = NodePath.join(home, "scenario");
+        const workersKey = NodePath.join(home, "workers-key");
+        NodeFS.writeFileSync(scenario, "workers_fail");
+        expect((yield* run("connect")).kind).toBe("connected");
+        // The clear failed, so the record still says this computer set the workers' key.
+        expect(record(secrets)?.workersKey).toBe(true);
+        NodeFS.rmSync(scenario);
+        // Set in Machines since: the same file inside, and no word of it here.
+        if (holds === "the person's") NodeFS.writeFileSync(workersKey, "lk_person-own-key");
+        const before = calls().length;
+        expect((yield* end === "disconnect" ? run("disconnect") : remove()).kind).toBe(
+          end === "disconnect" ? "disconnected" : "removed",
+        );
+        if (holds === "the person's") {
+          expect(NodeFS.readFileSync(workersKey, "utf8")).toBe("lk_person-own-key");
+          expect(calls().slice(before).map(step)).not.toContain("workers clear");
+        } else expect(NodeFS.existsSync(workersKey)).toBe(false);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "a second Disconnect still clears the key it gave once LibraOS revoked it and the first clear failed (core#2143)",
+    () =>
+      Effect.gen(function* () {
+        const { run, home, consoleRelay } = yield* machines({ gateway: true, workers: "missing" });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        const scenario = NodePath.join(home, "scenario");
+        NodeFS.writeFileSync(scenario, "workers_fail");
+        consoleRelay.failSignOuts(1);
+        expect((yield* run("disconnect")).kind).toBe("disconnecting");
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+        NodeFS.rmSync(scenario);
+        expect((yield* run("disconnect")).kind).toBe("disconnected");
+        expect(NodeFS.existsSync(NodePath.join(home, "workers-key"))).toBe(false);
+      }).pipe(Effect.scoped),
+  );
+
   it.effect(
     "keeps the person's own LibraOS key in a workspace on its own gateway (core#2138)",
     () =>
@@ -1454,7 +1515,12 @@ describe("AgentdWorkspaceSessions machine", () => {
         // Disconnect revokes the key and has Engine take out what it set for the workers.
         const before = calls().length;
         expect((yield* run("disconnect")).kind).toBe("disconnected");
-        expect(calls().slice(before).map(step)).toEqual(["workers clear", "forget", "stop"]);
+        expect(calls().slice(before).map(step)).toEqual([
+          "workers held?",
+          "workers clear",
+          "forget",
+          "stop",
+        ]);
         expect(NodeFS.existsSync(NodePath.join(home, "workers-key"))).toBe(false);
         expect(consoleRelay.gatewayKeys()[0]?.revoked).toBe(true);
       }).pipe(Effect.scoped),
@@ -1589,7 +1655,12 @@ describe("AgentdWorkspaceSessions machine", () => {
         expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2", workersKey: true });
         const removing = calls().length;
         expect((yield* remove()).kind).toBe("removed");
-        expect(calls().slice(removing).map(step)).toEqual(["workers clear", "forget", "stop"]);
+        expect(calls().slice(removing).map(step)).toEqual([
+          "workers held?",
+          "workers clear",
+          "forget",
+          "stop",
+        ]);
         expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true, true]);
       }).pipe(Effect.scoped),
   );

@@ -82,6 +82,8 @@ import {
   updateStateOf,
   workersKeyClearCommand,
   workersKeyCommand,
+  workersKeyHeldCommand,
+  workersKeyHeldOf,
   workersModelCommand,
   workspaceNotReady,
   workspaceServerRelease,
@@ -757,6 +759,27 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
   });
 
   /**
+   * As a workspace is disconnected or removed: the workers key goes only while it is one this
+   * computer gave. The person can have set their own since, so the record's word isn't enough.
+   */
+  const clearGivenWorkersKey = Effect.fn("AgentdWorkspaceSessions.clearGivenWorkersKey")(function* (
+    name: string,
+    record: WorkspaceHostRecord,
+  ) {
+    if (record.workersKey !== true) return;
+    const hints = Object.values(record.gatewayKeyHints ?? {});
+    const asked = yield* exec(workersKeyHeldCommand(name, hints), "1 minute");
+    const held = asked === null ? "unknown" : workersKeyHeldOf(asked);
+    // `none`: an earlier clear may have left Engine's settings naming the file it took out.
+    if (held === "given" || held === "none") yield* clearWorkersKey(name);
+    else
+      yield* Effect.logInfo("LibraOS Next: a workspace's workers key was left as it is", {
+        workspace: name,
+        held,
+      });
+  });
+
+  /**
    * The inside server's device proof key, bound to the workspace's own sign-in (cloud#917): the
    * proof is made inside, Console's answer kept there. Unanswered, its agents go without a proof.
    */
@@ -824,11 +847,11 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     const takeBack = Effect.fn("AgentdWorkspaceSessions.takeBackGatewayKey")(function* (
       workersMayHold: boolean,
     ) {
-      const back =
-        (yield* revoke(made.id)) === "revoked"
-          ? record
-          : withGatewayKeyHint(withOldGatewayKey(record, made.id), made.id, made.hint);
-      const kept = workersMayHold ? { ...back, workersKey: true } : back;
+      const revoked = (yield* revoke(made.id)) === "revoked";
+      const back = revoked ? record : withOldGatewayKey(record, made.id);
+      const named =
+        revoked && !workersMayHold ? back : withGatewayKeyHint(back, made.id, made.hint);
+      const kept = workersMayHold ? { ...named, workersKey: true } : named;
       yield* write(kept);
       return kept;
     });
@@ -937,12 +960,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         const revoked = yield* withRelay(
           revokeWorkspaceGatewayKey({ consoleUrl: record.consoleUrl, accessToken, keyId }),
         ).pipe(Effect.orElseSucceed(() => "retry" as const));
-        if (revoked !== "revoked") continue;
-        const { gatewayKeyHints } = next;
-        next = withoutGatewayKey(next, keyId);
-        // While the workers may still hold it, its hint tells it from a key the person sets.
-        if (next.workersKey === true && gatewayKeyHints !== undefined)
-          next = { ...next, gatewayKeyHints };
+        if (revoked === "revoked") next = withoutGatewayKey(next, keyId);
       }
     if (next !== record) yield* withRelay(writeWorkspaceHost(name, next)).pipe(Effect.ignore);
     const workers = yield* workersModel(name);
@@ -1826,7 +1844,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     const relayRoute = relayHostId === "" ? {} : { relayHostId };
     const keyLeft = keysLeft.get(name);
     const keyRoute = keyLeft === undefined ? {} : { gatewayKeyLeft: keyLeft };
-    if (revoked.kind !== "none" && revoked.record.workersKey === true) yield* clearWorkersKey(name);
+    if (revoked.kind !== "none") yield* clearGivenWorkersKey(name, revoked.record);
     // A saved workspace keeps its files: its host is revoked, so it never connects again with them.
     const forgotten = yield* exec(forgetCommand(name), "1 minute");
     const stopped = yield* exec(stopCommand(name), "1 minute");
@@ -1914,7 +1932,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
       }),
     );
     if (keysLeft === "unreadable") return removeFailed(name);
-    if (record.workersKey === true) yield* clearWorkersKey(name);
+    yield* clearGivenWorkersKey(name, record);
     yield* exec(forgetCommand(name), "1 minute");
     yield* exec(stopCommand(name), "1 minute");
     // A stuck host's record stays under its retired key: Machines names it (`manualCleanup`).

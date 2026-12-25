@@ -26,6 +26,7 @@ import { LibraosGateway } from "../gateway/LibraosGateway.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
+import { KEY_HINT_LENGTH, SET_KEY_FILE } from "./agentdWorkspaceMachine.ts";
 import { gatewayOriginOf } from "./agentdWorkspaces.ts";
 
 /** Present while this server is a workspace's on its own gateway; names the gateway when known. */
@@ -34,10 +35,6 @@ const workspaceModelGatewayFile = (path: Path.Path, stateDir: string) =>
 
 /** Engine's file for the workspace's key inside, under the home folder. */
 const WORKSPACE_KEY_FILE = ".config/libraos/workspace-model-key";
-/** Engine's file for a key `workspace set NAME model-key` put in: the person's, or an app's. */
-const SET_KEY_FILE = ".config/libraos/model-key";
-/** Console's hint is `lk_` and six characters; a shorter one could fit another key too. */
-const KEY_HINT_LENGTH = 9;
 
 export class WorkspaceModelGatewayError extends Schema.TaggedError<WorkspaceModelGatewayError>()(
   "WorkspaceModelGatewayError",
