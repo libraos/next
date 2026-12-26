@@ -160,7 +160,6 @@ describe("rankModelPickerSearch", () => {
     ).toEqual(["Alpha", "Beta"]);
   });
 
-<<<<<<< HEAD
   it("takes an agent's name of several words whole, so Claude Code does not read as Codex", () => {
     const opus = { name: "Claude Opus 5.5", subProvider: "anthropic" };
     const agents = [
@@ -214,7 +213,8 @@ describe("rankModelPickerSearch", () => {
       "claude-sonnet-5-5 @ Claude Code · Company gateway",
     ]);
     expect(found("35b")).toEqual(["acme/coder-35b @ Claude Code · Company gateway"]);
-=======
+  });
+
   it("ranks a direct match in a later field above a fuzzy match in the name", () => {
     expect(
       search("gpt", [
@@ -242,6 +242,5 @@ describe("rankModelPickerSearch", () => {
         },
       ]),
     ).toEqual(["GPT-5.6 Sol", "GPT-5.6 Sol Fast"]);
->>>>>>> upstream/main
   });
 });

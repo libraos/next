@@ -1,9 +1,5 @@
-<<<<<<< HEAD
-import { describe, it } from "@effect/vitest";
-import { HOSTED_RELAY_ENABLED } from "@t3tools/shared/hostedRelay";
-=======
 import { describe, expect, it } from "@effect/vitest";
->>>>>>> upstream/main
+import { HOSTED_RELAY_ENABLED } from "@t3tools/shared/hostedRelay";
 
 import type { StoryStep } from "../testkit/story/Runner.ts";
 import * as Story from "../testkit/story/Story.ts";

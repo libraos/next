@@ -9,13 +9,9 @@ import {
 } from "@t3tools/source-control-core/server/driver";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-<<<<<<< HEAD
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
-import { HttpClient } from "effect/http";
-=======
 import * as HttpClient from "effect/http/HttpClient";
->>>>>>> upstream/main
 
 import { definition } from "../shared/definition.ts";
 

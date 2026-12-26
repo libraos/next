@@ -7,28 +7,14 @@
   ],
   "type": "module",
   "exports": {
-<<<<<<< HEAD
-    ".": {
-      "types": "./src/index.ts",
-      "import": "./src/index.ts"
-    },
-    "./desktopBootstrap": {
-      "types": "./src/desktopBootstrap.ts",
-      "import": "./src/desktopBootstrap.ts"
-    },
-    "./settings": {
-      "types": "./src/settings.ts",
-      "import": "./src/settings.ts"
-    },
-    "./relay": {
-      "types": "./src/relay.ts",
-      "import": "./src/relay.ts"
-    }
-  },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
-=======
     "./acpRegistry": "./src/acpRegistry.ts",
+    "./agentd": "./src/agentd.ts",
+    "./agentdCustomize": "./src/agentdCustomize.ts",
+    "./agentdFolderSync": "./src/agentdFolderSync.ts",
+    "./agentdHostedKnowledge": "./src/agentdHostedKnowledge.ts",
+    "./agentdPlugins": "./src/agentdPlugins.ts",
+    "./agentdSchedules": "./src/agentdSchedules.ts",
+    "./agentdSkills": "./src/agentdSkills.ts",
     "./agentFeedback": "./src/agentFeedback.ts",
     "./agentSessions": "./src/agentSessions.ts",
     "./agentTools": "./src/agentTools.ts",
@@ -46,6 +32,7 @@
     "./clientRpcPermissions": "./src/clientRpcPermissions.ts",
     "./composerContext": "./src/composerContext.ts",
     "./composerContextClipboard": "./src/composerContextClipboard.ts",
+    "./customGateway": "./src/customGateway.ts",
     "./desktopAppActivation": "./src/desktopAppActivation.ts",
     "./desktopBootstrap": "./src/desktopBootstrap.ts",
     "./desktopBrowser": "./src/desktopBrowser.ts",
@@ -55,6 +42,7 @@
     "./environmentConnectHttp": "./src/environmentConnectHttp.ts",
     "./environmentHttp": "./src/environmentHttp.ts",
     "./filesystem": "./src/filesystem.ts",
+    "./gatewayMediaMcp": "./src/gatewayMediaMcp.ts",
     "./git": "./src/git.ts",
     "./guestShare": "./src/guestShare.ts",
     "./guestStream": "./src/guestStream.ts",
@@ -62,6 +50,8 @@
     "./ipc": "./src/ipc.ts",
     "./issue": "./src/issue.ts",
     "./keybindings": "./src/keybindings.ts",
+    "./libraosGateway": "./src/libraosGateway.ts",
+    "./libraosTeams": "./src/libraosTeams.ts",
     "./managedPolicy": "./src/managedPolicy.ts",
     "./mcpApps": "./src/mcpApps.ts",
     "./milestones": "./src/milestones.ts",
@@ -88,6 +78,7 @@
     "./readAloud": "./src/readAloud.ts",
     "./relay": "./src/relay.ts",
     "./relayClient": "./src/relayClient.ts",
+    "./relayHost": "./src/relayHost.ts",
     "./remoteAccess": "./src/remoteAccess.ts",
     "./resourceTelemetry": "./src/resourceTelemetry.ts",
     "./review": "./src/review.ts",
@@ -105,6 +96,7 @@
     "./threadMetadataMcp": "./src/threadMetadataMcp.ts",
     "./threadPullRequest": "./src/threadPullRequest.ts",
     "./threadSearch": "./src/threadSearch.ts",
+    "./threadTags": "./src/threadTags.ts",
     "./threadTitle": "./src/threadTitle.ts",
     "./usage": "./src/usage.ts",
     "./usageLimitSourceId": "./src/usageLimitSourceId.ts",
@@ -114,7 +106,6 @@
     "./worktreeMcp": "./src/worktreeMcp.ts",
     "./worktreeSetup": "./src/worktreeSetup.ts",
     "./wrapped": "./src/wrapped.ts"
->>>>>>> upstream/main
   },
   "dependencies": {
     "effect": "catalog:"

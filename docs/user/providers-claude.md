@@ -29,17 +29,17 @@ Add a second Claude instance with **Add provider** in **Settings → Providers**
 ## Compact long conversations
 
 - **Auto-compact threshold**: Set **Auto-compact after** (`100000`–`1000000` tokens) in the Claude instance settings to trigger summarization earlier without changing the model's context window.
-- **Background compaction** in **Settings → Labs** lets T3 prepare a summary on a copy of the conversation. Each summary [counts toward Claude usage](https://code.claude.com/docs/en/settings-reference#precomputecompactionenabled), even if you never use it. Set `"precomputeCompactionEnabled": false` in Claude's settings to skip background summaries while keeping automatic and manual compaction. While a server the agent started is running, such as a dev server or a database, Claude compacts the conversation in place, because switching to the copy would stop that server.
+- **Background compaction** in **Settings → Labs** lets LibraOS Next prepare a summary on a copy of the conversation. Each summary [counts toward Claude usage](https://code.claude.com/docs/en/settings-reference#precomputecompactionenabled), even if you never use it. Set `"precomputeCompactionEnabled": false` in Claude's settings to skip background summaries while keeping automatic and manual compaction. While a server the agent started is running, such as a dev server or a database, Claude compacts the conversation in place, because switching to the copy would stop that server.
 - **Manual compaction**: Send `/compact` in chat.
 - **Idle compaction (>200k tokens)**: Configure **Settings → Providers → Advanced → Compact idle threads** (overridable per instance):
   - **When you return** (default): Shows a **Compact** chip next to Send once Claude's prompt cache expires (~1 hour on subscriptions, 5 min on API/Bedrock/Vertex). Click it to switch to **Keep** if you want full history.
   - **Before the cache expires (beta)**: Automatically sends `/compact` shortly before the cache expires while history is still cached (falls back to **When you return** if missed).
   - **Never**: Disables idle compaction prompts.
-  - **Scheduled tasks**: After a task continues a thread, T3 Code sends `/compact` right away when the next scheduled run in the same conversation comes after the cache expires. Runs started by a webhook do not trigger this. **Never** turns this off.
+  - **Scheduled tasks**: After a task continues a thread, LibraOS Next sends `/compact` right away when the next scheduled run in the same conversation comes after the cache expires. Runs started by a webhook do not trigger this. **Never** turns this off.
 
 ## Steering, usage limits, and tasks
 
-- **Steering**: When you steer, T3 immediately asks Claude to move eligible shell commands and subagents to the background. Claude can then read your message while the work continues. Other tools may need to finish first. If Claude exits or drops the message, T3 queues it for the next turn.
+- **Steering**: When you steer, LibraOS Next immediately asks Claude to move eligible shell commands and subagents to the background. Claude can then read your message while the work continues. Other tools may need to finish first. If Claude exits or drops the message, LibraOS Next queues it for the next turn.
 - **Usage limits**: Mid-turn limit hits display the window and reset time; Claude holds the turn until reset, or you can stop and resume later.
 - **Task lists**: Add `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the instance's **Environment variables** to show Claude's task list progress in web and desktop threads.
 - **Auto mode**: Uses Claude Code's native auto mode (disabled if `disableAutoMode` is set in Claude's managed, user, or project settings). See [Permission modes](./permission-modes.md).
@@ -51,9 +51,15 @@ Add a second Claude instance with **Add provider** in **Settings → Providers**
 
 ## Claude in Chrome
 
-To use the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) in LibraOS Next threads, add `--chrome` to **Launch arguments** in the Claude instance settings (applies to new sessions). Requires a direct Anthropic `/login` plan—not supported with API keys, `setup-token`, Bedrock/Vertex, or WSL.
+When the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) is installed in a common Chrome, Edge, Brave, or other Chromium browser profile on the machine that runs Claude, new Claude sessions start with Claude in Chrome on. Ask Claude to use your browser when a task needs your signed-in sites. Claude still uses LibraOS Next's own browser for normal preview work.
 
-<<<<<<< HEAD
+- You need a direct Anthropic `/login` plan. The extension must be on and signed in to the same Claude account. Claude Code keeps Chrome off for API keys, `setup-token`, Bedrock/Vertex, WSL, and organizations that block it. The first connection can ask you to restart your browser.
+- LibraOS Next looks for the extension only on the machine that runs Claude. Claude Code picks the browser it connects to.
+- If LibraOS Next does not find your browser profile, add `--chrome` to **Launch arguments**.
+- To turn it off, add `--no-chrome` to **Launch arguments**. You can also set `CLAUDE_CODE_ENABLE_CFC=0` in the instance's **Environment variables** or in your user or managed Claude settings. Or turn off **Enabled by default** in Claude Code's `/chrome` menu.
+- Turning off **Settings → Browser → Agent browser access** only stops LibraOS Next from turning it on automatically. Your explicit Claude in Chrome settings still apply. Project settings cannot turn it on.
+- Claude acts on sites under your normal Claude permissions. Your permission mode and rules decide when it asks first.
+
 ## LibraOS Gateway
 
 Signing in to LibraOS, or pasting a LibraOS key, adds a **Claude Code · LibraOS** agent that sends Claude Code's requests through LibraOS Gateway (`https://api.libraos.com`). Its model picker lists only the models your key allows. Signing out or disconnecting LibraOS Gateway removes the agent and the key.
@@ -61,14 +67,6 @@ Signing in to LibraOS, or pasting a LibraOS key, adds a **Claude Code · LibraOS
 - **Which key Claude sends**: While LibraOS Next holds a LibraOS key, any Claude instance whose `ANTHROPIC_BASE_URL` is LibraOS Gateway sends that key, even if its variables or Claude's own `settings.json` name another one. Chat, the model picker and status checks all use it, so the picker shows what chat can run. To send another key there, disconnect LibraOS Gateway first.
 - **Settings your organization manages win**: If Claude's managed settings name a key, Claude sends that key. If they choose another endpoint, Claude goes there without your LibraOS key.
 - **No models, or chat refused**: When managed settings run a policy helper, or settings your organization's server sent set an endpoint or key, LibraOS Next can't tell where Claude will send requests. It then sends LibraOS Gateway no key, and the agent lists no models. Use a Claude instance with its own config directory, or ask your administrator.
-=======
-- You need a direct Anthropic `/login` plan. The extension must be on and signed in to the same Claude account. Claude Code keeps Chrome off for API keys, `setup-token`, Bedrock/Vertex, WSL, and organizations that block it. The first connection can ask you to restart your browser.
-- T3 Code looks for the extension only on the machine that runs Claude. Claude Code picks the browser it connects to.
-- If T3 Code does not find your browser profile, add `--chrome` to **Launch arguments**.
-- To turn it off, add `--no-chrome` to **Launch arguments**. You can also set `CLAUDE_CODE_ENABLE_CFC=0` in the instance's **Environment variables** or in your user or managed Claude settings. Or turn off **Enabled by default** in Claude Code's `/chrome` menu.
-- Turning off **Settings → Browser → Agent browser access** only stops T3 Code from turning it on automatically. Your explicit Claude in Chrome settings still apply. Project settings cannot turn it on.
-- Claude acts on sites under your normal Claude permissions. Your permission mode and rules decide when it asks first.
->>>>>>> upstream/main
 
 ## OpenRouter and local routers
 
@@ -82,11 +80,9 @@ Create a separate Claude instance with its own config directory (e.g. `~/.claude
 
 Add unlisted OpenRouter models via **Add custom model** in the instance settings. See the [OpenRouter Claude Code guide](https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration) or [Claude Code Router](https://github.com/musistudio/claude-code-router) for local router setup.
 
-<<<<<<< HEAD
 A Claude instance whose `ANTHROPIC_BASE_URL` points anywhere other than Anthropic's API or LibraOS Gateway shows a **Third-party** badge on its models in the model picker and a **Third-party endpoint** badge in its settings. The badge only says where requests go: LibraOS Next does not yet check that the endpoint really serves Claude, and a relay can serve another model under a Claude name.
-=======
+
 **CLIProxyAPI**: To keep Claude's prompt cache working through a [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) hub:
 
-1. Add `t3-code` to `upstream.claude.header-defaults.native-entrypoints` in the hub's config. Without it, the hub rewrites T3 Code's requests, and a thread can write most of its conversation to the cache again.
+1. Add `agentd-next` to `upstream.claude.header-defaults.native-entrypoints` in the hub's config. Without it, the hub rewrites LibraOS Next's requests, and a thread can write most of its conversation to the cache again.
 2. Then add `ENABLE_PROMPT_CACHING_1H=1` to the Claude instance's **Environment variables**. Without it, the cache lasts 5 minutes instead of 1 hour.
->>>>>>> upstream/main

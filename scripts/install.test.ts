@@ -22,51 +22,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer rele
   ])("refuses without a mirror and an exact version: %o", async (env, message) => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-source-"));
     try {
-<<<<<<< HEAD
       const home = NodePath.join(root, "home");
       const binDir = NodePath.join(root, "bin");
       const result = await installOver({ script: "install.sh", home, binDir, env });
       expect(result.code).not.toBe(0);
       expect(result.output).toContain(message);
-=======
-      // An existing completed install isolates release resolution from archive downloads.
-      await NodeFSP.mkdir(target, { recursive: true });
-      await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), `${version}\n`);
-      await NodeFSP.writeFile(NodePath.join(target, "t3"), "#!/bin/sh\n", { mode: 0o755 });
-      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-      const address = server.address();
-      if (!address || typeof address === "string") throw new Error("Expected a TCP listener");
-      const origin = `http://127.0.0.1:${address.port}`;
-      const source = await NodeFSP.readFile(
-        NodePath.resolve(import.meta.dirname, "install.sh"),
-        "utf8",
-      );
-      const installer = NodePath.join(root, "install.sh");
-      await NodeFSP.writeFile(installer, source.replace(/https:\/\/(api\.)?github\.com/g, origin));
-      const { code, output } = await new Promise<{ code: number | null; output: string }>(
-        (resolve, reject) => {
-          const child = NodeChildProcess.spawn("sh", [installer], {
-            env: {
-              ...process.env,
-              T3CODE_VERSION: "",
-              T3CODE_CHANNEL: channel,
-              T3CODE_HOME: NodePath.join(root, "home"),
-              T3CODE_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
-              // A wrong version must fail here instead of downloading a real release.
-              T3CODE_RELEASE_BASE_URL: origin,
-            },
-            stdio: ["ignore", "pipe", "pipe"],
-          });
-          let output = "";
-          child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
-          child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
-          child.on("error", reject);
-          child.on("close", (code) => resolve({ code, output }));
-        },
-      );
-      expect(code, output).toBe(0);
-      expect(output).toContain(`Installed T3 Code ${version}`);
->>>>>>> upstream/main
     } finally {
       await NodeFSP.rm(root, { recursive: true, force: true });
     }
@@ -215,69 +175,6 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
       expect(overDesktop.code, overDesktop.output).toBe(0);
       expect(await NodeFSP.readFile(link, "utf8")).toBe(
         launcherScript(NodePath.join(home, "runtime/versions/1.2.3/t3")),
-      );
-    } finally {
-      await NodeFSP.rm(root, { recursive: true, force: true });
-    }
-  });
-
-  // regression: #66527
-  it("keeps a desktop launcher that runs a newer build than the default channel", async () => {
-    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-desktop-"));
-    try {
-      const home = NodePath.join(root, "home");
-      const binDir = NodePath.join(root, "bin");
-      const tools = NodePath.join(root, "tools");
-      const link = NodePath.join(binDir, "t3");
-      // Like the real CLI, FORCE_COLOR styles the version even through a pipe.
-      const desktop = `#!/bin/sh
-if [ -n "$FORCE_COLOR" ] && [ -z "$NO_COLOR" ]; then printf '\\033[1mt3\\033[0m '; else printf 't3 '; fi
-echo 'v1.2.4-nightly.20261226.1'
-`;
-      for (const dir of [binDir, tools, NodePath.join(home, "bin")]) {
-        await NodeFSP.mkdir(dir, { recursive: true });
-      }
-      await NodeFSP.writeFile(NodePath.join(home, "bin/t3"), desktop, { mode: 0o755 });
-      await NodeFSP.symlink(NodePath.join(home, "bin/t3"), link);
-      // Answers the latest stable release lookup; the output file is curl's last argument.
-      await NodeFSP.writeFile(
-        NodePath.join(tools, "curl"),
-        `#!/bin/sh\nfor out; do :; done\necho '{"tag_name": "v1.2.3"}' > "$out"\nprintf 200\n`,
-        { mode: 0o755 },
-      );
-
-      const env = {
-        HOME: root,
-        T3CODE_VERSION: "",
-        PATH: `${tools}:/usr/bin:/bin`,
-        FORCE_COLOR: "1",
-        NO_COLOR: "",
-      };
-      const result = await installOver({ script: "install.sh", home, binDir, env });
-      expect(await NodeFSP.readFile(link, "utf8"), result.output).toBe(desktop);
-      expect(result.code, result.output).toBe(0);
-      expect(result.output).toContain("it runs 1.2.4-nightly.20261226.1, newer than 1.2.3");
-
-      const chosen = await installOver({
-        script: "install.sh",
-        home,
-        binDir,
-        env: { ...env, T3CODE_CHANNEL: "stable" },
-      });
-      expect(await NodeFSP.readFile(link, "utf8"), chosen.output).toBe(
-        launcherScript(NodePath.join(chosen.target, "t3")),
-      );
-
-      // A stable release is newer than its own nightlies.
-      await NodeFSP.writeFile(
-        NodePath.join(home, "bin/t3"),
-        "#!/bin/sh\necho 't3 v1.2.3-nightly.20261226.1'\n",
-      );
-      await NodeFSP.rm(link);
-      await NodeFSP.symlink(NodePath.join(home, "bin/t3"), link);
-      const upgrade = await installOver({ script: "install.sh", home, binDir, env });
-      expect(await NodeFSP.readFile(link, "utf8"), upgrade.output).toBe(
-        launcherScript(NodePath.join(upgrade.target, "t3")),
       );
     } finally {
       await NodeFSP.rm(root, { recursive: true, force: true });

@@ -58,26 +58,8 @@ const CLIENT_ANALYTICS_PARAMS = [
   "clientDevice",
 ] as const;
 
-<<<<<<< HEAD
-/**
- * Tells the environment, for analytics, which the hosted relay account and device
- * are connecting, so it can count the environment as theirs.
- */
-export const readClientOwnerParams = Effect.gen(function* () {
-  const session = yield* Effect.serviceOption(ClientCapabilities.CloudSession);
-  const account = Option.isSome(session) ? yield* session.value.identity : Option.none();
-  const device = yield* (yield* ClientCapabilities.AnalyticsDevice).id;
-  return {
-    ...(Option.isSome(account) ? { connect: hashTelemetryId(account.value.accountId) } : {}),
-    ...(Option.isSome(device) ? { device: hashTelemetryId(device.value) } : {}),
-  } satisfies ClientOwnerParams;
-});
-
-export const appendClientConnectionParams = (
-=======
 /** Only analytics uses these fields. A remote host can have a different telemetry level. */
 export const appendClientAnalyticsParams = Effect.fnUntraced(function* (
->>>>>>> upstream/main
   url: URL,
   clientMetadata: AuthClientPresentationMetadata | undefined,
   connectionMethod?: ClientConnectionMethod,

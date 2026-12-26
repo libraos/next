@@ -59,29 +59,8 @@ import {
   type T3McpToolLogo,
   type T3McpToolPresentation,
 } from "@t3tools/shared/t3McpToolPresentation";
-import { resolveT3McpToolPresentation } from "@t3tools/shared/t3McpToolPresentationCopy";
-<<<<<<< HEAD
 import { withoutCompletionStatus } from "@t3tools/shared/orchestrationV2AutoContinuation";
-import type {
-  ChatAttachment,
-  EnvironmentId,
-  MessageId,
-  OrchestrationV2Actor,
-  OrchestrationV2CreationSource,
-  OrchestrationV2ExecutionNode,
-  OrchestrationMessageContext,
-  OrchestrationV2GetTurnItemInput,
-  OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2RunAttempt,
-  OrchestrationV2RunStatus,
-  OrchestrationV2TurnItem,
-  OrchestrationV2UserMessageInputIntent,
-  RunAttemptId,
-  ScheduledTaskId,
-  TurnItemId,
-} from "@t3tools/contracts";
-import { idleCompactionOf, isCompactionCommandMessage, RunId, ThreadId } from "@t3tools/contracts";
-=======
+import { resolveT3McpToolPresentation } from "@t3tools/shared/t3McpToolPresentationCopy";
 import {
   type EnvironmentId,
   type MessageId,
@@ -106,7 +85,6 @@ import {
   idleCompactionOf,
   isCompactionCommandMessage,
 } from "@t3tools/contracts/orchestrationV2";
->>>>>>> upstream/main
 import {
   classifyToolActivity,
   collectToolFilePaths,
@@ -1284,17 +1262,11 @@ function singleToolCallLabel(activity: ThreadFeedActivity, expanded: boolean, re
   const description = workEntryCommandDescription(activity.workEntry, resolve);
   if (description) return compactWorkEntryText(description);
   const command = activity.workEntry.command?.trim();
-<<<<<<< HEAD
   return singleToolCallLabelWithSource(
     activity.workEntry,
-    command ? truncate(command, WORK_LOG_LABEL_MAX_LENGTH) : activity.summary,
+    command ? truncate(commandDisplayText(command), WORK_LOG_LABEL_MAX_LENGTH) : activity.summary,
     resolve,
   );
-=======
-  return command
-    ? truncate(commandDisplayText(command), WORK_LOG_LABEL_MAX_LENGTH)
-    : activity.summary;
->>>>>>> upstream/main
 }
 
 function isEmptyMessage(entry: RawThreadFeedEntry): boolean {

@@ -171,11 +171,12 @@ describe("GitHub media URLs", () => {
   });
 });
 
-<<<<<<< HEAD
 describe("GitHub app sign-in", () => {
   it("installs the LibraOS Next app", () => {
     expect(APP_SIGN_IN.installUrl).toBe("https://github.com/apps/libraos-next/installations/new");
-=======
+  });
+});
+
 describe("GitHub repository page URLs", () => {
   const repositoryUrl = (url: string) => definition.repositoryUrlFromPage(new URL(url), false);
 
@@ -198,6 +199,5 @@ describe("GitHub repository page URLs", () => {
     ]) {
       expect(repositoryUrl(url), url).toBeNull();
     }
->>>>>>> upstream/main
   });
 });

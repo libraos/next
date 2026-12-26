@@ -73,17 +73,13 @@ describe("resolveT3McpSummaryAction", () => {
     expect(resolveT3McpSummaryAction("thread_transfer", { action: "status" })).toBe(
       "thread-transfers",
     );
-<<<<<<< HEAD
     expect(resolveT3McpSummaryAction("thread_configure", {})).toBe("thread-configuration");
-=======
-    expect(resolveT3McpSummaryAction("t3_thread_configure", {})).toBe("thread-configuration");
     expect(
-      resolveT3McpSummaryAction("t3_thread_configure", {
-        toolName: "t3_thread_configure",
+      resolveT3McpSummaryAction("thread_configure", {
+        toolName: "thread_configure",
         args: { modelSelection: { provider: "codex", model: "gpt-5" } },
       }),
     ).toBe("thread-configure");
->>>>>>> upstream/main
     expect(resolveT3McpSummaryAction("schedule_task", { scheduledTaskId: "task-1" })).toBe(
       "schedule-update",
     );

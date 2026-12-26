@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import { HOSTED_RELAY_ENABLED } from "@t3tools/shared/hostedRelay";
 import * as Deferred from "effect/Deferred";
@@ -124,15 +124,9 @@ const wakeBackedOffDiscoveredEnvironments = Effect.fn(
 });
 
 /**
-<<<<<<< HEAD
  * Saves every compatible environment the hosted relay account lists, so a signed-in client
- * connects to all of them. A listing saves only in the relay generation it started in, so a
- * listing still in memory does not undo the sign-out cleanup.
-=======
- * Saves every compatible environment the T3 Connect account lists, so a signed-in client
  * connects to all of them. Each state carries the relay generation captured when its refresh
  * started, so a listing queued across sign-out cannot re-adopt old environments.
->>>>>>> upstream/main
  */
 const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnvironments")(
   function* (options?: {
@@ -155,15 +149,10 @@ const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnviron
             // nothing else asks before a settings page opens, so ask once this subscription is live.
             asked = true;
             yield* discovery.refresh.pipe(Effect.forkIn(scope));
-<<<<<<< HEAD
-          } else if (!current.listed && current.refreshing) {
-            // Only a refresh that starts. A reset or an offline update is not a new listing.
-            listingGeneration = yield* registry.relayGeneration;
-            attempted.clear();
-=======
             return;
->>>>>>> upstream/main
           }
+          // Only a refresh that starts. A reset or an offline update is not a new listing.
+          if (!current.listed && current.refreshing) attempted.clear();
           const generation = current.relayGeneration;
           if (!current.listed || generation === undefined) return;
           const saved = yield* SubscriptionRef.get(registry.entries);

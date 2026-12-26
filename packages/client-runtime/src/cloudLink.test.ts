@@ -37,23 +37,6 @@ const SAVED_SERVICE_TARGET = {
   wsBaseUrl: "ws://127.0.0.1:3773",
 };
 
-<<<<<<< HEAD:apps/web/src/cloud/linkEnvironment.test.ts
-const relayClientInstallDialog = vi.hoisted(() => ({
-  requestConfirmation: vi.fn(),
-  reportProgress: vi.fn(),
-  finish: vi.fn(),
-}));
-
-vi.mock("@t3tools/shared/hostedRelay", () => ({ HOSTED_RELAY_ENABLED: true }));
-
-vi.mock("./relayClientInstallDialog", () => ({
-  requestRelayClientInstallConfirmation: relayClientInstallDialog.requestConfirmation,
-  reportRelayClientInstallProgress: relayClientInstallDialog.reportProgress,
-  finishRelayClientInstall: relayClientInstallDialog.finish,
-}));
-
-=======
->>>>>>> upstream/main:packages/client-runtime/src/cloudLink.test.ts
 const createProof = vi.fn(() => Effect.succeed("dpop-proof"));
 const layerDpopSigner = Layer.succeed(
   ManagedRelay.ManagedRelayDpopSigner,

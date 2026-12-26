@@ -7,28 +7,20 @@ never into settings.json. You can also edit the environment's `<libraos-home>/us
 (`~/.agentd-desktop/userdata/settings.json` by default) yourself. LibraOS Next reads the file as soon as it's saved.
 Agent sessions get the change when they next start.
 
-<<<<<<< HEAD
 > Note: The agent tools that add servers and ask for keys (`mcp_server_update` and
 > `request_secret`) are off by default, so asking an agent works only on an environment with
 > `"enableAgentOrchestrationTools": true` in that settings.json. Settings → Tools and the file
 > are not affected.
 
-**Found in your agents** in Settings → Tools lists the servers Claude, Codex, Grok Build, Kiro,
-Antigravity and fx load from their own config files on that environment. **Add** copies one
-into LibraOS Next's list, so every agent gets it. `${NAME}` references come along; keys and other values
-written into the agent's config don't, so the form asks for them again. LibraOS Next never changes those
-files. A server that signs in with OAuth needs signing in again in LibraOS Next.
-=======
 The mobile app lists each server once for all your environments. Tap one to sign in, change it, or add
 it to more environments. A server's saved secrets stay on the environment that has them, so adding it
 to another one asks for them again.
 
-**Found in your agents** lists the servers Claude, Codex, Grok Build, Kiro,
+**Found in your agents** in Settings → Tools lists the servers Claude, Codex, Grok Build, Kiro,
 GitHub Copilot, Antigravity and fx load from their own config files on that environment. **Add** copies one
-into T3 Code's list, so every agent gets it. `${NAME}` references come along; keys and other values
-written into the agent's config don't, so the form asks for them again. T3 Code never changes those
-files. A server that signs in with OAuth needs signing in again in T3 Code.
->>>>>>> upstream/main
+into LibraOS Next's list, so every agent gets it. `${NAME}` references come along; keys and other values
+written into the agent's config don't, so the form asks for them again. LibraOS Next never changes those
+files. A server that signs in with OAuth needs signing in again in LibraOS Next.
 
 If the file isn't valid JSON or holds a value LibraOS Next can't read, LibraOS Next runs on default settings
 until the file is fixed. The server log says what it couldn't read.
@@ -83,18 +75,17 @@ agent like any other key:
 }
 ```
 
-<<<<<<< HEAD
 To sign a server in once for supported agents, use **Sign in** in Settings → Tools or **Connect** in
 Customize → Connectors. Approve access in your browser. When the dialog says it will close by
 itself, leave it open while you approve. Use **Page didn’t open after approval?** if you need to
 finish by pasting the address instead.
-=======
-T3 Code signs in to such servers itself through its MCP gateway, and every agent that gets your
-servers reaches them through T3 Code, which keeps the sign-in out of the agent's config. If an agent
-was already signed in to a server you added here, sign in once more in T3 Code. To leave sign-in to
+
+LibraOS Next signs in to such servers itself through its MCP gateway, and every agent that gets your
+servers reaches them through LibraOS Next, which keeps the sign-in out of the agent's config. If an agent
+was already signed in to a server you added here, sign in once more in LibraOS Next. To leave sign-in to
 an agent, keep the server in that agent's own config instead.
 
-The gateway also starts your T3 Code command servers on demand, for every agent that gets them. The
+The gateway also starts your LibraOS Next command servers on demand, for every agent that gets them. The
 first session starts the server and saves the tool list the agent receives. Later sessions in the same project,
 including other worktrees, see those tools immediately and start the server on first use.
 Changing the server or its environment can require a new list. Servers that return a list
@@ -107,45 +98,35 @@ to get a new list. Each session has its own process, so the server can ask for c
 when it starts. If a connected server exits, the next call starts a new process. If startup
 fails, open the command palette and select **Restart agent session**, or start a new thread.
 
-A server stops soon after the agent that used it disconnects, or after about ten minutes if T3 Code
+A server stops soon after the agent that used it disconnects, or after about ten minutes if LibraOS Next
 can't tell, and starts again on the next call. Changing or switching off a server stops it in open sessions too;
 restart the agent session to use a changed one.
 An OpenCode 2 server set by URL starts command servers itself, with every session, and Codex starts
 them itself when an administrator manages its settings.
 
-Servers an agent loads from its own config start as that agent starts them; add one to T3 Code to
-start it on demand. Claude also handles startup for T3 Code's servers if an administrator manages MCP servers,
+Servers an agent loads from its own config start as that agent starts them; add one to LibraOS Next to
+start it on demand. Claude also handles startup for LibraOS Next's servers if an administrator manages MCP servers,
 your settings allow or deny specific servers, your project sets `env` in Claude settings, or launch
 flags change which servers or settings Claude loads.
 
 If a server must start right away, such as to watch files or open a port, edit it in Settings → Tools
 and turn on **Start with every session**. A server only one project uses has its
 own choice; select the project first.
->>>>>>> upstream/main
 
 On a phone, with a remote environment, or when an agent runs the sign-in, follow the paste
 instructions. After you approve, copy the address your browser goes to, even if it shows an
 error page. The address starts with `http://127.0.0.1`. Paste it into LibraOS Next and select
 **Finish sign-in**. Closing the dialog leaves the sign-in attempt active until it ends or expires.
 
-<<<<<<< HEAD
 The sign-in stays on the computer running LibraOS Next, and agents pick it up when their sessions
 start. **Sign out** stops access through that sign-in at once and asks the service to revoke it.
 New sessions get the server as configured again.
-
-With **Settings → Labs → MCP gateway** off, servers you haven't signed in to this way reach
-agents as configured. Claude and Codex use `oauth` for those servers, and other agents connect
-without it. Turn the optional switch on to let LibraOS Next also handle sign-in from agent threads.
 
 Set `"enabled": false` on a server to switch it off without removing it. The names `agentd-next`, `agentd-next-direct`, `t3-code`, and
 `t3-code-direct` are reserved by LibraOS Next's own servers.
 
 These servers come on top of the ones each agent loads from its own config, which LibraOS Next never
-edits. Claude, Codex, OpenCode and the ACP agents (such as Kiro and Antigravity) get
-=======
-These servers come on top of the ones each agent loads from its own config, which T3 Code never
 edits. Claude, Codex, Grok Build, OpenCode, GitHub Copilot and the ACP agents (such as Kiro and Antigravity) get
->>>>>>> upstream/main
 them. An ACP agent that doesn't support URL servers gets only the command ones, plus the servers
 LibraOS Next signed in to. OpenCode 1.x gets
 them only when LibraOS Next starts the OpenCode server, not on one set by URL. Muse Code and Pi aren't

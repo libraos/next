@@ -3,13 +3,8 @@ import type {
   ServerProviderResetCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-<<<<<<< HEAD
-} from "@t3tools/contracts";
-import { mSource, msg, plural, part, type Msg, num } from "gt-i18n";
-=======
 } from "@t3tools/contracts/providerUsageLimits";
-import { mSource, msg, plural, part, type Msg } from "gt-i18n";
->>>>>>> upstream/main
+import { mSource, msg, plural, part, type Msg, num } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -19,12 +14,8 @@ import {
   type LimitPool,
   type LibraosCopy,
   type LimitPresentations,
-<<<<<<< HEAD
-  providersWithLimits,
-  providersWithoutUsageData,
-=======
   limitsNotice as limitsNoticeWith,
->>>>>>> upstream/main
+  providersWithoutUsageData,
   type ResetCreditChoice,
   resetCountdown,
 } from "./usageLimits.ts";
