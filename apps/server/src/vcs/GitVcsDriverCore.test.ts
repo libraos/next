@@ -218,6 +218,48 @@ it.effect("keeps interactive Git slots available during background work and revi
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
+it.effect("says Git is not installed, with how to install it, when git cannot be found", () =>
+  Effect.gen(function* () {
+    const spawner = ChildProcessSpawner.make(() =>
+      Effect.fail(
+        PlatformError.systemError({
+          _tag: "NotFound",
+          module: "ChildProcess",
+          method: "spawn",
+          pathOrDescriptor: "git worktree add",
+          syscall: "spawn git",
+        }),
+      ),
+    );
+    const driver = yield* makeGitVcsDriverCore().pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provide(layerServerConfig),
+    );
+    const error = yield* Effect.flip(
+      driver.execute({ operation: "test.gitMissing", cwd: "/repo", args: ["worktree", "add"] }),
+    );
+    assert.strictEqual(
+      error.detail,
+      "Git is not installed. Install the git package from your distribution, for example `sudo apt install git` or `sudo dnf install git`, then try again.",
+    );
+  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect("does not blame a missing Git when the checkout folder is gone", () =>
+  Effect.gen(function* () {
+    const driver = yield* makeGitVcsDriverCore().pipe(Effect.provide(layerServerConfig));
+    const error = yield* Effect.flip(
+      driver.execute({
+        operation: "test.folderGone",
+        cwd: "/nonexistent-checkout",
+        args: ["status"],
+      }),
+    );
+    assert.strictEqual(error.detail, "Failed to spawn Git process.");
+  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
 describe("Git output collection", () => {
   // Git writes in arbitrary chunk sizes; one byte per chunk splits every
   // multibyte character across reads.

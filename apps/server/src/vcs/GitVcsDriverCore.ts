@@ -79,6 +79,7 @@ import {
   parseRemoteNamesInGitOrder,
   parseRemoteRefWithRemoteNames,
 } from "../git/remoteRefs.ts";
+import { gitNotInstalledDetail, isGitExecutableMissing } from "../agentd/gitNotInstalled.ts";
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as ServerConfig from "../config.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
@@ -1773,7 +1774,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         const spawnError = (cause: unknown) =>
           new GitCommandError({
             ...gitCommandContext(commandInput),
-            detail: "Failed to spawn Git process.",
+            detail: isGitExecutableMissing(cause)
+              ? gitNotInstalledDetail(hostPlatform)
+              : "Failed to spawn Git process.",
             cause,
           });
         // cmd wrappers truncate multiline commits; leave git.cmd handling to Node lookup.
