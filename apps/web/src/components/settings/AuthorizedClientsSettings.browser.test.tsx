@@ -5,6 +5,8 @@ import {
   managedCapabilityDenial,
   type ManagedPolicySummary,
 } from "@t3tools/contracts/managedPolicy";
+import { readRelayRouteFromUrl } from "@t3tools/relay-session/route";
+import type { ComponentProps } from "react";
 import type * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -124,23 +126,29 @@ describe("PairingLinkListRow", () => {
     expiresAt: "2999-01-01T00:00:00.000Z",
   };
 
-  const row = (options: { endpointUrl: string | null; shareOpen: boolean }) => (
+  type RowOptions = {
+    endpointUrl: string | null;
+    shareOpen: boolean;
+    endpoints?: ComponentProps<typeof PairingLinkListRow>["endpoints"];
+    relay?: ComponentProps<typeof PairingLinkListRow>["relay"];
+  };
+  const row = (options: RowOptions) => (
     <PairingLinkListRow
       environmentId={localId}
       servedByEnvironment={false}
       endpointUrl={options.endpointUrl}
-      endpoints={[]}
+      endpoints={options.endpoints ?? []}
       defaultEndpointKey={null}
       pairingLink={pairingLink}
       credential="PAIRCODE"
+      relay={options.relay}
       defaultShareOpen={options.shareOpen}
       revokingPairingLinkId={null}
       onRevoke={() => {}}
       canRevoke
     />
   );
-  const renderRow = (options: { endpointUrl: string | null; shareOpen: boolean }) =>
-    render(row(options));
+  const renderRow = (options: RowOptions) => render(row(options));
 
   it("confirms a copied pairing code on the button", async () => {
     using write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
@@ -163,6 +171,58 @@ describe("PairingLinkListRow", () => {
 
     await expect.element(screen.getByRole("button", { name: "Copied" })).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Copy code only" })).toBeVisible();
+  });
+
+  // Upstream's own rule links a plain http address to itself, which a relay route does not need.
+  it.each([
+    { relayed: true, origin: "https://next.example.test" },
+    { relayed: false, origin: "http://192.168.1.42:4780" },
+  ])("copies a $origin link for a LAN address (relay: $relayed)", async ({ relayed, origin }) => {
+    vi.stubEnv("VITE_HOSTED_APP_URL", "https://next.example.test");
+    try {
+      using write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+      await using screen = await renderRow({
+        endpointUrl: null,
+        shareOpen: true,
+        endpoints: [
+          {
+            id: "desktop-lan:http://192.168.1.42:4780",
+            label: "Local network",
+            provider: {
+              id: "desktop-core",
+              label: "Desktop",
+              kind: "private-network",
+              isAddon: false,
+            },
+            httpBaseUrl: "http://192.168.1.42:4780",
+            wsBaseUrl: "ws://192.168.1.42:4780",
+            reachability: "lan",
+            compatibility: { hostedHttpsApp: "mixed-content-blocked", desktopApp: "compatible" },
+            source: "desktop-core",
+            status: "available",
+          },
+        ],
+        relay: relayed
+          ? {
+              relayUrl: "https://relay.example.test",
+              hostId: "0123456789abcdef0123456789abcdef",
+              hostKey: "A".repeat(43),
+              deviceToken: "device-token",
+            }
+          : undefined,
+      });
+
+      await screen.getByRole("button", { name: "Copy link" }).click();
+
+      await expect.element(screen.getByRole("button", { name: "Copied" })).toBeVisible();
+      const copied = write.mock.calls[0]![0];
+      expect(new URL(copied).origin).toBe(origin);
+      expect(readRelayRouteFromUrl(copied)?.deviceToken).toBe(
+        relayed ? "device-token" : undefined,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("opens the share panel once a mounted row becomes the new link and copies without the Clipboard API", async () => {
