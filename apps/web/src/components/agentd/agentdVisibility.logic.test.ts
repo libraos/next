@@ -4,8 +4,10 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   connectFixFor,
   agentdIndicatorState,
+  machineFailingCheck,
   offerAccountLink,
   OFFER_AFTER_MS,
+  onlyToolsNotSetUp,
   parseDefaultBudget,
   parseMaxWorkers,
   projectHasRunningWorker,
@@ -64,6 +66,31 @@ describe("workerReadiness", () => {
     ["unknown", { kind: "unknown" }],
   ] as const)("names an engine that is %s", (engine, expected) => {
     expect(workerReadiness({ ...base, engine, status: null })).toEqual(expected);
+  });
+
+  it("leaves another worker's failing setup check to that worker", () => {
+    const piMcp = { id: "pi-mcp", status: "fail", detail: "not registered", fix: "connect pi" };
+    const codexMcp = { id: "codex-mcp", status: "fail", detail: "missing", fix: "connect codex" };
+    const checks = [...status.checks, piMcp, codexMcp];
+    expect(
+      workerReadiness({ ...base, engine: "attention", status: { ...status, checks } }),
+    ).toEqual({ kind: "ready", missingSkills: [] });
+    expect(
+      workerReadiness({
+        ...base,
+        engine: "attention",
+        worker: "codex",
+        status: { ...status, checks },
+      }),
+    ).toEqual({ kind: "setup-failed", missing: "engine", check: codexMcp });
+    const claudeHooks = { id: "claude-hooks", status: "fail", detail: "missing", fix: "connect" };
+    expect(
+      workerReadiness({
+        ...base,
+        engine: "attention",
+        status: { ...status, checks: [...status.checks, claudeHooks] },
+      }),
+    ).toEqual({ kind: "setup-failed", missing: "engine", check: claudeHooks });
   });
 
   it("fails on a failing required check with agentd's fix, or when agentd does not answer", () => {
@@ -137,7 +164,7 @@ describe("workerReadiness", () => {
       id: "pi-mcp",
       status: "fail",
       detail: "not registered",
-      fix: "libraos-core connect pi",
+      fix: "libraos-engine connect pi",
     };
     const checks = [...status.checks, pass("pi"), piMcp];
     const withPi = { ...base, engine: "attention" as const, status: { ...status, checks } };
@@ -145,11 +172,8 @@ describe("workerReadiness", () => {
       kind: "ready",
       missingSkills: [],
     });
-    expect(workerReadiness(withPi)).toEqual({
-      kind: "setup-failed",
-      missing: "engine",
-      check: piMcp,
-    });
+    // Interactive Pi registration is Pi's own and never blocks a Claude worker either.
+    expect(workerReadiness(withPi)).toEqual({ kind: "ready", missingSkills: [] });
     const config = { id: "config", status: "fail", detail: "invalid config", fix: null };
     expect(
       workerReadiness({
@@ -166,7 +190,7 @@ describe("workerReadiness", () => {
 
   it("lets no check of this machine's worker tools stop a task in a workspace or Cloud Workers", () => {
     const fail = (id: string) => ({ id, status: "fail", detail: "broken", fix: null });
-    const local = ["pi-mcp", "claude-mcp", "codex-approval", "claude", "worker-limit", "git"];
+    const local = ["claude-mcp", "claude-approval", "claude", "worker-limit", "git"];
     for (const id of local) {
       const broken = { ...base, engine: "attention" as const };
       const checks = { ...status, checks: [...status.checks, fail(id)] };
@@ -191,6 +215,47 @@ describe("workerReadiness", () => {
           placement,
         }),
       ).toEqual({ kind: "setup-failed", missing: "engine", check: config });
+  });
+
+  describe("with no Git identity (core#2170)", () => {
+    // Engine's own texts for its `git` check (checkGit, internal/agentd/doctor.go).
+    const git = (detail: string) => ({ id: "git", status: "fail", detail, fix: "git config" });
+    const noIdentity = git("git has no user.name or user.email; a worker's commit would fail");
+    const noGit = git("git not found; workers commit their work with it");
+    const fail = (id: string) => ({ id, status: "fail", detail: "broken", fix: null });
+    const read = (
+      onCloud: boolean,
+      ...failing: ReadonlyArray<ReturnType<typeof git | typeof fail>>
+    ) =>
+      workerReadiness({
+        ...base,
+        engine: "attention",
+        status: { ...status, checks: [...status.checks, ...failing] },
+        onCloud,
+      });
+
+    it.each([
+      noIdentity,
+      git("git has no user.name; a worker's commit would fail"),
+      git("git has no user.email; a worker's commit would fail"),
+    ])("asks a Cloud workspace only for the name and email: $detail", (check) => {
+      expect(read(true, check)).toEqual({ kind: "setup-required", missing: "git-identity" });
+    });
+
+    it("keeps Setup failed on this computer and other machines", () => {
+      expect(read(false, noIdentity)).toMatchObject({ kind: "setup-failed", check: noIdentity });
+    });
+
+    it.each([
+      ["git itself is missing", [noGit], noGit],
+      ["another check fails", [fail("config")], fail("config")],
+      ["another check fails too", [noIdentity, fail("config")], noIdentity],
+      // One this worker doesn't need still counts: the identity is then not all that is wrong.
+      ["another worker's check fails too", [noIdentity, fail("codex-mcp")], noIdentity],
+      ["no model is signed in either", [noIdentity, fail("codex-login")], noIdentity],
+    ] as const)("keeps Setup failed on a Cloud workspace when %s", (_when, failing, check) => {
+      expect(read(true, ...failing)).toMatchObject({ kind: "setup-failed", check });
+    });
   });
 
   it("warns about missing Skills only for a worker on this machine", () => {
@@ -233,6 +298,70 @@ describe("connectFixFor", () => {
     expect(connectFixFor("config")).toBeNull();
     expect(connectFixFor("claude-login")).toBeNull();
     expect(connectFixFor("toString")).toBeNull();
+  });
+});
+
+describe("machineFailingCheck", () => {
+  const fail = (id: string) => ({ id, status: "fail", detail: null, fix: null });
+  const piMcp = fail("pi-mcp");
+
+  it("names a check the default worker needs before one only another worker needs", () => {
+    const hooks = fail("claude-hooks");
+    const login = fail("claude-login");
+    const of = (checks: ReadonlyArray<ReturnType<typeof fail>>) =>
+      machineFailingCheck({ checks, defaultWorker: "claude" });
+    expect(of([piMcp, hooks])).toEqual({ check: hooks, needed: true });
+    expect(of([piMcp, login])).toEqual({ check: login, needed: true });
+    expect(of([piMcp, fail("codex-login")])).toEqual({ check: piMcp, needed: false });
+    expect(of([])).toBeNull();
+  });
+
+  it("leaves interactive Pi's registration out of what a Pi worker needs", () => {
+    expect(machineFailingCheck({ checks: [piMcp], defaultWorker: "pi" })).toEqual({
+      check: piMcp,
+      needed: false,
+    });
+  });
+});
+
+describe("onlyToolsNotSetUp (core#2202)", () => {
+  // Engine's own texts for these checks (checkClient and checkGit, internal/agentd/doctor.go).
+  const fail = (id: string, detail: string | null) => ({ id, status: "fail", detail, fix: "curl" });
+  const claude = fail("claude", "not found, and neither is codex; agentd needs at least one");
+  const codex = fail("codex", "not found, and neither is claude; agentd needs at least one");
+  const git = fail("git", "git not found; workers commit their work with it");
+  const noName = fail("git", "git has no user.name or user.email; a commit fails");
+  const never = "handoffs offered with --worker never start";
+  const noAgent = fail("watchdog", `no LaunchAgent /Users/me/watchdog.plist; ${never}`);
+  const noTask = fail("watchdog", `no task watchdog (this root's watchdog); ${never}`);
+  const others = [
+    { id: "binary", status: "pass", detail: null, fix: null },
+    { id: "claude-login", status: "optional", detail: "claude is not installed", fix: null },
+  ];
+
+  it.each([
+    ["no coding tool", [claude, codex]],
+    ["no Git", [git]],
+    ["neither", [claude, codex, git]],
+    ["a Git with no name, as a Mac's stub reads", [claude, codex, noName]],
+    ["no service on a Mac", [claude, codex, noName, noAgent]],
+    ["no service on Windows", [claude, codex, git, noTask]],
+  ])("holds with %s", (_what, failing) => {
+    expect(onlyToolsNotSetUp([...others, ...failing])).toBe(true);
+  });
+
+  it.each([
+    ["nothing fails", []],
+    ["a tool is there but doesn't run", [fail("claude", "/bin/claude --version failed: exit 1")]],
+    ["the other tool is there but broken", [claude, fail("codex", "/bin/codex is outside PATH")]],
+    ["the service was set up and stopped", [fail("watchdog", `watchdog is not loaded; ${never}`)]],
+    ["Git doesn't run", [claude, codex, fail("git", "/usr/bin/git --version failed: exit 1")]],
+    ["a tool's check says nothing", [fail("claude", null)]],
+    ["another check fails too", [claude, codex, fail("config", "invalid config")]],
+    ["another check has the same words", [fail("ledger", "not found")]],
+    ["a registration is broken too", [git, fail("claude-mcp", "agentd is not registered")]],
+  ])("does not hold when %s", (_when, failing) => {
+    expect(onlyToolsNotSetUp([...others, ...failing])).toBe(false);
   });
 });
 

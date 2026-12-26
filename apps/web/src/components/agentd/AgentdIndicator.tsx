@@ -9,6 +9,7 @@ import { T, useGT, useLocale } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useAgentdCloudAccount } from "~/lib/agentdState";
 import { cn } from "~/lib/utils";
 import { useProject, useQuietThreadShell } from "~/state/entities";
@@ -16,21 +17,27 @@ import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { vcsEnvironment } from "~/state/vcs";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
+import { developerToolsOptional, WELCOME_ROLE_KEY, WelcomeRole } from "~/onboarding/welcomeState";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { useAmountsHidden } from "./amounts";
 import {
   openAgentdLinkDialog,
   openAgentdSetupDialog,
   useCanSetUpAgentd,
 } from "./AgentdSetupDialog";
 import {
+  machineFailingCheck,
   offerAccountLink,
+  onlyGitIdentityMissing,
+  onlyToolsNotSetUp,
   workerReadiness,
   type AgentdIndicatorState,
   type WorkerReadiness,
 } from "./agentdVisibility.logic";
+import { useCloudWorkspaceMachine } from "./cloudWorkers";
 import { TASK_WORKERS } from "./startTask.logic";
 import { useAgentdState, useWorkerReadinessText, WorkerReadinessNotice } from "./WorkerReadiness";
 
@@ -56,7 +63,11 @@ function useAgentdIndicatorTarget() {
 }
 
 /** Whether background workers can start from the open project, judged as Hand to a worker would. */
-function useIndicatorReadiness(environmentId: EnvironmentId | null, cwd: string | null) {
+function useIndicatorReadiness(
+  environmentId: EnvironmentId | null,
+  cwd: string | null,
+  onCloud: boolean,
+) {
   const { state, status, refresh } = useAgentdState(environmentId);
   const git = useEnvironmentQuery(
     environmentId === null || cwd === null
@@ -67,7 +78,7 @@ function useIndicatorReadiness(environmentId: EnvironmentId | null, cwd: string 
   return {
     state,
     status,
-    readiness: workerReadiness({ engine: state, status, isRepo }),
+    readiness: workerReadiness({ engine: state, status, isRepo, onCloud }),
     refresh: () => {
       refresh();
       git.refresh();
@@ -78,14 +89,15 @@ function useIndicatorReadiness(environmentId: EnvironmentId | null, cwd: string 
 /** Re-reads what the popover shows, so a fix made elsewhere shows without reloading the window. */
 function AgentdRefreshButton({
   environmentId,
-  state,
+  setUp,
   onRefresh,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly state: AgentdIndicatorState;
+  /** Whether the status lines read the LibraOS account, so Refresh reads it again too. */
+  readonly setUp: boolean;
   readonly onRefresh: () => void;
 }) {
-  const account = useAgentdCloudAccount(state === "on" ? environmentId : null);
+  const account = useAgentdCloudAccount(setUp ? environmentId : null);
   return (
     <Button
       size="xs"
@@ -108,6 +120,17 @@ const DOT_CLASS: Record<WorkerReadiness["kind"], string> = {
   ready: "bg-success",
 };
 
+/**
+ * Whether the machine's checks fail only on tools setup never offered to this person's field. A
+ * Cloud workspace brings its own tools, so one missing there is a failure for everyone.
+ */
+function useToolsNotOffered(status: AgentdStatus | null, onCloud: boolean): boolean {
+  const [role] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
+  return (
+    !onCloud && status !== null && developerToolsOptional(role) && onlyToolsNotSetUp(status.checks)
+  );
+}
+
 /** The two things agentd keeps apart: setup on this machine, and the optional LibraOS account. */
 export function AgentdStatusLines({
   environmentId,
@@ -120,33 +143,43 @@ export function AgentdStatusLines({
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const account = useAgentdCloudAccount(state === "on" ? environmentId : null).data;
-  const failing = status?.checks.find((check) => check.status === "fail");
+  // A failing check leaves the engine answering, so the account is read whenever it is set up.
+  const asked = status?.setUp === true;
+  const account = useAgentdCloudAccount(asked ? environmentId : null).data;
+  const failing = status ? machineFailingCheck(status) : null;
   const worker = status?.defaultWorker ? TASK_WORKERS[status.defaultWorker] : null;
+  // A Cloud workspace has no terminal of the person's: its check is named, never Engine's detail.
+  const onCloud = useCloudWorkspaceMachine(environmentId) !== null;
+  // Said by the panel above these lines, as optional.
+  const gitIdentityOnly = onCloud && status !== null && onlyGitIdentityMissing(status.checks);
+  const toolsNotOffered = useToolsNotOffered(status, onCloud);
   const machine =
     state === "not-installed"
       ? gt`LibraOS Engine is not installed`
       : state === "not-set-up"
         ? gt`not set up`
-        : state === "attention"
-          ? failing
-            ? gt`check failing: ${{ check: failing.detail ?? failing.id }}`
-            : gt`LibraOS Engine did not answer`
-          : state === "on"
-            ? worker
+        : state === "attention" && !gitIdentityOnly && !toolsNotOffered
+          ? failing === null
+            ? gt`LibraOS Engine did not answer`
+            : failing.needed
+              ? gt`check failing: ${{ check: (onCloud ? null : failing.check.detail) ?? failing.check.id }}`
+              : gt`set up; ${{ check: failing.check.id }} is failing, which the default worker does not need`
+          : state === "on" || gitIdentityOnly || toolsNotOffered
+            ? worker && !toolsNotOffered
               ? gt`set up, default worker ${{ worker }}`
               : gt`set up`
             : gt`checking…`;
   const linked = account?.supported === true && account.problem !== "setup";
+  const amountsHidden = useAmountsHidden();
   const credit =
-    account?.balanceUsd == null
+    account?.balanceUsd == null || amountsHidden
       ? null
       : new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(
           account.balanceUsd,
         );
   const libraos =
     account === null || account === undefined
-      ? state === "on"
+      ? asked
         ? gt`checking…`
         : gt`not linked (optional): Cloud Workers and reporting need it`
       : linked
@@ -189,16 +222,29 @@ export function useCloudWorkersLinked(environmentId: EnvironmentId | null): bool
 export function AgentdIndicator() {
   const gt = useGT();
   const { environmentId, cwd } = useAgentdIndicatorTarget();
-  const { state, status, readiness, refresh } = useIndicatorReadiness(environmentId, cwd);
-  const { label, reason } = useWorkerReadinessText(readiness);
+  const onCloud = useCloudWorkspaceMachine(environmentId) !== null;
+  const { state, status, readiness, refresh } = useIndicatorReadiness(environmentId, cwd, onCloud);
+  const text = useWorkerReadinessText(readiness, onCloud);
+  const [role] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
+  const gitIdentity = readiness.kind === "setup-required" && readiness.missing === "git-identity";
+  const toolsNotOffered = useToolsNotOffered(status, onCloud);
+  // Setup never offered workers to this field, so their absence is not a warning; a failure is.
+  const notOffered =
+    toolsNotOffered ||
+    (readiness.kind === "setup-required" && !gitIdentity && developerToolsOptional(role));
+  const optional = gitIdentity || notOffered;
+  const label = notOffered ? gt`Background workers: Optional` : text.label;
+  const reason = notOffered
+    ? gt`Workers run coding tasks in the background. Set them up only if you want them.`
+    : text.reason;
   const { environments } = useEnvironments();
   const environment = environments.find((entry) => entry.environmentId === environmentId);
   const machine = environment?.label ?? gt`This computer`;
   const shortState = {
     unknown: null,
     ready: gt`Ready`,
-    "setup-failed": gt`Setup failed`,
-    "setup-required": gt`Setup required`,
+    "setup-failed": optional ? gt`Optional` : gt`Setup failed`,
+    "setup-required": optional ? gt`Optional` : gt`Setup required`,
   }[readiness.kind];
   const canSetUp = useCanSetUpAgentd(environmentId);
   if (environmentId === null) return null;
@@ -214,7 +260,10 @@ export function AgentdIndicator() {
             render={
               <span
                 aria-hidden
-                className={cn("size-2 shrink-0 rounded-full", DOT_CLASS[readiness.kind])}
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  optional ? DOT_CLASS.unknown : DOT_CLASS[readiness.kind],
+                )}
               />
             }
           />
@@ -234,12 +283,16 @@ export function AgentdIndicator() {
       <PopoverPopup side="top" align="start" padding="compact" width="sm">
         <div className="space-y-3">
           <p className="font-medium text-sm">{label}</p>
-          <WorkerReadinessNotice
-            environmentId={environmentId}
-            readiness={readiness}
-            enginePage={false}
-            onSetUp={canSetUp ? () => openAgentdSetupDialog(environmentId) : undefined}
-          />
+          {optional ? (
+            <p className="text-muted-foreground text-xs">{reason}</p>
+          ) : (
+            <WorkerReadinessNotice
+              environmentId={environmentId}
+              readiness={readiness}
+              enginePage={false}
+              onSetUp={canSetUp ? () => openAgentdSetupDialog(environmentId) : undefined}
+            />
+          )}
           <AgentdStatusLines environmentId={environmentId} state={state} status={status} />
           <div className="flex flex-wrap gap-2">
             <Button size="xs" variant="outline" render={<Link to="/agentd" />}>
@@ -248,7 +301,11 @@ export function AgentdIndicator() {
             <Button size="xs" variant="outline" render={<Link to="/settings/workers" />}>
               <T>Worker settings</T>
             </Button>
-            <AgentdRefreshButton environmentId={environmentId} state={state} onRefresh={refresh} />
+            <AgentdRefreshButton
+              environmentId={environmentId}
+              setUp={status?.setUp === true}
+              onRefresh={refresh}
+            />
           </div>
         </div>
       </PopoverPopup>

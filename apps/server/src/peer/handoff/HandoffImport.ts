@@ -2,6 +2,7 @@ import {
   OrchestratorMcpFailure,
   type OrchestratorMcpThreadImportInput,
   type ProjectId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -9,6 +10,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import { deletePendingAttachment } from "../../assets/AttachmentUpload.ts";
@@ -18,19 +20,32 @@ import {
   resolveAttachmentPathById,
 } from "../../attachmentStore.ts";
 import * as ServerConfig from "../../config.ts";
+import * as AttachmentClaims from "../../orchestration-v2/AttachmentClaims.ts";
 import type * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
+import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
+import type * as DocumentText from "../../provider/DocumentText.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { resolveWorktreesDirectory } from "../../worktreesDirectory.ts";
 import * as HandoffGit from "./HandoffGit.ts";
+import * as HandoffScratch from "./HandoffScratch.ts";
 
-/**
- * The checkout a handed-off thread works in here: its bundle, uploaded as a
- * pending attachment, applied in a new worktree of the project. The upload is
- * spent either way; the worktree and branch are undone if the import fails.
- */
+/** A move spends its pending upload once, only when creating the destination thread. */
 export class HandoffImport extends Context.Service<
   HandoffImport,
   {
+    readonly destination: (
+      input: OrchestratorMcpThreadImportInput,
+      uploadOwner: string,
+    ) => Effect.Effect<
+      {
+        readonly projectId: ProjectId;
+        readonly workspace?: (
+          threadId: ThreadId,
+        ) => Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>;
+      },
+      OrchestratorMcpFailure,
+      ManagedProjectFolders.ManagedProjectFolders
+    >;
     readonly applyBundle: (input: {
       readonly projectId: ProjectId;
       readonly repoRoot: string;
@@ -40,6 +55,18 @@ export class HandoffImport extends Context.Service<
       readonly bundle: NonNullable<OrchestratorMcpThreadImportInput["bundle"]>;
       readonly subagentBranches?: OrchestratorMcpThreadImportInput["subagentBranches"];
     }) => Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>;
+    /** Takes the uploads of the messages' files for the new thread. */
+    readonly claimAttachments: (input: {
+      readonly threadId: ThreadId;
+      readonly uploadOwner: string;
+      readonly messageAttachments: NonNullable<
+        OrchestratorMcpThreadImportInput["messageAttachments"]
+      >;
+    }) => Effect.Effect<
+      ThreadImportService.ImportedAttachments,
+      OrchestratorMcpFailure,
+      DocumentText.DocumentText
+    >;
   }
 >()("t3/peer/handoff/HandoffImport") {}
 
@@ -51,16 +78,17 @@ const make = Effect.gen(function* () {
   const git = yield* HandoffGit.HandoffGit;
   const uploadOwners = yield* PendingUploadOwners.PendingUploadOwners;
 
-  const applyBundle: HandoffImport["Service"]["applyBundle"] = Effect.fn(
-    "HandoffImport.applyBundle",
-  )(function* (input) {
-    if (parseThreadSegmentFromAttachmentId(input.bundle.attachmentId) !== "pending") {
+  const pendingUpload = Effect.fn("HandoffImport.pendingUpload")(function* (
+    attachmentId: string,
+    uploadOwner: string,
+  ) {
+    if (parseThreadSegmentFromAttachmentId(attachmentId) !== "pending") {
       return yield* new OrchestratorMcpFailure({
         code: "invalid_request",
-        message: "The bundle must be a pending upload from t3_attachment_prepare_upload.",
+        message: "The file must be a pending upload from attachment_prepare_upload.",
       });
     }
-    if (!uploadOwners.owns(input.bundle.attachmentId, input.uploadOwner)) {
+    if (!uploadOwners.owns(attachmentId, uploadOwner)) {
       return yield* new OrchestratorMcpFailure({
         code: "invalid_request",
         message: "Only the caller that prepared a pending upload can import it.",
@@ -68,24 +96,85 @@ const make = Effect.gen(function* () {
     }
     const bundlePath = resolveAttachmentPathById({
       attachmentsDir: config.attachmentsDir,
-      attachmentId: input.bundle.attachmentId,
+      attachmentId,
     });
     if (bundlePath === null) {
       return yield* new OrchestratorMcpFailure({
         code: "invalid_request",
-        message: "The bundle upload was not found. Upload it again.",
+        message: "The upload was not found. Upload it again.",
       });
     }
-    const cleanupPendingUpload = deletePendingAttachment(input.bundle.attachmentId).pipe(
+    const cleanupPendingUpload = deletePendingAttachment(attachmentId).pipe(
       Effect.provideService(ServerConfig.ServerConfig, config),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.ignore,
-      Effect.andThen(uploadOwners.forget(input.bundle.attachmentId)),
+      Effect.andThen(uploadOwners.forget(attachmentId)),
+    );
+    return { bundlePath, cleanupPendingUpload };
+  });
+
+  const destination: HandoffImport["Service"]["destination"] = Effect.fn(
+    "HandoffImport.destination",
+  )(function* (input, uploadOwner) {
+    const { scratch } = input;
+    if (scratch === undefined) {
+      if (input.projectId === undefined)
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "A move needs a project or a No project folder.",
+        });
+      return { projectId: input.projectId };
+    }
+    if (
+      input.projectId !== undefined ||
+      input.bundle !== undefined ||
+      input.worktreePath !== undefined ||
+      input.branch !== undefined ||
+      input.subagentBranches !== undefined
+    ) {
+      return yield* new OrchestratorMcpFailure({
+        code: "invalid_request",
+        message: "A No project move picks its own folder and cannot include a Git checkout.",
+      });
+    }
+    const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+    const unavailable = (error: ManagedProjectFolders.ScratchError) =>
+      new OrchestratorMcpFailure({ code: "invalid_request", message: error.message });
+    const { projectId } = yield* folders.ensureScratchProject.pipe(Effect.mapError(unavailable));
+    const workspace = Effect.fn("HandoffImport.applyScratch")(function* (threadId: ThreadId) {
+      const { bundlePath, cleanupPendingUpload } = yield* pendingUpload(scratch, uploadOwner);
+      return yield* Effect.gen(function* () {
+        const folder = yield* folders
+          .folderForThread({ projectId, threadId, text: input.title })
+          .pipe(Effect.mapError(unavailable));
+        if (Option.isNone(folder))
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message: "Could not create a No project folder.",
+          });
+        const undo = fileSystem.remove(folder.value, { recursive: true }).pipe(Effect.ignore);
+        yield* HandoffScratch.unpack(bundlePath, folder.value).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.onError(() => undo),
+        );
+        return { worktreePath: folder.value, branch: null, undo };
+      }).pipe(Effect.ensuring(cleanupPendingUpload));
+    });
+    return { projectId, workspace };
+  });
+
+  const applyBundle: HandoffImport["Service"]["applyBundle"] = Effect.fn(
+    "HandoffImport.applyBundle",
+  )(function* (input) {
+    const { bundlePath, cleanupPendingUpload } = yield* pendingUpload(
+      input.bundle.attachmentId,
+      input.uploadOwner,
     );
     return yield* Effect.gen(function* () {
       const currentSettings = yield* settings.getSettings.pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the settings read error is not shown to the agent
             new OrchestratorMcpFailure({
               // Known pre-import failure: let the source thread fail cleanly instead of retrying forever.
               code: "invalid_request",
@@ -151,7 +240,41 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.ensuring(cleanupPendingUpload));
   });
 
-  return HandoffImport.of({ applyBundle });
+  const claimAttachments: HandoffImport["Service"]["claimAttachments"] = Effect.fn(
+    "HandoffImport.claimAttachments",
+  )(function* ({ threadId, uploadOwner, messageAttachments }) {
+    const uploads = yield* Effect.forEach(
+      new Set(messageAttachments.flatMap(({ attachments }) => attachments.map(({ id }) => id))),
+      (id) => pendingUpload(id, uploadOwner),
+    );
+    const claimedPaths: Array<string> = [];
+    const undo = Effect.suspend(() =>
+      AttachmentClaims.releaseClaimedAttachments(claimedPaths),
+    ).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
+    const claimed = yield* Effect.forEach(messageAttachments, ({ message, attachments }) =>
+      AttachmentClaims.claimPendingAttachments({ threadId, attachments }).pipe(
+        Effect.map((taken) => {
+          claimedPaths.push(...taken.claimedPaths);
+          return [message, taken.attachments] as const;
+        }),
+      ),
+    ).pipe(
+      Effect.provideService(ServerConfig.ServerConfig, config),
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.mapError(
+        (cause) => new OrchestratorMcpFailure({ code: "invalid_request", message: cause.message }),
+      ),
+      Effect.onError(() => undo),
+      Effect.ensuring(
+        Effect.forEach(uploads, ({ cleanupPendingUpload }) => cleanupPendingUpload, {
+          discard: true,
+        }),
+      ),
+    );
+    return { byMessage: new Map(claimed), undo };
+  });
+
+  return HandoffImport.of({ applyBundle, claimAttachments, destination });
 });
 
 export const layer = Layer.effect(HandoffImport, make).pipe(

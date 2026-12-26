@@ -8,4 +8,4 @@ Issue: a local worker claimed a thread's task, committed and ended its turn. Lib
 
 Upstream files changed:
 
-- `apps/web/src/i18n/translations/*.json`: "Check failed", translated where the locale is, and "Worker stopped" moved where the card uses it.
+- `apps/web/src/i18n/translations/*.json`: "Check failed", translated where the locale is, and "Worker stopped" moved where the card uses it. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

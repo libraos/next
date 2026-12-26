@@ -72,6 +72,7 @@ export const make = Effect.fn("makeProcessDiagnostics")(function* () {
           rssBytes: entry.residentBytes,
           elapsed: formatElapsed(entry.runTimeMs),
           command: entry.command || entry.name || "unknown",
+          name: entry.command || entry.name || "unknown",
           depth: Math.max(0, entry.depth - 1),
           childPids: entry.childPids,
         }));
@@ -127,7 +128,7 @@ export const make = Effect.fn("makeProcessDiagnostics")(function* () {
           pid: input.pid,
           signal: input.signal,
           signaled: false,
-          message: Option.some(`Process ${input.pid} is not a signalable T3 backend descendant.`),
+          message: Option.some(`Process ${input.pid} cannot be signaled from LibraOS Next.`),
         };
       }
       return yield* Effect.try({

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 import type { Nodes } from "mdast";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -18,6 +18,7 @@ import {
   threadLinkLabelText,
   threadLinkRefs,
 } from "./threadLinks.ts";
+import { parseMarkdownWithMath } from "./markdownMath.ts";
 import { relabelThreadLinks } from "./threadLinksCopy.ts";
 
 const ref = (environmentId: string, threadId = "chat-1") => ({
@@ -31,7 +32,7 @@ const titlesIn =
   ({ environmentId, threadId }: ScopedThreadRef) =>
     titles[environmentId]?.[threadId];
 const japanese: M = (encodedMsg, options) => {
-  const english = mFallback(encodedMsg, options);
+  const english = mSource(encodedMsg, options);
   return (
     english === "Thread no longer available" ? "スレッドは利用できなくなりました" : english
   ) as typeof english;
@@ -169,6 +170,12 @@ describe("thread links", () => {
     expect(relabelThreadLinks("Intro\n    <t3-thread://v2/local/prose>", local, () => "New")).toBe(
       "Intro\n    [New](t3-thread://v2/local/prose)",
     );
+    for (const eol of ["\n", "\r\n", "\r"]) {
+      const unclosed = `Open \`tick${eol}${eol}See <t3-thread://v2/local/t1> \``;
+      expect(threadLinkRefs(unclosed, local)).toEqual([ref("local", "t1")]);
+      const closed = `Open \`tick${eol}See <t3-thread://v2/local/t1> \``;
+      expect(threadLinkRefs(closed, local)).toEqual([]);
+    }
     // Code spans and autolinks bind tighter than link brackets.
     for (const literal of [
       "See [label `](t3-thread://v2/local/t1)`",
@@ -183,6 +190,24 @@ describe("thread links", () => {
         () => "New",
       ),
     ).toBe("Note [x `a](b)` see [New](t3-thread://v2/local/t1) in `src/app.ts`");
+  });
+
+  it("reads fences next to lists as Markdown does", () => {
+    const link = (id: string) => `<t3-thread://v2/local/${id}>`;
+    const refs = (lines: string[]) =>
+      threadLinkRefs(lines.join("\n"), local).map(({ threadId }) => threadId);
+    expect(refs(["- See " + link("item"), "```", link("code"), "```", link("after")])).toEqual([
+      "item",
+      "after",
+    ]);
+    // A list item's own fence ends with the item, so the next column-one fence opens new code.
+    expect(refs(["- ```", "  " + link("code"), link("prose"), "```", link("late")])).toEqual([
+      "prose",
+    ]);
+    // An HTML block runs to the next blank line and takes the first fence marker with it.
+    expect(refs(["<div>", "```", "</div>", "", "- " + link("item"), "```", link("code")])).toEqual([
+      "item",
+    ]);
   });
 
   it("lists the threads a message's links can name, outside code", () => {
@@ -218,6 +243,25 @@ describe("thread links", () => {
     expect(threadLinkRefs(link, local)).toEqual([ref("there", "t1")]);
     expect(relabelThreadLinks("<t3-thread://v2/there/t1>", local, () => title)).toBe(link);
     expect(relabelThreadLinks(link, local, () => title)).toBe(link);
+  });
+
+  it("keeps a title's pipes and dollar signs literal in a table cell with math on", () => {
+    const title = "Audit | Fix $x + 1$ bug";
+    const link = formatThreadLink(ref("there", "t1"), title);
+    const table = parseMarkdownWithMath(`| Thread | Status |\n| --- | --- |\n| ${link} | done |`);
+    expect(table.children[0]).toMatchObject({
+      type: "table",
+      children: [
+        {},
+        {
+          children: [
+            { children: [{ type: "link", children: [{ type: "text", value: title }] }] },
+            { children: [{ type: "text", value: "done" }] },
+          ],
+        },
+      ],
+    });
+    expect(threadLinkLabelText(link.slice(1, link.indexOf("](")))).toBe(title);
   });
 
   it("keeps a link whose title ends a drive path with a backslash", () => {
@@ -260,7 +304,21 @@ describe("thread links", () => {
 });
 
 describe("hosted thread links", () => {
-  it("escapes every id character a sentence or path could claim on a configured hosted app", () => {
+  it("reads either thread route on an app origin, and nothing else there", () => {
+    const origins = ["https://t3.example.com:8443"];
+    const thread = { environmentId: "env-1", threadId: "thread-1", hosted: true };
+    for (const path of ["/threads/env-1/thread-1", "/env-1/thread-1"]) {
+      expect(parseThreadLinkHref(`https://t3.example.com:8443${path}`, origins)).toEqual(thread);
+      expect(parseThreadLinkHref(`https://t3.example.com:8443${path}`)).toBeNull();
+      expect(parseThreadLinkHref(`https://t3.example.com:9443${path}`, origins)).toBeNull();
+      expect(parseThreadLinkHref(`https://t3.example.com:8443${path}?x=1`, origins)).toBeNull();
+    }
+    for (const path of ["/api/environment", "/settings/about", "/draft/draft-1", "/a/b/c"]) {
+      expect(parseThreadLinkHref(`https://t3.example.com:8443${path}`, origins)).toBeNull();
+    }
+  });
+
+  it("escapes every id character a sentence or path could claim, and reads it back", () => {
     const thread = ref("env.1", "thread:delegated/mcp%3A1.");
     expect(hostedThreadLink(thread, "https://hosted.example/")).toBe(
       "https://hosted.example/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E",

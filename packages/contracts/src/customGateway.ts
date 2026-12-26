@@ -1,6 +1,10 @@
 import * as Schema from "effect/Schema";
 
-import { isLibraosGatewayInstanceId } from "./libraosGateway.ts";
+import {
+  gatewayErrorMessage,
+  isLibraosGatewayInstanceId,
+  LIBRAOS_GATEWAY_INSTANCE_IDS,
+} from "./libraosGateway.ts";
 
 // A gateway the user adds by URL (a company proxy, LiteLLM, OpenRouter): it becomes provider
 // instances for the agents that speak its format. The server keeps its key; clients see hasKey.
@@ -23,33 +27,88 @@ export function defaultGatewayName(url: string): string {
 const GATEWAY_ID_PATTERN = /^[a-z0-9]{1,16}$/;
 export const CustomGatewayId = Schema.String.check(Schema.isPattern(GATEWAY_ID_PATTERN));
 
-const INSTANCE_ID_PATTERN = /^gw-([a-z0-9]{1,16})-(?:claude|codex|opencode|pi)$/;
+const INSTANCE_ID_PATTERN = /^gw-([a-z0-9]{1,16})-(?:claude|codex|opencode|pi|antigravity)$/;
 
 /** The gateway id of one of a custom gateway's provider instances, else null. */
 export const customGatewayIdOfInstance = (instanceId: string): string | null =>
   INSTANCE_ID_PATTERN.exec(instanceId)?.[1] ?? null;
 
-/** The instance's models are a gateway's list, so a model missing from it was taken away. */
+/** An agent of a cloud workspace on its own gateway, which its server keeps by the id `workspace`. */
+export const isWorkspaceGatewayInstanceId = (instanceId: string): boolean =>
+  customGatewayIdOfInstance(instanceId) === "workspace";
+
+/** The instance is one a gateway's key added: its account, billing and refusals are the gateway's. */
 export const isGatewayInstanceId = (instanceId: string): boolean =>
   isLibraosGatewayInstanceId(instanceId) || customGatewayIdOfInstance(instanceId) !== null;
 
-export const CustomGatewayAgent = Schema.Literals(["claude", "codex", "opencode", "pi"]);
+/**
+ * A company gateway's 429 while Console holds the person, or their team, at the plan's limit
+ * (core#2159); also the code of the turn it failed.
+ */
+export const USAGE_HELD_CODE = "usage_held";
+
+const USAGE_HELD = /\busage_held\b/;
+// Console's words, the same as for a Team's limit: Claude Code and opencode keep nothing else.
+const HELD_WORDS =
+  /\bYour (?:(?:own )?limit on your team['’]s plan|(?:[\w-]+(?:['’]s)? )*plan['’]s [\w-]+ limit)\b.* is reached\b.*/;
+// Codex adds a time of its own after the words' full stop.
+const CODEX_TRY_AGAIN = /\., or try again (?:at|later)\b.*$/;
+
+/** The words of a refusal at the plan's limit, or a person's own, in a failed turn's text. */
+const usageHeldWords = (error: string): string | null =>
+  HELD_WORDS.exec(gatewayErrorMessage(error) ?? error)?.[0]
+    .replace(CODEX_TRY_AGAIN, ".")
+    .trim() ?? null;
+
+/**
+ * What a gateway's agent was told by 429 `usage_held`: the message as it came, without what the
+ * agent put around it; null for any other error or agent. The words alone count only in a
+ * workspace on its own gateway.
+ */
+export function usageHeldMessage(instanceId: string, error: string | null): string | null {
+  if (error === null || customGatewayIdOfInstance(instanceId) === null) return null;
+  if (USAGE_HELD.test(error))
+    return gatewayErrorMessage(error) ?? usageHeldWords(error) ?? error.trim();
+  return isWorkspaceGatewayInstanceId(instanceId) ? usageHeldWords(error) : null;
+}
+
+/**
+ * The instance's models are a gateway's list, so a model missing from it was taken away. Antigravity
+ * · LibraOS lists agy's own catalog, discovered at runtime and kept like any agy's; a custom
+ * gateway's Antigravity lists the gateway's Gemini models.
+ */
+export const listsGatewayCatalog = (instanceId: string): boolean =>
+  isGatewayInstanceId(instanceId) && instanceId !== LIBRAOS_GATEWAY_INSTANCE_IDS.antigravity;
+
+export const CustomGatewayAgent = Schema.Literals([
+  "claude",
+  "codex",
+  "opencode",
+  "pi",
+  "antigravity",
+]);
 export type CustomGatewayAgent = typeof CustomGatewayAgent.Type;
 
-/** The agents that speak a format: opencode speaks both, Pi only OpenAI's here. */
+/**
+ * The agents that speak a format: opencode speaks both, Pi only OpenAI's here. Antigravity needs
+ * Gemini's own API, which only a gateway serving both is taken to serve too (at its origin).
+ */
 export const customGatewayAgentsOf = (
   format: CustomGatewayFormat,
 ): ReadonlyArray<CustomGatewayAgent> =>
   format === "both"
-    ? ["claude", "codex", "opencode", "pi"]
+    ? ["claude", "codex", "opencode", "pi", "antigravity"]
     : format === "anthropic"
       ? ["claude", "opencode"]
       : ["codex", "opencode", "pi"];
 
-/** What agentd's `[dispatch] TOOL_base_url` takes for a gateway: Claude Code an origin, the others `/v1`. */
+/**
+ * What agentd's `[dispatch] TOOL_base_url` takes for a gateway: Claude Code and Antigravity (Gemini's
+ * own API) an origin, the others `/v1`.
+ */
 export function customGatewayWorkerUrl(agent: CustomGatewayAgent, url: string): string {
   const origin = url.trim().replace(/\/+$/, "").replace(/\/v1$/, "");
-  return agent === "claude" ? origin : `${origin}/v1`;
+  return agent === "claude" || agent === "antigravity" ? origin : `${origin}/v1`;
 }
 
 /**
@@ -123,8 +182,29 @@ export const CustomGatewaySetting = Schema.Struct({
   hiddenModels: Schema.optional(Schema.Array(Schema.String)),
   /** Models its last list marked as video, image, audio or vectors, which stay out of chat. */
   mediaModels: Schema.optional(Schema.Array(CustomGatewayMediaModel)),
+  /**
+   * The agents a model may be used from, as the gateway last said (`GET /v1/coding-agents`, Gemini's
+   * own API); a model not named goes to every agent but Antigravity. Absent on a gateway saved
+   * before this was read.
+   */
+  modelAgents: Schema.optional(Schema.Record(Schema.String, Schema.Array(CustomGatewayAgent))),
 });
 export type CustomGatewaySetting = typeof CustomGatewaySetting.Type;
+
+/** The agents a model is offered with when the gateway names none for it. */
+export const CUSTOM_GATEWAY_DEFAULT_AGENTS: ReadonlyArray<CustomGatewayAgent> = [
+  "claude",
+  "codex",
+  "opencode",
+  "pi",
+];
+
+/** Whether a gateway offers `model` with `agent`, by its `modelAgents`. */
+export const customGatewayOffers = (
+  modelAgents: CustomGatewaySetting["modelAgents"],
+  model: string,
+  agent: CustomGatewayAgent,
+): boolean => (modelAgents?.[model] ?? CUSTOM_GATEWAY_DEFAULT_AGENTS).includes(agent);
 
 export const CustomGatewaySummary = Schema.Struct({
   id: Schema.String,

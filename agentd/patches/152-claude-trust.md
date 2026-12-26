@@ -9,7 +9,7 @@ This is the one client config file the app changes (55 says no other is): the Cl
 New, ours:
 
 - `apps/server/src/agentd/claudeTrust.ts`: config path, project folder, trust lookup and the one-key write.
-- `apps/server/src/agentd/claudeTrust.test.ts`: fixture configs on POSIX and Windows paths, `CLAUDE_CONFIG_DIR`, a missing file, a refused file, and the mode and symlink kept.
+- `apps/server/src/agentd/claudeTrust.test.ts`: fixture configs on POSIX and Windows paths, `CLAUDE_CONFIG_DIR`, a missing file, a refused file, and the mode and symlink kept. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/agentd/ClaudeTrustDialog.tsx`: the question.
 
 Shared files:
@@ -20,6 +20,6 @@ Shared files:
 - `apps/web/src/components/agentd/taskPlan.tsx`: the `untrusted` outcome and Start with consent.
 - `apps/web/src/components/agentd/StartTaskDialog.tsx`, `TaskDraftCard.tsx`: show the question; Trust starts again with consent.
 - `apps/web/src/components/agentd/StartTaskDialog.browser.test.tsx`: the question, Cancel that starts nothing, and Trust.
-- `apps/web/src/i18n/translations/*.json` (all 10): the question, its description and Trust folder.
+- `apps/web/src/i18n/translations/*.json` (all 10): the question, its description and Trust folder. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not covered: a team node's long-lived worker takes tasks for folders the app never sees, so it is not asked here. Cloud Workers run elsewhere and are not affected. Codex and opencode have no such per-folder prompt that blocks a worker.

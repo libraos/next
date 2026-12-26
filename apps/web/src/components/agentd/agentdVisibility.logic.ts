@@ -33,6 +33,7 @@ const WORKER_SIGN_IN_CHECK = {
   codex: "codex-login",
   opencode: "opencode-worker",
   pi: "pi",
+  antigravity: "antigravity-gateway",
 } as const satisfies Record<AgentdWorkerTool, string>;
 
 const SIGN_IN_CHECKS = new Set<string>(Object.values(WORKER_SIGN_IN_CHECK));
@@ -58,6 +59,74 @@ export function connectFixFor(checkId: string): AgentdWorkerTool | null {
 const ENGINE_CHECKS = new Set(["binary", "config", "ledger", "ledger-format"]);
 
 /**
+ * Whether a check stops a worker on this machine. A worker's login and connect checks are its own:
+ * only those of the worker that would run count. Sign-ins are judged apart, as `sign-in`.
+ */
+function blocksLocalWorker(check: AgentdDoctorCheck, worker: AgentdWorkerTool | null): boolean {
+  if (check.status !== "fail" || SIGN_IN_CHECKS.has(check.id)) return false;
+  const owner = connectFixFor(check.id);
+  // Engine gives managed Pi runs their own MCP config; the interactive registration is separate.
+  return owner === null || (owner === worker && check.id !== "pi-mcp");
+}
+
+/**
+ * The failing check the machine's status line names: one that stops the default worker first;
+ * else one only another worker (or interactive Pi) needs, with `needed` false so it is not
+ * worded as the reason workers cannot start.
+ */
+export function machineFailingCheck(
+  status: Pick<AgentdStatus, "checks" | "defaultWorker">,
+): { readonly check: AgentdDoctorCheck; readonly needed: boolean } | null {
+  const worker = status.defaultWorker ?? null;
+  const signIn = worker === null ? null : WORKER_SIGN_IN_CHECK[worker];
+  const needed = status.checks.find(
+    (check) => blocksLocalWorker(check, worker) || (check.status === "fail" && check.id === signIn),
+  );
+  if (needed) return { check: needed, needed: true };
+  const other = status.checks.find((check) => check.status === "fail");
+  return other ? { check: other, needed: false } : null;
+}
+
+// Engine gives this no code of its own: check `git` also fails when git is missing, and only the
+// start of its text (checkGit, internal/agentd/doctor.go) tells the two apart.
+const NO_GIT_IDENTITY = /^git has no user\.(?:name|email)\b/;
+
+/** The one check that fails is Git's missing name or email: workers commit with them, chats don't. */
+export function onlyGitIdentityMissing(checks: ReadonlyArray<AgentdDoctorCheck>): boolean {
+  const [check, another] = checks.filter((candidate) => candidate.status === "fail");
+  return another === undefined && check?.id === "git" && NO_GIT_IDENTITY.test(check.detail ?? "");
+}
+
+// No code for this either: how Engine's text starts when the thing was never there (checkClient,
+// checkGit and checkWatchdogService, internal/agentd). A tool that is there but broken starts with
+// its path, and a stopped service with its name. A Mac without Apple's command line tools has a
+// stub for Git, which Engine reports as a Git with no name.
+const NOT_SET_UP = new Map([
+  ["claude", /^not found\b/],
+  ["codex", /^not found\b/],
+  ["git", /^git not found\b/],
+  ["watchdog", /^no (?:LaunchAgent|task) /],
+]);
+
+/**
+ * Checks fail, and each only because something background workers need was never set up here: a
+ * coding tool, Git, or the service that starts them. Chats need none of it.
+ */
+export function onlyToolsNotSetUp(checks: ReadonlyArray<AgentdDoctorCheck>): boolean {
+  const failing = checks.filter((check) => check.status === "fail");
+  return (
+    failing.length > 0 &&
+    failing.every((check) => {
+      const detail = check.detail ?? "";
+      return (
+        NOT_SET_UP.get(check.id)?.test(detail) === true ||
+        (check.id === "git" && NO_GIT_IDENTITY.test(detail))
+      );
+    })
+  );
+}
+
+/**
  * Where a task would run: a worker on this machine, Cloud Workers, a workspace's own Engine, or a
  * worker this machine's Engine starts on a person's SSH host (from this checkout).
  */
@@ -80,6 +149,8 @@ export type WorkerReadiness =
       readonly worker?: AgentdWorkerTool | null;
       readonly check?: AgentdDoctorCheck;
     }
+  /** Only on a Cloud workspace: its workers can't commit yet, and its chats work without it. */
+  | { readonly kind: "setup-required"; readonly missing: "git-identity" }
   | {
       readonly kind: "setup-failed";
       readonly missing: "engine";
@@ -96,6 +167,8 @@ export function workerReadiness(input: {
    * so this machine's worker tools (their sign-in and registration) do not apply. Local by default.
    */
   readonly placement?: TaskPlacementKind;
+  /** This machine is a Cloud workspace, which has no Git identity until a checkout sets one. */
+  readonly onCloud?: boolean;
   /** Undefined with no project open; null while its git status is unknown. */
   readonly isRepo: boolean | null | undefined;
 }): WorkerReadiness {
@@ -106,15 +179,13 @@ export function workerReadiness(input: {
     return { kind: "setup-required", missing: "engine", engine };
   if (status === null) return { kind: "setup-failed", missing: "engine" };
   const worker = input.worker ?? status.defaultWorker ?? null;
-  // Engine gives managed Pi runs their own MCP config; the interactive registration is separate.
-  // A worker's login is its own prerequisite: only the one that would run matters.
-  const failing = status.checks.find(
-    (check) =>
-      check.status === "fail" &&
-      (local
-        ? !SIGN_IN_CHECKS.has(check.id) && !(worker === "pi" && check.id === "pi-mcp")
-        : ENGINE_CHECKS.has(check.id)),
+  const failing = status.checks.find((check) =>
+    local
+      ? blocksLocalWorker(check, worker)
+      : check.status === "fail" && ENGINE_CHECKS.has(check.id),
   );
+  if (failing && input.onCloud === true && onlyGitIdentityMissing(status.checks))
+    return { kind: "setup-required", missing: "git-identity" };
   if (failing) return { kind: "setup-failed", missing: "engine", check: failing };
   if (local) {
     if (worker === null) return { kind: "setup-required", missing: "sign-in", worker };

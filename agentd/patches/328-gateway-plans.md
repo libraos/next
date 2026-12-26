@@ -24,18 +24,18 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `packages/contracts/src/rpc.ts` — `libraosGateway.plans` and `libraosGateway.planCheckout` methods.
-- `packages/contracts/src/clientRpcPermissions.ts` — Plan checkout guarded by environment maintenance, like a credits checkout.
-- `apps/server/src/auth/RpcAuthorization.ts` — Plans readable with orchestration read, like the balance.
-- `apps/server/src/auth/RpcAuthorization.test.ts` — Readers see the plans; only maintainers start a plan checkout.
-- `apps/server/src/observability/RpcInstrumentation.ts` — Both methods counted under `libraosGateway`.
-- `apps/server/src/ws.ts` — Route both methods to the Gateway service; `libraosGateway` joins the split handler group, as the other group crossed TypeScript's instantiation limit.
-- `apps/web/src/components/usage/UsageLimits.tsx` — Plans section under the Gateway balance row.
-- `apps/web/src/components/settings/ProviderSettingsPanel.tsx` — Plans card after the credits card.
-- `apps/web/src/components/settings/settingsSearch.ts` — "LibraOS plans" entry found by "plans".
-- `apps/web/src/components/settings/settingsSearch.test.ts` — "plans" finds it; "credits" still finds credits.
-- `apps/web/src/components/CommandPalette.tsx` — "See LibraOS plans" action.
-- `apps/web/src/i18n/translations/*.json` — New strings in all 10 locales.
+- `packages/contracts/src/rpc.ts` — `libraosGateway.plans` and `libraosGateway.planCheckout` methods. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts` — Plan checkout guarded by environment maintenance, like a credits checkout. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts` — Plans readable with orchestration read, like the balance. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.test.ts` — Readers see the plans; only maintainers start a plan checkout. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — Both methods counted under `libraosGateway`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — Route both methods to the Gateway service; `libraosGateway` joins the split handler group, as the other group crossed TypeScript's instantiation limit. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/usage/UsageLimits.tsx` — Plans section under the Gateway balance row. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ProviderSettingsPanel.tsx` — Plans card after the credits card. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/settingsSearch.ts` — "LibraOS plans" entry found by "plans". See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/settingsSearch.test.ts` — "plans" finds it; "credits" still finds credits. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/CommandPalette.tsx` — "See LibraOS plans" action. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — New strings in all 10 locales. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md` — A LibraOS plans section after credits.
 - `docs/user/faq.md` — Gateway use can also be paid through a LibraOS plan.
 

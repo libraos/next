@@ -22,7 +22,7 @@ import {
 } from "../../lib/agentdState";
 import { ensureLocalApi } from "../../localApi";
 import { useQuietThreadProjection } from "../../state/entities";
-import { deriveThreadPendingBackgroundTasks } from "../ChatView.logic";
+import { deriveThreadPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./threadDetailsPanelStyles";
@@ -152,7 +152,11 @@ export function ThreadDetailsBackgroundTasks({
   for (const task of tasks ?? []) {
     if (!agentdTaskBelongsToProject(task, workspaceRoot, repository)) continue;
     if (isFinishedAgentdTask(task.state)) finished += 1;
-    else if (task.workerRunning && running.length + commands.length < MAX_RUNNING_TASKS)
+    else if (
+      // A Cloud Worker's job runs with no worker on this machine.
+      (task.workerRunning || task.cloudState === "running") &&
+      running.length + commands.length < MAX_RUNNING_TASKS
+    )
       running.push(task);
   }
 

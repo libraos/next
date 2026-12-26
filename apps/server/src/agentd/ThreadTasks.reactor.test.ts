@@ -20,17 +20,20 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
@@ -42,10 +45,10 @@ const modelSelection = { instanceId, model: "gpt-5.1-codex" };
 const adapter = {
   instanceId,
   driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("No provider process needed for task links"),
-} as ProviderAdapter.ProviderAdapterV2["Service"];
+} as ProviderAdapter.ProviderAdapter["Service"];
 
 const threadId = ThreadId.make("thread:task-card");
 const TASK = "hof-c357b80b83";
@@ -404,6 +407,7 @@ it.effect("links a Code Mode turn's offer by Engine's record when no tool call s
     yield* tasks.handle(yield* turn(threadId, "completed"));
     const run = (yield* records).runs[0]!;
     assert.deepEqual(yield* cardsOf(threadId), [{ id: TASK, runId: run.id }]);
+    assert.deepEqual(yield* outcomeNotices, [], "its card is its outcome");
 
     listed.current = [row("done")];
     yield* tasks.check;
@@ -501,4 +505,318 @@ it.effect("links when Engine names the thread's folder with other letter case", 
       [TASK],
     );
   }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+});
+
+const commandItem = (
+  key: string,
+  input: string,
+  fields: {
+    status: "completed" | "failed" | "interrupted" | "running";
+    output?: string;
+    exitCode?: number;
+  },
+) =>
+  Effect.gen(function* () {
+    const { runs } = yield* records;
+    const run = runs[0]!;
+    const now = yield* DateTime.now;
+    return {
+      id: EventId.make(`event:${key}`),
+      type: "turn-item.updated",
+      threadId,
+      runId: run.id,
+      occurredAt: now,
+      payload: {
+        id: TurnItemId.make(`item:${key}`),
+        threadId,
+        runId: run.id,
+        nodeId: run.rootNodeId,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: key === "first" ? 1 : 2,
+        title: null,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+        type: "command_execution",
+        input,
+        ...fields,
+      },
+    } satisfies OrchestrationV2DomainEvent;
+  });
+
+const OFFER_COMMAND = `agentd handoff offer --to any --where auto --budget '60m,$20' --goal 'Continue the job'`;
+
+const outcomeNotices = Effect.map(records, ({ turnItems }) =>
+  turnItems.flatMap((item) =>
+    item.type === "system_notice" && item.title === "Task hand-off" ? [item.message] : [],
+  ),
+);
+
+// libraos/next#615: the turn ended first, then the background submission was killed with no receipt.
+it.effect("says a hand-off whose answer was lost after the turn ended is not known yet", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  let reads = 0;
+  const engineRecord = {
+    get rows() {
+      reads++;
+      return [];
+    },
+    created: {},
+    reads: () => reads,
+  };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(
+      yield* commandItem("first", OFFER_COMMAND, {
+        status: "failed",
+        exitCode: 1,
+        output: "error: joining this ledger: session expired; join again",
+      }),
+    );
+    yield* tasks.handle(yield* commandItem("second", OFFER_COMMAND, { status: "interrupted" }));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    const atEnd = yield* outcomeNotices;
+    assert.equal(atEnd.length, 2);
+    assert.include(atEnd[0]!, "refused the hand-off: joining this ledger: session expired");
+    assert.include(atEnd[1]!, "Don't ask again yet");
+
+    yield* tasks.handle(
+      yield* commandItem("second", OFFER_COMMAND, { status: "completed", output: "[killed]" }),
+    );
+    yield* tasks.check;
+    assert.equal((yield* outcomeNotices).length, 2, "a later kill adds nothing new");
+    yield* TestClock.adjust("31 minutes");
+    yield* tasks.check;
+    const after = yield* outcomeNotices;
+    assert.equal(after.length, 3, "only the lost attempt hears that no answer came");
+    assert.include(after[2]!, "No answer arrived");
+    yield* TestClock.adjust("2 hours");
+    yield* tasks.check;
+    assert.equal((yield* outcomeNotices).length, 3);
+    assert.equal(engineRecord.reads(), 3, "at the turn's end, then once for the time that passed");
+    assert.deepEqual(yield* cardsOf(threadId), []);
+  }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+});
+
+it.effect("shows the task card when the receipt arrives after the turn ended", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(yield* commandItem("first", OFFER_COMMAND, { status: "interrupted" }));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    assert.equal((yield* outcomeNotices).length, 1);
+
+    // A shell offer: Engine names it a `cli` session, so only its own receipt ties it to the thread.
+    yield* tasks.handle(
+      yield* commandItem("first", OFFER_COMMAND, {
+        status: "completed",
+        exitCode: 0,
+        // As Engine's CLI prints it.
+        output: `network ok, signal 0\n${JSON.stringify(offerAnswer, null, 1)}`,
+      }),
+    );
+    assert.include((yield* outcomeNotices)[1]!, "answer to the earlier hand-off arrived");
+    assert.deepEqual(
+      (yield* cardsOf(threadId)).map((card) => card.id),
+      [TASK],
+    );
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("names a task the lost hand-off may have made, but never takes it for its own", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const engineRecord = { rows: [] as AgentdHandoffListJsonRow[], created: { [TASK]: IN_TURN } };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(yield* commandItem("first", OFFER_COMMAND, { status: "interrupted" }));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    // Engine lists it late, and by a `cli` session that can be anyone's.
+    engineRecord.rows.push(engineRow(TASK, dir, { from: "cli-1", origin: { tool: "cli", dir } }));
+    yield* TestClock.adjust("1 minute");
+    yield* tasks.check;
+    yield* TestClock.adjust("1 hour");
+    yield* tasks.check;
+    const notices = yield* outcomeNotices;
+    assert.equal(notices.length, 2);
+    assert.include(notices[1]!, "still not known");
+    assert.include(notices[1]!, "“Add a line to the README”");
+    assert.include(notices[1]!, "Don't ask again yet");
+    assert.deepEqual(yield* cardsOf(threadId), []);
+  }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+});
+
+it.effect("says a lost hand-off is not known when Engine can't be read either", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const engineRecord = {
+    get rows(): ReadonlyArray<AgentdHandoffListJsonRow> {
+      throw new Error("no Engine");
+    },
+    created: {},
+  };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(yield* commandItem("first", OFFER_COMMAND, { status: "interrupted" }));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    assert.equal((yield* outcomeNotices).length, 1);
+    yield* TestClock.adjust("31 minutes");
+    yield* tasks.check;
+    assert.include((yield* outcomeNotices)[1]!, "could not be read");
+  }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+});
+
+// The service's own event stream, as the server starts it: no test calls `handle` here.
+it.effect("follows the orchestrator's events once started", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    yield* setup;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const events = yield* EventSink.EventSinkV2;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const from = yield* events.latestSequence();
+    yield* tasks.start();
+    const item = yield* commandItem("first", OFFER_COMMAND, { status: "interrupted" });
+    yield* events.write({ events: [item] });
+    yield* orchestrator.dispatch({
+      type: "run.interrupt",
+      commandId: CommandId.make("interrupt:streamed"),
+      threadId,
+      runId: item.runId,
+    });
+    const notice = yield* orchestrator.streamDomainEventsFrom(from).pipe(
+      Stream.filter(
+        (event) =>
+          event.type === "turn-item.updated" &&
+          event.payload.type === "system_notice" &&
+          event.payload.title === "Task hand-off",
+      ),
+      Stream.runHead,
+    );
+    assert.isTrue(Option.isSome(notice));
+    assert.include((yield* outcomeNotices)[0]!, "not known yet");
+  }).pipe(Effect.scoped, Effect.provide(layerFor(listed)));
+});
+
+it.effect("reports a later lost hand-off although an earlier one in the turn made its task", () => {
+  const listed = { current: [row("claimed")] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(yield* offered);
+    yield* tasks.handle(yield* commandItem("second", OFFER_COMMAND, { status: "interrupted" }));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    const notices = yield* outcomeNotices;
+    assert.equal(notices.length, 1);
+    assert.include(notices[0]!, "not known yet");
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("adds no outcome note when the turn's hand-off came back with its task", () => {
+  const listed = { current: [row("claimed")] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    assert.deepEqual(yield* outcomeNotices, []);
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("gives Engine's reason when its offer tool answered with an error", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(
+      yield* toolItem("mcp__agentd__handoff_offer", {
+        isError: true,
+        content: [{ type: "text", text: "error: budget exceeds the account's cap" }],
+      }),
+    );
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    const notices = yield* outcomeNotices;
+    assert.equal(notices.length, 1);
+    assert.include(notices[0]!, "refused the hand-off: budget exceeds the account's cap");
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("links a receipt that arrives after the ended run left the cache", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const run = (yield* records).runs[0]!;
+    // The run ended while this service never saw it end, as after the cache dropped it.
+    yield* orchestrator.dispatch({
+      type: "run.interrupt",
+      commandId: CommandId.make("interrupt:late-receipt"),
+      threadId,
+      runId: run.id,
+    });
+    yield* tasks.handle(
+      yield* commandItem("first", OFFER_COMMAND, {
+        status: "completed",
+        exitCode: 0,
+        output: JSON.stringify(offerAnswer),
+      }),
+    );
+    assert.deepEqual(
+      (yield* cardsOf(threadId)).map((card) => card.id),
+      [TASK],
+    );
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("links each task of a command that ran two offers, and says when one was refused", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const SECOND = "hof-c357b80b84";
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(
+      yield* commandItem("first", `${OFFER_COMMAND} && ${OFFER_COMMAND}`, {
+        status: "completed",
+        exitCode: 0,
+        output: `${JSON.stringify(offerAnswer)}\n${JSON.stringify({ ...offerAnswer, handoff: SECOND })}`,
+      }),
+    );
+    yield* tasks.handle(
+      yield* commandItem("second", `${OFFER_COMMAND}; ${OFFER_COMMAND}`, {
+        status: "completed",
+        exitCode: 1,
+        output: `${JSON.stringify({ ...offerAnswer, handoff: "hof-c357b80b85" }, null, 1)}\nerror: budget: over the account's cap`,
+      }),
+    );
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    assert.deepEqual(
+      (yield* cardsOf(threadId)).map((card) => card.id).toSorted(),
+      [TASK, SECOND, "hof-c357b80b85"].toSorted(),
+    );
+    const notices = yield* outcomeNotices;
+    assert.equal(notices.length, 1, "the second command's other offer was refused");
+    assert.include(notices[0]!, "refused the hand-off: budget: over the account's cap");
+  }).pipe(Effect.provide(layerFor(listed)));
 });

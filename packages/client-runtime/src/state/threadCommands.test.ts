@@ -8,6 +8,9 @@ import {
   ProjectId,
   ProviderInstanceId,
   ThreadId,
+  WS_METHODS,
+  type McpSignInProgress,
+  type McpSignInWatchInput,
   type OrchestrationV2Command,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadFamily,
@@ -40,7 +43,11 @@ import {
 } from "../platform/threadTriageOutboxStore.ts";
 import type { EnvironmentShellState, EnvironmentShellStatus } from "./shell.ts";
 import { createThreadEnvironmentAtoms } from "./threadCommands.ts";
-import * as ThreadHistoryController from "./threadHistoryController.ts";
+import { mcpGatewayRevision } from "./mcpGatewayRevision.ts";
+import * as ThreadCommandQueue from "./threadCommandQueue.ts";
+import * as EnvironmentShells from "./environmentShells.ts";
+import * as EnvironmentThreads from "./environmentThreads.ts";
+import type * as ThreadHistoryController from "./threadHistoryController.ts";
 
 const ENVIRONMENT_ID = EnvironmentId.make("remote");
 const THREAD_ID = ThreadId.make("thread");
@@ -95,9 +102,12 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
   readonly connected?: boolean;
   /** Shared between harnesses to stand in for a restart. */
   readonly storage?: { value: string | null };
+  /** Another tab's writes to `storage`. */
+  readonly changes?: Stream.Stream<void>;
   readonly family?: (input: {
     threadId: ThreadId;
   }) => Effect.Effect<OrchestrationV2ThreadFamily, Error>;
+  readonly watchSignIn?: (input: McpSignInWatchInput) => Stream.Stream<McpSignInProgress>;
 }) {
   const requests = yield* Queue.unbounded<{
     command: OrchestrationV2Command;
@@ -114,6 +124,8 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
         }),
       [ORCHESTRATION_V2_WS_METHODS.getThreadFamily]: (input: { threadId: ThreadId }) =>
         options?.family?.(input) ?? Effect.die("unused"),
+      [WS_METHODS.mcpSignInWatch]: (input: McpSignInWatchInput) =>
+        options?.watchSignIn?.(input) ?? Stream.die("unused"),
     },
   } as unknown as RpcSession);
   const session = yield* SubscriptionRef.make(
@@ -135,40 +147,12 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
     session,
   } as EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
   const storage = options?.storage ?? { value: null };
-  const store = makeThreadTriageOutboxStore((next) =>
-    Effect.sync(() => {
-      storage.value = next(storage.value) ?? storage.value;
-    }),
-  );
-  const runtime = Atom.runtime(
-    Layer.mergeAll(
-      Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, {
-        run: (_environmentId, effect) =>
-          Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-        followStream: (_environmentId, stream) =>
-          Stream.provideService(
-            stream,
-            EnvironmentSupervisor.EnvironmentSupervisor,
-            supervisor,
-          ).pipe(Stream.onStart(Deferred.succeed(connectionFollowed, undefined))),
-      } as EnvironmentRegistry.EnvironmentRegistry["Service"]),
-      Layer.succeed(
-        SecureRandom.SecureRandom,
-        // Distinct per call, so a resend under a fresh command id would show.
-        SecureRandom.make((size) => new Uint8Array(size).fill(++randomCalls % 256)),
-      ),
-      Layer.succeed(ThreadTriageOutboxStore, store),
-      Layer.succeed(
-        ThreadHistoryController.ThreadHistoryController,
-        ThreadHistoryController.ThreadHistoryController.of({
-          register: () => Effect.die("unused"),
-          unregister: () => Effect.void,
-          loadEarlier: () => options?.loadEarlier?.() ?? Effect.die("unused"),
-          reconcilePendingWork: (_environmentId, threadId) =>
-            options?.reconcilePendingWork?.(threadId) ?? Queue.offer(reconciled, threadId),
-        }),
-      ),
-    ),
+  const store = makeThreadTriageOutboxStore(
+    (next) =>
+      Effect.sync(() => {
+        storage.value = next(storage.value) ?? storage.value;
+      }),
+    options?.changes,
   );
   const snapshotAtom = Atom.family((_environmentId: EnvironmentId) =>
     Atom.make<OrchestrationV2ShellSnapshot | null>(SNAPSHOT),
@@ -176,10 +160,68 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
   const statusAtom = Atom.family((_environmentId: EnvironmentId) =>
     Atom.make<EnvironmentShellStatus>(options?.connected === false ? "cached" : "live"),
   );
-  const history = Atom.family(() => Atom.make<EnvironmentShellState["commandHistory"]>(undefined));
-  const commands = createThreadEnvironmentAtoms(runtime, snapshotAtom, statusAtom, history);
+  const history = Atom.family((_environmentId: EnvironmentId) =>
+    Atom.make<EnvironmentShellState["commandHistory"]>(undefined),
+  );
   const registry = AtomRegistry.make();
   yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
+  // The environment's shell as the tests set it through the atoms above.
+  const shellChanges = (environmentId: EnvironmentId) =>
+    AtomRegistry.toStream(
+      registry,
+      Atom.make((get) => ({
+        ...EnvironmentShells.EMPTY_SHELL_STATE,
+        snapshot: Option.fromNullishOr(get(snapshotAtom(environmentId))),
+        status: get(statusAtom(environmentId)),
+        ...Option.match(Option.fromUndefinedOr(get(history(environmentId))), {
+          onNone: () => ({}),
+          onSome: (commandHistory) => ({ commandHistory }),
+        }),
+      })),
+    );
+  const shells = EnvironmentShells.EnvironmentShells.of({
+    changes: shellChanges,
+  });
+  const runtime = Atom.runtime(
+    ThreadCommandQueue.layer.pipe(
+      Layer.provide(Layer.succeed(EnvironmentShells.EnvironmentShells, shells)),
+      Layer.provideMerge(
+        Layer.mergeAll(
+          Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, {
+            run: (_environmentId, effect) =>
+              Effect.provideService(
+                effect,
+                EnvironmentSupervisor.EnvironmentSupervisor,
+                supervisor,
+              ),
+            followStream: (_environmentId, stream) =>
+              Stream.provideService(
+                stream,
+                EnvironmentSupervisor.EnvironmentSupervisor,
+                supervisor,
+              ).pipe(Stream.onStart(Deferred.succeed(connectionFollowed, undefined))),
+          } as EnvironmentRegistry.EnvironmentRegistry["Service"]),
+          Layer.succeed(
+            SecureRandom.SecureRandom,
+            // Distinct per call, so a resend under a fresh command id would show.
+            SecureRandom.make((size) => new Uint8Array(size).fill(++randomCalls % 256)),
+          ),
+          Layer.succeed(ThreadTriageOutboxStore, store),
+          Layer.succeed(
+            EnvironmentThreads.EnvironmentThreads,
+            EnvironmentThreads.EnvironmentThreads.of({
+              changes: () => Stream.die("unused"),
+              loadEarlier: () => options?.loadEarlier?.() ?? Effect.die("unused"),
+              saveLatestPage: () => Effect.void,
+              reconcilePendingWork: ({ threadId }) =>
+                options?.reconcilePendingWork?.(threadId) ?? Queue.offer(reconciled, threadId),
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
+  const commands = createThreadEnvironmentAtoms(runtime, snapshotAtom, history);
   const visibleAtom = commands.snapshotAtom(ENVIRONMENT_ID);
   registry.mount(visibleAtom);
   const pendingSyncAtom = commands.pendingSyncAtom(ENVIRONMENT_ID);
@@ -204,6 +246,51 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
     connectionFollowed,
   };
 });
+
+it.effect("marks the thread signed in only when its watched attempt succeeds", () =>
+  Effect.gen(function* () {
+    const signedInAt = DateTime.formatIso(NOW);
+    const h = yield* makeHarness({
+      watchSignIn: ({ attemptId }) =>
+        attemptId === "current"
+          ? Stream.make(
+              { state: "waiting", listening: true },
+              { state: "signed-in", listening: false, signedInAt },
+            )
+          : Stream.succeed({ state: "expired", listening: false }),
+    });
+    const thread = { threadId: THREAD_ID, server: "casebook" };
+    const scope = { environmentId: ENVIRONMENT_ID, thread };
+    const notice = h.commands.mcpSignedInAtom(ENVIRONMENT_ID, {
+      ...thread,
+      noticeAt: DateTime.toEpochMillis(NOW),
+    });
+    const laterNotice = h.commands.mcpSignedInAtom(ENVIRONMENT_ID, {
+      ...thread,
+      noticeAt: DateTime.toEpochMillis(NOW) + 1,
+    });
+    const revision = mcpGatewayRevision(ENVIRONMENT_ID);
+
+    expect(
+      yield* h.commands.watchMcpSignIn.run(h.registry, {
+        ...scope,
+        input: { attemptId: "expired" },
+      }),
+    ).toMatchObject({ state: "expired" });
+    expect(h.registry.get(notice)).toBe(false);
+    expect(h.registry.get(revision)).toBe(0);
+
+    expect(
+      yield* h.commands.watchMcpSignIn.run(h.registry, {
+        ...scope,
+        input: { attemptId: "current" },
+      }),
+    ).toMatchObject({ state: "signed-in", signedInAt });
+    expect(h.registry.get(notice)).toBe(true);
+    expect(h.registry.get(laterNotice)).toBe(false);
+    expect(h.registry.get(revision)).toBe(1);
+  }).pipe(Effect.scoped),
+);
 
 describe("history loading", () => {
   it.effect("sends a message on the thread while earlier history is loading", () =>
@@ -418,7 +505,12 @@ describe("remote thread lifecycle commands", () => {
         else h.registry.set(h.history(ENVIRONMENT_ID), { synchronizedSession: {} as RpcSession });
         h.registry.set(h.statusAtom(ENVIRONMENT_ID), "live");
 
-        expect(h.registry.get(h.visibleAtom)?.threads[0]?.settledOverride).toBeNull();
+        // The queue drops the rewound update once it reads the shell change.
+        yield* waitFor(
+          h.registry,
+          h.visibleAtom,
+          (visible) => visible?.threads[0]?.settledOverride === null,
+        );
       }),
     ),
   );
@@ -602,6 +694,38 @@ describe("settle and snooze while the environment is offline", () => {
       });
       yield* Deferred.succeed(request.reply, { sequence: 2 });
       yield* nothingPending(h);
+    }),
+  );
+
+  it.effect("a live tab sends a settle another tab queued offline", () =>
+    Effect.gen(function* () {
+      const storage = { value: null as string | null };
+      const changes = yield* Queue.unbounded<void>();
+      const pulls = yield* Queue.unbounded<void>();
+      // The next change is pulled only once the last one is handled.
+      const live = yield* makeHarness({
+        storage,
+        changes: Stream.fromEffectRepeat(
+          Queue.offer(pulls, undefined).pipe(Effect.andThen(Queue.take(changes))),
+        ),
+      });
+      const changed = Queue.offer(changes, undefined).pipe(Effect.andThen(Queue.take(pulls)));
+      yield* Queue.take(pulls);
+      const offline = yield* makeHarness({ connected: false, storage });
+      yield* Effect.exit(offline.commands.settle.run(offline.registry, target));
+      const [entry] = yield* queued(offline);
+
+      yield* changed;
+      const request = yield* Queue.take(live.requests);
+      expect(request.command).toMatchObject({
+        type: "thread.settle",
+        commandId: entry!.commandId,
+      });
+      // A change with nothing new leaves the send in flight alone.
+      yield* changed;
+      yield* Deferred.succeed(request.reply, { sequence: 2 });
+      yield* nothingPending(live);
+      yield* expectNothingSent(live);
     }),
   );
 });

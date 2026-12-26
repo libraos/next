@@ -6,12 +6,19 @@ import { ProviderInstanceId } from "@t3tools/contracts";
 import {
   codexGatewayLaunchArgs,
   customGatewayInstances,
+  customGatewayModelAgents,
+  parseCodingAgents,
+  parseGatewayMediaModels,
+  parseGatewayModels,
+  parseGeminiEndpoints,
+  parseGeminiModels,
   gatewayProviderInstances,
   GATEWAY_INSTANCE_IDS,
   gatewayRefusal,
   customGatewayModels,
   customPiTarget,
   LIBRAOS_PI_TARGET,
+  libraosPiModels,
   piGatewayFiles,
   withCustomGateway,
   withGatewayModels,
@@ -123,6 +130,87 @@ describe("gatewaySetup", () => {
     }
   });
 
+  describe("on the Enterprise plan", () => {
+    const key = "lk_test_key_123456";
+    const models = [
+      { id: "anthropic/claude-opus-5-5", name: "Claude Opus 5.5" },
+      { id: "openai/gpt-5.5" },
+      { id: "gemini/gemini-2.5-pro", name: "Gemini 2.5 Pro" },
+      { id: "Qwen/Qwen3.5-Plus" },
+      { id: "anthropic/claude-haiku-5-5" },
+    ];
+    const byId = (instances: ReturnType<typeof gatewayProviderInstances>) =>
+      Object.fromEntries(instances.map(({ instanceId, instance }) => [instanceId, instance]));
+    const slugs = (instance: { readonly config?: unknown } | undefined) =>
+      readCustomModelEntries(
+        (instance?.config as { customModels?: unknown } | undefined)?.customModels,
+      ).map(({ slug }) => slug);
+    const opencodeModels = (instance: ReturnType<typeof byId>[string] | undefined) =>
+      Object.keys(
+        JSON.parse(
+          String(instance?.environment?.find((v) => v.name === "OPENCODE_CONFIG_CONTENT")?.value),
+        ).provider.libraos.models,
+      );
+
+    it("lists each agent's own family only, and every other family where it was", () => {
+      const split = byId(gatewayProviderInstances(key, models, "/pi", true));
+      expect(slugs(split[GATEWAY_INSTANCE_IDS.claude])).toEqual([
+        "claude-opus-5-5",
+        "claude-haiku-5-5",
+        "anthropic/claude-opus-5-5",
+        "anthropic/claude-haiku-5-5",
+        "gemini/gemini-2.5-pro",
+        "Qwen/Qwen3.5-Plus",
+      ]);
+      expect(slugs(split[GATEWAY_INSTANCE_IDS.codex])).toEqual([
+        "gpt-5.5",
+        "openai/gpt-5.5",
+        "gemini/gemini-2.5-pro",
+        "Qwen/Qwen3.5-Plus",
+      ]);
+      expect(slugs(split[GATEWAY_INSTANCE_IDS.pi])).toEqual([
+        "libraos/gemini/gemini-2.5-pro",
+        "libraos/Qwen/Qwen3.5-Plus",
+      ]);
+      expect(opencodeModels(split[GATEWAY_INSTANCE_IDS.opencode])).toEqual([
+        "gemini/gemini-2.5-pro",
+        "Qwen/Qwen3.5-Plus",
+      ]);
+      expect(libraosPiModels(models, true).map((model) => model.id)).toEqual([
+        "gemini/gemini-2.5-pro",
+        "Qwen/Qwen3.5-Plus",
+      ]);
+    });
+
+    it("changes nothing without it, and a plan change refreshes the lists both ways", () => {
+      const unsplit = byId(gatewayProviderInstances(key, models, "/pi"));
+      expect(byId(gatewayProviderInstances(key, models, "/pi", false))).toEqual(unsplit);
+      expect(libraosPiModels(models, false)).toBe(models);
+      // Every model, and a bare row besides for each of the agent's own family.
+      for (const [agent, own] of [
+        ["claude", 2],
+        ["codex", 1],
+        ["pi", 0],
+      ] as const) {
+        expect(slugs(unsplit[GATEWAY_INSTANCE_IDS[agent]])).toHaveLength(models.length + own);
+      }
+      expect(opencodeModels(unsplit[GATEWAY_INSTANCE_IDS.opencode])).toHaveLength(models.length);
+
+      const split = withGatewayModels(unsplit, models, models, true);
+      expect(split).toEqual(byId(gatewayProviderInstances(key, models, "/pi", true)));
+      expect(withGatewayModels(split, models, models, true)).toBe(split);
+      const back = withGatewayModels(split, models);
+      for (const agent of ["claude", "codex", "pi"] as const) {
+        const id = GATEWAY_INSTANCE_IDS[agent];
+        expect(back[id]).toEqual(unsplit[id]);
+      }
+      // opencode keeps the default it has while the Gateway still serves it.
+      expect(opencodeModels(back[GATEWAY_INSTANCE_IDS.opencode])).toEqual(
+        opencodeModels(unsplit[GATEWAY_INSTANCE_IDS.opencode]),
+      );
+    });
+  });
+
   it("keeps both rows of a model when the key adds or drops its bare id", () => {
     const key = "lk_test_key_123456";
     const fullOnly = [
@@ -175,7 +263,76 @@ describe("gatewaySetup", () => {
       "Codex · LibraOS",
       "opencode · LibraOS",
       "Pi · LibraOS",
+      "Antigravity · LibraOS",
     ]);
+  });
+
+  it("adds Antigravity at the Gateway's Gemini API with the key as its Gemini API key", () => {
+    const key = "lk_test_key_123456";
+    const entry = gatewayProviderInstances(key, [{ id: "openai/gpt-5.5" }], "/pi").find(
+      ({ instanceId }) => instanceId === GATEWAY_INSTANCE_IDS.antigravity,
+    );
+    expect(entry?.instance).toEqual({
+      driver: "antigravity",
+      displayName: "Antigravity · LibraOS",
+      enabled: true,
+      environment: [
+        { name: "GOOGLE_GEMINI_BASE_URL", value: "https://api.libraos.com", sensitive: false },
+      ],
+      config: { authMethod: "gemini-api-key", apiKey: key },
+    });
+    // agy's own catalog is the list: the key's ids, split or not, never reach it.
+    const enterprise = gatewayProviderInstances(key, [{ id: "openai/gpt-5.5" }], "/pi", true);
+    expect(enterprise.at(-1)?.instance).toEqual(entry?.instance);
+    // Its own profile directory keeps the person's ~/.gemini and Google sign-in apart: no HOME
+    // or GEMINI_HOME here, and no setting names another directory.
+    expect(entry?.instance.environment?.map(({ name }) => name)).toEqual([
+      "GOOGLE_GEMINI_BASE_URL",
+    ]);
+    // A custom gateway in one format speaks OpenAI's or Anthropic's API only: no Antigravity.
+    for (const format of ["openai", "anthropic"] as const) {
+      expect(
+        customGatewayInstances({ ...customGateway, format }).map(({ instance }) => instance.driver),
+      ).not.toContain("antigravity");
+    }
+  });
+
+  it("gives a gateway in both formats Antigravity at its origin, the key only as a secret setting", () => {
+    for (const url of ["https://40.49.6.2:18643", "https://40.49.6.2:18643/v1/"]) {
+      const entry = customGatewayInstances({ ...customGateway, url, format: "both" }).find(
+        ({ instanceId }) => instanceId === "gw-a1-antigravity",
+      );
+      expect(entry?.instance).toEqual({
+        driver: "antigravity",
+        displayName: "Antigravity · My GW",
+        enabled: true,
+        // agy adds /v1beta itself; no HOME or GEMINI_HOME, so ~/.gemini stays the person's.
+        environment: [
+          { name: "GOOGLE_GEMINI_BASE_URL", value: "https://40.49.6.2:18643", sensitive: false },
+        ],
+        config: { authMethod: "gemini-api-key", apiKey: "k1" },
+      });
+    }
+    // Without a key there is nothing for agy to send, so no Antigravity.
+    expect(
+      customGatewayInstances({ ...customGateway, format: "both", key: null }).map(
+        ({ instanceId }) => instanceId,
+      ),
+    ).not.toContain("gw-a1-antigravity");
+    const current = Object.fromEntries(
+      customGatewayInstances({ ...customGateway, format: "both" }).map(
+        ({ instanceId, instance }) => [instanceId, instance],
+      ),
+    );
+    const renamed = withCustomGateway(
+      current,
+      { ...customGateway, format: "both", name: "Work" },
+      null,
+    );
+    expect(renamed[ProviderInstanceId.make("gw-a1-antigravity")]).toMatchObject({
+      ...current[ProviderInstanceId.make("gw-a1-antigravity")],
+      displayName: "Antigravity · Work",
+    });
   });
 
   it("shortens the old default names of the Gateway's agents, never a name the person chose", () => {
@@ -278,6 +435,50 @@ describe("gatewaySetup", () => {
     expect(withGatewayModels(older, before)[GATEWAY_INSTANCE_IDS.claude]?.environment).toEqual(
       claude.environment,
     );
+  });
+
+  it("keeps no copy of the key on the Gateway's Claude agent, which launches read at each start", () => {
+    const key = "lk_test_key_123456";
+    const models = [{ id: "anthropic/claude-opus-5-5" }];
+    const instances = gatewayProviderInstances(key, models, "/pi");
+    const current = Object.fromEntries(
+      instances.map(({ instanceId, instance }) => [instanceId, instance]),
+    );
+    const claude = current[GATEWAY_INSTANCE_IDS.claude]!;
+    const [claudeEntry, codexEntry] = instances;
+    expect(claudeEntry?.instance.environment?.map(({ name }) => name)).not.toContain(
+      "ANTHROPIC_API_KEY",
+    );
+    expect(env(claudeEntry, "ANTHROPIC_BASE_URL")).toBe("https://api.libraos.com");
+    expect(env(claudeEntry, "ANTHROPIC_AUTH_TOKEN")).toBeUndefined();
+    // Codex, opencode and Pi have no settings layer to send the connected key: they keep theirs.
+    expect(env(codexEntry, "LIBRAOS_API_KEY")).toBe(key);
+
+    // A Claude agent an older build signed in loses its copy at the next Refresh.
+    const storedKey = { name: "ANTHROPIC_API_KEY", value: key, sensitive: true };
+    const older = {
+      ...current,
+      [GATEWAY_INSTANCE_IDS.claude]: {
+        ...claude,
+        environment: [...(claude.environment ?? []), storedKey],
+      },
+    };
+    expect(withGatewayModels(older, models)[GATEWAY_INSTANCE_IDS.claude]?.environment).toEqual(
+      claude.environment,
+    );
+    // Sent elsewhere by hand, the agent's key is that endpoint's and stays.
+    const relay = {
+      ...current,
+      [GATEWAY_INSTANCE_IDS.claude]: {
+        ...claude,
+        environment: [
+          ...(claude.environment ?? []).filter(({ name }) => name !== "ANTHROPIC_BASE_URL"),
+          { name: "ANTHROPIC_BASE_URL", value: "https://relay.example", sensitive: false },
+          storedKey,
+        ],
+      },
+    };
+    expect(withGatewayModels(relay, models)).toBe(relay);
   });
 
   it("offers Claude Code only the ids it sends as they are", () => {
@@ -405,6 +606,15 @@ describe("gatewaySetup", () => {
     expect(echoed("x".repeat(500))).toHaveLength(200);
   });
 
+  it("a gateway named OpenAI is not Codex's own OpenAI provider", () => {
+    const [codex] = customGatewayInstances({ ...customGateway, name: "OpenAI" });
+    expect(codex?.instance.displayName).toBe("Codex · OpenAI");
+    const config = codex?.instance.config as { launchArgs: string };
+    expect(tokenizeCliArgs(config.launchArgs)).toContain(
+      'model_providers.gw_a1.name="OpenAI (gw.example.com)"',
+    );
+  });
+
   it("openai format builds codex and opencode with one /v1", () => {
     const entries = customGatewayInstances(customGateway);
     expect(entries.map(({ instanceId }) => instanceId)).toEqual([
@@ -477,6 +687,7 @@ describe("gatewaySetup", () => {
         "gw-a1-codex",
         "gw-a1-opencode",
         "gw-a1-pi",
+        "gw-a1-antigravity",
       ]);
       const [claude, codex] = entries;
       expect(claude?.instance.displayName).toBe("Claude Code · My GW");
@@ -557,6 +768,183 @@ describe("gatewaySetup", () => {
   it("an Anthropic-format gateway gets no Pi agent", () => {
     const entries = customGatewayInstances({ ...customGateway, format: "anthropic" });
     expect(entries.map(({ instanceId }) => instanceId)).not.toContain("gw-a1-pi");
+  });
+});
+
+// Shaped like a Computing Gateway's answers, with invented models.
+const CHAT = { "/v1/chat/completions": "yes", "/v1/messages": "yes", "/v1/responses": "unknown" };
+const GEMINI_ONLY = {
+  "/v1/chat/completions": "no",
+  "/v1/messages": "no",
+  "/v1/responses": "no",
+  "/v1beta/models/{model}:generateContent": "yes",
+};
+const computingModels = {
+  object: "list",
+  data: [
+    { id: "acme/rerank-v2", type: "chat", endpoints: CHAT },
+    { id: "acme/Text-Embedding-8B", type: "chat", endpoints: CHAT },
+    { id: "acme/coder-35b", type: "chat", endpoints: CHAT },
+    { id: "claude-sonnet-9-1", type: "chat", endpoints: CHAT },
+    { id: "gpt-9.2-sol", type: "chat", endpoints: CHAT },
+    { id: "gemini-9-flash", type: "chat", endpoints: GEMINI_ONLY },
+  ],
+};
+const heldTo = (model: string, held: ReadonlyArray<string>) => ({
+  model,
+  subscription_login: held.length > 0 ? "yes" : "no",
+  subscription_held_to: held,
+  coding_agent_rule: "no",
+  coding_agent_rule_held_to: [],
+});
+const computingAgents = {
+  subscription_logins: "allowed",
+  coding_agent_rule: { enabled: false, setting_read: true },
+  coding_agents: ["antigravity", "claude_code", "codex", "cursor", "opencode", "pi"],
+  models: [
+    heldTo("acme/coder-35b", []),
+    heldTo("claude-sonnet-9-1", ["claude_code"]),
+    heldTo("gpt-9.2-sol", ["codex"]),
+    { ...heldTo("gemini-9-flash", []), unavailable: true },
+  ],
+};
+
+describe("a gateway's models by agent", () => {
+  it("leaves embedding and reranker models out of chat, whatever type the gateway gives them", () => {
+    expect(parseGatewayModels(computingModels)?.map((model) => model.id)).toEqual([
+      "acme/coder-35b",
+      "claude-sonnet-9-1",
+      "gpt-9.2-sol",
+      "gemini-9-flash",
+    ]);
+    expect(parseGatewayMediaModels(computingModels)).toEqual([
+      { id: "acme/rerank-v2", kind: "other" },
+      { id: "acme/Text-Embedding-8B", kind: "other" },
+    ]);
+    // Engine's `chat` wins over the id: false hides a model, true keeps one.
+    const engine = {
+      data: [
+        { id: "acme/plain", chat: false },
+        { id: "acme/bge-small", chat: true },
+        { id: "acme/bge-large" },
+      ],
+    };
+    expect(parseGatewayModels(engine)).toEqual([{ id: "acme/bge-small" }]);
+  });
+
+  it("reads which agents hold each model, and which models only Gemini's own API serves", () => {
+    expect(parseCodingAgents(computingAgents)).toEqual(
+      new Map([
+        ["claude-sonnet-9-1", ["claude"]],
+        ["gpt-9.2-sol", ["codex"]],
+      ]),
+    );
+    expect(parseGeminiEndpoints(computingModels)).toEqual(
+      new Map([["gemini-9-flash", { only: true }]]),
+    );
+    // The rule's agents count only while it is on; both kinds held, an agent must be in both.
+    const ruled = {
+      coding_agent_rule: { enabled: true },
+      models: [
+        { model: "a", subscription_held_to: [], coding_agent_rule_held_to: ["codex", "pi"] },
+        {
+          model: "b",
+          subscription_login: "may",
+          subscription_held_to: ["codex"],
+          coding_agent_rule_held_to: ["codex", "pi"],
+        },
+        { model: "c", subscription_login: "yes", subscription_held_to: [] },
+      ],
+    };
+    expect(parseCodingAgents(ruled)).toEqual(
+      new Map([
+        ["a", ["codex", "pi"]],
+        ["b", ["codex"]],
+        ["c", []],
+      ]),
+    );
+    expect(
+      parseCodingAgents({ ...ruled, coding_agent_rule: { enabled: false } })?.get("a"),
+    ).toBeUndefined();
+    expect(parseCodingAgents({ data: [] })).toBeNull();
+    expect(
+      parseGeminiModels({
+        models: [
+          {
+            name: "models/gemini-9-flash",
+            baseModelId: "gemini-9-flash",
+            supportedGenerationMethods: ["generateContent", "countTokens"],
+          },
+          { name: "models/text-embedding-9", supportedGenerationMethods: ["embedContent"] },
+        ],
+      }),
+    ).toEqual(["gemini-9-flash"]);
+  });
+
+  it("offers a held model only with its agents and a Gemini-native one only with Antigravity", () => {
+    const models = parseGatewayModels(computingModels) ?? [];
+    const modelAgents = customGatewayModelAgents(
+      models,
+      parseCodingAgents(computingAgents),
+      parseGeminiEndpoints(computingModels),
+    );
+    expect(modelAgents).toEqual({
+      "claude-sonnet-9-1": ["claude"],
+      "gpt-9.2-sol": ["codex"],
+      "gemini-9-flash": ["antigravity"],
+    });
+    const entries = customGatewayInstances({
+      ...customGateway,
+      format: "both",
+      models,
+      modelAgents,
+    });
+    const listed = (agent: string) => {
+      const entry = entries.find(({ instanceId }) => instanceId === `gw-a1-${agent}`);
+      return readCustomModelEntries(
+        (entry?.instance.config as { customModels?: unknown } | undefined)?.customModels,
+      ).map((model) => model.slug);
+    };
+    expect(listed("claude")).toEqual(["acme/coder-35b", "claude-sonnet-9-1"]);
+    expect(listed("codex")).toEqual(["acme/coder-35b", "gpt-9.2-sol"]);
+    expect(listed("pi")).toEqual(["gw_a1/acme/coder-35b"]);
+    expect(listed("antigravity")).toEqual(["gemini-9-flash"]);
+    expect(Object.keys(opencodeConfigOf(entries).provider.gw_a1.models)).toEqual([
+      "acme/coder-35b",
+    ]);
+    // The gateway's whole list is read back from its agents' shares.
+    const current = Object.fromEntries(
+      entries.map(({ instanceId, instance }) => [instanceId, instance]),
+    );
+    expect(customGatewayModels(current, "a1")?.map((model) => model.id)).toEqual([
+      "acme/coder-35b",
+      "gpt-9.2-sol",
+      "claude-sonnet-9-1",
+      "gemini-9-flash",
+    ]);
+    // A refresh that drops the Gemini model leaves Antigravity on agy's own list.
+    const refreshed = withCustomGateway(
+      current,
+      { ...customGateway, format: "both", modelAgents },
+      models.filter((model) => model.id !== "gemini-9-flash"),
+    );
+    expect(refreshed[ProviderInstanceId.make("gw-a1-antigravity")]?.config).not.toHaveProperty(
+      "customModels",
+    );
+  });
+
+  it("gives every agent but Antigravity every model when the gateway says nothing", () => {
+    const models = [{ id: "acme/coder-35b" }, { id: "claude-sonnet-9-1" }];
+    expect(customGatewayModelAgents(models, null, new Map())).toBeUndefined();
+    const entries = customGatewayInstances({ ...customGateway, format: "both", models });
+    for (const agent of ["claude", "codex"]) {
+      const entry = entries.find(({ instanceId }) => instanceId === `gw-a1-${agent}`);
+      expect(entry?.instance.config).toMatchObject({
+        customModels: [{ slug: "acme/coder-35b" }, { slug: "claude-sonnet-9-1" }],
+      });
+    }
+    const antigravity = entries.find(({ instanceId }) => instanceId === "gw-a1-antigravity");
+    expect(antigravity?.instance.config).not.toHaveProperty("customModels");
   });
 });
 

@@ -4,7 +4,7 @@ import {
   defaultInstanceIdForDriver,
   isEndpointDecidedModel,
   isLibraosGatewayInstanceId,
-  LIBRAOS_GATEWAY_ORIGIN,
+  libraosGatewayOrigin,
   type ModelSelection,
   type ProjectId,
   ProviderDriverKind,
@@ -84,7 +84,7 @@ export function listsGatewayModels(
   provider: Pick<ServerProvider, "auth"> | undefined,
 ): boolean {
   return (
-    isLibraosGatewayInstanceId(instanceId) || provider?.auth.endpoint === LIBRAOS_GATEWAY_ORIGIN
+    isLibraosGatewayInstanceId(instanceId) || provider?.auth.endpoint === libraosGatewayOrigin()
   );
 }
 
@@ -162,10 +162,13 @@ function applyInstanceModelPreferences(
     readonly hiddenModels: ReadonlyArray<string>;
     readonly modelOrder: ReadonlyArray<string>;
   },
+  keptSlug?: string | null,
 ): AppModelOption[] {
   const hiddenModels = new Set(preferences.hiddenModels);
   return sortModelsForProviderInstance(
-    options.filter((option) => option.isCustom || !hiddenModels.has(option.slug)),
+    options.filter(
+      (option) => option.isCustom || !hiddenModels.has(option.slug) || option.slug === keptSlug,
+    ),
     { modelOrder: preferences.modelOrder },
   );
 }
@@ -243,6 +246,8 @@ export function getAppModelOptionsForInstance(
   settings: UnifiedSettings,
   entry: ProviderInstanceEntry,
   selectedModel?: string | null,
+  // A started thread keeps a model the user hid after picking it; hiding only affects new choices.
+  listOptions?: { readonly keepHiddenSelection?: boolean },
 ): AppModelOption[] {
   const gatewayListed = listsGatewayModels(entry.instanceId, entry.snapshot);
   // The Gateway's list, custom rows included, is the authority; saved custom models are not.
@@ -284,7 +289,11 @@ export function getAppModelOptionsForInstance(
 
   const preferences = readInstanceModelPreferences(settings, entry.instanceId);
   return appendUnavailableDynamicModelSelection(
-    applyInstanceModelPreferences(options, preferences),
+    applyInstanceModelPreferences(
+      options,
+      preferences,
+      listOptions?.keepHiddenSelection ? selectedModel : null,
+    ),
     entry.models,
     entry.driverKind,
     listsModelsAtRuntime(entry),
@@ -313,7 +322,10 @@ export function resolveAppModelSelectionForInstance(
   settings: UnifiedSettings,
   providers: ReadonlyArray<ServerProvider>,
   selectedModel: string | null | undefined,
-  resolutionOptions?: { readonly preserveUnavailableSelection?: boolean },
+  resolutionOptions?: {
+    readonly preserveUnavailableSelection?: boolean;
+    readonly preserveHiddenSelection?: boolean;
+  },
 ): string | null {
   const entry = deriveProviderInstanceEntries(providers).find(
     (candidate) => candidate.instanceId === instanceId,
@@ -322,7 +334,10 @@ export function resolveAppModelSelectionForInstance(
   const options = getAppModelOptionsForInstance(
     settings,
     entry,
-    resolutionOptions?.preserveUnavailableSelection ? selectedModel : null,
+    resolutionOptions?.preserveUnavailableSelection || resolutionOptions?.preserveHiddenSelection
+      ? selectedModel
+      : null,
+    { keepHiddenSelection: resolutionOptions?.preserveHiddenSelection === true },
   );
   const exactIds = listsGatewayModels(entry.instanceId, entry.snapshot);
   const resolvedSelection = resolveListedModel(entry.driverKind, selectedModel, options, exactIds);

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a scratch state directory and the test relay on real sockets.
+// oxlint-disable effecttsgo/node-builtin-import -- a scratch state directory and the test relay on real sockets.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -15,11 +15,13 @@ import {
 } from "./relayDevices.ts";
 import { startRelayHost, type RelayHost } from "./relayHost.ts";
 import {
+  addRelayDevice,
   linkRelaySession,
   listRelayDevices,
   loadOrCreateHostKey,
   recordPairingCode,
   removePairingCodesOfLink,
+  removeRelayDevice,
   writeRelayConfig,
 } from "./relayStore.ts";
 import { connectDevice, startTestRelay, TEST_HOST_ID, TEST_HOST_TOKEN } from "./testRelay.ts";
@@ -213,5 +215,25 @@ describe("relay devices", () => {
       pairingCode: "code-8",
     });
     expect(await attempt.closed).toBe(SessionCloseCode.NOT_AUTHORIZED);
+  });
+
+  it("keeps a removed device out while others come and go at the same moment", async () => {
+    const device = (n: number) => ({
+      deviceId: `d${n}`,
+      publicKey: `key-${n}`,
+      label: "phone",
+      addedAt: EPOCH_ISO,
+    });
+    await Promise.all([0, 1, 2, 3].map((n) => addRelayDevice(stateDir, device(n))));
+    await Promise.all([
+      removeRelayDevice(stateDir, "d0"),
+      addRelayDevice(stateDir, device(4)),
+      removeRelayDevice(stateDir, "d2"),
+    ]);
+    expect((await listRelayDevices(stateDir)).map(({ deviceId }) => deviceId)).toEqual([
+      "d1",
+      "d3",
+      "d4",
+    ]);
   });
 });

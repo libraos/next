@@ -35,8 +35,16 @@ export class DesktopUserDataInitializationError extends Schema.TaggedError<Deskt
 
 // Our own profile: nothing is read from or copied out of the upstream app's profiles.
 export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPath")(
-  function* (input: { readonly appDataDirectory: string; readonly isDevelopment: boolean }) {
+  function* (input: {
+    readonly appDataDirectory: string;
+    readonly userDataDirectoryOverride?: string | undefined;
+    readonly isDevelopment: boolean;
+    readonly platform: NodeJS.Platform;
+  }) {
     const path = yield* Path.Path;
+    if (input.isDevelopment && input.userDataDirectoryOverride !== undefined) {
+      return path.resolve(input.userDataDirectoryOverride);
+    }
     return path.join(input.appDataDirectory, userDataDirectoryName(input.isDevelopment));
   },
 );

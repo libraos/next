@@ -1,6 +1,8 @@
 # Triage an issue
 
-Let your own coding agent investigate a LibraOS Next problem—reading local logs/state, inspecting the source for your installed version, checking known issues, and helping draft a GitHub issue. The agent always asks before applying fixes or posting anything.
+Let your own coding agent investigate a LibraOS Next problem—reading local logs/state and helping draft a GitHub issue. The agent always asks before applying fixes or posting anything.
+
+LibraOS Next names no source repository for triage, so by default the agent works from your machine only and gives you the finished issue text to file yourself. To let it also read the source for your installed version, check known issues and file the issue, set `LIBRAOS_NEXT_TRIAGE_REPOSITORY` to the repository's URL (such as `https://github.com/owner/repo`) in the server's environment (for `lnext triage`, in your terminal's).
 
 ## In the app
 
@@ -11,10 +13,10 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Triage an issue**. A no-projec
 If the app won't start or in-app triage fails, run:
 
 ```sh
-npx lnext triage
+lnext triage
 # Or choose a specific CLI agent and model:
-npx lnext triage --agent codex --model <model-id>
-npx lnext triage --agent antigravity
+lnext triage --agent codex --model <model-id>
+lnext triage --agent antigravity
 ```
 
 Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; the managed ACP runtime does not include the standalone terminal CLI).

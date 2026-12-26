@@ -7,6 +7,7 @@ import {
   gatewayNameOfInstance,
   providerBillingRoute,
   providerSourceLabel,
+  providerSubscriptionName,
   subProviderDisplayName,
   subProviderSectionTitle,
 } from "./providerSubProviders.ts";
@@ -189,6 +190,17 @@ describe("providerBillingRoute", () => {
     }
   });
 
+  it("bills a workspace on the company gateway to the plan where Console counts its use", () => {
+    const company = { ...signedIn, plan: null, companyPlan: true };
+    const auth = { ...gatewayEndpoint, endpoint: "https://gateway.example.com" };
+    expect(route(auth, "gw-workspace-claude", company)).toBe("plan");
+    expect(route({ status: "authenticated" }, "gw-workspace-pi", company)).toBe("plan");
+    expect(route(auth, "gw-workspace-claude", { ...company, companyPlan: false })).toBeNull();
+    // Another gateway in the same workspace, and LibraOS's own agents, which LibraOS refuses.
+    expect(route(auth, "gw-mine-claude", company)).toBeNull();
+    expect(route({ status: "authenticated" }, "libraosClaude", company)).toBeNull();
+  });
+
   it("claims no plan for a Gateway key the sign-in did not make, whatever the plan", () => {
     for (const plan of [true, false, null]) {
       // A key pasted into the Gateway's agents, sent from a built-in agent or a custom gateway.
@@ -256,6 +268,59 @@ describe("providerBillingRoute", () => {
     ).toBeNull();
     expect(
       route({ status: "authenticated", type: "bedrock", label: "Amazon Bedrock" }, "claudeAgent"),
+    ).toBeNull();
+  });
+});
+
+describe("providerSubscriptionName", () => {
+  const name = (auth: ServerProvider["auth"], instanceId: string) =>
+    providerSubscriptionName({ instanceId: ProviderInstanceId.make(instanceId), auth });
+
+  it("names a Claude plan without the word subscription, and a ChatGPT sign-in by its label", () => {
+    expect(
+      name(
+        { status: "authenticated", type: "max", label: "Claude Max Subscription" },
+        "claudeAgent",
+      ),
+    ).toBe("Claude Max");
+    expect(
+      name({ status: "authenticated", label: "Claude Team subscription" }, "claude_work"),
+    ).toBe("Claude Team");
+    expect(name({ status: "authenticated", type: "chatgpt", label: "ChatGPT" }, "codex")).toBe(
+      "ChatGPT",
+    );
+    expect(
+      name(
+        { status: "authenticated", type: "chatgpt", label: "ChatGPT Plus Subscription" },
+        "codex",
+      ),
+    ).toBe("ChatGPT Plus");
+  });
+
+  it("names nothing for a subscription whose sign-in has no name", () => {
+    expect(name({ status: "authenticated", type: "chatgpt" }, "codex")).toBeNull();
+    expect(name({ status: "authenticated", label: "Subscription" }, "claudeAgent")).toBeNull();
+  });
+
+  it("names nothing for a source that bills no subscription", () => {
+    expect(
+      name({ status: "authenticated", type: "apiKey", label: "Claude API Key" }, "claudeAgent"),
+    ).toBeNull();
+    expect(
+      name({ status: "unauthenticated", label: "Claude Pro Subscription" }, "claudeAgent"),
+    ).toBeNull();
+    expect(
+      name(
+        {
+          status: "authenticated",
+          label: "Claude Pro Subscription",
+          endpoint: "https://relay.example.com",
+        },
+        "claudeAgent",
+      ),
+    ).toBeNull();
+    expect(
+      name({ status: "authenticated", label: "Claude Pro Subscription" }, "libraosClaude"),
     ).toBeNull();
   });
 });

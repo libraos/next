@@ -1,5 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 
 import {
   gatewayOriginOf,
@@ -47,6 +50,7 @@ const DEV_CARD = {
   pricePerHour: 0.42,
   currency: "USD",
   localKey: true,
+  ownGateway: { origin: null },
 };
 
 const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
@@ -66,6 +70,63 @@ describe("workspacesOf", () => {
       state: "listed",
       workspaces: [],
     });
+  });
+
+  it("tells a workspace on the person's own gateway from a LibraOS Cloud one (core#2138)", () => {
+    const listed = (entry: Record<string, unknown>) => {
+      const read = workspacesOf(ok(JSON.stringify({ workspaces: [{ ...DEV, ...entry }] })));
+      return read.state === "listed" ? read.workspaces[0]?.ownGateway : "unread";
+    };
+    // Engine v0.1.40 says only the provider it opened with; a newer one names the gateway too.
+    expect(listed({})).toEqual({ origin: null });
+    expect(listed({ model_gateway: "https://gateway.example.com/v1" })).toEqual({
+      origin: "https://gateway.example.com",
+    });
+    expect(listed({ model_gateway: { url: "https://gateway.example.com" } })).toEqual({
+      origin: "https://gateway.example.com",
+    });
+    expect(listed({ provider: "cloud", console_id: "cws_0123456789abcdef" })).toBeUndefined();
+    // Without `model_gateway`, only the problem of one on another gateway than the one set now
+    // says which gateway it is on (core#2145).
+    expect(
+      listed({
+        problem:
+          'workspace "dev" was started on the computing gateway https://old.example.com, and [gateway] url now names https://gateway.example.com',
+      }),
+    ).toEqual({ origin: "https://old.example.com" });
+  });
+
+  it("tells a workspace the key held now can't manage from one it couldn't ask about (core#2181)", () => {
+    const listed = (entry: Record<string, unknown>) => {
+      const read = workspacesOf(
+        ok(JSON.stringify({ workspaces: [{ ...DEV, state: "unreachable", ...entry }] })),
+      );
+      return read.state === "listed" ? read.workspaces[0]?.unmanaged : "unread";
+    };
+    const unknown = (problem: string) => listed({ state_detail: "unknown", problem });
+    // As Engine lists it after another person signed in: the owner is still the first one's.
+    expect(listed({ state_detail: "missing" })).toBe("missing");
+    expect(
+      unknown(
+        "[gateway] url is not set, so no gateway workspace can be managed; set [gateway] url and key_file to the computing gateway",
+      ),
+    ).toBe("no_key");
+    expect(
+      unknown(
+        "this Engine is not signed in to LibraOS Cloud and has no [gateway] key_file, so no workspace can be managed; sign in with libraos-engine cloud setup (or the desktop app), or set [gateway] url and key_file",
+      ),
+    ).toBe("no_key");
+    expect(
+      unknown(
+        'workspace "dev" was started on the computing gateway https://old.example.com, and [gateway] url now names https://gateway.example.com',
+      ),
+    ).toBe("no_key");
+    // An outage and a key that ran out say nothing of whose it is.
+    expect(
+      unknown("the computing gateway did not answer GET /workspaces/v1/workspaces/ID"),
+    ).toBeUndefined();
+    expect(unknown("the computing gateway answered HTTP 401 (unauthorized)")).toBeUndefined();
+    expect(listed({ state: "running", state_detail: "running" })).toBeUndefined();
   });
 
   it("keeps a figure the gateway did not name as null, never zero", () => {
@@ -123,14 +184,14 @@ describe("workspacesOf", () => {
     });
   });
 
-  it("reads agent access and who opened it, and leaves both out for an older Engine", () => {
+  it("reads agent access, who opened it and its Console id, and leaves them out for an older Engine", () => {
     const listed = workspacesOf(
       ok(
         JSON.stringify({
           workspaces: [
-            { ...DEV, agent_access: true, opened_by: "agent" },
+            { ...DEV, agent_access: true, opened_by: "agent", console_id: "cws_0123abcd" },
             { ...DEV, name: "docs", agent_access: false, opened_by: "person" },
-            { ...DEV, name: "odd", agent_access: "yes", opened_by: "robot" },
+            { ...DEV, name: "odd", agent_access: "yes", opened_by: "robot", console_id: "wsp-1" },
           ],
         }),
       ),
@@ -138,7 +199,7 @@ describe("workspacesOf", () => {
     expect(listed).toEqual({
       state: "listed",
       workspaces: [
-        { ...DEV_CARD, agentAccess: true, openedBy: "agent" },
+        { ...DEV_CARD, agentAccess: true, openedBy: "agent", consoleId: "cws_0123abcd" },
         { ...DEV_CARD, name: "docs", agentAccess: false, openedBy: "person" },
         { ...DEV_CARD, name: "odd" },
       ],
@@ -302,14 +363,130 @@ describe("makeWorkspaces", () => {
           } as never);
         },
       });
+      yield* workspaces.list();
       yield* workspaces.act({ name: "dev", action: "open" });
       yield* workspaces.act({ name: "dev", action: "stop" });
       yield* workspaces.act({ name: "dev", action: "rm" });
       yield* workspaces.list();
+      yield* workspaces.list();
       expect(calls).toEqual([
+        ["workspace", "list", "--json"],
         ["workspace", "open", "dev", "--json"],
         ["workspace", "stop", "dev", "--json"],
         ["workspace", "rm", "dev", "--json"],
+        // Right after an action Engine's cached list can predate it.
+        ["workspace", "list", "--json", "--refresh"],
+        ["workspace", "list", "--json"],
+      ]);
+    }),
+  );
+
+  it.effect(
+    "asks Engine for a new key for a running workspace, and says when it can't (core#2209)",
+    () =>
+      Effect.gen(function* () {
+        const calls: Array<ReadonlyArray<string>> = [];
+        const answers = [
+          json({
+            workspace_key: {
+              name: "dev",
+              renewed: true,
+              source: "workspace_key",
+              expires_at: "2026-12-25T12:00:00Z",
+            },
+          }),
+          json({
+            workspace_key: { name: "dev", renewed: false, source: "person", expires_at: null },
+          }),
+        ].map((stdout) => ({ stdout, stderr: "", code: 0 }));
+        const refused = (stdout: string, stderr = "", code: number | null = 1) =>
+          answers.push({ stdout, stderr, code } as never);
+        refused(json({ error: { code: "not_running", message: "Wake it first." } }));
+        // An Engine from before the command, in either of its forms.
+        refused("", "unknown command workspace renew-key\nusage: libraos-engine workspace …", 2);
+        refused(json({ error: { code: "usage", message: "unknown command workspace renew-key" } }));
+        refused("", "", null);
+        const workspaces = makeWorkspaces({
+          binary: Effect.succeed("/opt/engine"),
+          runProcess: (input) => {
+            calls.push(input.args);
+            return Effect.succeed(answers.shift() as never);
+          },
+        });
+        const renew = workspaces.renewKey("dev");
+        expect(yield* renew).toEqual({ kind: "key", renewed: true });
+        expect(calls).toEqual([["workspace", "renew-key", "dev", "--json"]]);
+        expect(yield* renew).toEqual({ kind: "key", renewed: false });
+        const codes = yield* Effect.forEach([1, 2, 3, 4], () =>
+          renew.pipe(Effect.map((answer) => (answer.kind === "error" ? answer.error.code : null))),
+        );
+        expect(codes).toEqual(["not_running", "engine_older", "engine_older", "failed"]);
+      }),
+  );
+
+  it.effect("reads the list without the refresh flag from an Engine that refuses it", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const workspaces = makeWorkspaces({
+        binary: Effect.succeed("/opt/engine"),
+        runProcess: (input) => {
+          calls.push(input.args);
+          const refused = input.args.includes("--refresh");
+          return Effect.succeed({
+            stdout: refused ? "" : JSON.stringify({ workspaces: [DEV] }),
+            stderr: refused ? "flag provided but not defined: -refresh" : "",
+            code: refused ? 2 : 0,
+          } as never);
+        },
+      });
+      yield* workspaces.act({ name: "dev", action: "stop" });
+      expect((yield* workspaces.list()).state).toBe("listed");
+      yield* workspaces.list();
+      expect(calls.slice(1)).toEqual([
+        ["workspace", "list", "--json", "--refresh"],
+        ["workspace", "list", "--json"],
+        ["workspace", "list", "--json"],
+      ]);
+    }),
+  );
+
+  it.effect("keeps asking for a refresh until one succeeds, one read at a time", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const answers = [
+        { stdout: "", stderr: "", code: null },
+        { stdout: JSON.stringify({ workspaces: [DEV] }), stderr: "", code: 0 },
+      ];
+      const release = yield* Deferred.make<void>();
+      const workspaces = makeWorkspaces({
+        binary: Effect.succeed("/opt/engine"),
+        runProcess: (input) => {
+          calls.push(input.args);
+          if (!input.args.includes("--refresh"))
+            return Effect.succeed({ ...answers[1], stdout: "" } as never);
+          const answer = answers.shift()!;
+          return (answer.code === 0 ? Deferred.await(release) : Effect.void).pipe(
+            Effect.as(answer as never),
+          );
+        },
+      });
+      yield* workspaces.act({ name: "dev", action: "stop" });
+      // A refresh that times out is a failure, not the cached list from before the stop.
+      expect((yield* workspaces.list()).state).toBe("failed");
+      const first = yield* Effect.forkChild(workspaces.list());
+      const second = yield* Effect.forkChild(workspaces.list());
+      yield* Effect.yieldNow;
+      yield* Effect.yieldNow;
+      expect(calls).toHaveLength(3);
+      calls.push(["released"]);
+      yield* Deferred.succeed(release, undefined);
+      expect((yield* Fiber.join(first)).state).toBe("listed");
+      yield* Fiber.join(second);
+      expect(calls.slice(1)).toEqual([
+        ["workspace", "list", "--json", "--refresh"],
+        ["workspace", "list", "--json", "--refresh"],
+        ["released"],
+        // The read that waited answers from the cache the refresh just wrote.
         ["workspace", "list", "--json"],
       ]);
     }),
@@ -502,6 +679,7 @@ describe("workspaceDefaultsOf", () => {
   it("reads the credential, the room left, the default size's price and the default limit", () => {
     expect(workspaceDefaultsOf(out(json(DEFAULTS)))).toEqual({
       state: "read",
+      provider: "gateway",
       credential: "account",
       gateway: "https://gateway.example.com",
       agreementAccepted: true,
@@ -536,6 +714,24 @@ describe("workspaceDefaultsOf", () => {
       canOpen: false,
       reason: "no_credential",
     });
+  });
+
+  it("says a new one opens on LibraOS Cloud, also while Console opens none (core#2145)", () => {
+    const answer = workspaceDefaultsOf(
+      out(
+        json({
+          ...DEFAULTS,
+          provider: "cloud",
+          credential: { state: "none", gateway: null },
+          can_open: false,
+          reason: "workspaces_unavailable",
+        }),
+      ),
+    );
+    expect(answer).toMatchObject({ provider: "cloud", credential: "none" });
+    expect(workspaceDefaultsOf(out(json({ ...DEFAULTS, provider: "moon" })))).not.toHaveProperty(
+      "provider",
+    );
   });
 
   it("passes on the gateway saying it has workspaces turned off", () => {
@@ -573,7 +769,18 @@ describe("makeWorkspaces open", () => {
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];
       yield* opened(calls).act({ name: "dev", action: "open", limit: { per: "month", usd: 50 } });
-      expect(calls).toEqual([["workspace", "open", "dev", "--limit-per-month", "50", "--json"]]);
+      yield* opened(calls).act({
+        name: "cloud",
+        action: "open",
+        limits: [
+          { per: "day", usd: 2 },
+          { per: "month", usd: 20 },
+        ],
+      });
+      expect(calls).toEqual([
+        ["workspace", "open", "dev", "--limit-per-month", "50", "--json"],
+        ["workspace", "open", "cloud", "--limit-per-day", "2", "--limit-per-month", "20", "--json"],
+      ]);
     }),
   );
 
@@ -654,6 +861,91 @@ describe("makeWorkspaces gatewayKey", () => {
     }),
   );
 
+  it.effect("marks a sign-in's key as the account's, and only that one", () =>
+    Effect.gen(function* () {
+      const calls: Array<Call> = [];
+      const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
+      yield* engine(calls).gatewayKey(key, { last: null });
+      yield* engine(calls).gatewayKey(key);
+      const sets = calls.filter(({ args }) => args[1] === "credential");
+      expect(sets.map(({ args }) => args.includes("--account"))).toEqual([true, false]);
+    }),
+  );
+
+  it.effect("names the change of a sign-in's key only when no other can be meant", () =>
+    Effect.gen(function* () {
+      const change = (id: string, state = "applied", key = "gateway.url") => ({ id, key, state });
+      const other = (id: string) => change(id, "applied", "dispatch.claude_model");
+      const [ours, theirs, older] = [change("cfg-2"), change("cfg-3"), change("cfg-1")];
+      const others = Array.from({ length: 50 }, (_, index) => other(`cfg-o${index}`));
+      for (const [before, after, expected] of [
+        [[], [ours], "cfg-2"],
+        [[older], [other("cfg-4"), ours, older], "cfg-2"],
+        // Its history is full, and shows no change of the gateway from before.
+        [others, [ours, ...others.slice(0, 49)], "cfg-2"],
+        [[older], [change("cfg-3", "failed"), ours, older], "cfg-2"],
+        // Someone else's just after or before, saved or still on its way.
+        [[older], [theirs, ours, older], null],
+        [[older], [change("cfg-3", "pending"), ours, older], null],
+        [others, [theirs, ours, ...others.slice(0, 48)], null],
+        // Ours can be out of sight.
+        [[older], [theirs, ...others.slice(0, 49)], null],
+        [null, [ours], null],
+        [[older], null, null],
+      ] as const) {
+        const reads = [before, before, after];
+        const { gatewayKey, gatewayChange } = makeWorkspaces({
+          binary: Effect.succeed("/opt/engine"),
+          runProcess: ({ args }) =>
+            Effect.sync(() => {
+              const shown = args[1] === "history" ? reads.shift() : {};
+              const code = shown === null ? 1 : 0;
+              return { stdout: JSON.stringify(shown), stderr: "", code } as never;
+            }),
+        });
+        const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
+        const last = yield* gatewayChange;
+        expect(yield* gatewayKey(key, { last })).toEqual({ kind: "done", change: expected });
+        expect(reads).toEqual([]);
+      }
+    }),
+  );
+
+  it.effect("sets no sign-in's key over a change it wasn't told of (core#2211)", () =>
+    Effect.gen(function* () {
+      const change = (id: string, state = "applied") => ({ id, key: "gateway.url", state });
+      const [theirs, older] = [change("cfg-2"), change("cfg-1")];
+      const saving = change("cfg-2", "pending");
+      for (const [seen, now] of [
+        [[older], [theirs, older]],
+        [[], [theirs]],
+        [null, [theirs]],
+        // It is still being made, so nobody can have judged the key by it.
+        [[saving], [saving]],
+        // Engine doesn't say any more, so there can be one.
+        [[older], null],
+        [[], null],
+      ]) {
+        const reads = [seen, now];
+        const told: Array<string | undefined> = [];
+        const { gatewayKey, gatewayChange } = makeWorkspaces({
+          binary: Effect.succeed("/opt/engine"),
+          runProcess: ({ args }) =>
+            Effect.sync(() => {
+              if (args[1] !== "history") told.push(args[1]);
+              const shown = args[1] === "history" ? reads.shift() : {};
+              const code = shown === null ? 1 : 0;
+              return { stdout: JSON.stringify(shown), stderr: "", code } as never;
+            }),
+        });
+        const key = { action: "set", url: "https://gateway.example.com", key: "k" } as const;
+        const last = yield* gatewayChange;
+        expect(yield* gatewayKey(key, { last })).toMatchObject({ kind: "error", moved: true });
+        expect(told).toEqual([]);
+      }
+    }),
+  );
+
   it.effect("refuses an address that isn't https, or a key of several lines, before Engine", () =>
     Effect.gen(function* () {
       const calls: Array<Call> = [];
@@ -698,6 +990,97 @@ describe("makeWorkspaces gatewayKey", () => {
       expect(calls[0]?.args).toEqual(["workspace", "credential", "clear", "--json"]);
       const old = yield* engine([], "", 2).gatewayKey({ action: "clear" });
       expect(old.kind).toBe("error");
+    }),
+  );
+});
+
+describe("makeWorkspaces gatewayHeld and gatewayChange", () => {
+  /** Engine's answers by command; one it isn't given fails. */
+  const engine = (answers: Readonly<Record<string, unknown>>) =>
+    makeWorkspaces({
+      binary: Effect.succeed("/opt/engine"),
+      runProcess: ({ args }) => {
+        const answer = answers[args.slice(0, 2).join(" ")];
+        return Effect.succeed({
+          // `config` prints its JSON over several lines.
+          stdout:
+            answer === undefined ? "" : JSON.stringify(answer, null, args[0] === "config" ? 1 : 0),
+          stderr: "",
+          code: answer === undefined ? 1 : 0,
+        } as never);
+      },
+    });
+  const GATEWAY = "https://gateway.example.com";
+  const CONFIGURED = { "gateway.url": `${GATEWAY}/v1`, "gateway.key_file": "configured" };
+  const CLOUD = {
+    ...DEFAULTS,
+    provider: "cloud",
+    credential: { state: "account", gateway: "https://console.example.com" },
+  };
+  const ONTO_IT = { opensCloud: false };
+  const held = (state: string, gateway: string | null) => ({
+    ...DEFAULTS,
+    credential: { state, gateway },
+  });
+
+  it.effect("says whose key it is only as far as Engine does", () =>
+    Effect.gen(function* () {
+      for (const [defaults, settings, expected] of [
+        [held("account", GATEWAY), undefined, { origin: GATEWAY, account: true, ...ONTO_IT }],
+        [held("key_file", GATEWAY), undefined, { origin: GATEWAY, account: false, ...ONTO_IT }],
+        // The gateway refuses the key.
+        [held("none", GATEWAY), undefined, { origin: GATEWAY, account: null, ...ONTO_IT }],
+        [held("none", null), CONFIGURED, { origin: GATEWAY, account: null, ...ONTO_IT }],
+        [CLOUD, CONFIGURED, { origin: GATEWAY, account: null, opensCloud: true }],
+        [
+          CLOUD,
+          { ...CONFIGURED, "gateway.key_file": "not configured" },
+          { origin: null, account: null, opensCloud: true },
+        ],
+        [CLOUD, undefined, null],
+        [undefined, CONFIGURED, null],
+      ] as const)
+        expect(
+          yield* engine({ "workspace defaults": defaults, "config get": settings }).gatewayHeld,
+        ).toEqual(expected);
+    }),
+  );
+
+  it.effect("names the gateway's last change, not one that failed or another setting's", () =>
+    Effect.gen(function* () {
+      const change = (id: string, key: string, new_value: string, state = "applied") => ({
+        id,
+        key,
+        new_value,
+        state,
+      });
+      const history = [
+        change("cfg-5", "gateway+dispatch", "init --model-key"),
+        change("cfg-4", "gateway.url", `${GATEWAY}:8443/v1`, "failed"),
+        change("cfg-3", "gateway.url", "(cleared by workspace credential clear, key removed)"),
+        change("cfg-2", "gateway.url", `${GATEWAY}/v1 (key changed by workspace credential set)`),
+      ];
+      const last = (shown: ReadonlyArray<unknown>) =>
+        engine({ "config history": shown }).gatewayChange;
+      expect(yield* last(history)).toEqual({ id: "cfg-5", origin: null });
+      expect(yield* last(history.slice(1))).toEqual({ id: "cfg-3", origin: null });
+      expect(yield* last(history.slice(3))).toEqual({ id: "cfg-2", origin: GATEWAY });
+      const other = change("cfg-6", "dispatch.claude_model", "opus");
+      expect(yield* last([other])).toEqual({ id: null, origin: null });
+      // Named before it is made, and left so when Engine is stopped at it.
+      const saving = {
+        ...change("cfg-7", "gateway.url", `${GATEWAY}/v1 (key changed)`, "pending"),
+        created: "1970-01-01T00:00:00+00:00",
+      };
+      const pending = { id: "cfg-7", origin: GATEWAY, pending: true };
+      expect(yield* last([saving, ...history])).toEqual(pending);
+      yield* TestClock.adjust("6 minutes");
+      expect(yield* last([saving, ...history])).toBeNull();
+      expect(yield* last([...history, saving])).toEqual({ id: "cfg-5", origin: null });
+      // It goes back 50 changes: the gateway's may be older.
+      expect(yield* last(Array.from({ length: 50 }, () => other))).toBeNull();
+      // Shown to the owner only.
+      expect(yield* engine({}).gatewayChange).toBeNull();
     }),
   );
 });

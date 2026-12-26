@@ -9,7 +9,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { gatewayHost } from "./workspaceSource.logic";
+import { gatewayHost, holdsGatewayKey } from "./workspaceSource.logic";
 
 const ANOTHER = "another";
 
@@ -62,7 +62,7 @@ export function AgentdWorkspaceGateway({
       </p>
     );
 
-  if (defaults.credential === "key_file")
+  if (holdsGatewayKey(defaults))
     return (
       <div className="space-y-2 text-xs">
         <p className="text-muted-foreground">

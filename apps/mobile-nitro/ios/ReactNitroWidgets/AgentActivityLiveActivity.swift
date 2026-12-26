@@ -11,7 +11,7 @@ struct AgentActivityLiveActivity: Widget {
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           HStack(spacing: 5) {
-            T3MarkLogo(height: 15, color: model.tint(for: .dark, monochrome: false))
+            NextMarkLogo(height: 15, color: model.tint(for: .dark, monochrome: false))
             Text(model.allDone || context.isStale ? model.activeLabel : "\(model.activeCount)")
               .font(.system(size: 13, weight: .bold))
               .foregroundStyle(model.tint(for: .dark, monochrome: false))
@@ -35,7 +35,7 @@ struct AgentActivityLiveActivity: Widget {
           .widgetURL(model.deepLinkURL)
         }
       } compactLeading: {
-        T3MarkLogo(height: 14, color: model.tint(for: .dark, monochrome: false))
+        NextMarkLogo(height: 14, color: model.tint(for: .dark, monochrome: false))
           .widgetURL(model.deepLinkURL)
       } compactTrailing: {
         if model.showCompactGlyph {
@@ -65,7 +65,7 @@ struct AgentActivityLiveActivity: Widget {
             )
             .widgetURL(model.deepLinkURL)
         } else {
-          T3MarkLogo(height: 11, color: model.tint(for: .dark, monochrome: false))
+          NextMarkLogo(height: 11, color: model.tint(for: .dark, monochrome: false))
             .widgetURL(model.deepLinkURL)
         }
       }
@@ -255,6 +255,13 @@ private struct AgentActivityMediumBanner: View {
   let monochrome: Bool
   let isLuminanceReduced: Bool
 
+  private var backgroundTint: Color? {
+    if #available(iOS 26.0, iOSApplicationExtension 26.0, *) {
+      return .clear
+    }
+    return nil
+  }
+
   var body: some View {
     let headerColor = model.headerTint(
       for: colorScheme,
@@ -264,7 +271,7 @@ private struct AgentActivityMediumBanner: View {
     VStack(alignment: .leading, spacing: 6) {
       ZStack {
         HStack(spacing: 0) {
-          T3MarkLogo(height: 13, color: .primary)
+          NextMarkLogo(height: 13, color: .primary)
           Spacer(minLength: 0)
         }
         HStack(spacing: 6) {
@@ -295,6 +302,7 @@ private struct AgentActivityMediumBanner: View {
       }
     }
     .padding(14)
+    .activityBackgroundTint(backgroundTint)
     .widgetURL(model.deepLinkURL)
   }
 }
@@ -313,7 +321,7 @@ private struct AgentActivitySmallBanner: View {
     )
     VStack(alignment: .leading, spacing: 5) {
       HStack(spacing: 7) {
-        T3MarkLogo(height: 14, color: .primary)
+        NextMarkLogo(height: 14, color: .primary)
         Text(model.attentionRows.isEmpty ? model.activeLabel : model.summary)
           .font(.system(size: 13, weight: .bold))
           .foregroundStyle(headerColor)

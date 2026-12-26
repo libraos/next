@@ -1,4 +1,4 @@
-// @effect-diagnostics extendsNativeError:off - plain errors keep this package free of Effect for React Native.
+// oxlint-disable effecttsgo/extends-native-error -- plain errors keep this package free of Effect for React Native.
 import { MAX_TRANSPORT_PLAINTEXT } from "./noise.ts";
 
 /** Multiplexer frame types. A frame is: type (1 byte), stream id (4 bytes, big-endian), payload. */

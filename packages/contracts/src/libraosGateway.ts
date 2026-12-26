@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
@@ -5,6 +6,7 @@ import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 // The LibraOS Gateway: a Console API key (lk_…) that agentd's workers and the app's chats use for
 // model access, pay as you go. The server keeps the key; clients only see whether it is connected.
 
+/** LibraOS's own Gateway; compare endpoints with `libraosGatewayOrigin()`, which a dev run may move. */
 export const LIBRAOS_GATEWAY_ORIGIN = "https://api.libraos.com";
 /** LibraOS Cloud (Console): device sign-in (RFC 8628) and the Gateway keys a sign-in may make. */
 export const LIBRAOS_CLOUD_ORIGIN = "https://console.libraos.com";
@@ -16,6 +18,22 @@ export const LIBRAOS_DEVICE_CLIENT_ID = "agentd-desktop";
  * production builds never read it.
  */
 export const LIBRAOS_DEV_CONSOLE_ORIGIN_ENV = "LIBRAOS_DEV_CONSOLE_ORIGIN";
+/** The same for the Gateway (`/v1/models` and every Gateway agent's requests). */
+export const LIBRAOS_DEV_GATEWAY_ORIGIN_ENV = "LIBRAOS_DEV_GATEWAY_ORIGIN";
+
+let gatewayOrigin = LIBRAOS_GATEWAY_ORIGIN;
+
+/**
+ * The Gateway this process uses and recognizes in agents' endpoints: LIBRAOS_GATEWAY_ORIGIN, unless
+ * a development run set another at start (the server from LIBRAOS_DEV_GATEWAY_ORIGIN, the web app
+ * under the Vite dev server from its `VITE_` twin). Never set in a packed or production build.
+ */
+export const libraosGatewayOrigin = (): string => gatewayOrigin;
+
+/** For a development run's start only; `origin` has passed `parseLibraosConsoleOrigin`. */
+export function setLibraosDevGatewayOrigin(origin: string): void {
+  gatewayOrigin = origin;
+}
 
 const isLoopbackHostname = (hostname: string) =>
   hostname === "localhost" ||
@@ -28,6 +46,7 @@ const isLoopbackHostname = (hostname: string) =>
  */
 export function parseLibraosConsoleOrigin(
   value: string,
+  service: "Console" | "Gateway" = "Console",
 ):
   | { readonly ok: true; readonly origin: string }
   | { readonly ok: false; readonly message: string } {
@@ -44,7 +63,7 @@ export function parseLibraosConsoleOrigin(
   if (url.protocol === "http:" && !isLoopbackHostname(url.hostname)) {
     return {
       ok: false,
-      message: `"${trimmed}" must use https://; http:// works only for a Console on this machine (localhost, 127.0.0.1 or [::1]).`,
+      message: `"${trimmed}" must use https://; http:// works only for a ${service} on this machine (localhost, 127.0.0.1 or [::1]).`,
     };
   }
   if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
@@ -88,6 +107,11 @@ export type LibraosGatewaySignIn = typeof LibraosGatewaySignIn.Type;
 export const LibraosGatewayAccount = Schema.Struct({
   email: Schema.String,
   workspace: Schema.String,
+  /**
+   * LibraOS's id of the account, as a team's `accountId`: one person's teams can share a name.
+   * Absent when the sign-in didn't say it.
+   */
+  accountId: Schema.optionalKey(Schema.String),
 });
 export type LibraosGatewayAccount = typeof LibraosGatewayAccount.Type;
 
@@ -97,10 +121,46 @@ export const LIBRAOS_GATEWAY_INSTANCE_IDS = {
   codex: "libraosCodex",
   opencode: "libraosOpencode",
   pi: "libraosPi",
+  antigravity: "libraosAntigravity",
 } as const;
+
+/** The driver of each agent the Gateway sets up, by the names of its instance ids. */
+export const LIBRAOS_GATEWAY_DRIVERS = {
+  claude: "claudeAgent",
+  codex: "codex",
+  opencode: "opencode",
+  pi: "pi",
+  antigravity: "antigravity",
+} as const satisfies Record<keyof typeof LIBRAOS_GATEWAY_INSTANCE_IDS, string>;
 
 export const isLibraosGatewayInstanceId = (instanceId: string): boolean =>
   Object.values(LIBRAOS_GATEWAY_INSTANCE_IDS).some((id) => id === instanceId);
+
+const ENTERPRISE_FAMILY_AGENTS: ReadonlyMap<string, string> = new Map([
+  ["anthropic", LIBRAOS_GATEWAY_INSTANCE_IDS.claude],
+  ["openai", LIBRAOS_GATEWAY_INSTANCE_IDS.codex],
+]);
+
+/**
+ * The LibraOS agent the Enterprise plan runs `model` in: Claude Code for a Claude model, Codex for
+ * a GPT one; undefined for a family every agent runs. Pi's and opencode's ids carry their
+ * `libraos/` provider first.
+ */
+export function libraosEnterpriseAgent(model: string): string | undefined {
+  return ENTERPRISE_FAMILY_AGENTS.get(
+    model
+      .trim()
+      .replace(/^libraos\//, "")
+      .split("/")[0] ?? "",
+  );
+}
+
+/** On the Enterprise plan, whether the Gateway refuses `model` from the LibraOS agent `instanceId`. */
+export function libraosEnterpriseRefuses(instanceId: string, model: string): boolean {
+  if (!isLibraosGatewayInstanceId(instanceId)) return false;
+  const agent = libraosEnterpriseAgent(model);
+  return agent !== undefined && agent !== instanceId;
+}
 
 // The Gateway's refusals: 402 `insufficient_credits`, a used-up plan's 429 `plan_limit_reached`,
 // and a team member's own limit's 429 `member_limit`. Each agent words the failed turn its own way;
@@ -110,6 +170,30 @@ const OUT_OF_CREDITS = /\binsufficient_credits\b|LibraOS credits have run out/i;
 const MEMBER_LIMIT = /\bmember_limit\b|\bYour limit on your team's plan\b/i;
 const PLAN_LIMIT =
   /\bplan_limit_reached\b|\bplan['’]s usage limit is reached\b|\bUse credits after the plan limit\b/i;
+
+// An Enterprise team whose plan includes no LibraOS model use runs its models on its company
+// gateway; with its overage switch off, LibraOS refuses its key's model calls (403
+// `model_use_on_gateway`). Cloud's words are matched too, for agents that keep only those.
+const MODEL_USE_ON_GATEWAY = /\bmodel_use_on_gateway\b|\bmodel use is on your company gateway\b/i;
+const CLOUD_GATEWAY_WORDS = /\bYour (?:team's )?Enterprise plan's model use is on [^"\n;]*/;
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/**
+ * When a plan-limit refusal's window ends (RFC 3339), from the Gateway's "until 9 Dec 2026 08:05
+ * UTC" in the refused turn's text; null when it names no time.
+ */
+export function libraosPlanLimitUntil(message: string | null | undefined): string | null {
+  const match = /\buntil (\d{1,2}) ([A-Za-z]{3})[A-Za-z]* (\d{4}),? (\d{1,2}):(\d{2}) UTC\b/.exec(
+    message ?? "",
+  );
+  if (match === null) return null;
+  const [day, year, hour, minute] = [match[1], match[3], match[4], match[5]].map(Number);
+  const month = MONTHS.indexOf(match[2]!.toLowerCase());
+  if (month < 0 || hour! > 23 || minute! > 59) return null;
+  const until = DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(year!, month, day, hour, minute)));
+  return Number(until.slice(8, 10)) === day ? until : null;
+}
 
 export type LibraosCreditsRefusal = "out-of-credits" | "plan-limit" | "member-limit";
 
@@ -125,11 +209,113 @@ export function libraosCreditsRefusal(
   error: string | null | undefined,
 ): LibraosCreditsRefusal | null {
   if (error == null || instanceId == null || !isLibraosGatewayInstanceId(instanceId)) return null;
+  if (MODEL_USE_ON_GATEWAY.test(error)) return null;
   if (OUT_OF_CREDITS.test(error)) return "out-of-credits";
   if (isLibraosMemberLimitError(error)) return "member-limit";
   if (isLibraosPlanLimitError(error)) return "plan-limit";
   return null;
 }
+
+/** The code of a turn the Gateway refused because the plan runs its model in another agent. */
+export const AGENT_NOT_ALLOWED_CODE = "agent_not_allowed";
+/** The code of a turn the agent itself refused because its list lacks the model. */
+export const MODEL_NOT_OFFERED_CODE = "model_not_offered";
+
+// On the Enterprise plan the Gateway refuses a model from an agent its family does not run in (403
+// `agent_not_allowed`), as a thread started before the plan changed can still ask. Agents word the
+// refusal their own way, so both the code and Console's words are matched.
+const AGENT_NOT_ALLOWED = /\bagent_not_allowed\b|\bOn the Enterprise plan, .*\bmodels run in\b/i;
+const QUOTED_MESSAGE = /"message"\s*:\s*("(?:[^"\\]|\\.)*")/;
+const CONSOLE_WORDS = /\bOn the Enterprise plan, [^"]*/;
+const LIBRAOS_MATCHING_AGENT_HINT = "Start a new thread in the matching agent.";
+
+/**
+ * What a turn the Gateway refused as `agent_not_allowed` says: Console's message as it came, then
+ * what to do; null for any other error, or from an agent that is not a LibraOS Gateway agent.
+ */
+export function libraosAgentNotAllowedMessage(
+  instanceId: string | null | undefined,
+  error: string | null | undefined,
+): string | null {
+  if (error == null || instanceId == null || !isLibraosGatewayInstanceId(instanceId)) return null;
+  if (!AGENT_NOT_ALLOWED.test(error)) return null;
+  const text = error.trim();
+  if (text.endsWith(LIBRAOS_MATCHING_AGENT_HINT)) return text;
+  const message = gatewayErrorMessage(text) ?? CONSOLE_WORDS.exec(text)?.[0].trim() ?? text;
+  return `${message} ${LIBRAOS_MATCHING_AGENT_HINT}`;
+}
+
+/** The `message` of a gateway's error body, which some agents keep in a failed turn's text. */
+export function gatewayErrorMessage(text: string): string | null {
+  const quoted = QUOTED_MESSAGE.exec(text)?.[1];
+  if (quoted === undefined) return null;
+  try {
+    const said: unknown = JSON.parse(quoted);
+    return typeof said === "string" && said.trim() !== "" ? said.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What a call LibraOS refused as `model_use_on_gateway` says: Cloud's message as it came, from
+ * any agent or job (Cloud's own line when only the code came through); null for any other error.
+ * A final refusal, never a credits or plan limit.
+ */
+export function libraosModelUseOnGatewayMessage(error: string | null | undefined): string | null {
+  if (error == null || !MODEL_USE_ON_GATEWAY.test(error)) return null;
+  return (
+    CLOUD_GATEWAY_WORDS.exec(error)?.[0].trim() ??
+    "Model use for your team is on your company gateway."
+  );
+}
+
+/**
+ * Cloud's `gateway` field in its plans and credits answers: the account, or a member's team, is
+ * on Enterprise with no LibraOS model use, so its models run on its company gateway. Clients show
+ * the message instead of the plan's use, limits and resets, and offer no credits or upgrade,
+ * unless `usageCounted`.
+ */
+export const LibraosCompanyGateway = Schema.Struct({
+  /**
+   * The company gateway's https address, when Cloud names one; with `setUp: "here"`, that of the
+   * gateway LibraOS Engine here was given the key of.
+   */
+  url: Schema.NullOr(Schema.String),
+  /** Cloud's one line, shown as it is. */
+  message: Schema.String,
+  /** Console counts the gateway's use against the plan (core#2159), which shows as a Team's. */
+  usageCounted: Schema.optionalKey(Schema.Literal(true)),
+  /**
+   * The person's key for the gateway in LibraOS Engine here, which this server sets from their
+   * sign-in and renews (core#2155): there, on its way, or refused by Engine, which is asked again.
+   * Absent when Console can get no key for them, or they set or cleared the gateway themselves,
+   * which `ownChoice` then says.
+   */
+  setUp: Schema.optionalKey(
+    Schema.Union([Schema.Literals(["here", "pending"]), Schema.Struct({ problem: Schema.String })]),
+  ),
+  /**
+   * No key can be got for the account connected here before the person signs in to LibraOS with it
+   * (core#2188): this computer's own sign-in is another account's, as after a switch of teams. Then
+   * without `setUp`.
+   */
+  needsSignIn: Schema.optionalKey(Schema.Literal(true)),
+  /**
+   * The person's own choice stands on this computer instead (core#2211): LibraOS Engine holds a
+   * gateway key of theirs, or they took the gateway out in Settings. Theirs to change, with
+   * `agentd.workspaceGatewayKey` and its `company`. Then without `setUp`.
+   */
+  ownChoice: Schema.optionalKey(Schema.Literal(true)),
+  /**
+   * What the company lets a cloud workspace of theirs spend, in US dollars; comes with `setUp` or
+   * `needsSignIn`.
+   */
+  workspaceLimits: Schema.optionalKey(
+    Schema.Struct({ perDay: Schema.Finite, perMonth: Schema.Finite }),
+  ),
+});
+export type LibraosCompanyGateway = typeof LibraosCompanyGateway.Type;
 
 /** The model is one of a sub-provider whose list the key it sends to its endpoint decides. */
 export const isEndpointDecidedModel = (
@@ -159,12 +345,31 @@ export const LibraosGatewayStatus = Schema.Struct({
   connected: Schema.Boolean,
   /** The models the key may use, from its last check; empty while not connected. */
   models: Schema.Array(LibraosGatewayModel),
+  /**
+   * Why the key's models are not known yet: the Gateway did not answer (down, busy or unreadable).
+   * The server asks again by itself and then adds the Gateway agents; null once it has answered.
+   */
+  modelsUnavailable: Schema.optional(Schema.NullOr(Schema.String)),
   /** agentd's answer to the last connect since the server started; null before one. */
   agentd: Schema.NullOr(LibraosGatewayAgentdSetup),
   /** The Gateway's reason for refusing the key at its last refresh; null while it serves it. */
   refusal: Schema.optional(Schema.NullOr(Schema.String)),
   /** The account a sign-in made the key for; null for a pasted key. Disconnect then revokes it. */
   account: Schema.NullOr(LibraosGatewayAccount),
+  /**
+   * Console's plans last said the account, or a member's team, is on Enterprise: each LibraOS
+   * agent lists only its own family's models, and the plan is named Enterprise.
+   */
+  enterprise: Schema.optional(Schema.Boolean),
+  /** Console hasn't said it for this key yet, so `enterprise` is false for want of an answer. */
+  enterpriseUnread: Schema.optional(Schema.Boolean),
+  /**
+   * An Enterprise sign-in's key carries no device proof (libraos/cloud#917), and only a new
+   * sign-in gives it one: an older build's sign-in kept nothing to bind a proof key with, or
+   * LibraOS bound another one first. A `connect` sign-in is allowed while connected and replaces
+   * the key; until then LibraOS agents' calls go without a proof.
+   */
+  signInAgain: Schema.optional(Schema.Boolean),
   /** The device sign-in waiting for approval, if any. */
   signIn: Schema.NullOr(LibraosGatewaySignIn),
   /** What the last disconnect did to the key in LibraOS (revoked, or why not). */
@@ -310,6 +515,8 @@ export const LibraosGatewayOwnerCredits = Schema.Struct({
   ),
   /** Absent from an older server, null from a Console that does not route tasks yet. */
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
+  /** The account's models run on its company gateway; absent otherwise or from an older server. */
+  gateway: Schema.optionalKey(LibraosCompanyGateway),
 });
 export type LibraosGatewayOwnerCredits = typeof LibraosGatewayOwnerCredits.Type;
 
@@ -343,6 +550,8 @@ export const LibraosGatewayMemberCredits = Schema.Struct({
     }),
   ),
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
+  /** The team's models run on its company gateway; absent otherwise or from an older server. */
+  gateway: Schema.optionalKey(LibraosCompanyGateway),
 });
 export type LibraosGatewayMemberCredits = typeof LibraosGatewayMemberCredits.Type;
 
@@ -357,6 +566,18 @@ export type LibraosGatewayCredits = typeof LibraosGatewayCredits.Type;
 export const libraosOwnerCredits = (
   credits: LibraosGatewayCredits | null | undefined,
 ): LibraosGatewayOwnerCredits | null => (credits == null || "member" in credits ? null : credits);
+
+/**
+ * The company gateway whose message stands in for the account's, or a member's team's, plan; null
+ * when its models run on LibraOS, or the gateway's use counts on the plan, which then shows.
+ */
+export const libraosCompanyGateway = (
+  credits: LibraosGatewayCredits | null | undefined,
+  plans?: LibraosGatewayPlans | null | undefined,
+): LibraosCompanyGateway | null => {
+  const gateway = credits?.gateway ?? plans?.gateway ?? null;
+  return gateway?.usageCounted === true ? null : gateway;
+};
 
 /** A team member's answer, or null for the owner's. */
 export const libraosMemberCredits = (
@@ -462,6 +683,8 @@ export const LibraosGatewayPlans = Schema.Struct({
   current: Schema.NullOr(Schema.String),
   /** Console's page for changing or cancelling a plan; the app never does either. */
   manageUrl: Schema.String,
+  /** The account's models run on its company gateway; absent otherwise or from an older server. */
+  gateway: Schema.optionalKey(LibraosCompanyGateway),
 });
 export type LibraosGatewayPlans = typeof LibraosGatewayPlans.Type;
 
@@ -475,7 +698,25 @@ export class LibraosGatewayError extends Schema.TaggedError<LibraosGatewayError>
   {
     /** The Gateway's own message for a refused key, or what went wrong on this host. */
     message: Schema.String,
-    /** relay_not_allowed: turning on remote access failed because the plan does not include it. */
-    reason: Schema.optionalKey(Schema.Literal("relay_not_allowed")),
+    /**
+     * Why it failed: relay_not_allowed, the plan does not include remote access;
+     * too_many_computers, the plan's computers are used up; environment_in_use, another computer
+     * of the account has this one's environment id; missing_scope, the key lacks the `budget`
+     * scope, so Console refuses to read its usage.
+     */
+    reason: Schema.optionalKey(
+      Schema.Literals([
+        "relay_not_allowed",
+        "missing_scope",
+        "too_many_computers",
+        "environment_in_use",
+      ]),
+    ),
+    /**
+     * Console's code for a refused team call (viewer_read_only, seat_needed, not_in_team,
+     * owner_only, …), which clients word themselves; `message` keeps Console's English. Of this
+     * server: other_account, a sign-in approved for another account than the one it was for.
+     */
+    code: Schema.optionalKey(Schema.String),
   },
 ) {}

@@ -53,6 +53,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.mcpGatewaySignInStart]: "provider",
   [WS_METHODS.mcpGatewaySignInComplete]: "provider",
   [WS_METHODS.mcpGatewaySignOut]: "provider",
+  [WS_METHODS.mcpSignInWatch]: "provider",
   [WS_METHODS.chatGptReconnectProfile]: "provider",
   [WS_METHODS.chatGptImportProfile]: "provider",
   [WS_METHODS.chatGptHandoffSubscribe]: "provider",
@@ -86,6 +87,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.peerLinksPairLink]: "peerLinks",
   [WS_METHODS.serverGetSettings]: "server",
   [WS_METHODS.threadHandoffOptions]: "threadHandoff",
+  [WS_METHODS.threadHandoffStays]: "threadHandoff",
   [WS_METHODS.threadHandoffStart]: "threadHandoff",
   [WS_METHODS.threadHandoffCancel]: "threadHandoff",
   [WS_METHODS.threadHandoffAdopt]: "threadHandoff",
@@ -128,6 +130,9 @@ const RPC_AGGREGATES = {
   [WS_METHODS.workflowsSaveDefinition]: "workflows",
   [WS_METHODS.workflowsDeleteDefinition]: "workflows",
   [WS_METHODS.scheduledTasksSubscribe]: "scheduledTasks",
+  [WS_METHODS.homeWidgetsSubscribe]: "homeWidgets",
+  [WS_METHODS.homeWidgetsDelete]: "homeWidgets",
+  [WS_METHODS.homeWidgetsApplyEdits]: "homeWidgets",
   [WS_METHODS.scheduledTasksUpsert]: "scheduledTasks",
   [WS_METHODS.scheduledTasksSetEnabled]: "scheduledTasks",
   [WS_METHODS.scheduledTasksDelete]: "scheduledTasks",
@@ -136,6 +141,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.scheduledTasksListWebhookDeliveries]: "scheduledTasks",
   [WS_METHODS.scheduledTasksGetWebhookDelivery]: "scheduledTasks",
   [WS_METHODS.secretsAnswerRequest]: "secrets",
+  [WS_METHODS.secretsStorePasted]: "secrets",
   [WS_METHODS.agentFeedbackAnswerRequest]: "agentFeedback",
   [WS_METHODS.guestShareCreate]: "guest-share",
   [WS_METHODS.cloudGetRelayClientStatus]: "cloud",
@@ -152,6 +158,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.pullRequestsPreview]: "pull-requests",
   [WS_METHODS.pullRequestsChecks]: "pull-requests",
   [WS_METHODS.pullRequestsActivity]: "pull-requests",
+  [WS_METHODS.pullRequestsArtifacts]: "pull-requests",
   [WS_METHODS.pullRequestsReviewGuide]: "pull-requests",
   [WS_METHODS.pullRequestsGenerateReviewGuide]: "pull-requests",
   [WS_METHODS.pullRequestsThreadComments]: "pull-requests",
@@ -176,6 +183,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.pullRequestsLabelCandidates]: "pull-requests",
   [WS_METHODS.pullRequestsSetLabels]: "pull-requests",
   [WS_METHODS.issuesList]: "issues",
+  [WS_METHODS.issuesSummaries]: "issues",
   [WS_METHODS.issuesDetail]: "issues",
   [WS_METHODS.issuesComments]: "issues",
   [WS_METHODS.issuesTemplates]: "issues",
@@ -192,6 +200,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.sourceControlLookupRepository]: "source-control",
   [WS_METHODS.sourceControlCloneRepository]: "source-control",
   [WS_METHODS.sourceControlPublishRepository]: "source-control",
+  [WS_METHODS.sourceControlPublishHost]: "source-control",
   [WS_METHODS.sourceControlSignInStart]: "source-control",
   [WS_METHODS.sourceControlSignInWait]: "source-control",
   [WS_METHODS.sourceControlSignInCancel]: "source-control",
@@ -214,6 +223,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.threadsMoveWorkspace]: "orchestration",
   [WS_METHODS.shellOpenInEditor]: "workspace",
   [WS_METHODS.filesystemBrowse]: "workspace",
+  [WS_METHODS.filesystemListDrives]: "workspace",
+  [WS_METHODS.filesystemCreateFolder]: "workspace",
   [WS_METHODS.workspaceListFolders]: "workspace",
   [WS_METHODS.workspaceScanFolders]: "workspace",
   [WS_METHODS.workspaceTaskFolder]: "workspace",
@@ -322,21 +333,30 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdWorkspaceGatewayKey]: "agentd",
   [WS_METHODS.agentdWorkspaceSession]: "agentd",
   [WS_METHODS.agentdWorkspacePorts]: "agentd",
+  [WS_METHODS.agentdWorkspaceMachine]: "agentd",
   [WS_METHODS.agentdWorkspaceCredential]: "agentd",
+  [WS_METHODS.agentdSchedules]: "agentd",
+  [WS_METHODS.agentdScheduleAction]: "agentd",
   [WS_METHODS.agentdCloudEstimate]: "agentd",
   [WS_METHODS.agentdCloudReview]: "agentd",
   [WS_METHODS.agentdCloudConfigure]: "agentd",
+  [WS_METHODS.agentdCloudPlanSetup]: "agentd",
   [WS_METHODS.agentdCloudKeyFile]: "agentd",
   [WS_METHODS.agentdCloudKeyFileFix]: "agentd",
   [WS_METHODS.agentdRepairServices]: "agentd",
   [WS_METHODS.agentdTaskDefaults]: "agentd",
+  [WS_METHODS.agentdFolderGit]: "agentd",
   [WS_METHODS.agentdGitIdentity]: "agentd",
+  [WS_METHODS.agentdCheckProgram]: "agentd",
   [WS_METHODS.agentdSetGitIdentity]: "agentd",
+  [WS_METHODS.agentdSelfcheck]: "agentd",
+  [WS_METHODS.agentdSelfcheckSend]: "agentd",
   [WS_METHODS.agentdTaskOthers]: "agentd",
   [WS_METHODS.agentdSubscribeTeamNode]: "agentd",
   [WS_METHODS.agentdSetTeamNode]: "agentd",
   [WS_METHODS.agentdTeamNodeForeground]: "agentd",
   [WS_METHODS.agentdEula]: "agentd",
+  [WS_METHODS.agentdAcceptEula]: "agentd",
   [WS_METHODS.agentdWorkerGateway]: "agentd",
   [WS_METHODS.agentdSetWorkerGateway]: "agentd",
   [WS_METHODS.agentdWorkerProviders]: "agentd",
@@ -370,6 +390,13 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdHostedKnowledgePreview]: "agentd",
   [WS_METHODS.agentdHostedKnowledgeConnect]: "agentd",
   [WS_METHODS.agentdHostedKnowledgeDisconnect]: "agentd",
+  [WS_METHODS.agentdFolderSyncCheck]: "agentd",
+  [WS_METHODS.agentdFolderSyncStart]: "agentd",
+  [WS_METHODS.agentdFolderSyncBringUpToDate]: "agentd",
+  [WS_METHODS.agentdSubscribeFolderSync]: "agentd",
+  [WS_METHODS.agentdFolderSyncUndo]: "agentd",
+  [WS_METHODS.agentdFolderSyncAnswerDeletion]: "agentd",
+  [WS_METHODS.agentdFolderSyncForget]: "agentd",
   [WS_METHODS.agentdPluginsAddSource]: "agentd",
   [WS_METHODS.agentdPluginsRemoveSource]: "agentd",
   [WS_METHODS.agentdPluginsSetDeveloperMode]: "agentd",
@@ -399,6 +426,17 @@ const RPC_AGGREGATES = {
   [WS_METHODS.libraosGatewayPlanResets]: "libraosGateway",
   [WS_METHODS.libraosGatewayTeamUsage]: "libraosGateway",
   [WS_METHODS.libraosGatewayUsePlanReset]: "libraosGateway",
+  [WS_METHODS.libraosGatewayTeamAccounts]: "libraosGateway",
+  [WS_METHODS.libraosGatewayTeamsSummary]: "libraosGateway",
+  [WS_METHODS.libraosGatewayTeam]: "libraosGateway",
+  [WS_METHODS.libraosGatewayTeamInvite]: "libraosGateway",
+  [WS_METHODS.libraosGatewayTeamRevokeInvite]: "libraosGateway",
+  [WS_METHODS.libraosGatewayTeamRemoveMember]: "libraosGateway",
+  [WS_METHODS.libraosGatewayTeamSetMemberLimit]: "libraosGateway",
+  [WS_METHODS.libraosGatewayTeamSetBillingOnly]: "libraosGateway",
+  [WS_METHODS.libraosGatewayTeamSetInviteByLink]: "libraosGateway",
+  [WS_METHODS.libraosGatewaySwitchTeam]: "libraosGateway",
+  [WS_METHODS.libraosGatewayNewTeam]: "libraosGateway",
   [WS_METHODS.relayHostStatus]: "relayHost",
   [WS_METHODS.relayHostRevokeDevice]: "relayHost",
   [WS_METHODS.relayHostDisconnect]: "relayHost",
@@ -424,34 +462,49 @@ export class RpcInstrumentation extends RpcMiddleware.Service<RpcInstrumentation
   "t3/server/RpcInstrumentation",
 ) {}
 
-export const rpcInstrumentationLayer = Layer.succeed(RpcInstrumentation)((effect, { rpc }) => {
-  const method = rpc._tag;
-  const measured = effect.pipe(
-    withMetrics({ counter: rpcRequestsTotal, timer: rpcRequestDuration, attributes: { method } }),
-  );
+const MAX_USER_AGENT_LENGTH = 256;
 
-  if (RPC_METHODS_WITH_TRACING_DISABLED.has(method)) {
-    return measured.pipe(Effect.provideService(References.TracerEnabled, false));
-  }
-  // The ambient span is the socket's `GET /ws` request, open for the whole connection. Parenting
-  // every call to it grows one trace past the collector's per-trace limit, which then drops it.
-  return Effect.currentParentSpan.pipe(
-    Effect.option,
-    Effect.flatMap((connection) =>
-      measured.pipe(
-        Effect.withSpan(`${RPC_SPAN_PREFIX}.${method}`, {
-          root: true,
-          links: Option.match(connection, {
-            onNone: () => [],
-            onSome: (span) => [{ span, attributes: {} }],
+/** Built once per socket so every call's span names the client that sent it. */
+export const makeRpcInstrumentationLayer = (client: {
+  readonly userAgent: string | undefined;
+  readonly surface: string | undefined;
+}) => {
+  const connectionAttributes = {
+    ...DEFAULT_RPC_SPAN_ATTRIBUTES,
+    ...(client.userAgent
+      ? { "user_agent.original": client.userAgent.slice(0, MAX_USER_AGENT_LENGTH) }
+      : {}),
+    ...(client.surface === undefined ? {} : { "t3.client.surface": client.surface }),
+  };
+  return Layer.succeed(RpcInstrumentation)((effect, { rpc }) => {
+    const method = rpc._tag;
+    const measured = effect.pipe(
+      withMetrics({ counter: rpcRequestsTotal, timer: rpcRequestDuration, attributes: { method } }),
+    );
+
+    if (RPC_METHODS_WITH_TRACING_DISABLED.has(method)) {
+      return measured.pipe(Effect.provideService(References.TracerEnabled, false));
+    }
+    // The ambient span is the socket's `GET /ws` request, open for the whole connection. Parenting
+    // every call to it grows one trace past the collector's per-trace limit, which then drops it.
+    return Effect.currentParentSpan.pipe(
+      Effect.option,
+      Effect.flatMap((connection) =>
+        measured.pipe(
+          Effect.withSpan(`${RPC_SPAN_PREFIX}.${method}`, {
+            root: true,
+            links: Option.match(connection, {
+              onNone: () => [],
+              onSome: (span) => [{ span, attributes: {} }],
+            }),
+            attributes: {
+              ...connectionAttributes,
+              "rpc.method": method,
+              "rpc.aggregate": RPC_AGGREGATES[method as WsRpcMethod],
+            },
           }),
-          attributes: {
-            ...DEFAULT_RPC_SPAN_ATTRIBUTES,
-            "rpc.method": method,
-            "rpc.aggregate": RPC_AGGREGATES[method as WsRpcMethod],
-          },
-        }),
+        ),
       ),
-    ),
-  );
-});
+    );
+  });
+};

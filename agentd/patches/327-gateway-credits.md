@@ -21,23 +21,23 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `packages/contracts/src/rpc.ts` — `libraosGateway.credits` and `libraosGateway.checkout` methods.
-- `packages/contracts/src/clientRpcPermissions.ts` — Checkout guarded by environment maintenance; it charges the host's key.
-- `apps/server/src/auth/RpcAuthorization.ts` — Credits readable with orchestration read, like Gateway status.
-- `apps/server/src/auth/RpcAuthorization.test.ts` — Readers see the balance; only maintainers start a checkout.
-- `apps/server/src/observability/RpcInstrumentation.ts` — Both methods counted under `libraosGateway`.
-- `apps/server/src/ws.ts` — Route both methods to the Gateway service.
-- `apps/server/src/orchestration-v2/Orchestrator.ts` — A manual continuation may resume a failed Gateway run refused for credit, so Retry works.
-- `apps/server/src/orchestration-v2/runtimeLayer.test.ts` — The manual resume test covers an out-of-credits Gateway run.
-- `packages/client-runtime/src/state/threadExecution.ts` — `deriveResumableRunId` offers that run for resume (agents without native resume still cannot).
-- `packages/client-runtime/src/state/threadExecution.test.ts` — Only a Gateway out-of-credits failure becomes resumable.
+- `packages/contracts/src/rpc.ts` — `libraosGateway.credits` and `libraosGateway.checkout` methods. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts` — Checkout guarded by environment maintenance; it charges the host's key. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts` — Credits readable with orchestration read, like Gateway status. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.test.ts` — Readers see the balance; only maintainers start a checkout. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — Both methods counted under `libraosGateway`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — Route both methods to the Gateway service. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/Orchestrator.ts` — A manual continuation may resume a failed Gateway run refused for credit, so Retry works. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/runtimeLayer.test.ts` — The manual resume test covers an out-of-credits Gateway run. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/state/threadExecution.ts` — `deriveResumableRunId` offers that run for resume (agents without native resume still cannot). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/state/threadExecution.test.ts` — Only a Gateway out-of-credits failure becomes resumable. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ChatBannerLane.tsx` — Shows the credits card in place of the generic banner for a Gateway credit refusal.
-- `apps/web/src/components/ChatView.tsx` — Passes the error's provider instance and the existing resume to the banner lane.
-- `apps/web/src/components/usage/UsageLimits.tsx` — Gateway balance row on the Usage page.
-- `apps/web/src/components/settings/ProviderSettingsPanel.tsx` — Credits card in the Gateways section.
-- `apps/web/src/components/settings/settingsSearch.ts` — "LibraOS credits" entry found by "credits".
-- `apps/web/src/components/CommandPalette.tsx` — "Buy LibraOS credits" action.
-- `apps/web/src/i18n/translations/*.json` — New strings in all 10 locales.
+- `apps/web/src/components/ChatView.tsx` — Passes the error's provider instance and the existing resume to the banner lane. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/usage/UsageLimits.tsx` — Gateway balance row on the Usage page. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ProviderSettingsPanel.tsx` — Credits card in the Gateways section. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/settingsSearch.ts` — "LibraOS credits" entry found by "credits". See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/CommandPalette.tsx` — "Buy LibraOS credits" action. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — New strings in all 10 locales. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md` — Sign-in is the default way to connect; buying credits, the US$20 trial, Stripe in the browser, Retry.
 - `docs/user/faq.md` — Gateway use is paid from LibraOS credits bought in the browser.
 

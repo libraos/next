@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { environmentTurnedOff } from "@t3tools/client-runtime/state/connections";
 import {
   threadAwaitsAdoption,
   threadHandoffClosesComposer,
@@ -10,11 +11,12 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { Navigate, useNavigate } from "@tanstack/react-router";
-import { msg, useGT } from "gt-react";
+import { mSource, msg, useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, MonitorUpIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import { environmentCatalog } from "~/connection/catalog";
+import type { MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useConnectedEnvironmentIds } from "~/state/environments";
 import {
@@ -28,6 +30,8 @@ import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { openCloudSwitch, readCanContinueInCloud } from "../agentd/cloudSwitch";
+import { moveProblem } from "../agentd/moveProblem";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
 type HandoffShell = Pick<EnvironmentThreadShell, "environmentId" | "id" | "handoff"> & {
@@ -37,7 +41,7 @@ type HandoffShell = Pick<EnvironmentThreadShell, "environmentId" | "id" | "hando
 /** Why the composer is closed while a thread moves away, or null when it is open. */
 export function threadHandoffSendBlockReason(
   shell: Pick<EnvironmentThreadShell, "handoff"> | null | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const handoff = shell?.handoff;
   if (!threadHandoffClosesComposer(handoff)) return null;
@@ -49,7 +53,7 @@ export function threadHandoffSendBlockReason(
 /**
  * Takes the client to where a moved thread continues, so the conversation reads as one thread:
  * its own connection to that machine when it has one, else a view over the link that pairs
- * with the machine by itself.
+ * with the machine by itself. A machine the user switched off is not followed: this copy stays.
  */
 export function ThreadHandoffFollower({
   shell,
@@ -57,8 +61,10 @@ export function ThreadHandoffFollower({
   readonly shell: HandoffShell | null | undefined;
 }) {
   const connected = useConnectedEnvironmentIds();
+  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const handoff = shell?.handoff;
   if (shell == null || handoff?.state !== "departed") return null;
+  if (environmentTurnedOff(catalog, handoff.environmentId)) return null;
   const there = scopeThreadRef(handoff.environmentId, handoff.threadId);
   return connected.includes(handoff.environmentId) ? (
     <Navigate to="/$environmentId/$threadId" params={buildThreadRouteParams(there)} replace />
@@ -80,6 +86,7 @@ export function useThreadHandoffBannerItem(
   shell: HandoffShell | null | undefined,
 ): ComposerBannerStackItem | null {
   const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
   const adopt = useAtomCommand(threadHandoffEnvironment.adopt, { reportFailure: false });
@@ -212,23 +219,31 @@ export function useThreadHandoffBannerItem(
         ),
       };
     }
-    case "failed":
+    case "failed": {
       if (dismissed.has(handoff.handoffId)) return null;
+      const { error, detail } = moveProblem(messages, { ...handoff, message: handoff.lastError });
       return {
         id,
         variant: "error",
         icon: <TriangleAlertIcon />,
         title: gt`Could not move to ${{ machine }}`,
-        description: handoff.lastError,
+        description: handoff.unanswered
+          ? gt`${{ machine }} didn’t answer. The chat is still here: go on with it, or try again in a moment.`
+          : handoff.quiet
+            ? [error, detail].filter(Boolean).join(" ")
+            : handoff.lastError,
         ...(canMove
           ? {
               actions: (
                 <Button
                   size="xs"
                   variant="ghost"
-                  onClick={() =>
-                    openThreadHandoffDialog(scopeThreadRef(shell.environmentId, shell.id))
-                  }
+                  onClick={() => {
+                    const threadRef = scopeThreadRef(shell.environmentId, shell.id);
+                    if (handoff.quiet && readCanContinueInCloud(threadRef))
+                      openCloudSwitch(threadRef);
+                    else openThreadHandoffDialog(threadRef);
+                  }}
                 >
                   {gt`Try again`}
                 </Button>
@@ -236,11 +251,18 @@ export function useThreadHandoffBannerItem(
             }
           : {}),
         dismissLabel: gt`Dismiss`,
-        onDismiss: () =>
+        onDismiss: () => {
+          // Hidden here at once; clearing it on the environment closes it on every client.
           appAtomRegistry.set(
             dismissedThreadHandoffsAtom,
             new Set([...dismissed, handoff.handoffId]),
-          ),
+          );
+          void cancel({
+            environmentId: shell.environmentId,
+            input: { threadId: shell.id, handoffId: handoff.handoffId },
+          });
+        },
       };
+    }
   }
 }

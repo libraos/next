@@ -49,7 +49,7 @@ need a release mirror: set `LIBRAOS_NEXT_RELEASE_BASE_URL` on the server's machi
 mirror laid out like a GitHub release's downloads, or use the managed policy's
 `updates.feedUrl`. Without one they report "Updates are not configured for this
 build" and make no network request. With `LIBRAOS_NEXT_RELEASE_BASE_URL` set, the server also
-looks up release information for the npm package `lnext`, through `npm` or, when npm is not
+looks up release information for the npm package `t3`, through `npm` or, when npm is not
 installed, the public npm registry. For a server built from source, update it with
 `git pull` and a rebuild.
 
@@ -62,7 +62,8 @@ terminal commands. Saved threads, settings, and project files remain.
 It resumes supported active threads after an update, crash, or machine
 restart. Changes are saved to connected environments that support this setting;
 update older servers first. If a supported environment was offline or has a
-different value, use **Apply to all** in Settings after it connects.
+different value, the setting shows **Mixed across selected environments**; set it
+again after that environment connects.
 LibraOS Next must start again on that machine;
 the setting does not enable automatic startup. Terminal commands may still be
 interrupted, and threads without saved provider resume state need a new message.

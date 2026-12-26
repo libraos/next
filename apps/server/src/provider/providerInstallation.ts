@@ -2,6 +2,7 @@ import {
   AntigravitySettings,
   ClaudeSettings,
   CodexSettings,
+  isGatewayInstanceId,
   ProviderDriverKind,
   type ProviderInstallCancelInput,
   type ProviderInstallState,
@@ -95,11 +96,12 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
   ) {
     const current = yield* settings.getSettings.pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new ProviderSetupError({
             instanceId,
             operation,
             detail: "Could not read provider installation settings.",
+            cause,
           }),
       ),
     );
@@ -234,8 +236,10 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
       if (refuseCustomExecutable && binaryPath && binaryPath !== "codex") {
         return yield* customExecutable();
       }
-      // Managed setup keeps T3's private download; any other Codex uses OpenAI's script.
-      return config.setupMode === "managed"
+      // Managed setup keeps T3's private download, and a gateway's Codex runs the one the app
+      // ships; any other Codex uses OpenAI's script.
+      return config.setupMode === "managed" ||
+        (isGatewayInstanceId(instanceId) && (yield* CodexInstallation.BundledCodexArchive) !== null)
         ? { driver, route: managedRoute(codexInstallation) }
         : { driver, route: vendorRoute("codex", env) };
     }

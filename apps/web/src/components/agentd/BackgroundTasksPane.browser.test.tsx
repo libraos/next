@@ -934,6 +934,40 @@ it("links a cloud job's cost page beside its cap, and nothing for a job Engine n
   expect(screen.getByText("Cap US$5").query()).toBeNull();
 });
 
+it("names the gateway a cloud task on the person's own endpoint sends its turns to", async () => {
+  setup();
+  bridge.useAgentdTask.mockImplementation((id) =>
+    answer(
+      id === finished.id
+        ? taskDetails(finished, {
+            cloud: {
+              state: "completed",
+              modelAccess: "byok",
+              endpoint: "https://openrouter.ai",
+              workerUsd: 0.42,
+              inferenceUsd: 0,
+              totalUsd: 0.42,
+            },
+          })
+        : taskDetails(running, { runsOn: "team" }),
+    ),
+  );
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+  const finishedRow = screen.getByRole("button", { name: /Check the widget/ });
+  await expect
+    .element(finishedRow.filter({ hasText: /Completed.*Your gateway https:\/\/openrouter\.ai/ }))
+    .toBeVisible();
+  const finishedItem = screen.getByRole("listitem").filter({ hasText: "Check the widget" });
+  await expect
+    .element(
+      finishedItem
+        .getByRole("definition")
+        .filter({ hasText: /^Billed by your gateway https:\/\/openrouter\.ai$/ }),
+    )
+    .toBeVisible();
+  expect(finishedRow.filter({ hasText: "Your API key" }).query()).toBeNull();
+});
+
 it("explains a cloud task the GitHub App couldn't reach its repository for, with the install page", async () => {
   setup();
   const failed = { ...finished, cloudState: "failed_verification" };
@@ -1013,6 +1047,47 @@ it.each([
     await expect.element(screen.getByText("raw refusal from Engine")).not.toBeInTheDocument();
   },
 );
+
+it("names a routed task's place without its details, and a parked cloud offer in plain words", async () => {
+  setup();
+  const routed: AgentdTaskRow = {
+    ...running,
+    placement: "local",
+    routeReason: "allowance_exhausted",
+    routeWhere: "auto",
+  };
+  const parked: AgentdTaskRow = {
+    ...running,
+    id: "hof-789bbb",
+    title: "Port the renderer",
+    state: "claimed",
+    workerRunning: false,
+    runsOn: "cloud",
+    cloudState: "needs_attention",
+  };
+  bridge.useAgentdTasks.mockReturnValue(answer([routed, parked]));
+  bridge.useAgentdTask.mockReturnValue({
+    ...answer(null),
+    error: "unavailable",
+    isSuccess: false,
+  } as unknown as ReturnType<typeof AgentdState.useAgentdTask>);
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+  await expect
+    .element(
+      screen
+        .getByRole("button", { name: /Build the widget/ })
+        .filter({ hasText: "This machine · plan allowance used up" }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      screen
+        .getByRole("button", { name: /Port the renderer/ })
+        .filter({ hasText: "Not submitted" }),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByText("needs_attention")).not.toBeInTheDocument();
+});
 
 it("says why Engine kept a task here, and continues an automatic cloud task out of budget", async () => {
   setup();

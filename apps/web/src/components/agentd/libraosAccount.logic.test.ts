@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isLibraosTeamMember,
   libraosBalance,
   libraosConnection,
   libraosMemberLimitReached,
@@ -18,6 +19,7 @@ import {
   libraosReadyAgents,
   libraosSignedInAs,
   libraosTeamOwner,
+  withoutAmounts,
 } from "./libraosAccount.logic";
 
 const reading = { data: null, error: null, isSuccess: false } as const;
@@ -177,6 +179,59 @@ describe("libraosSignedInAs", () => {
     });
   });
 
+  it("names a Viewer's email and the team they view, not a member of its owner's team", () => {
+    const viewed = { role: "viewer" as const, name: "Viewed team" };
+    expect(libraosSignedInAs(account("vi@example.com"), memberCredits(), viewed)).toEqual({
+      kind: "viewer",
+      email: "vi@example.com",
+      team: "Viewed team",
+    });
+    expect(
+      libraosSignedInAs(account("bo@example.com"), memberCredits(), { ...viewed, role: "member" }),
+    ).toMatchObject({ kind: "member" });
+    expect(
+      libraosSignedInAs(account("ada@example.com"), credits(), { ...viewed, role: "owner" }),
+    ).toMatchObject({ kind: "owner" });
+    expect(libraosSignedInAs(null, memberCredits(), viewed)).toEqual({ kind: "apiKey" });
+  });
+
+  it.each([
+    ["an owner's balance", credits(), undefined, false],
+    ["a member's balance and role", memberCredits(), "member", true],
+    ["a member's balance beside a role read before they joined", memberCredits(), "owner", true],
+    ["a member's balance from a Console without teams", memberCredits(), null, true],
+    ["a Viewer's, which reads as a member's", memberCredits(), "viewer", false],
+    ["a member's balance whose role isn't in", memberCredits(), undefined, undefined],
+    ["a member's role without the balance", undefined, "member", true],
+    ["an owner's role without the balance", undefined, "owner", undefined],
+    ["no balance to give, for an owner", null, "owner", false],
+    ["neither", undefined, undefined, undefined],
+  ] as const)("tells a team member, who sees no amounts, by %s", (_what, balance, role, member) => {
+    expect(isLibraosTeamMember(balance, role)).toBe(member);
+  });
+
+  // Engine's, the gateway's and LibraOS's own sentences.
+  it.each([
+    ["Today's spending limit of $2.00 is reached.", "Today's spending limit is reached."],
+    [
+      "this workspace reached its spending limit of $2.00 per day ($2.01 spent this day, as the gateway metered it); it was saved. Its owner or an admin can raise the limit",
+      "this workspace reached its spending limit per day; it was saved. Its owner or an admin can raise the limit",
+    ],
+    [
+      "budget: its 60m,$5 budget is spent: its workers spent $5.02 of it",
+      "budget: its 60m budget is spent: its workers spent … of it",
+    ],
+    ["spend $5.02 reached its cap $5; stopped", "spend … reached its cap; stopped"],
+    [
+      "Your available credit (US$1,234.50) cannot cover the next hour. Add credit.",
+      "Your available credit cannot cover the next hour. Add credit.",
+    ],
+    ["2,50 € and 3 USD are left", "… and … are left"],
+    ["check exited 1 after 60m (see log)", "check exited 1 after 60m (see log)"],
+  ])("a reason without its amounts: %s", (reason, shown) => {
+    expect(withoutAmounts(reason)).toBe(shown);
+  });
+
   it("says nothing for a sign-in that named no email", () => {
     expect(libraosSignedInAs(account(" ", "Lab"), credits())).toBeNull();
   });
@@ -271,5 +326,19 @@ describe("libraosReadyAgents", () => {
     expect(
       libraosReadyAgents([pi, agent("claudeAgent", "claudeAgent")], undefined, nameOf),
     ).toEqual({ gateway: ["Pi · LibraOS"], othersReady: true });
+  });
+
+  it("names only the bundled Pi when asked for the chat setup", () => {
+    const pi = agent(LIBRAOS_GATEWAY_INSTANCE_IDS.pi, "pi", { displayName: "Pi · LibraOS" });
+    const claude = agent(LIBRAOS_GATEWAY_INSTANCE_IDS.claude, "claudeAgent", {
+      displayName: "Claude Code · LibraOS",
+    });
+    expect(libraosReadyAgents([claude, pi], undefined, nameOf).gateway).toEqual([
+      "Claude Code · LibraOS",
+      "Pi · LibraOS",
+    ]);
+    expect(libraosReadyAgents([claude, pi], undefined, nameOf, true).gateway).toEqual([
+      "Pi · LibraOS",
+    ]);
   });
 });

@@ -1,6 +1,7 @@
-// Labs: agents reach the HTTP MCP servers T3 signed in to through T3's own endpoint,
-// /mcp/up/<name>. Provider config holds only that URL and the session's T3 bearer; T3 adds
-// the upstream's token on the last hop (McpGatewayHttp).
+// Agents reach the HTTP MCP servers T3 signed in to through T3's own endpoint, /mcp/up/<name>,
+// Labs or not; Labs → MCP gateway also lets T3 sign in to servers from a thread's card.
+// Provider config holds only that URL and the session's T3 bearer; T3 adds the upstream's
+// token on the last hop (McpGatewayHttp).
 import {
   type McpHttpTransport,
   type ProviderInstanceId,
@@ -71,7 +72,8 @@ export class McpGateway extends Context.Service<
   {
     /**
      * Records the thread's upstreams and returns its tools with every server T3 holds a sign-in
-     * for pointed at the gateway. Off, or for another provider, the tools come back unchanged.
+     * for pointed at the gateway. With Labs off, the others come back unchanged and only the
+     * routed ones are recorded, so T3 never takes over another server's sign-in.
      */
     readonly route: (input: McpGatewayRouteInput) => Effect.Effect<McpProviderSessionTools>;
     /** A server T3 itself signs in to for this thread's gateway sessions on this provider. */
@@ -152,24 +154,26 @@ const make = Effect.gen(function* () {
     );
 
   const route = Effect.fn("McpGateway.route")(function* (input: McpGatewayRouteInput) {
-    if (!input.enabled) {
-      yield* removeWhere((threadId) => threadId === input.threadId);
-      return input.tools;
-    }
+    // Labs off, only servers T3 holds a grant for (Connect) are routed; every other server
+    // reaches the agent exactly as configured, client secret included, and isn't a candidate.
+    const unrouted = input.enabled
+      ? withoutConfiguredSecret
+      : (server: ResolvedMcpServer) => server;
     const candidates = new Map<string, McpGatewayUpstream>();
     const routed = new Set<string>();
     const servers: Array<ResolvedMcpServer> = [];
     for (const server of input.tools.servers) {
       const upstream = asUpstream(server);
       if (upstream === undefined) {
-        servers.push(withoutConfiguredSecret(server));
+        servers.push(unrouted(server));
+        continue;
+      }
+      if (input.enabled) candidates.set(server.name, upstream);
+      if (!(yield* oauth.holdsToken(server))) {
+        servers.push(unrouted(server));
         continue;
       }
       candidates.set(server.name, upstream);
-      if (!(yield* oauth.holdsToken(server))) {
-        servers.push(withoutConfiguredSecret(server));
-        continue;
-      }
       routed.add(server.name);
       servers.push({
         name: server.name,
@@ -180,15 +184,15 @@ const make = Effect.gen(function* () {
         },
       });
     }
-    const previous = (yield* Ref.get(bindings)).get(input.threadId);
-    const same =
-      previous !== undefined &&
-      previous.credentialId === input.credentialId &&
-      previous.providerInstanceId === input.providerInstanceId &&
-      sameUpstreams(previous, candidates, routed);
-    if (!same) {
-      // A changed route ends the old one's relays and its upstream sessions.
-      yield* removeWhere((threadId) => threadId === input.threadId);
+    const freshRevoked = yield* Deferred.make<void>();
+    const displaced = yield* Ref.modify(bindings, (map) => {
+      const previous = map.get(input.threadId);
+      const same =
+        previous !== undefined &&
+        previous.credentialId === input.credentialId &&
+        previous.providerInstanceId === input.providerInstanceId &&
+        sameUpstreams(previous, candidates, routed);
+      if (same) return [undefined, map] as const;
       const binding: ThreadBinding = {
         credentialId: input.credentialId,
         providerInstanceId: input.providerInstanceId,
@@ -196,11 +200,15 @@ const make = Effect.gen(function* () {
         routed,
         sessions: new Map(),
         signInRequired: new Set(),
-        revoked: yield* Deferred.make<void>(),
+        revoked: freshRevoked,
       };
-      yield* Ref.update(bindings, (map) => new Map(map).set(input.threadId, binding));
+      return [previous, new Map(map).set(input.threadId, binding)] as const;
+    });
+    if (displaced !== undefined) {
+      // A changed or raced route ends the displaced binding's relays immediately.
+      yield* Deferred.succeed(displaced.revoked, undefined);
     }
-    return agentTools(servers, input.tools.disabledSkills);
+    return agentTools(servers, input.tools.disabledSkills, input.tools.disabledAgentMcpServers);
   });
 
   const signInTarget = Effect.fn("McpGateway.signInTarget")(function* (

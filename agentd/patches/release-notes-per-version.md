@@ -10,9 +10,9 @@ shell as code.
 
 Upstream files changed:
 
-- `apps/desktop/src/updates/releaseNotes.ts`: notes with a "What's new in VERSION" heading show only that
+- `apps/desktop/src/updates/releaseNotes.ts`: notes with a "What's new in VERSION" heading show only that. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   list, in order, in the update prompt (before: the last eight lines, reversed, which were download help).
-- `apps/desktop/src/updates/releaseNotes.test.ts`: the new layout, as Markdown and as the feed's HTML.
+- `apps/desktop/src/updates/releaseNotes.test.ts`: the new layout, as Markdown and as the feed's HTML. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Ours: `.github/workflows/release.yml` (check in `prepare`, notes from the script), `agentd/scripts/release-notes.sh`,
-`scripts/agentd-release-notes.test.ts`, `docs/release-notes/0.4.1.md`, `agentd/design/build.md` ("Cutting a release").
+`scripts/agentd-release-notes.test.ts`, `docs/release-notes/0.4.1.md`, `agentd/design/build.md` ("Cutting a release"). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

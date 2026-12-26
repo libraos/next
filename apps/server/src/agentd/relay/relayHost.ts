@@ -1,8 +1,9 @@
-// @effect-diagnostics globalTimers:off globalDate:off globalRandom:off - socket callbacks outside Effect; relayHostLayer.ts owns the lifetime.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-date, effecttsgo/global-random -- socket callbacks outside Effect; relayHostLayer.ts owns the lifetime.
 import { Multiplexer, type MuxStream } from "@t3tools/relay-session/mux";
 import {
   RELAY_ACCOUNT_SESSION_PATH,
   RELAY_CLOSE_NOT_ALLOWED,
+  RELAY_OWN_DEVICE_PATH,
   relayHostLabel,
   relayOriginHost,
 } from "@t3tools/relay-session/route";
@@ -12,10 +13,18 @@ import {
   SecureSession,
   SessionCloseCode,
 } from "@t3tools/relay-session/session";
-import { WebSocket } from "undici";
+import type * as Undici from "undici";
+
+import { loadUndici } from "../../outboundHttp.ts";
 
 import { forwardHttpStream, forwardWsStream, type LoopbackTarget } from "./loopbackForward.ts";
-import { RELAY_SUBPROTOCOL, relayAuthHeaders, relayEndpoint } from "./relayApi.ts";
+import {
+  deleteRelayDevice,
+  RELAY_SUBPROTOCOL,
+  relayAuthHeaders,
+  relayEndpoint,
+} from "./relayApi.ts";
+import { revokeRelayDevice } from "./relayDevices.ts";
 import {
   addPendingRelayDevice,
   addRelayDevice,
@@ -32,6 +41,10 @@ import {
   writeRelayConfig,
   writeRelayHostStatus,
 } from "./relayStore.ts";
+
+// undici stays outside the CLI bundle, and a single-executable loads it from disk only with require.
+const { WebSocket } = loadUndici();
+type WebSocket = Undici.WebSocket;
 
 export type RelayHostLog = (
   level: "info" | "warn",
@@ -256,6 +269,26 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
       });
   };
 
+  /** The relay goes first: a device it still lets in can ask again when that fails. */
+  const removeOwnDevice = (config: RelayConfig, deviceId: string, stream: MuxStream) => {
+    void deleteRelayDevice(config, deviceId)
+      .then(() => revokeRelayDevice(options.stateDir, deviceId))
+      .then(
+        () => 204,
+        (cause: unknown) => {
+          log("warn", "Could not remove a relay device that asked for it", {
+            cause: String(cause),
+          });
+          return 503;
+        },
+      )
+      .then((status) => {
+        if (stream.closed) return;
+        stream.sendHead({ status, headers: {} });
+        stream.end();
+      });
+  };
+
   const openSession = (
     config: RelayConfig,
     hostKey: KeyPair,
@@ -325,7 +358,9 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
           onHttpStream: (stream, open) =>
             open.path === RELAY_ACCOUNT_SESSION_PATH && open.method === "POST"
               ? answerAccountSession(message, stream)
-              : forwardHttpStream(target, stream, open),
+              : open.path === RELAY_OWN_DEVICE_PATH && open.method === "DELETE"
+                ? removeOwnDevice(config, message.deviceId, stream)
+                : forwardHttpStream(target, stream, open),
           onWsStream: (stream, open) => forwardWsStream(target, stream, open),
         });
       },

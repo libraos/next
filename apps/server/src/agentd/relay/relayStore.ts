@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - shared by the CLI and the relay host's socket callbacks, outside Effect.
+// oxlint-disable effecttsgo/node-builtin-import -- shared by the CLI and the relay host's socket callbacks, outside Effect.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -82,7 +82,7 @@ const isMissing = (cause: unknown) =>
 const ensureDir = (dir: string) => NodeFSP.mkdir(dir, { recursive: true, mode: PRIVATE_DIR });
 
 /** Replaces the file whole, so a reader never sees half of it. */
-const writePrivateFile = async (path: string, content: string) => {
+export const writePrivateFile = async (path: string, content: string) => {
   await ensureDir(NodePath.dirname(path));
   const temp = `${path}.${process.pid}.${NodeCrypto.randomBytes(4).toString("hex")}.tmp`;
   try {
@@ -134,6 +134,18 @@ export const removeRelayConfig = async (stateDir: string) => {
   await NodeFSP.rm(libraosTokenPath(stateDir), { force: true });
 };
 
+/** The host's static public key, base64url, without making one; null when there is none. */
+export const readHostPublicKey = async (stateDir: string): Promise<string | null> => {
+  const existing = await readText(hostKeyPath(stateDir));
+  return existing === null
+    ? null
+    : toBase64Url(keyPairFromSecretKey(fromBase64Url(existing.trim())).publicKey);
+};
+
+/** Removes every relay file: settings, host key, paired devices, codes and links. */
+export const removeRelayState = (stateDir: string) =>
+  NodeFSP.rm(relayDir(stateDir), { recursive: true, force: true });
+
 /** The host's static key, made on first use. */
 export const loadOrCreateHostKey = async (stateDir: string): Promise<KeyPair> => {
   const path = hostKeyPath(stateDir);
@@ -164,31 +176,42 @@ export const listRelayDevices = async (stateDir: string): Promise<ReadonlyArray<
 const writeRelayDevices = (stateDir: string, devices: ReadonlyArray<RelayDevice>) =>
   writePrivateFile(devicesPath(stateDir), `${JSON.stringify(devices, null, 2)}\n`);
 
-export const addRelayDevice = async (stateDir: string, device: RelayDevice) => {
-  const devices = await listRelayDevices(stateDir);
-  await writeRelayDevices(stateDir, [
-    ...devices.filter(
-      (entry) => entry.deviceId !== device.deviceId && entry.publicKey !== device.publicKey,
-    ),
-    device,
-  ]);
+// Each change reads the list and writes it whole, so they go one after the other: two at once, as
+// when a computer drops two keys, would lose one.
+let devicesChanged: Promise<unknown> = Promise.resolve();
+const changeDevices = <A>(change: () => Promise<A>): Promise<A> => {
+  const next = devicesChanged.then(change);
+  devicesChanged = next.catch(() => {});
+  return next;
 };
 
+export const addRelayDevice = (stateDir: string, device: RelayDevice) =>
+  changeDevices(async () => {
+    const devices = await listRelayDevices(stateDir);
+    await writeRelayDevices(stateDir, [
+      ...devices.filter(
+        (entry) => entry.deviceId !== device.deviceId && entry.publicKey !== device.publicKey,
+      ),
+      device,
+    ]);
+  });
+
 /** Deletes the device's key; returns the removed entry, if there was one. */
-export const removeRelayDevice = async (
+export const removeRelayDevice = (
   stateDir: string,
   deviceId: string,
-): Promise<RelayDevice | undefined> => {
-  const devices = await listRelayDevices(stateDir);
-  const removed = devices.find((entry) => entry.deviceId === deviceId);
-  if (removed !== undefined) {
-    await writeRelayDevices(
-      stateDir,
-      devices.filter((entry) => entry !== removed),
-    );
-  }
-  return removed;
-};
+): Promise<RelayDevice | undefined> =>
+  changeDevices(async () => {
+    const devices = await listRelayDevices(stateDir);
+    const removed = devices.find((entry) => entry.deviceId === deviceId);
+    if (removed !== undefined) {
+      await writeRelayDevices(
+        stateDir,
+        devices.filter((entry) => entry !== removed),
+      );
+    }
+    return removed;
+  });
 
 /** Deletes the keys of every account device; returns the removed entries. */
 export const removeAccountRelayDevices = async (

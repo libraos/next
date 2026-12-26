@@ -1,6 +1,6 @@
 # 320: Plugins in Claude Code's format
 
-A plugin is a Claude Code plugin folder (`.claude-plugin/plugin.json`, `.mcp.json`, `skills/`, `commands/`, `agents/`, `hooks/`) and a catalogue is a `.claude-plugin/marketplace.json` whose entries are pinned by a `git-subdir` source with a `sha` and a `version`. The earlier `agentd-plugin.json` and `catalog.json` are still read; both become one definition (`claudePluginFormat.ts`). What Claude has no word for (the before-send hook, setup, a secret kept as a file) stays in `agentd-plugin.json` with `schemaVersion: 2`, which Claude never reads.
+A plugin is a Claude Code plugin folder (`.claude-plugin/plugin.json`, `.mcp.json`, `skills/`, `commands/`, `agents/`, `hooks/`) and a catalogue is a `.claude-plugin/marketplace.json` whose entries are pinned by a `git-subdir` source with a `sha` and a `version`. The earlier `agentd-plugin.json` and `catalog.json` are still read; both become one definition (`claudePluginFormat.ts`). What Claude has no word for (the before-send hook, setup, a secret kept as a file) stays in `agentd-plugin.json` with `schemaVersion: 2`, which Claude never reads. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
 
 Who gets what:
 
@@ -13,12 +13,12 @@ A marketplace entry may carry `libraos.renamedFrom`, the id the plugin had befor
 
 Upstream files changed:
 
-- `packages/provider-core/src/server/mcpSession.ts` — `claudePlugins` on the MCP provider session; a plugin server may be an HTTP one.
-- `apps/server/src/orchestration-v2/ProviderSessionManager.ts` — set `claudePlugins` from the plugin service for the thread's project.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` — pass the folders, their option values and the deny list; a changed list starts a new query.
-- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts` — an HTTP plugin server becomes `url` and `http_headers`; plugin skill folders go to `skills/extraRoots/set` and each thread's `skills.config` turns off those not on in its project.
+- `packages/provider-core/src/server/mcpSession.ts` — `claudePlugins` on the MCP provider session; a plugin server may be an HTTP one. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/ProviderSessionManager.ts` — set `claudePlugins` from the plugin service for the thread's project. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` — pass the folders, their option values and the deny list; a changed list starts a new query. Paths moved to `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts` — an HTTP plugin server becomes `url` and `http_headers`; plugin skill folders go to `skills/extraRoots/set` and each thread's `skills.config` turns off those not on in its project. Paths moved to `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
 
-- `packages/provider-opencode/src/server/v2/adapter.ts` — add the plugins' servers to the turn's folder with `mcp.add`, and remove the ones a later turn no longer wants.
+- `packages/provider-opencode/src/server/v2/adapter.ts` — add the plugins' servers to the turn's folder with `mcp.add`, and remove the ones a later turn no longer wants. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 OpenCode 2 gets a plugin's stdio and HTTP servers, per folder as OpenCode keeps them: a server stays for the folder's other threads until a thread that added it runs a turn without it. This path is typechecked only; no OpenCode was at hand to run it. A server of the user's own with the same name in that folder is replaced.
 

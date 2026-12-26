@@ -23,6 +23,14 @@ import * as VcsProcess from "../../vcs/VcsProcess.ts";
 /** A bundle larger than one upload can carry is refused; push the branch first. */
 export const MAX_HANDOFF_BUNDLE_BYTES = 50 * 1024 * 1024;
 
+/** What no move takes, though Git doesn't ignore it: secrets, and packages to install again. */
+export const staysHere = (name: string) =>
+  name === "node_modules" || name === ".env" || name.startsWith(".env.");
+const STAYS_HERE_GLOBS = ["node_modules", ".env", ".env.*"].flatMap((name) => [
+  `**/${name}`,
+  `**/${name}/**`,
+]);
+
 const SUBMODULE_CHECKOUT_TIMEOUT_MS = 120_000;
 const MAX_SUBMODULE_DEPTH = 16;
 
@@ -58,6 +66,8 @@ export interface HandoffPackage {
   readonly lfs: boolean;
   /** The other checkouts asked for, in order: what the bundle holds of each. */
   readonly extras: ReadonlyArray<HandoffExtra>;
+  /** The files left out by `staysHere`, a folder of them once. */
+  readonly leftOut: ReadonlyArray<string>;
 }
 
 /**
@@ -110,7 +120,7 @@ export class HandoffMissingBaseError extends Schema.TaggedError<HandoffMissingBa
   }
 }
 
-/** The branch is checked out in another worktree here, at another commit. */
+/** A carried subagent branch is checked out in another worktree here, at another commit. */
 export class HandoffBranchCheckedOutError extends Schema.TaggedError<HandoffBranchCheckedOutError>()(
   "HandoffBranchCheckedOutError",
   { branch: Schema.String },
@@ -1097,6 +1107,8 @@ const make = Effect.gen(function* () {
     readonly message: string;
     readonly extra?: boolean;
     readonly env: NodeJS.ProcessEnv;
+    /** Collects what `staysHere` leaves out. */
+    readonly leftOut: Set<string>;
   }) {
     const { topLevel, tip, indexPath } = input;
     const forceAddedPathsFile = `${indexPath}-force-added`;
@@ -1139,9 +1151,42 @@ const make = Effect.gen(function* () {
       yield* streamNullRecords(
         topLevel,
         ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard", "--full-name"],
-        (entry) => forceAdded.push(entry),
+        (entry) => {
+          if (!entry.split("/").some(staysHere)) forceAdded.push(entry);
+        },
         { env },
       );
+      // Only what is committed goes of these: a change to one stays, staged or not.
+      const changedHere = Effect.fnUntraced(function* (command: ReadonlyArray<string>) {
+        const found: Array<string> = [];
+        yield* streamNullRecords(
+          topLevel,
+          [...command, "--", ...STAYS_HERE_GLOBS.map((glob) => `:(top,glob)${glob}`)],
+          (entry) => {
+            found.push(entry);
+            const parts = entry.split("/");
+            input.leftOut.add(parts.slice(0, parts.findIndex(staysHere) + 1).join("/"));
+          },
+          { env },
+        );
+        return found;
+      });
+      yield* changedHere(["ls-files", "-z", "--others", "--exclude-standard", "--full-name"]);
+      yield* changedHere(["diff", "--name-only", "-z", tip]);
+      if ((yield* changedHere(["diff", "--cached", "--name-only", "-z", tip])).length > 0) {
+        yield* git(
+          topLevel,
+          [
+            ...NO_HOOKS_ARGS,
+            "reset",
+            "--quiet",
+            tip,
+            "--",
+            ...STAYS_HERE_GLOBS.map((glob) => `:(top,glob)${glob}`),
+          ],
+          { env },
+        );
+      }
       if (stat) {
         const written = yield* git(topLevel, [...NO_HOOKS_ARGS, "write-tree"], {
           env,
@@ -1167,7 +1212,18 @@ const make = Effect.gen(function* () {
         yield* git(topLevel, [...NO_HOOKS_ARGS, "read-tree", tip], { env });
       }
       // `:/` is the whole working tree, wherever in it the thread's checkout sits.
-      yield* git(topLevel, [...NO_HOOKS_ARGS, "add", "--all", "--", ":/"], { env });
+      yield* git(
+        topLevel,
+        [
+          ...NO_HOOKS_ARGS,
+          "add",
+          "--all",
+          "--",
+          ":/",
+          ...STAYS_HERE_GLOBS.map((glob) => `:(top,exclude,glob)${glob}`),
+        ],
+        { env },
+      );
       // `add --all` skips ignored paths that HEAD lacks, even when the user force-added them.
       // A directory now at a force-added path would pull in every ignored file beneath it.
       const onDisk = yield* Effect.filter(forceAdded, (entry) =>
@@ -1268,6 +1324,7 @@ const make = Effect.gen(function* () {
       readonly repository: string;
       readonly snapshot: string;
       readonly remote: string | null;
+      readonly leftOut: Set<string>;
     },
     extra: Pick<HandoffExtra, "branch" | "cwd">,
     indexName: string,
@@ -1304,6 +1361,7 @@ const make = Effect.gen(function* () {
       message: "Uncommitted work when its thread moved",
       extra: true,
       env: yield* noHooksEnvFor(topLevel),
+      leftOut: main.leftOut,
     });
     const commit = taken.snapshot;
     if (!taken.uncommitted) {
@@ -1356,12 +1414,14 @@ const make = Effect.gen(function* () {
     const gitDir = yield* outPath(topLevel, ["rev-parse", "--path-format=absolute", "--git-dir"]);
     const packNoHooksEnv = yield* noHooksEnvFor(topLevel);
     const indexPath = path.join(gitDir, `t3-handoff-index-${input.handoffId}`);
+    const leftOut = new Set<string>();
     const { snapshot, staged, indexTree, tree, tipTree } = yield* snapshotWorkingTree({
       topLevel,
       tip,
       indexPath,
       message: `LibraOS Next handoff ${input.handoffId}`,
       env: packNoHooksEnv,
+      leftOut,
     });
     // `origin` first: the peer most likely has it. The branch's own remote covers a clone without one.
     const baseRemote = yield* readFirstRemote(topLevel, [
@@ -1391,7 +1451,7 @@ const make = Effect.gen(function* () {
         continue;
       }
       const packed = yield* packExtra(
-        { topLevel, repository, snapshot, remote },
+        { topLevel, repository, snapshot, remote, leftOut },
         extra,
         `${input.handoffId}-${asked.length}`,
       ).pipe(
@@ -1498,6 +1558,7 @@ const make = Effect.gen(function* () {
       branch,
       tip,
       snapshot,
+      leftOut: [...leftOut],
       baseRemoteUrl: baseRemote?.url ?? null,
       lfs,
       extras,
@@ -2152,7 +2213,8 @@ const make = Effect.gen(function* () {
         resolvedCommonDir,
         Effect.gen(function* () {
           // A returning subagent branch follows the same fast-forward and rollback rules
-          // as the thread's own branch. A matching branch already checked out stays there.
+          // as the thread's own branch. The thread's branch stays with a checkout that already
+          // has it, whatever its commit there, and the moved work arrives detached.
           let targetBranch = input.branch;
           const branches = [
             ...extras,
@@ -2176,16 +2238,18 @@ const make = Effect.gen(function* () {
               allowNonZeroExit: true,
             });
             const previous = existing.exitCode === 0 ? existing.stdout.trim() : null;
-            if (previous === commit) {
-              if (name === targetBranch && !(yield* branchAvailable)) targetBranch = null;
-              continue;
+            if (!(yield* branchAvailable)) {
+              if (name === targetBranch) {
+                targetBranch = null;
+                continue;
+              }
+              if (previous === commit) continue;
+              return yield* new HandoffBranchCheckedOutError({ branch: name });
             }
+            if (previous === commit) continue;
             const canAdvance =
               previous === null ||
               (yield* ok(repoRoot, ["merge-base", "--is-ancestor", previous, commit]));
-            if (!(yield* branchAvailable)) {
-              return yield* new HandoffBranchCheckedOutError({ branch: name });
-            }
             if (!canAdvance) {
               return yield* new HandoffBranchDivergedError({ branch: name });
             }

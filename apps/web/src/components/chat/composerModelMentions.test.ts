@@ -40,7 +40,7 @@ it("describes a gateway model by its family's maker and keeps its id", () => {
   });
   expect(item).toMatchObject({
     model: "gemini/gemini-2.5-pro",
-    label: "gemini-2.5-pro",
+    label: "Gemini 2.5 Pro",
     description: "Google",
   });
 });

@@ -1,32 +1,40 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- the upstream MCP server is a plain node:http server the gateway reaches over a real socket
 import * as NodeHttp from "node:http";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  CommandId,
   EnvironmentId,
   EventId,
-  type OrchestrationV2DomainEvent,
+  MessageId,
+  ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ProviderThreadId,
   type ResolvedMcpServer,
   RunId,
   ThreadId,
-  TurnItemId,
 } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import type { McpProviderSessionConfig } from "@t3tools/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import { HttpRouter } from "effect/http";
+import { FetchHttpClient, HttpRouter } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
+import * as ClaudeAdapter from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
+import * as CodexAdapter from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
+import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as McpSignInNotices from "./McpSignInNotices.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as McpClientOAuth from "./McpClientOAuth.ts";
 import * as McpGateway from "./McpGateway.ts";
@@ -59,6 +67,8 @@ const mockUpstream = Effect.acquireRelease(
         readonly heldClosed: Promise<void>;
         /** Resolves when a stalled call reached the upstream. */
         readonly stallArrived: Promise<void>;
+        readonly revokeArrived: Promise<void>;
+        readonly finishRevoke: () => void;
         readonly releaseHeld: () => void;
         readonly close: () => void;
       }>((resolve) => {
@@ -69,6 +79,8 @@ const mockUpstream = Effect.acquireRelease(
         const heldClosed = new Promise<void>((done) => (markClosed = done));
         let markStalled: () => void = () => undefined;
         const stallArrived = new Promise<void>((done) => (markStalled = done));
+        const revokeArrived = Promise.withResolvers<void>();
+        const finishRevoke = Promise.withResolvers<void>();
         const server = NodeHttp.createServer((request, response) => {
           let body = "";
           request.on("data", (chunk) => (body += chunk));
@@ -89,6 +101,7 @@ const mockUpstream = Effect.acquireRelease(
                 authorization_endpoint: `${base}/authorize`,
                 token_endpoint: `${base}/token`,
                 registration_endpoint: `${base}/register`,
+                revocation_endpoint: `${base}/revoke`,
               });
             }
             if (path === "/register") return json(201, { client_id: "registered" });
@@ -97,6 +110,11 @@ const mockUpstream = Effect.acquireRelease(
               return form.get("grant_type") === "refresh_token"
                 ? json(200, { access_token: "second", expires_in: 3600 })
                 : json(200, { access_token: "first", expires_in: 3600, refresh_token: "r" });
+            }
+            if (path === "/revoke") {
+              revokeArrived.resolve();
+              void finishRevoke.promise.then(() => json(200, {}));
+              return;
             }
             hits.push({ path, headers: request.headers, body });
             if (path === "/moved") {
@@ -191,8 +209,11 @@ const mockUpstream = Effect.acquireRelease(
             refused,
             heldClosed,
             stallArrived,
+            revokeArrived: revokeArrived.promise,
+            finishRevoke: () => finishRevoke.resolve(),
             releaseHeld: () => held?.end(),
             close: () => {
+              finishRevoke.resolve();
               held?.destroy();
               server.close();
             },
@@ -236,81 +257,133 @@ const registry = Layer.succeed(
   }),
 );
 
-const projections = Layer.mock(ProjectionStore.ProjectionStoreV2)({
-  getThreadShell: (threadId) =>
-    Effect.succeed(
-      threadId === threadA || threadId === threadB
-        ? ({ projectId: null, toolOverrides: undefined } as never)
-        : null,
+const makeShared = () => {
+  const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
+  const layerStores = Layer.mergeAll(
+    layerDatabase,
+    EventStore.layer.pipe(Layer.provide(layerDatabase)),
+    ProjectionStore.layer.pipe(Layer.provide(layerDatabase), Layer.provide(NodeCrypto.layer)),
+  );
+  const layerEventSink = EventSink.layer.pipe(Layer.provideMerge(layerStores));
+  return Layer.mergeAll(
+    McpGateway.layer.pipe(
+      Layer.provideMerge(McpClientOAuth.layer),
+      Layer.provide(ServerSecretStore.layer),
+      Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-gateway-test-" })),
+      Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.layer)),
     ),
-  getThreadRecords: () =>
-    Effect.succeed({
-      runs: [
-        {
+    layerEventSink,
+    IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
+  );
+};
+
+const seedThreads = Effect.gen(function* () {
+  const sink = yield* EventSink.EventSinkV2;
+  const now = yield* DateTime.now;
+  const projectId = ProjectId.make("project:gateway-test");
+  const modelSelection = { instanceId: claude, model: "claude-test" };
+  const threadCreated = (threadId: ThreadId) => ({
+    id: EventId.make(`event:create:${threadId}`),
+    type: "thread.created" as const,
+    threadId,
+    occurredAt: now,
+    payload: {
+      id: threadId,
+      projectId,
+      title: threadId,
+      providerInstanceId: claude,
+      modelSelection,
+      runtimeMode: "full-access" as const,
+      interactionMode: "default" as const,
+      branch: null,
+      worktreePath: null,
+      createdBy: "user" as const,
+      creationSource: "web" as const,
+      activeProviderThreadId: null,
+      lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
+      forkedFrom: null,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
+      settledOverride: null,
+      settledAt: null,
+      lastVisitedAt: null,
+      deletedAt: null,
+    },
+  });
+  yield* sink.write({
+    commandId: CommandId.make("command:seed:gateway-threads"),
+    events: [
+      threadCreated(threadA),
+      threadCreated(threadB),
+      {
+        id: EventId.make("event:run:thread-a"),
+        type: "run.updated",
+        threadId: threadA,
+        runId: RunId.make("run-a"),
+        providerInstanceId: claude,
+        driver: ProviderDriverKind.make("claudeAgent"),
+        occurredAt: now,
+        payload: {
           id: RunId.make("run-a"),
-          status: "running",
-          rootNodeId: null,
-          providerThreadId: ProviderThreadId.make("provider-thread-a"),
+          threadId: threadA,
+          ordinal: 1,
           providerInstanceId: claude,
+          modelSelection,
+          providerThreadId: ProviderThreadId.make("provider-thread-a"),
+          userMessageId: MessageId.make("message:thread-a"),
+          rootNodeId: null,
+          activeAttemptId: null,
+          status: "running",
+          requestedAt: now,
+          startedAt: now,
+          completedAt: null,
+          checkpointId: null,
+          contextHandoffId: null,
         },
-      ],
-    } as never),
+      },
+    ],
+  });
 });
-
-/** Events the relay writes to threads, such as its Sign in notices. */
-const written: Array<OrchestrationV2DomainEvent> = [];
-const eventSink = Layer.mock(EventSink.EventSinkV2)({
-  write: (input) =>
-    Effect.sync(() => {
-      written.push(...input.events);
-      return [];
-    }),
-});
-const ids = Layer.mock(IdAllocator.IdAllocatorV2)({
-  allocate: { event: () => Effect.succeed(EventId.make(`event-${written.length}`)) } as never,
-  derive: {
-    runSignalTurnItem: ({ runId, signal }: { runId: RunId; signal: string }) =>
-      TurnItemId.make(`${runId}:${signal}`),
-  } as never,
-});
-
-const shared = McpGateway.layer.pipe(
-  Layer.provideMerge(McpClientOAuth.layer),
-  Layer.provide(ServerSecretStore.layer),
-  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-gateway-test-" })),
-  Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-);
 
 /** The relay as settings currently configure it: these servers, and the Labs switch. */
 const handlerFor = (
-  services: Context.Context<McpGateway.McpGateway | McpClientOAuth.McpClientOAuth>,
-  options: { readonly enabled: boolean; readonly servers: ReadonlyArray<ResolvedMcpServer> },
+  services: Context.Context<
+    | McpGateway.McpGateway
+    | McpClientOAuth.McpClientOAuth
+    | ProjectionStore.ProjectionStoreV2
+    | EventSink.EventSinkV2
+    | IdAllocator.IdAllocatorV2
+  >,
+  options: {
+    readonly enabled: boolean;
+    readonly servers: ReadonlyArray<ResolvedMcpServer>;
+    readonly disabledServer?: string;
+  },
 ) =>
   Effect.acquireRelease(
-    Effect.sync(() =>
-      HttpRouter.toWebHandler(
+    Effect.sync(() => {
+      const layerServices = Layer.succeedContext(services);
+      return HttpRouter.toWebHandler(
         McpGatewayHttp.layer.pipe(
-          Layer.provide(Layer.succeedContext(services)),
+          Layer.provide(layerServices),
           Layer.provide(registry),
-          Layer.provide(projections),
-          Layer.provide(
-            McpSignInNotices.layer.pipe(Layer.provide(Layer.mergeAll(projections, eventSink, ids))),
-          ),
+          Layer.provide(McpSignInNotices.layer.pipe(Layer.provide(layerServices))),
           Layer.provide(
             ServerSettings.ServerSettingsService.layerTest({
               mcpGatewayEnabled: options.enabled,
               mcpServers: Object.fromEntries(
                 options.servers.map((server) => [
                   server.name,
-                  { enabled: true, transport: server.transport },
+                  { enabled: server.name !== options.disabledServer, transport: server.transport },
                 ]),
               ),
             }),
           ),
         ),
         { disableLogger: true },
-      ),
-    ),
+      );
+    }),
     ({ dispose }) => Effect.promise(dispose),
   );
 
@@ -328,7 +401,8 @@ const signIn = Effect.fn("signIn")(function* (server: ResolvedMcpServer) {
 
 const setup = Effect.gen(function* () {
   const upstream = yield* mockUpstream;
-  const services = yield* Layer.build(shared);
+  const services = yield* Layer.build(makeShared());
+  yield* seedThreads.pipe(Effect.provide(services));
   const logs: ResolvedMcpServer = {
     name: "logs",
     transport: {
@@ -405,6 +479,119 @@ const openHeldStream = Effect.fn("openHeldStream")(function* (
   const first = yield* Effect.promise(() => reader.read());
   return { reader, first: new TextDecoder().decode(first.value) };
 });
+
+it.live("with Labs off, serves only servers connected here, to Claude and Codex alike", () =>
+  Effect.gen(function* () {
+    const { services, gateway, upstream, servers, logs } = yield* setup;
+    const codex = ProviderInstanceId.make("codex");
+    const sessionFor = (
+      threadId: ThreadId,
+      providerInstanceId: ProviderInstanceId,
+      bearer: string,
+      tools: ReturnType<typeof agentTools>,
+    ): McpProviderSessionConfig => ({
+      environmentId: EnvironmentId.make("environment:gateway-test"),
+      threadId,
+      providerSessionId: bearer,
+      providerInstanceId,
+      endpoint: "http://127.0.0.1:3773/mcp",
+      authorizationHeader: `Bearer ${bearer}`,
+      browserToolsAvailable: false,
+      tools,
+    });
+    const configured = agentTools(servers, []);
+    const newSession = (threadId: ThreadId, provider: ProviderInstanceId, credential: string) =>
+      gateway.route({
+        enabled: false,
+        providerInstanceId: provider,
+        threadId,
+        credentialId: credential,
+        endpoint: "http://127.0.0.1:3773/mcp",
+        authorizationHeader: `Bearer ${credential === "credential-a" ? "session-a" : "session-b"}`,
+        tools: configured,
+      });
+    const claudeTools = yield* newSession(threadA, claude, "credential-a");
+    const codexTools = yield* newSession(threadB, codex, "credential-b");
+
+    // Each agent's config: the connected server points at the gateway with the session's bearer;
+    // the unconnected one, and the command server, are exactly what the agent got before.
+    const claudeServers = (tools: ReturnType<typeof agentTools>) =>
+      ClaudeAdapter.claudeMcpQueryOverrides({
+        mcpSession: sessionFor(threadA, claude, "session-a", tools),
+        readOnlySandbox: false,
+      }).mcpServers ?? {};
+    const claudeRouted = claudeServers(claudeTools);
+    const claudeBefore = claudeServers(configured);
+    assert.deepStrictEqual(claudeRouted.logs, {
+      type: "http",
+      url: "http://127.0.0.1:3773/mcp/up/logs",
+      headers: { Authorization: "Bearer session-a" },
+    });
+    assert.deepStrictEqual(claudeRouted.docs, claudeBefore.docs);
+    assert.deepStrictEqual(claudeRouted.files, claudeBefore.files);
+    const codexConfig = (tools: ReturnType<typeof agentTools>) =>
+      CodexAdapter.codexThreadRuntimeParams({
+        threadId: threadB,
+        mcpSession: sessionFor(threadB, codex, "session-b", tools),
+      }).config;
+    const codexRouted = codexConfig(codexTools);
+    const codexBefore = codexConfig(configured);
+    assert.deepStrictEqual(codexRouted["mcp_servers.logs"], {
+      url: "http://127.0.0.1:3773/mcp/up/logs",
+      http_headers: { Authorization: "Bearer session-b" },
+    });
+    assert.deepStrictEqual(codexRouted["mcp_servers.docs"], codexBefore["mcp_servers.docs"]);
+    assert.deepStrictEqual(codexRouted["mcp_servers.files"], codexBefore["mcp_servers.files"]);
+    // The grant and the upstream's own credentials never reach a routed server's config.
+    for (const config of [claudeRouted.logs, codexRouted["mcp_servers.logs"]]) {
+      for (const secret of ["first", "client-secret", upstream.base, "X-Team"]) {
+        assert.notInclude(JSON.stringify(config), secret);
+      }
+    }
+
+    // The relay serves the connected server to both sessions, and refuses the unconnected one.
+    const { handler } = yield* handlerFor(services, { enabled: false, servers });
+    for (const bearer of ["session-a", "session-b"]) {
+      assert.strictEqual((yield* call(handler, "/mcp/up/logs", { bearer })).status, 200);
+      assert.strictEqual((yield* call(handler, "/mcp/up/docs", { bearer })).status, 404);
+    }
+    assert.deepStrictEqual(
+      upstream.hits.map((hit) => hit.headers.authorization),
+      ["Bearer first", "Bearer first"],
+    );
+
+    const { handler: switchedOff } = yield* handlerFor(services, {
+      enabled: false,
+      servers,
+      disabledServer: "logs",
+    });
+    assert.strictEqual(
+      (yield* call(switchedOff, "/mcp/up/logs", { bearer: "session-a" })).status,
+      404,
+    );
+
+    // Local access stops before the issuer has answered the revocation request.
+    const open = yield* openHeldStream(handler);
+    const relay = yield* gateway.upstream(scopeOf(threadA, "credential-a"), "logs");
+    assert.isDefined(relay);
+    const oauth = Context.get(services, McpClientOAuth.McpClientOAuth);
+    const signOut = yield* oauth
+      .signOut(logs, gateway.serverChanged("logs"))
+      .pipe(Effect.forkScoped);
+    yield* Effect.promise(() => upstream.revokeArrived);
+    assert.isFalse(yield* relay!.active);
+    assert.isTrue((yield* Effect.promise(() => open.reader.read())).done);
+    const after = yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
+    assert.strictEqual(after.status, 401);
+    upstream.finishRevoke();
+    yield* Fiber.join(signOut);
+    const reopened = yield* newSession(threadA, claude, "credential-a");
+    assert.deepStrictEqual(reopened, configured);
+    assert.strictEqual((yield* call(handler, "/mcp/up/logs", { bearer: "session-a" })).status, 404);
+    // Two handshakes and the held call; nothing after the sign-out reached the server.
+    assert.strictEqual(upstream.hits.length, 3);
+  }).pipe(Effect.scoped),
+);
 
 it.live("points every agent at the gateway while Labs is on", () =>
   Effect.gen(function* () {
@@ -568,9 +755,7 @@ it.live("refuses every request it can't tie to the routed session and current se
       }),
       404,
     );
-    // Labs off, the server removed, or moved since the route was made: nothing gets through.
-    const { handler: off } = yield* handlerFor(services, { enabled: false, servers });
-    assert.strictEqual(yield* status(off, "/mcp/up/logs", { bearer: "session-a" }), 404);
+    // The server removed, or moved since the route was made: nothing gets through.
     const { handler: removed } = yield* handlerFor(services, {
       enabled: true,
       servers: servers.filter((server) => server.name !== "logs"),
@@ -713,10 +898,15 @@ it.live("ends routes and dispatches already waiting when the thread's route goes
 it.live("asks for a sign-in when a routed grant is lost, and recovers without a restart", () =>
   Effect.gen(function* () {
     const { route, services, upstream, servers, logs, gateway } = yield* setup;
+    const projections = Context.get(services, ProjectionStore.ProjectionStoreV2);
+    const notices = projections
+      .getThreadRecords(threadA, ["turnItems"])
+      .pipe(
+        Effect.map((records) => records.turnItems.filter((item) => item.type === "system_notice")),
+      );
     yield* route();
     const { handler } = yield* handlerFor(services, { enabled: true, servers });
     yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
-    written.length = 0;
     upstream.refused.add("first");
     upstream.refused.add("second");
 
@@ -724,7 +914,7 @@ it.live("asks for a sign-in when a routed grant is lost, and recovers without a 
     // gateway tells the adapter, which shows the card.
     const startup = yield* call(handler, "/mcp/up/logs", { bearer: "session-a" });
     assert.strictEqual(startup.status, 401);
-    assert.deepStrictEqual(written, []);
+    assert.deepStrictEqual(yield* notices, []);
     assert.isTrue(yield* gateway.signInRequired(threadA, "logs"));
 
     // A call mid-turn has no adapter to report it, so the relay posts the card itself.
@@ -734,8 +924,8 @@ it.live("asks for a sign-in when a routed grant is lost, and recovers without a 
       headers: { "mcp-session-id": "upstream-session" },
     });
     assert.strictEqual(lost.status, 401);
-    const notice = written.find((event) => event.type === "turn-item.updated");
-    assert.deepInclude(notice?.type === "turn-item.updated" ? notice.payload : {}, {
+    const [notice] = yield* notices;
+    assert.deepInclude(notice ?? {}, {
       type: "system_notice",
       mcpSignIn: { server: "logs" },
     });

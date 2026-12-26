@@ -10,10 +10,10 @@ The Default budget row now also saves its value in the primary environment's ser
 
 ## Upstream files changed
 
-- `packages/provider-core/src/server/orchestrationInstructions.ts`: `runTasksOnInstructions`, the block's text (and tests).
-- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`: append the block to a person's message in a top-level thread, read through an optional `CloudHandoffRule`.
-- `apps/server/src/server.ts`: provide `CloudHandoffRule` to the orchestration runtime.
-- `packages/contracts/src/settings.ts`: `agentdDefaultBudget` in the server settings and their patch.
+- `packages/provider-core/src/server/orchestrationInstructions.ts`: `runTasksOnInstructions`, the block's text (and tests). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`: append the block to a person's message in a top-level thread, read through an optional `CloudHandoffRule`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts`: provide `CloudHandoffRule` to the orchestration runtime. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/settings.ts`: `agentdDefaultBudget` in the server settings and their patch. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Ours: `apps/server/src/agentd/cloudHandoffRule.ts` (and test), `apps/server/src/agentd/AgentdBridge.ts` (`defaultWorker`, without the rest of status), `apps/web/src/components/agentd/WorkersSettings.tsx`.
 

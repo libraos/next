@@ -4,7 +4,7 @@ import {
   gitLabCliInstallHint,
   jujutsuInstallHint,
 } from "@t3tools/source-control-core/shared/installHints";
-import { mFallback, type M } from "gt-i18n";
+import { mSource, type M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import { sourceControlInstallHintText } from "./contractLabels.ts";
@@ -160,6 +160,16 @@ describe("sourceControlClients.parseChangeRequestUrl", () => {
   });
 });
 
+describe("sourceControlClients.parseCommitUrl", () => {
+  it("leaves a GitLab group page to no host, not even an any-host route", () => {
+    expect(
+      sourceControlClients.parseCommitUrl(
+        "https://gitlab.com/groups/gitlab-org/-/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      ),
+    ).toBeNull();
+  });
+});
+
 describe("sourceControlClients.isSameChangeRequest", () => {
   const linked = "https://github.com/pingdotgg/t3code/pull/42";
 
@@ -252,7 +262,7 @@ describe("sourceControlInstallHintText", () => {
       let translated = 0;
       const resolve: M = (message, options) => {
         translated += 1;
-        return mFallback(message, options);
+        return mSource(message, options);
       };
       expect(sourceControlInstallHintText(hint, resolve)).toBe(hint);
       expect(translated, hint).toBe(1);

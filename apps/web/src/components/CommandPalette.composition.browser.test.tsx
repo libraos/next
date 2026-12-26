@@ -4,11 +4,12 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, type FilesystemBrowseEntry, ProjectId } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { act, render, stubGlobal } from "../../test/render";
 import { CommandPalette } from "./CommandPalette";
+import { toastManager } from "./ui/toast";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId } from "../composerDraftStore";
 import { primaryServerKeybindingsAtom } from "../state/server";
@@ -16,7 +17,6 @@ import { filesystemEnvironment } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
 import { sourceControlEnvironment } from "../state/sourceControl";
 import { vcsEnvironment } from "../state/vcs";
-import { toastManager } from "./ui/toast";
 
 const createdProject = {
   _tag: "Success",
@@ -30,6 +30,7 @@ const scopes = vi.hoisted(() => ({
   isRemote: false,
   lookupRepository: vi.fn(),
   hasRemote: false,
+  projects: [] as EnvironmentProject[],
   browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
   moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
   createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
@@ -41,6 +42,8 @@ const scopes = vi.hoisted(() => ({
         readonly input: { readonly projectId: ProjectId; readonly workspaceRoot: string };
       }) => Promise<{ _tag: "Success"; value: Partial<EnvironmentProject> }>
     >(),
+  drives: null as ReadonlyArray<FilesystemBrowseEntry> | null,
+  createFolder: vi.fn<() => Promise<{ _tag: "Success"; value: { fullPath: string } }>>(),
   waitForProject: vi.fn<() => Promise<EnvironmentProject | undefined>>(),
   readFolderStatus: vi.fn<() => Promise<{ _tag: "Success"; value: { isRepo: boolean } }>>(),
 }));
@@ -49,6 +52,9 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.isRemote = false;
   scopes.sourceControl = sourceControl;
   scopes.hasRemote = false;
+  scopes.drives = null;
+  scopes.createFolder.mockReset();
+  scopes.projects = [];
   scopes.browse.mockClear();
   scopes.moveWorkspace.mockClear();
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
@@ -81,7 +87,10 @@ vi.mock("../hooks/useSettings", async (original) => ({
   useUpdateEnvironmentSettings: () => () => undefined,
 }));
 vi.mock("../hooks/useScratchProject", () => ({
-  useScratchProject: () => ({ scratchEnvironmentId: () => null }),
+  useScratchProject: () => ({
+    scratchEnvironmentId: () => null,
+    scratchWorkspaceRootFor: () => null,
+  }),
 }));
 vi.mock("./agentd/StartTaskDialog", () => ({
   openStartTaskDialog: () => undefined,
@@ -99,6 +108,7 @@ vi.mock("../hooks/useHandleNewThread", () => ({
 }));
 vi.mock("../hooks/useOpenPanelPullRequestUrl", () => ({ useOpenPanelPullRequestUrl: () => null }));
 vi.mock("../connection/useDesktopLocalBootstraps", () => ({ useDesktopLocalBootstraps: () => [] }));
+vi.mock("./agentd/useSwitchTeamPaletteItem", () => ({ useSwitchTeamPaletteItem: () => null }));
 vi.mock("../lib/libraosGatewayState", async (original) => ({
   ...(await original<typeof import("../lib/libraosGatewayState")>()),
   useLibraosCredits: () => ({ data: null }),
@@ -114,7 +124,9 @@ vi.mock("../state/use-atom-command", () => ({
           ? scopes.moveWorkspace
           : command === vcsEnvironment.refreshLocalStatusForPicker
             ? scopes.readFolderStatus
-            : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+            : command === filesystemEnvironment.createFolder
+              ? scopes.createFolder
+              : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   // Doubles as the add-project folder scan, which finds nothing to track.
@@ -147,6 +159,7 @@ vi.mock("../state/environments", async (original) => ({
           },
           settings: { addProjectBaseDirectory: "/workspace/" },
           newProjectsRoot: "/managed/projects/",
+          ...(scopes.drives ? { folderPicker: true } : {}),
         },
       },
       ...(scopes.hasRemote
@@ -170,9 +183,9 @@ vi.mock("../state/environments", async (original) => ({
 }));
 vi.mock("../state/entities", async (original) => ({
   ...(await original<typeof import("../state/entities")>()),
-  useProjects: () => [],
-  useThreadShells: () => [],
-  useVisibleThreadShells: () => [],
+  useProjects: () => scopes.projects,
+  usePaletteThreadShells: () => [],
+  readVisibleThreadShells: () => [],
   useHiddenThreadKeys: () => new Set(),
   useAnyEnvironmentHiding: () => false,
   useEnvironmentThreadRefs: () => [],
@@ -206,6 +219,13 @@ vi.mock("../state/query", async (original) => ({
         environmentId: EnvironmentId.make("remote"),
         input: { partialPath },
       });
+    if (
+      scopes.drives &&
+      atom ===
+        filesystemEnvironment.listDrives({ environmentId: EnvironmentId.make("remote"), input: {} })
+    ) {
+      return { data: { drives: scopes.drives }, isLoading: false, isPending: false };
+    }
     const data =
       scopes.hasRemote && atom === remoteBrowse("/remote/")
         ? { parentPath: "/remote", entries: [{ name: "app", fullPath: "/remote/app" }] }
@@ -288,6 +308,83 @@ it("keeps the project name when cancelling a folder selection and can restore th
   });
 });
 
+it("chooses a new project's folder in the system dialog on this computer", async () => {
+  setup();
+  const pickFolder = vi
+    .fn<() => Promise<string | null>>()
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce("/Volumes/Backup/Clients");
+  using _bridge = stubGlobal("desktopBridge", { pickFolder });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByRole("option", { name: /^New project/ }).click();
+  await page.getByRole("combobox").fill("Pinball Stats");
+  await page.getByRole("option", { name: /^Choose folder/ }).click();
+  await vi.waitFor(() => expect(pickFolder).toHaveBeenCalledTimes(1));
+  await expect
+    .element(page.getByText("Creates /managed/projects/pinball-stats", { exact: true }))
+    .toBeVisible();
+  await page.getByRole("option", { name: /^Choose folder/ }).click();
+  await expect
+    .element(page.getByText("Creates /Volumes/Backup/Clients/pinball-stats", { exact: true }))
+    .toBeVisible();
+  await expect.element(page.getByRole("combobox")).toHaveValue("Pinball Stats");
+  await page.getByRole("button", { name: /^Create \(/ }).click();
+  expect(scopes.createNewProject).toHaveBeenCalledWith({
+    environmentId: "local",
+    input: { name: "Pinball Stats", parentDirectory: "/Volumes/Backup/Clients" },
+  });
+});
+
+it("browses folders in the app when the project goes on another machine", async () => {
+  setup();
+  scopes.isRemote = true;
+  const pickFolder = vi.fn<() => Promise<string | null>>();
+  using _bridge = stubGlobal("desktopBridge", { pickFolder });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByRole("option", { name: /^New project/ }).click();
+  await page.getByRole("option", { name: /^Choose folder/ }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Use this folder", exact: true }))
+    .toBeVisible();
+  expect(pickFolder).not.toHaveBeenCalled();
+});
+
+it("opens another drive and makes a folder for a project on another machine", async () => {
+  setup(undefined, {
+    versionControlSystems: [],
+    sourceControlProviders: [],
+    parentPath: "/media/ana/Backup",
+    entries: [{ name: "photos", fullPath: "/media/ana/Backup/photos" }],
+  });
+  scopes.isRemote = true;
+  scopes.drives = [{ name: "Backup", fullPath: "/media/ana/Backup" }];
+  scopes.createFolder.mockResolvedValue({
+    _tag: "Success",
+    value: { fullPath: "/media/ana/Backup/Clients" },
+  });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByRole("option", { name: /^New project/ }).click();
+  await page.getByRole("option", { name: /^Choose folder/ }).click();
+  await page.getByRole("option", { name: /^Backup/ }).click();
+  await expect.element(page.getByRole("combobox")).toHaveValue("/media/ana/Backup/");
+  await expect.element(page.getByRole("option", { name: /^Backup/ })).not.toBeInTheDocument();
+
+  await page.getByRole("option", { name: "New folder", exact: true }).click();
+  await expect.element(page.getByRole("combobox")).toHaveValue("/media/ana/Backup/New folder");
+  await userEvent.keyboard("Clients");
+  await expect.element(page.getByRole("combobox")).toHaveValue("/media/ana/Backup/Clients");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("combobox")).toHaveValue("/media/ana/Backup/Clients/");
+  expect(scopes.createFolder).toHaveBeenCalledExactlyOnceWith({
+    environmentId: "remote",
+    input: { parentPath: "/media/ana/Backup", name: "Clients" },
+  });
+  expect(scopes.createNewProject).not.toHaveBeenCalled();
+});
+
 async function submitProjectAdd(source: string, input: string, draftId?: DraftId) {
   await act(() => openCommandPalette({ open: "add-project", ...(draftId && { draftId }) }));
   await page.getByText(source, { exact: true }).click();
@@ -315,7 +412,6 @@ it.each([
     if (row.picked) {
       await act(() => openCommandPalette({ open: "add-project" }));
       await page.getByText("Local folder", { exact: true }).click();
-      await page.getByRole("button", { name: /^Open in / }).click();
     } else {
       await submitProjectAdd("Local folder", "/workspace/plain");
     }
@@ -341,6 +437,42 @@ it.each([
 );
 
 const environmentId = EnvironmentId.make("local");
+
+it("rejects a picked POSIX folder whose name ends in a space instead of adding its sibling", async () => {
+  setup();
+  scopes.projects = [
+    {
+      id: ProjectId.make("demo"),
+      environmentId,
+      title: "demo",
+      workspaceRoot: "/workspace/demo",
+      defaultModelSelection: null,
+      scripts: [],
+      createdAt: "2026-12-13T00:00:00.000Z",
+      updatedAt: "2026-12-13T00:00:00.000Z",
+    },
+  ];
+  using _bridge = stubGlobal("desktopBridge", {
+    getWslState: async () => null,
+    pickFolder: async () => "/workspace/demo ",
+  });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  using toast = vi.spyOn(toastManager, "add");
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByText("Local folder", { exact: true }).click();
+
+  await vi.waitFor(() =>
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "error",
+        description:
+          "This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.",
+      }),
+    ),
+  );
+  expect(scopes.addProject).not.toHaveBeenCalled();
+  expect(scopes.openDraft).not.toHaveBeenCalled();
+});
 
 it.each([
   {

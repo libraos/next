@@ -33,8 +33,11 @@ it.effect("has no hosted relay config with this build's defaults, even with ever
     vi.stubEnv("T3CODE_CLERK_PUBLISHABLE_KEY", "pk_test_Y2xlcmsuZXhhbXBsZS50ZXN0JA==");
     vi.stubEnv("T3CODE_CLERK_CLI_OAUTH_CLIENT_ID", "oauth_client_env");
     vi.resetModules();
-    const { hasCloudPublicConfig } = yield* Effect.promise(() => import("./publicConfig.ts"));
-    assert.isFalse(hasCloudPublicConfig);
+    const [cliConfig, serverConfig] = yield* Effect.promise(() =>
+      Promise.all([import("./hasCloudPublicConfig.ts"), import("./publicConfig.ts")]),
+    );
+    assert.isFalse(cliConfig.hasCloudPublicConfig);
+    assert.isFalse(serverConfig.hasCloudPublicConfig);
   }).pipe(
     Effect.ensuring(
       Effect.sync(() => {

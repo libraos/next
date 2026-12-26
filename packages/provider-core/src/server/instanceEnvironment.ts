@@ -7,13 +7,28 @@ import * as Effect from "effect/Effect";
 import { expandHomeVariable } from "./pathExpansion.ts";
 
 /**
- * Appends the vendor CLI install folders after PATH's own entries, so a CLI T3 Code just installed
+ * Appends the vendor CLI install folders after PATH's own entries, so a CLI LibraOS Next just installed
  * resolves by name without a restart and never shadows the user's copy. A PATH-less env stays so.
  * Only for envs that run those CLIs. `installEnv` locates the folders when `env` is an overlay.
  */
 export const withVendorCliInstallPath = Effect.fnUntraced(function* (
   env: NodeJS.ProcessEnv,
   installEnv: NodeJS.ProcessEnv = env,
+) {
+  return yield* appendPathDirectories(
+    env,
+    vendorCliInstallDirectories({
+      platform: yield* HostProcess.Platform,
+      home: yield* HostProcess.HomeDirectory,
+      env: installEnv,
+    }),
+  );
+});
+
+/** `directories` after everything on PATH, so a command found there already keeps winning. */
+export const appendPathDirectories = Effect.fnUntraced(function* (
+  env: NodeJS.ProcessEnv,
+  directories: ReadonlyArray<string>,
 ) {
   const platform = yield* HostProcess.Platform;
   const windows = platform === "win32";
@@ -30,11 +45,7 @@ export const withVendorCliInstallPath = Effect.fnUntraced(function* (
     return windows ? trimmed.toLowerCase() : trimmed;
   };
   const present = new Set(current.split(delimiter).map(normalize));
-  const missing = vendorCliInstallDirectories({
-    platform,
-    home: yield* HostProcess.HomeDirectory,
-    env: installEnv,
-  }).filter((directory) => !present.has(normalize(directory)));
+  const missing = directories.filter((directory) => !present.has(normalize(directory)));
   if (missing.length === 0) return env;
   return { ...env, [key]: [current, ...missing].join(delimiter) };
 });

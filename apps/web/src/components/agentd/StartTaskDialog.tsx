@@ -39,6 +39,7 @@ import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
+import { useReasonText } from "./amounts";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { WorkerCapabilityNote } from "./WorkerCapabilityNote";
 import { GitIdentitySetup } from "./GitIdentitySetup";
@@ -68,6 +69,7 @@ import {
   TASK_TEXT_LIMIT,
   TASK_WORKERS,
   type TaskFields,
+  unavailableCheckOf,
 } from "./startTask.logic";
 import {
   TaskPlanSummary,
@@ -76,6 +78,7 @@ import {
   useTaskDirectory,
   TaskAcceptRepair,
   type TaskStartRoute,
+  UnavailableCheckNotice,
   useTaskPlan,
 } from "./taskPlan";
 import { startedPlacement } from "./taskStarted";
@@ -224,6 +227,7 @@ function StartTaskDialog({
 }) {
   const gt = useGT();
   const resolve = useMessages();
+  const reasonText = useReasonText();
   const id = useId();
   const { environmentId, threadId } = threadRef;
   const { thread, cwd } = useTaskDirectory(threadRef);
@@ -245,6 +249,11 @@ function StartTaskDialog({
   const [offeredId, setOfferedId] = useState<string | null>(null);
   // An earlier submission's task agentd found: not followed as this draft's start.
   const [offeredEarlier, setOfferedEarlier] = useState(false);
+  // Engine placed an automatic task in Cloud Workers but didn't confirm it: followed, never
+  // retried here, as an explicit cloud offer is.
+  const [offeredRouted, setOfferedRouted] = useState(false);
+  // Started here for money the preview didn't foresee: open for the allowance prompt.
+  const [startedId, setStartedId] = useState<string | null>(null);
   // The open task agentd named when it refused the dispatch: Release it or Start anyway.
   const [blocking, setBlocking] = useState<AgentdBlockingTask | null>(null);
   // The worker tool has no usable provider binding: bind it, then Start again.
@@ -286,7 +295,7 @@ function StartTaskDialog({
   // second job beside the one that may still run.
   const replaceSubmission =
     replace !== null && sameRepository(replace.repository, cloud.repository) ? replace.id : null;
-  const shownError = replace !== null && replaceSubmission === null ? null : startError;
+  const offeredCloud = offeredId !== null && (cloud.enabled || offeredRouted);
   const plan = useTaskPlan({
     threadRef,
     cwd,
@@ -295,6 +304,14 @@ function StartTaskDialog({
     defaults,
     cloud,
   });
+  // The flag beside the check says a refusal of that check; any other error, or one of a check
+  // not shown, or a flag that isn't rendered, stays visible.
+  const checkFlagged =
+    plan.unavailableCheck !== null &&
+    offeredId === null &&
+    unavailableCheckOf(startError)?.command === plan.unavailableCheck.command;
+  const shownError =
+    (replace !== null && replaceSubmission === null) || checkFlagged ? null : startError;
   const { canStart, filled, validation, worker, starting } = plan;
   const goalReason =
     validation.goal === "required"
@@ -330,6 +347,7 @@ function StartTaskDialog({
     editing ||
     goalReason !== null ||
     checkReason !== null ||
+    plan.unavailableCheck !== null ||
     budgetReason !== null ||
     acceptReason !== null ||
     issueReason !== null ||
@@ -341,12 +359,12 @@ function StartTaskDialog({
         cloud.listReason !== null)) ||
     (cloud.waiting && cloud.unreachable) ||
     (cloud.enabled && !cloud.budgetValid);
-  const disabled =
-    starting || drafting || offeredId !== null || !plan.ready || githubRefusal.blocksStart;
+  const taken = offeredId !== null || startedId !== null;
+  const disabled = starting || drafting || taken || !plan.ready || githubRefusal.blocksStart;
   // A local task agentd saved but didn't dispatch: Retry dispatches it, never offering it again.
   const retryable =
-    offeredId !== null && blocking === null && !cloud.enabled && worker !== null && canRetry;
-  const missing = disabled && !starting && !drafting && offeredId === null ? plan.missing : null;
+    offeredId !== null && blocking === null && !offeredCloud && worker !== null && canRetry;
+  const missing = disabled && !starting && !drafting && !taken ? plan.missing : null;
   const githubId =
     cloud.githubProblem !== null || cloud.listReason !== null || githubRefusal.reason !== null
       ? `${id}-github`
@@ -365,7 +383,7 @@ function StartTaskDialog({
   }
 
   async function requestDraft() {
-    if (draftDisabled || drafting || starting || offeredId !== null || thread === null) return;
+    if (draftDisabled || drafting || starting || taken || thread === null) return;
     const messageId = newMessageId();
     setDraftError(null);
     setEditedFields(null);
@@ -431,6 +449,7 @@ function StartTaskDialog({
         setReplace(null);
         setOfferedId(outcome.task.id);
         setOfferedEarlier(outcome.task.earlier === true);
+        setOfferedRouted(outcome.task.placement === "cloud");
         setBlocking(outcome.task.blocking ?? null);
         if (outcome.task.cloudGitHubRefusal !== undefined) {
           githubRefusal.report(outcome.task.cloudGitHubRefusal, true);
@@ -445,8 +464,15 @@ function StartTaskDialog({
           title: gt`Started task ${{ taskId: outcome.task.id }}.`,
           ...startedPlacement(outcome.task, resolve),
         });
-        onClose();
+        if (outcome.allowance === true) setStartedId(outcome.task.id);
+        else onClose();
     }
+  }
+
+  // The prompt was seen in this window, started or not: once per window.
+  function close() {
+    if (plan.allowancePrompt !== null) plan.dismissAllowancePrompt();
+    onClose();
   }
 
   function submit(
@@ -454,7 +480,7 @@ function StartTaskDialog({
     trustClaudeFolder = false,
     route: TaskStartRoute = {},
   ) {
-    if (disabled) return;
+    if (route.noCheck === true ? !plan.readyWithoutCheck || drafting || taken : disabled) return;
     setStartError(null);
     setReplace(null);
     githubRefusal.clear();
@@ -496,7 +522,7 @@ function StartTaskDialog({
     return {
       id: fieldId,
       "aria-describedby": reason ? `${fieldId}-reason` : undefined,
-      disabled: starting || drafting || offeredId !== null,
+      disabled: starting || drafting || taken,
     };
   }
   function updateField<Field extends keyof TaskFields>(field: Field, value: TaskFields[Field]) {
@@ -519,7 +545,7 @@ function StartTaskDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !plan.startingRef.current) onClose();
+        if (!open && !plan.startingRef.current) close();
       }}
     >
       <DialogPopup showCloseButton={!starting && !retrying}>
@@ -535,7 +561,7 @@ function StartTaskDialog({
           <Button
             type="button"
             variant="outline"
-            disabled={draftDisabled || drafting || starting || offeredId !== null}
+            disabled={draftDisabled || drafting || starting || taken}
             onClick={() => void requestDraft()}
           >
             {drafting ? (
@@ -556,7 +582,7 @@ function StartTaskDialog({
           <TaskAcceptRepair
             plan={plan}
             cloud={cloud.enabled || cloud.waiting}
-            disabled={starting || drafting || offeredId !== null}
+            disabled={starting || drafting || taken}
             onRepair={(repaired, count) => {
               // A suggested check stays a suggestion, as an edit leaves it.
               setEditedFields({ ...repaired, check: checkEdited ? filled.check : fields.check });
@@ -569,10 +595,15 @@ function StartTaskDialog({
               {gt`${plural({ count: trimmed.count }, { "=1": "One acceptance criterion was cut short to fit, ending in …, and its cut text is dropped.", other: part`${{ count: trimmed.count }} acceptance criteria were cut short to fit, each ending in …, and their cut text is dropped.` })} Review them before Start.`}
             </p>
           ) : null}
+          {startedId !== null ? (
+            <p role="status" className="font-medium text-sm">
+              {gt`Started task ${{ taskId: startedId }} on this machine.`}
+            </p>
+          ) : null}
           {/* With the inputs open, the cloud section beside them has the install button. */}
           <TaskPlanSummary
             plan={{ ...plan, needsGitHubApp: plan.needsGitHubApp && !showInputs }}
-            onStart={(route) => submit(null, false, route)}
+            onStart={startedId === null ? (route) => submit(null, false, route) : undefined}
           />
           {!cloud.enabled && !cloud.waiting ? <WorkerCapabilityNote worker={worker} /> : null}
           {!showInputs && githubRefusal.reason === null ? (
@@ -642,11 +673,20 @@ function StartTaskDialog({
                   value={filled.check}
                   onChange={(event) => updateField("check", event.target.value)}
                 />
+                {plan.unavailableCheck !== null && offeredId === null ? (
+                  <UnavailableCheckNotice
+                    check={plan.unavailableCheck}
+                    starting={starting}
+                    canStartWithoutCheck={plan.readyWithoutCheck && !drafting}
+                    onEdit={() => document.getElementById(checkProps.id)?.focus()}
+                    onStartWithoutCheck={() => submit(null, false, { noCheck: true })}
+                  />
+                ) : null}
               </TaskField>
               <StartTaskCloud
                 cloud={cloud}
                 goal={filled.goal}
-                disabled={starting || drafting || offeredId !== null || !canStart}
+                disabled={starting || drafting || taken || !canStart}
                 githubId={githubId}
                 showGitHubAccess={githubRefusal.reason === null}
               />
@@ -684,9 +724,11 @@ function StartTaskDialog({
                     id={budgetProps.id}
                     reason={
                       budgetHint ??
-                      (cloud.auto
-                        ? gt`A task in the cloud needs no budget: your plan sets its limit. The minutes still apply on this machine.`
-                        : null)
+                      (!cloud.auto
+                        ? null
+                        : cloud.routing.route?.funding === "credits"
+                          ? gt`A task in the cloud needs no budget: your account’s suggested budget sets its limit. The minutes still apply on this machine.`
+                          : gt`A task in the cloud needs no budget: your plan sets its limit. The minutes still apply on this machine.`)
                     }
                   >
                     <Input
@@ -723,16 +765,16 @@ function StartTaskDialog({
           {(shownError !== null || githubRefusal.reason !== null) && (
             <OfferedCloudTask
               environmentId={environmentId}
-              taskId={offeredId !== null && cloud.enabled && !offeredEarlier ? offeredId : null}
+              taskId={offeredCloud && !offeredEarlier ? offeredId : null}
             >
               <div
                 role="alert"
                 className="space-y-1 rounded-lg border border-destructive/30 p-3 text-sm"
               >
                 {/* An earlier submission's task: its note says this draft wasn't sent. */}
-                {offeredId !== null && !(cloud.enabled && offeredEarlier) && (
+                {offeredId !== null && !(offeredCloud && offeredEarlier) && (
                   <p>
-                    {cloud.enabled
+                    {offeredCloud
                       ? gt`LibraOS Engine saved task ${{ taskId: offeredId }}, but it didn’t start in Cloud Workers. Check Background tasks for updates before trying again.`
                       : gt`Task ${{ taskId: offeredId }} was offered but did not start.`}
                   </p>
@@ -780,7 +822,9 @@ function StartTaskDialog({
                     </details>
                   </>
                 ) : (
-                  <p className="wrap-anywhere whitespace-pre-wrap">{shownError}</p>
+                  <p className="wrap-anywhere whitespace-pre-wrap">
+                    {shownError && reasonText(shownError)}
+                  </p>
                 )}
                 {cloud.enabled && replaceSubmission !== null ? (
                   <div className="flex gap-2">
@@ -874,15 +918,15 @@ function StartTaskDialog({
               {missing}
             </p>
           ) : null}
-          <Button type="button" variant="outline" disabled={starting || retrying} onClick={onClose}>
-            {offeredId === null ? <T>Cancel</T> : <T>Close</T>}
+          <Button type="button" variant="outline" disabled={starting || retrying} onClick={close}>
+            {taken ? <T>Close</T> : <T>Cancel</T>}
           </Button>
           {retryable && (
             <Button type="button" disabled={retrying} onClick={() => void retry()}>
               {retrying ? <T>Starting…</T> : <T>Retry</T>}
             </Button>
           )}
-          {offeredId === null && (
+          {!taken && (
             <Button
               type="button"
               disabled={disabled}

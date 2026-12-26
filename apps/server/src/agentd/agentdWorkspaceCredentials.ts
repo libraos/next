@@ -1,13 +1,21 @@
-import type {
-  AgentdError,
-  AgentdWorkspaceActionResult,
-  AgentdWorkspaceCredential,
-  AgentdWorkspaceCredentialHere,
-  AgentdWorkspaceCredentialInput,
-  AgentdWorkspaceFilled,
-  AgentdWorkspaceToSet,
+import {
+  AgentdGitHubRepository,
+  type AgentdError,
+  type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceCredential,
+  type AgentdWorkspaceCredentialHere,
+  type AgentdWorkspaceCredentialInput,
+  type AgentdWorkspaceFilled,
+  type AgentdWorkspaceToSet,
 } from "@t3tools/contracts";
+import {
+  OTHER_REPOSITORY,
+  workspaceCheckoutDir,
+  workspaceCheckoutScript,
+} from "@t3tools/shared/agentdWorkspaceCheckout";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import type { ProcessRunner } from "../processRunner.ts";
 import {
@@ -23,11 +31,23 @@ const FAILED = "LibraOS Engine didn’t finish the command.";
 const OLDER = "This LibraOS Engine can’t set credentials in a workspace. Update LibraOS Engine.";
 const NO_GITHUB =
   "This computer has no GitHub sign-in to copy. Run gh auth login here, or sign in inside the workspace.";
+const CHECKOUT_FAILED = "The workspace didn’t finish checking the repository out.";
+// GitHub's CLI refuses any clone while signed out, also of a public repository.
+const GH_SIGNED_OUT = /\bgh auth login\b/;
+const GIT_REFUSED =
+  /could not read Username|terminal prompts disabled|Authentication failed|Repository not found/i;
+// A signed-in account that can't read the repository: gh's words, then git's, then an organization
+// that hasn't let this sign-in through its single sign-on.
+const NO_ACCESS =
+  /Could not resolve to a Repository|Repository not found|requested URL returned error: 403|organization SAML enforcement/i;
+const isRepository = Schema.is(AgentdGitHubRepository);
 const CHECKED = ["ready", "not_set", "not_signed_in", "unknown"] as const;
 const SOURCES = ["workspace_key", "person", "sign_in", "console"] as const;
 
-const refused = (code: "failed" | "invalid_value", message: string) =>
-  ({ kind: "error", error: { code, message } }) satisfies AgentdWorkspaceCredential;
+const refused = (
+  code: "failed" | "invalid_value" | "github_sign_in_needed" | "github_no_access",
+  message: string,
+) => ({ kind: "error", error: { code, message } }) satisfies AgentdWorkspaceCredential;
 
 /** `workspace check` or `set`'s one line; the item is the one asked for, so it isn't read. */
 export function credentialAnswerOf(output: Output): AgentdWorkspaceCredential {
@@ -54,6 +74,15 @@ export function credentialAnswerOf(output: Output): AgentdWorkspaceCredential {
   };
 }
 
+/**
+ * Whether a `set` got Engine's own answer, done or refused. A run that ended without one (a
+ * timeout, a lost connection) may have made the change all the same.
+ */
+export const engineAnswered = (output: Output) => {
+  const last = lines(output.stdout).at(-1);
+  return record(last?.set) !== null || record(last?.error) !== null;
+};
+
 const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 /** Engine removes keys from its messages; a token piped in is taken out here as well. */
@@ -64,6 +93,11 @@ function withoutSecret(answer: AgentdWorkspaceCredential, secret: string) {
     error: { ...answer.error, message: answer.error.message.split(secret).join("[redacted]") },
   };
 }
+
+/** What `workspace check` and `set` do; signing in to GitHub is `agentdWorkspaceGitHub.ts`'s. */
+export type WorkspaceCredentialInput = AgentdWorkspaceCredentialInput & {
+  readonly action: "check" | "set" | "clear" | "copy";
+};
 
 export const makeWorkspaceCredentials = ({
   binary,
@@ -140,7 +174,7 @@ export const makeWorkspaceCredentials = ({
     item,
     action,
     value,
-  }: AgentdWorkspaceCredentialInput) {
+  }: WorkspaceCredentialInput) {
     const set = ["workspace", "set", name, item] as const;
     switch (action) {
       case "check": {
@@ -162,8 +196,71 @@ export const makeWorkspaceCredentials = ({
     }
   });
 
+  // One at a time in each workspace: a sign-in lets the Machines page and a held chat both ask, and
+  // the second would take the first's unfinished folder for the checkout.
+  const checkouts = new Map<string, Semaphore.Semaphore>();
+
+  /**
+   * What Engine's open does with `--repo` once GitHub is signed in inside. Engine doesn't go back to
+   * it on a later open or wake (core#1832), so it runs here. Safe to run again.
+   */
+  const checkout = Effect.fn("AgentdWorkspaceCredentials.checkout")(function* (
+    name: string,
+    repo: string,
+  ) {
+    if (!isRepository(repo)) return refused("invalid_value", "Name the repository as OWNER/REPO.");
+    let lock = checkouts.get(name);
+    if (lock === undefined) checkouts.set(name, (lock = Semaphore.makeUnsafe(1)));
+    return yield* lock.withPermit(checkOutNow(name, repo));
+  });
+
+  const checkOutNow = Effect.fnUntraced(function* (name: string, repo: string) {
+    const dir = workspaceCheckoutDir(repo);
+    const command = yield* binary;
+    const cloneWith = (clone?: string) =>
+      runProcess({
+        command,
+        args: ["workspace", "exec", name, "--", "sh", "-c", workspaceCheckoutScript(repo, clone)],
+        timeout: "20 minutes",
+        maxOutputBytes: 65_536,
+        outputMode: "truncate",
+      }).pipe(Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })));
+    let output = yield* cloneWith();
+    if (output.code !== 0 && GH_SIGNED_OUT.test(output.stderr + output.stdout)) {
+      output = yield* cloneWith(`GIT_TERMINAL_PROMPT=0 git clone https://github.com/${repo}.git`);
+      if (output.code !== 0 && GIT_REFUSED.test(output.stderr + output.stdout))
+        return refused(
+          "github_sign_in_needed",
+          `Workspace ${name} isn’t signed in to GitHub, so it can’t get ${repo}. Sign it in under Machines → ${name} → Credentials, then try again.`,
+        );
+    } else if (output.code !== 0 && NO_ACCESS.test(output.stderr + output.stdout)) {
+      const signIn = yield* engine(["workspace", "check", name, "github-token", "--json"]);
+      // The access LibraOS Console gave is widened there, not by another sign-in.
+      if (signIn.kind !== "state" || signIn.source !== "console")
+        return refused(
+          "github_no_access",
+          `The GitHub account workspace ${name} is signed in to can’t open ${repo}. Sign in with an account that can under Machines → ${name} → Credentials, then try again.`,
+        );
+    }
+    // A folder named after the repository can be another owner's (core#2196).
+    if (output.code !== 0 && output.stderr.includes(OTHER_REPOSITORY))
+      return refused(
+        "failed",
+        `The folder ~/${dir} in workspace ${name} isn’t a checkout of ${repo}, so nothing was changed there. Rename or move that folder in the workspace, then try again.`,
+      );
+    if (output.code === 0)
+      return {
+        kind: "checked_out",
+        name,
+        repo,
+      } satisfies AgentdWorkspaceActionResult;
+    const said = (output.stderr.trim() || output.stdout.trim()).split("\n").slice(-3).join("\n");
+    return refused("failed", said === "" ? CHECKOUT_FAILED : said.slice(-600));
+  });
+
   return {
     credential,
+    checkout,
     /** This computer's git identity and GitHub account, for the create form to name. */
     here: Effect.fn("AgentdWorkspaceCredentials.here")(function* () {
       const [[gitName, gitEmail], account] = yield* Effect.all([gitIdentity(), githubAccount()], {
@@ -212,8 +309,14 @@ export const makeWorkspaceCredentials = ({
         note("github-token", yield* copyGithub(name));
       if (filled.length === 0) return result;
       const done = new Set(filled.filter((entry) => entry.error === null).map((e) => e.item));
+      const { repo } = result.workspace;
+      const checkedOut =
+        repo !== null && done.has("github-token") ? yield* checkout(name, repo) : null;
       return {
         ...result,
+        ...(checkedOut === null
+          ? {}
+          : { checkout: { error: checkedOut.kind === "error" ? checkedOut.error : null } }),
         ...(toSet === undefined
           ? {}
           : {

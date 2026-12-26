@@ -22,6 +22,7 @@ const agents: ReadonlyArray<{ readonly id: CustomGatewayAgent; readonly label: s
   { id: "codex", label: "Codex" },
   { id: "opencode", label: "opencode" },
   { id: "pi", label: "Pi" },
+  { id: "antigravity", label: "Antigravity" },
 ];
 
 /** A provider's own API offered by name: its URL and format are known, so the form only asks for the key. */
@@ -83,7 +84,7 @@ export function CustomGatewayForm({
     {
       id: "both",
       label: gt`Both`,
-      description: gt`One key for Claude Code, Codex, opencode, and Pi.`,
+      description: gt`One key for Claude Code, Codex, opencode, Pi, and Antigravity.`,
     },
   ] as const;
 

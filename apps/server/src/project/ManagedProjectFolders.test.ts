@@ -22,8 +22,8 @@ import * as PlatformError from "effect/PlatformError";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 
+import { BundledGit } from "../agentd/BundledGit.ts";
 import * as ServerConfig from "../config.ts";
-import * as GitManager from "../git/GitManager.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -40,9 +40,8 @@ import * as RepositoryIdentityResolver from "./RepositoryIdentityResolver.ts";
 import * as ManagedProjectFolders from "./ManagedProjectFolders.ts";
 
 const layerGitWorkflow = (vcsProcess?: Layer.Layer<VcsProcess.VcsProcess>) =>
-  GitWorkflow.layer.pipe(
+  GitWorkflow.layerGitOnly.pipe(
     Layer.provide(VcsDriverRegistry.layer.pipe(Layer.provide(vcsProcess ?? VcsProcess.layer))),
-    Layer.provide(Layer.mock(GitManager.GitManager)({})),
   );
 
 const layerEnrichment = ProjectEnrichmentService.layer.pipe(
@@ -63,8 +62,8 @@ const layerRealGit = GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer));
 
 interface HarnessOptions {
   readonly fileSystem?: (real: FileSystem.FileSystem) => FileSystem.FileSystem;
-  readonly vcsProcess?: Layer.Layer<VcsProcess.VcsProcess>;
   readonly git?: typeof layerRealGit;
+  readonly vcsProcess?: Layer.Layer<VcsProcess.VcsProcess>;
   readonly projects?: (
     real: ProjectService.ProjectService["Service"],
   ) => ProjectService.ProjectService["Service"];
@@ -107,6 +106,7 @@ const withScratch = <A, E>(
     E,
     | ManagedProjectFolders.ManagedProjectFolders
     | ProjectService.ProjectService
+    | GitWorkflow.GitWorkflowService
     | NodeServices.NodeServices
     | Scope.Scope
   >,
@@ -293,6 +293,30 @@ it.effect("gives each Scratch thread its own folder, named from its message", ()
   ),
 );
 
+it.effect(
+  "does not give a Scratch thread a folder inside a repository that contains the data folder",
+  () =>
+    withScratch(({ baseDir }) =>
+      Effect.gen(function* () {
+        const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const gitWorkflow = yield* GitWorkflow.GitWorkflowService;
+        const { projectId } = yield* scratch.ensureScratchProject;
+        // Someone runs `git init` in a folder above the data folder, such as the home folder.
+        yield* git(baseDir, ["init", "--quiet"]);
+
+        const folder = yield* scratch.folderForThread({
+          projectId,
+          threadId: ThreadId.make("thread-after-home-git-init"),
+          text: "Summarize this",
+        });
+
+        if (Option.isSome(folder)) {
+          assert.notEqual(yield* gitWorkflow.repositoryRoot(folder.value), baseDir);
+        }
+      }),
+    ),
+);
+
 it.effect("leaves threads in other projects alone", () =>
   withScratch(({ baseDir }) =>
     Effect.gen(function* () {
@@ -412,6 +436,37 @@ it.effect("starts a named project as a committed repository, and suffixes a take
   ),
 );
 
+it.effect("waits for the Git the app ships before creating a named project", () =>
+  Effect.gen(function* () {
+    let ready = false;
+    yield* withScratch(
+      () =>
+        Effect.gen(function* () {
+          const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+          yield* folders.createNamedProject({ name: "Demo" });
+        }),
+      {
+        git: Layer.effect(
+          GitVcsDriver.GitVcsDriver,
+          GitVcsDriver.GitVcsDriver.pipe(
+            Effect.map((real) => ({
+              ...real,
+              execute: (input: GitVcsDriver.ExecuteGitInput) =>
+                ready ? real.execute(input) : Effect.die("git ran before it was unpacked"),
+            })),
+          ),
+        ).pipe(Layer.provide(layerRealGit)),
+      },
+    ).pipe(
+      Effect.provideService(BundledGit, {
+        settled: Effect.sync(() => {
+          ready = true;
+        }),
+      }),
+    );
+  }),
+);
+
 it.effect("creates a named project in the chosen parent and refuses a taken target", () =>
   withScratch(({ baseDir }) =>
     withGitEnv(
@@ -527,6 +582,32 @@ it.effect("keeps a named project and reports why when Git cannot commit", () =>
         assert.isTrue(yield* fileSystem.exists(path.join(result.workspaceRoot, ".git")));
       }),
     ),
+  ),
+);
+
+it.effect("creates a named project as a plain folder when Git is not installed", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const projects = yield* ProjectService.ProjectService;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const emptyPath = path.join(baseDir, "no-git-bin");
+      yield* fileSystem.makeDirectory(emptyPath);
+      const hostEnv = yield* HostProcess.Environment;
+      const result = yield* folders.createNamedProject({ name: "Contract Review" }).pipe(
+        Effect.provideService(HostProcess.Environment, {
+          ...hostEnv,
+          PATH: emptyPath,
+          Path: emptyPath,
+        }),
+      );
+
+      assert.isUndefined(result.commitError);
+      assert.isTrue(Option.isSome(yield* projects.getById(result.projectId)));
+      assert.isTrue(yield* fileSystem.exists(path.join(result.workspaceRoot, "README.md")));
+      assert.isFalse(yield* fileSystem.exists(path.join(result.workspaceRoot, ".git")));
+    }),
   ),
 );
 

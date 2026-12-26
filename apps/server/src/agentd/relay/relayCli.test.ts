@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - checks the files and modes `relay connect` writes.
+// oxlint-disable effecttsgo/node-builtin-import -- checks the files and modes `relay connect` writes.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -12,18 +12,24 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as TestConsole from "effect/testing/TestConsole";
-import { Command } from "effect/cli";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
-import { cli } from "../../binCli.ts";
+import { runCliWith } from "../../binCli.ts";
 import { addRelayDevice, listRelayDevices, readRelayConfig } from "./relayStore.ts";
 import { startTestRelay, TEST_HOST_ID, TEST_HOST_TOKEN } from "./testRelay.ts";
 
 const windowsHost = HostProcess.Platform.defaultValue() === "win32";
 
 const runCli = (args: ReadonlyArray<string>) =>
-  Command.runWith(cli, { version: "0.0.0" })(args).pipe(
+  runCliWith(args, { version: "0.0.0" }).pipe(
     Effect.provide(
-      Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, TestConsole.layer),
+      Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        NetService.layer,
+        FetchHttpClient.layer,
+        TestConsole.layer,
+      ),
     ),
   );
 

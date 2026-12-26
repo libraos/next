@@ -11,17 +11,34 @@ import {
   AuthOrchestrationReadScope,
   WS_METHODS,
   type EnvironmentId,
+  type LibraosGatewayAccount,
   type LibraosGatewayCheckout,
+  LibraosGatewayError,
   type LibraosCloudRouteSetting,
   type LibraosGatewaySignIn,
+  type LibraosGatewayStatus,
   type LibraosPlanResetRefusal,
+  type LibraosTeamRole,
+  type RunId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useGT, useMessages } from "gt-react";
 import { useContext, useEffect, useState } from "react";
 
+import {
+  COMPANY_ACCOUNTS_KEY,
+  CompanyAccounts,
+  NO_ACCOUNTS,
+  withoutNoCompany,
+} from "../components/agentd/companyCloud.logic";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { writeLocalStorageValue } from "../hooks/useLocalStorage";
 import { readLocalApi } from "../localApi";
 import { usePrimaryEnvironment } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
@@ -30,7 +47,9 @@ import { serverEnvironment } from "../state/server";
 import { useAtomCommand } from "../state/use-atom-command";
 import { agentdEnvironment } from "./agentdState";
 import {
+  gatewayUsageQuery,
   isLibraosGatewayUsable,
+  libraosAccountKey,
   libraosGatewayAgentsChecked,
   type LibraosSignInAttempt,
   libraosSignInView,
@@ -41,12 +60,6 @@ import {
 
 const scheduler = createAtomCommandScheduler();
 
-const status = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
-  label: "environment-data:libraos-gateway:status",
-  tag: WS_METHODS.libraosGatewayStatus,
-  staleTimeMs: 60_000,
-});
-
 const gatewayAgentsChecked = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>
     libraosGatewayAgentsChecked(get(serverEnvironment.providersValueAtom(environmentId))),
@@ -54,21 +67,100 @@ const gatewayAgentsChecked = Atom.family((environmentId: EnvironmentId) =>
 );
 
 // A provider refresh can find the key refused or its models changed; the card and the picker
-// must not disagree until the status goes stale.
-const liveStatus = Atom.family((environmentId: EnvironmentId) => {
-  const query = status({ environmentId, input: {} });
-  return Atom.make((get) => {
-    get.subscribe(gatewayAgentsChecked(environmentId), () => get.refresh(query));
-    return get(query);
-  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:live-status:${environmentId}`));
+// must not disagree until the status goes stale. A refresh from a subscription in a reader's
+// builder rebuilt the reader inside the listener loop, which then ran forever.
+const status = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:status",
+  tag: WS_METHODS.libraosGatewayStatus,
+  staleTimeMs: 60_000,
+  refreshTrigger: ({ environmentId }) => gatewayAgentsChecked(environmentId),
 });
 
+const liveStatus = (environmentId: EnvironmentId) => status({ environmentId, input: {} });
+
+// Whose key is connected and whether that is an Enterprise account. Another client's switch shows
+// here only as a change of it, and what was read for the account before says nothing of this one.
+const gatewayAccount = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const now = Option.getOrNull(AsyncResult.value(get(liveStatus(environmentId))));
+    return now?.connected === true
+      ? `${now.enterprise === true}\n${libraosAccountKey(now.account)}`
+      : null;
+  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:account:${environmentId}`)),
+);
+
+/** When the status last answered; a read under way or failed since leaves it as it was. */
+const statusReadAt = (environmentId: EnvironmentId, get: <A>(atom: Atom.Atom<A>) => A) => {
+  const result = get(liveStatus(environmentId));
+  const last = AsyncResult.isFailure(result) ? Option.getOrNull(result.previousSuccess) : result;
+  return last !== null && AsyncResult.isSuccess(last) ? last.timestamp : null;
+};
+
+interface AnsweredAccount {
+  /** Null for nobody, or a pasted key. */
+  readonly account: LibraosGatewayAccount | null;
+  /** The person's on it, which only a switch's answer says. */
+  readonly role: LibraosTeamRole | null;
+  /** The status read before the answer, which still names the account before it. */
+  readonly statusReadAt: number | null;
+  readonly at: number;
+}
+const lastAnswer = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make<AnsweredAccount | null>(null).pipe(
+    Atom.keepAlive,
+    Atom.withLabel(`environment-data:libraos-gateway:last-answer:${environmentId}`),
+  ),
+);
+const answeredAccount = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const last = get(lastAnswer(environmentId));
+    return last?.statusReadAt === statusReadAt(environmentId, get) ? last : null;
+  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:answered-account:${environmentId}`)),
+);
+const answeredAt = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => get(lastAnswer(environmentId))?.at ?? null).pipe(
+    Atom.withLabel(`environment-data:libraos-gateway:answered-at:${environmentId}`),
+  ),
+);
+const switchedAccount = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const answered = get(answeredAccount(environmentId));
+    return answered === null || answered.role === null
+      ? null
+      : { account: libraosAccountKey(answered.account), role: answered.role };
+  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:switched-account:${environmentId}`)),
+);
+const signedIn = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const answered = get(answeredAccount(environmentId));
+    if (answered !== null) return answered.account;
+    return Option.getOrUndefined(AsyncResult.value(get(liveStatus(environmentId))))?.account;
+  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:signed-in:${environmentId}`)),
+);
+
+/** What a sign-in, sign-out or switch here answered counts from now, before the status is read. */
+const noteAnswer = (
+  environmentId: EnvironmentId,
+  registry: AtomRegistry.AtomRegistry,
+  answer: Pick<AnsweredAccount, "account" | "role">,
+) => {
+  registry.set(lastAnswer(environmentId), {
+    ...answer,
+    statusReadAt: statusReadAt(environmentId, (atom) => registry.get(atom)),
+    at: Date.now(),
+  });
+  // At once, so that no list asked for before this answer comes in after it (core#2181).
+  registry.refresh(agentdEnvironment.workspaces({ environmentId, input: {} }));
+};
+
 // Console's balance for the connected key. No timer: it is read again when the window regains
-// focus, which is also when someone comes back from paying in the browser.
+// focus, which is also when someone comes back from paying in the browser. It names the plan, so
+// a change to Enterprise or back reads it again: a read on focus can beat the plans to the server.
 const credits = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:libraos-gateway:credits",
   tag: WS_METHODS.libraosGatewayCredits,
   staleTimeMs: 60_000,
+  refreshTrigger: ({ environmentId }) => gatewayAccount(environmentId),
 });
 
 // Console's plans, read again on focus like the balance: someone may come back from subscribing.
@@ -91,6 +183,45 @@ const teamUsage = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   tag: WS_METHODS.libraosGatewayTeamUsage,
   staleTimeMs: 60_000,
 });
+
+// The person's accounts and Teams (libraos/cloud#864): the switcher and All teams read them, and a
+// switch or a change to the Team reads them again.
+const teamAccounts = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:team-accounts",
+  tag: WS_METHODS.libraosGatewayTeamAccounts,
+  staleTimeMs: 60_000,
+  refreshTrigger: ({ environmentId }) => gatewayAccount(environmentId),
+});
+const teamsSummary = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:teams-summary",
+  tag: WS_METHODS.libraosGatewayTeamsSummary,
+  staleTimeMs: 60_000,
+});
+const team = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:team",
+  tag: WS_METHODS.libraosGatewayTeam,
+  staleTimeMs: 60_000,
+});
+
+/** For the company gateway's default place of a new chat, which also reads outside a view. */
+export const libraosGatewayQueries = {
+  status: liveStatus,
+  credits: (environmentId: EnvironmentId) => credits({ environmentId, input: {} }),
+  /** The account a switch here connected, until the status is read after it; else null. */
+  switchedAccount,
+  /** As `switchedAccount`, also after a sign-in or a sign-out. */
+  answeredAccount,
+  /** When the last sign-in, sign-out or switch here was answered; null for none since the start. */
+  answeredAt,
+  /**
+   * Who is signed in now, by the last sign-in, sign-out or switch here, else by the status: null
+   * for nobody, or a pasted key; undefined while neither says.
+   */
+  signedIn,
+};
+
+/** @public for libraosTeamsState, which reads the team atoms. */
+export const libraosTeamQueries = { teamAccounts, teamsSummary, team };
 
 // One listener per read and environment however many views show it, and one read per few seconds
 // at most: moving between windows fires focus often.
@@ -130,6 +261,38 @@ const refreshStatus = (
     registry.refresh(credits({ environmentId: target.environmentId, input: {} }));
     registry.refresh(plans({ environmentId: target.environmentId, input: {} }));
     registry.refresh(planResets({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamUsage({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamAccounts({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamsSummary({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(team({ environmentId: target.environmentId, input: {} }));
+  });
+
+// A key set or taken out here answers with the status after it.
+const settleAccount = (
+  target: { readonly environmentId: EnvironmentId },
+  registry: AtomRegistry.AtomRegistry,
+  exit: Exit.Exit<LibraosGatewayStatus, unknown>,
+) =>
+  Effect.sync(() => {
+    if (Exit.isSuccess(exit))
+      noteAnswer(target.environmentId, registry, { account: exit.value.account, role: null });
+  }).pipe(Effect.andThen(refreshStatus(target, registry)));
+
+// A sign-in sets a gateway the person had removed again, so that there was none says nothing now.
+const forgetNoCompany = () =>
+  writeLocalStorageValue(COMPANY_ACCOUNTS_KEY, withoutNoCompany, NO_ACCOUNTS, CompanyAccounts);
+
+// A change to the Team's people, invites or seats moves its view, All teams and the balance.
+const refreshTeam = (
+  target: { readonly environmentId: EnvironmentId },
+  registry: { readonly refresh: <A>(atom: Atom.Atom<A>) => void },
+) =>
+  Effect.sync(() => {
+    registry.refresh(team({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamsSummary({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamAccounts({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamUsage({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(credits({ environmentId: target.environmentId, input: {} }));
   });
 
 // A reset moves the plan's windows, which the balance carries, and the grant into History.
@@ -155,13 +318,13 @@ const libraosGatewayEnvironment = {
     label: "environment-data:libraos-gateway:connect",
     tag: WS_METHODS.libraosGatewayConnect,
     scheduler,
-    onSettled: refreshStatus,
+    onSettled: settleAccount,
   }),
   disconnect: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:libraos-gateway:disconnect",
     tag: WS_METHODS.libraosGatewayDisconnect,
     scheduler,
-    onSettled: refreshStatus,
+    onSettled: settleAccount,
   }),
   signInStart: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:libraos-gateway:sign-in-start",
@@ -173,7 +336,10 @@ const libraosGatewayEnvironment = {
   signInWait: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:libraos-gateway:sign-in-wait",
     tag: WS_METHODS.libraosGatewaySignInWait,
-    onSettled: refreshStatus,
+    onSettled: (target, registry, exit) =>
+      Effect.sync(() => {
+        if (Exit.isSuccess(exit)) forgetNoCompany();
+      }).pipe(Effect.andThen(settleAccount(target, registry, exit))),
   }),
   signInCancel: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:libraos-gateway:sign-in-cancel",
@@ -209,6 +375,85 @@ const libraosGatewayEnvironment = {
     scheduler,
     onSettled: refreshAfterReset,
   }),
+  // A switch connects another key: everything the old one read is read again.
+  switchTeam: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:switch-team",
+    tag: WS_METHODS.libraosGatewaySwitchTeam,
+    scheduler,
+    onSettled: (target, registry, exit) =>
+      Effect.sync(() => {
+        if (!Exit.isSuccess(exit)) return;
+        const { environmentId } = target;
+        const { accountId, name, role } = exit.value.account;
+        // As the server keeps it: the same person, on the account Console answered with.
+        const email = registry.get(signedIn(environmentId))?.email ?? "";
+        noteAnswer(environmentId, registry, {
+          account: { email, workspace: name, accountId },
+          role,
+        });
+        // The server ended a sign-in that still waited for the account before.
+        const attempt = registry.get(signInAttempt(environmentId));
+        if (attempt.phase === "waiting" || attempt.phase === "failed")
+          registry.set(signInAttempt(environmentId), {
+            phase: "idle",
+            ended: attempt.phase === "waiting" ? attempt.signIn.userCode : null,
+          });
+      }).pipe(Effect.andThen(refreshStatus(target, registry))),
+  }),
+  // A dry run only prices the invite; one sent moves the Team.
+  teamInvite: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-invite",
+    tag: WS_METHODS.libraosGatewayTeamInvite,
+    onSettled: (target, registry) =>
+      target.input.dryRun ? Effect.void : refreshTeam(target, registry),
+  }),
+  teamRevokeInvite: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-revoke-invite",
+    tag: WS_METHODS.libraosGatewayTeamRevokeInvite,
+    scheduler,
+    onSettled: refreshTeam,
+  }),
+  teamRemoveMember: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-remove-member",
+    tag: WS_METHODS.libraosGatewayTeamRemoveMember,
+    scheduler,
+    onSettled: refreshTeam,
+  }),
+  teamSetMemberLimit: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-set-member-limit",
+    tag: WS_METHODS.libraosGatewayTeamSetMemberLimit,
+    scheduler,
+    onSettled: refreshTeam,
+  }),
+  // The owner's seat decides whether this key may use models: the status is read again too.
+  teamSetBillingOnly: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-set-billing-only",
+    tag: WS_METHODS.libraosGatewayTeamSetBillingOnly,
+    scheduler,
+    onSettled: refreshStatus,
+  }),
+  teamSetInviteByLink: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-set-invite-by-link",
+    tag: WS_METHODS.libraosGatewayTeamSetInviteByLink,
+    scheduler,
+    onSettled: refreshTeam,
+  }),
+  newTeam: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:new-team",
+    tag: WS_METHODS.libraosGatewayNewTeam,
+  }),
+};
+
+/** @public for libraosTeamsState, which runs the team commands. */
+export const libraosTeamCommands = {
+  switchTeam: libraosGatewayEnvironment.switchTeam,
+  teamInvite: libraosGatewayEnvironment.teamInvite,
+  teamRevokeInvite: libraosGatewayEnvironment.teamRevokeInvite,
+  teamRemoveMember: libraosGatewayEnvironment.teamRemoveMember,
+  teamSetMemberLimit: libraosGatewayEnvironment.teamSetMemberLimit,
+  teamSetBillingOnly: libraosGatewayEnvironment.teamSetBillingOnly,
+  teamSetInviteByLink: libraosGatewayEnvironment.teamSetInviteByLink,
+  newTeam: libraosGatewayEnvironment.newTeam,
 };
 
 /** The environment gateways are set up on: `target`, else the primary one; null if unreadable. */
@@ -261,10 +506,11 @@ export function useLibraosGatewayCommands(environmentId: EnvironmentId | null) {
 
 /**
  * The connected key's balance (null data while none is connected, or Console has no balance to
- * give), read again when the window regains focus; never on a timer.
+ * give), read again when the window regains focus; never on a timer, and only while `enabled`.
+ * `missingScope`: the key may not read usage at all.
  */
-export function useLibraosCredits(target?: EnvironmentId | null) {
-  const gateway = useLibraosGateway(target);
+export function useLibraosCredits(target?: EnvironmentId | null, enabled = true) {
+  const gateway = useLibraosGateway(target, enabled);
   const environmentId = gateway.environmentId;
   const connected = gateway.data?.connected === true;
   const registry = useContext(RegistryContext);
@@ -275,11 +521,29 @@ export function useLibraosCredits(target?: EnvironmentId | null) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the balance again when the window regains focus, as when someone comes back from paying in the browser
   useEffect(() => {
     if (!connected || environmentId === null) return;
-    return watchFocus(`credits:${environmentId}`, () =>
-      registry.refresh(credits({ environmentId, input: {} })),
-    );
+    return watchFocus(`credits:${environmentId}`, () => {
+      // Another client can have switched meanwhile: the balance alone wouldn't say whose it is.
+      registry.refresh(liveStatus(environmentId));
+      registry.refresh(credits({ environmentId, input: {} }));
+    });
   }, [connected, environmentId, registry]);
-  return { environmentId, connected, ...query };
+  return {
+    environmentId,
+    connected,
+    isConnectionPending: gateway.isPending,
+    ...gatewayUsageQuery(query),
+  };
+}
+
+/** Reads this computer's plan use again once for each run (`stopped`) a plan's limit stopped. */
+export function useRefreshLibraosPlan(stopped: RunId | null) {
+  const environmentId = usePrimaryEnvironment()?.environmentId ?? null;
+  const registry = useContext(RegistryContext);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the refusal arrives from the server, and says the use read before is behind
+  useEffect(() => {
+    if (stopped === null || environmentId === null) return;
+    registry.refresh(credits({ environmentId, input: {} }));
+  }, [stopped, environmentId, registry]);
 }
 
 /**
@@ -302,7 +566,7 @@ export function useLibraosPlans(target?: EnvironmentId | null) {
       registry.refresh(plans({ environmentId, input: {} })),
     );
   }, [connected, environmentId, registry]);
-  return { environmentId, connected, ...query };
+  return { environmentId, connected, ...gatewayUsageQuery(query) };
 }
 
 /**
@@ -317,7 +581,7 @@ export function useLibraosPlanResets(target?: EnvironmentId | null) {
     connected && environmentId !== null ? planResets({ environmentId, input: {} }) : null,
     useMessages(),
   );
-  return { environmentId, connected, ...query };
+  return { environmentId, connected, ...gatewayUsageQuery(query) };
 }
 
 /**
@@ -340,7 +604,7 @@ export function useLibraosTeamUsage(target?: EnvironmentId | null) {
       registry.refresh(teamUsage({ environmentId, input: {} })),
     );
   }, [connected, environmentId, registry]);
-  return { environmentId, connected, ...query };
+  return { environmentId, connected, ...gatewayUsageQuery(query) };
 }
 
 /**
@@ -390,9 +654,17 @@ const signInAttempt = Atom.family((environmentId: EnvironmentId) =>
 const noSignInAttempt = Atom.make<LibraosSignInAttempt>({ phase: "idle", ended: null }).pipe(
   Atom.withLabel("environment-data:libraos-gateway:sign-in-attempt:none"),
 );
+const noAnsweredAccount = Atom.make<AnsweredAccount | null>(null).pipe(
+  Atom.withLabel("environment-data:libraos-gateway:answered-account:none"),
+);
 let lastSignInAttempt = 0;
 const nextSignInAttempt = () => ++lastSignInAttempt;
 const signInWaits = new Map<EnvironmentId, number>();
+
+const isGatewayError = Schema.is(LibraosGatewayError);
+
+/** `stay`: the view a sign-in was started from has no page to hand back to, so its end is enough. */
+type AfterSignIn = "handBack" | "stay";
 
 const opensBrowserItself = () => typeof window !== "undefined" && Boolean(window.desktopBridge);
 
@@ -423,11 +695,21 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
   const attempt = useAtomValue(
     environmentId === null ? noSignInAttempt : signInAttempt(environmentId),
   );
+  const answered = useAtomValue(
+    environmentId === null ? noAnsweredAccount : answeredAccount(environmentId),
+  );
   const pending = gateway.data?.signIn ?? null;
   const view = libraosSignInView(attempt, pending);
-  const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
-    thrownErrorMessage(squashAtomCommandFailure(result), m) ||
-    gt`Could not reach this environment.`;
+  const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+    const cause = squashAtomCommandFailure(result);
+    const otherAccount = isGatewayError(cause) && cause.code === "other_account";
+    return {
+      error: otherAccount
+        ? gt`You approved the sign-in for another team. In LibraOS Console, switch to the team you use here, then try again.`
+        : thrownErrorMessage(cause, m) || gt`Could not reach this environment.`,
+      otherAccount,
+    };
+  };
 
   const set = (target: EnvironmentId, next: LibraosSignInAttempt, onlyId?: number) => {
     const atom = signInAttempt(target);
@@ -437,20 +719,27 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
     registry.set(atom, next);
   };
 
-  const wait = async (target: EnvironmentId, id: number, signIn: LibraosGatewaySignIn) => {
+  const wait = async (
+    target: EnvironmentId,
+    id: number,
+    signIn: LibraosGatewaySignIn,
+    after: AfterSignIn,
+  ) => {
     signInWaits.set(target, (signInWaits.get(target) ?? 0) + 1);
     const result = await signInWait({ environmentId: target, input: {} });
     signInWaits.set(target, (signInWaits.get(target) ?? 1) - 1);
     set(
       target,
       result._tag === "Failure"
-        ? { phase: "failed", id, error: failure(result), hadCode: true }
-        : { phase: "done", id, ended: signIn.userCode },
+        ? { phase: "failed", id, ...failure(result), hadCode: true }
+        : after === "stay"
+          ? { phase: "idle", ended: signIn.userCode }
+          : { phase: "done", id, ended: signIn.userCode },
       id,
     );
   };
 
-  const start = async () => {
+  const start = async (after: AfterSignIn = "handBack") => {
     if (environmentId === null || !canChange) return;
     const desktop = opensBrowserItself();
     const tab = desktop ? null : window.open("", "_blank");
@@ -460,7 +749,7 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
     const result = await signInStart({ environmentId, input: { purpose: "connect" } });
     if (result._tag === "Failure") {
       tab?.close();
-      set(environmentId, { phase: "failed", id, error: failure(result), hadCode: false }, id);
+      set(environmentId, { phase: "failed", id, ...failure(result), hadCode: false }, id);
       return;
     }
     const signIn = result.value;
@@ -476,15 +765,15 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
     if (tab !== null) tab.location.href = signIn.verificationUriComplete;
     else if (desktop) openLibraosSignInPage(signIn.verificationUriComplete);
     set(environmentId, { phase: "waiting", id, signIn, opened: tab !== null || desktop }, id);
-    void wait(environmentId, id, signIn);
+    void wait(environmentId, id, signIn, after);
   };
 
   /** Follows a sign-in the server is already running, as after a reload. */
-  const follow = (signIn: LibraosGatewaySignIn) => {
+  const follow = (signIn: LibraosGatewaySignIn, after: AfterSignIn = "handBack") => {
     if (environmentId === null || (signInWaits.get(environmentId) ?? 0) > 0) return;
     const id = nextSignInAttempt();
     set(environmentId, { phase: "waiting", id, signIn, opened: false });
-    void wait(environmentId, id, signIn);
+    void wait(environmentId, id, signIn, after);
   };
 
   const cancel = async () => {
@@ -506,6 +795,8 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
     canChange,
     view,
     signedIn: attempt.phase === "signedIn",
+    /** Approved here since the status was read, which still asks to sign in; a switch has a role. */
+    statusBehind: answered !== null && answered.account !== null && answered.role === null,
     start,
     follow,
     cancel,

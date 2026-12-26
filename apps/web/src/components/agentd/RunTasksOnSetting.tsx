@@ -23,6 +23,7 @@ import {
 } from "./sshHosts";
 import { adminLabel } from "./threadTaskCard.logic";
 import { useCloudRouting } from "./useCloudRouting";
+import { useMissingUsageScopeLine } from "./useMissingUsageScopeLine";
 
 /**
  * Settings → Workers' Run tasks on. With routing it is the LibraOS account's own setting, the same
@@ -35,9 +36,21 @@ export function RunTasksOnSetting({
   readonly environmentId: EnvironmentId | null;
   readonly linked: boolean | null;
 }) {
+  const gt = useGT();
   const routing = useCloudRouting(environmentId);
   const checklistShown = useCloudWorkersChecklistShown(environmentId);
   const ssh = useSshTargets(environmentId);
+  const missingScope = useMissingUsageScopeLine();
+  if (routing.missingScope) {
+    return (
+      <SettingsRow
+        id="workers-run-on"
+        title={gt`Run tasks on`}
+        description={missingScope}
+        control={<span className="text-sm">{gt`This machine`}</span>}
+      />
+    );
+  }
   if (routing.mode !== "routing" || routing.route === null)
     return <LocalRunTasksOn environmentId={environmentId} linked={linked} ssh={ssh} />;
   const setting = routing.route.setting ?? "local";

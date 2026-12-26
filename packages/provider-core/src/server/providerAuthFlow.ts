@@ -1,4 +1,5 @@
 import {
+  PROVIDER_AUTH_WAITING_MESSAGE,
   ProviderSetupError,
   type ProviderAuthInteraction,
   type ProviderAuthMethod,
@@ -32,6 +33,8 @@ export interface ProviderAuthFlowContext {
     interaction: ProviderAuthInteraction,
     respond?: (response: ProviderAuthResponse) => Effect.Effect<void, ProviderSetupError>,
     complete?: (callbackUrl: string) => Effect.Effect<void, ProviderSetupError>,
+    /** Server-authored guidance shown while waiting, in place of the generic prompt. */
+    message?: string,
   ) => Effect.Effect<void>;
   readonly verifying: Effect.Effect<void>;
 }
@@ -248,9 +251,7 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
           );
           return yield* restore(Fiber.await(fiber)).pipe(
             Effect.flatten,
-            Effect.onExit((result) =>
-              Exit.isFailure(result) ? Scope.close(child, Exit.void) : Effect.void,
-            ),
+            Effect.onError(() => Scope.close(child, Exit.void)),
           );
         }),
       ),
@@ -266,11 +267,12 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
             });
           const id = yield* random.uuidV4().pipe(
             Effect.mapError(
-              () =>
+              (cause) =>
                 new ProviderSetupError({
                   instanceId: options.instanceId,
                   operation: "start",
                   detail: "Could not start sign-in. Try again.",
+                  cause,
                 }),
             ),
           );
@@ -308,20 +310,22 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
               ...(returnUrl ? { returnUrl } : {}),
               ...(callbackMode ? { callbackMode } : {}),
               // Terminal sign-in updates this for every output chunk within the auth operation.
-              setInteraction: Effect.fnUntraced(function* (interaction, respond, complete) {
-                if (active !== flow) return;
-                flow.respond = respond;
-                flow.complete = complete;
-                yield* publish(flow, {
-                  phase: "waiting",
-                  interaction,
-                  authorizationUrl:
-                    interaction.type === "browser" || interaction.type === "deviceCode"
-                      ? interaction.url
-                      : null,
-                  message: "Complete sign-in to continue.",
-                });
-              }),
+              setInteraction: Effect.fnUntraced(
+                function* (interaction, respond, complete, message) {
+                  if (active !== flow) return;
+                  flow.respond = respond;
+                  flow.complete = complete;
+                  yield* publish(flow, {
+                    phase: "waiting",
+                    interaction,
+                    authorizationUrl:
+                      interaction.type === "browser" || interaction.type === "deviceCode"
+                        ? interaction.url
+                        : null,
+                    message: message ?? PROVIDER_AUTH_WAITING_MESSAGE,
+                  });
+                },
+              ),
               verifying: Effect.gen(function* () {
                 flow.respond = undefined;
                 flow.complete = undefined;

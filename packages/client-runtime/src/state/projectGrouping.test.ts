@@ -1,4 +1,5 @@
 import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
+import { mSource, type M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentProject } from "./models.ts";
@@ -163,6 +164,43 @@ describe("buildProjectGroups", () => {
     },
   );
 
+  it("translates default scratch names in separate groups and keeps custom titles", () => {
+    const bracketed: M = (encodedMsg, options) => {
+      const english = mSource(encodedMsg, options);
+      return `[${english}]` as typeof english;
+    };
+    const groups = buildProjectGroups(
+      {
+        projects: [
+          makeProject("scratch-default", "/scratch/a", {
+            title: "No project",
+            isScratch: true,
+            repositoryIdentity: null,
+          }),
+          makeProject("scratch-named", "/scratch/b", {
+            title: "Sketches",
+            hasCustomTitle: true,
+            isScratch: true,
+            repositoryIdentity: null,
+          }),
+          makeProject("scratch-reset", "/scratch/c", {
+            title: "No project",
+            hasCustomTitle: true,
+            isScratch: true,
+            repositoryIdentity: null,
+          }),
+        ],
+        settings: settings("repository"),
+      },
+      bracketed,
+    );
+    expect(groups.map((group) => group.label)).toEqual([
+      "[No project]",
+      "Sketches",
+      "[No project]",
+    ]);
+  });
+
   it("preserves every physical clone as a selectable member in repository modes", () => {
     const projects = [
       makeProject("t3code", "/work/t3code"),
@@ -262,6 +300,24 @@ describe("buildProjectGroups", () => {
     ]);
     expect(groups[1]?.members.map((member) => member.project.id)).toEqual(["fork", "fork-2"]);
     expect(groups[1]?.label).toBe("julius/t3code-fork");
+  });
+
+  it("shows a folder outside Git and its copy as one project, unless projects are kept apart", () => {
+    const folder = makeProject("docs", "/home/me/client-docs", { repositoryIdentity: null });
+    const copy = makeProject("copy", "/root/copies/client-docs", {
+      environmentId: EnvironmentId.make("cloud"),
+      repositoryIdentity: null,
+      copyOf: folder,
+    });
+    const groupsIn = (mode: ProjectGroupingSettings["sidebarProjectGroupingMode"]) =>
+      buildProjectGroups({
+        projects: [copy, folder],
+        settings: settings(mode),
+        preferredEnvironmentId: environmentId,
+      });
+    expect(groupsIn("repository")).toHaveLength(1);
+    expect(groupsIn("repository")[0]?.representative.id).toBe(folder.id);
+    expect(groupsIn("separate")).toHaveLength(2);
   });
 
   it("applies a physical-project override without dropping its siblings", () => {

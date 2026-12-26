@@ -7,6 +7,11 @@ never into settings.json. You can also edit the environment's `<libraos-home>/us
 (`~/.agentd-desktop/userdata/settings.json` by default) yourself. LibraOS Next reads the file as soon as it's saved.
 Agent sessions get the change when they next start.
 
+> Note: The agent tools that add servers and ask for keys (`mcp_server_update` and
+> `request_secret`) are off by default, so asking an agent works only on an environment with
+> `"enableAgentOrchestrationTools": true` in that settings.json. Settings → Tools and the file
+> are not affected.
+
 **Found in your agents** in Settings → Tools lists the servers Claude, Codex, Grok Build, Kiro,
 Antigravity and fx load from their own config files on that environment. **Add** copies one
 into LibraOS Next's list, so every agent gets it. `${NAME}` references come along; keys and other values
@@ -66,9 +71,23 @@ agent like any other key:
 }
 ```
 
-With **Settings → Labs → MCP gateway** on, LibraOS Next signs in to such servers itself, and every agent
-that gets your servers reaches them through LibraOS Next, which keeps the sign-in out of the agent's
-config. With it off, only Claude and Codex use `oauth`; other agents connect without it.
+To sign a server in once for supported agents, use **Sign in** in Settings → Tools or **Connect** in
+Customize → Connectors. Approve access in your browser. When the dialog says it will close by
+itself, leave it open while you approve. Use **Page didn’t open after approval?** if you need to
+finish by pasting the address instead.
+
+On a phone, with a remote environment, or when an agent runs the sign-in, follow the paste
+instructions. After you approve, copy the address your browser goes to, even if it shows an
+error page. The address starts with `http://127.0.0.1`. Paste it into LibraOS Next and select
+**Finish sign-in**. Closing the dialog leaves the sign-in attempt active until it ends or expires.
+
+The sign-in stays on the computer running LibraOS Next, and agents pick it up when their sessions
+start. **Sign out** stops access through that sign-in at once and asks the service to revoke it.
+New sessions get the server as configured again.
+
+With **Settings → Labs → MCP gateway** off, servers you haven't signed in to this way reach
+agents as configured. Claude and Codex use `oauth` for those servers, and other agents connect
+without it. Turn the optional switch on to let LibraOS Next also handle sign-in from agent threads.
 
 Set `"enabled": false` on a server to switch it off without removing it. The names `agentd-next`, `agentd-next-direct`, `t3-code`, and
 `t3-code-direct` are reserved by LibraOS Next's own servers.
@@ -76,7 +95,7 @@ Set `"enabled": false` on a server to switch it off without removing it. The nam
 These servers come on top of the ones each agent loads from its own config, which LibraOS Next never
 edits. Claude, Codex, OpenCode and the ACP agents (such as Kiro and Antigravity) get
 them. An ACP agent that doesn't support URL servers gets only the command ones, plus the servers
-LibraOS Next signed in to through the MCP gateway. OpenCode 1.x gets
+LibraOS Next signed in to. OpenCode 1.x gets
 them only when LibraOS Next starts the OpenCode server, not on one set by URL. Muse Code and Pi aren't
 supported yet.
 
@@ -88,8 +107,9 @@ can still use it.
 
 ## Per project
 
-Ask an agent to add a server for one project only, or to switch one off there. In the file,
-`projectSettingsOverrides`, keyed by project id, changes these for one project:
+Ask an agent to add a server for one project only, or to switch one off there. Select the project
+in **Settings → Tools** to see the servers it adds, sign in to or out of one, or remove it. In the
+file, `projectSettingsOverrides`, keyed by project id, changes these for one project:
 
 ```json
 {

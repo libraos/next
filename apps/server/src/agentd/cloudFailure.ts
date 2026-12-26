@@ -6,6 +6,7 @@ import {
   AgentdCloudGitHubRefusal,
   AgentdCommandError,
   chmodPrivateCommand,
+  libraosModelUseOnGatewayMessage,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
@@ -61,6 +62,7 @@ export const CLOUD_REASONS = {
     "Cloud Workers are busy right now. Try again shortly, or run the task on this machine.",
   accountBusy:
     "All the cloud tasks your plan runs at once are running. Wait for one to finish, or run this task on this machine.",
+  companyGateway: "Model use for your team is on your company gateway.",
 } as const;
 
 const STATE_REASONS: Readonly<Record<string, string>> = {
@@ -118,6 +120,10 @@ export function cloudKeyRejected(message: string): boolean {
 
 // Console's hold refusals and the Job API's busy answers, by the code Engine leads the park with.
 export function routeRefusalReason(message: string): string | null {
+  // A team on its company gateway (402 model_use_on_gateway, reason company_gateway): Cloud's own
+  // words, never Engine's fix to buy credits or raise the plan, which pays for no job here.
+  if (/\b(?:model_use_on_gateway|company_gateway)\b/.test(message))
+    return libraosModelUseOnGatewayMessage(message) ?? CLOUD_REASONS.companyGateway;
   if (/\b(?:plan_limit_reached|allowance_exhausted)\b/.test(message))
     return CLOUD_REASONS.planLimit;
   if (/\bplan_past_due\b/.test(message)) return CLOUD_REASONS.pastDue;

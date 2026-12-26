@@ -47,6 +47,7 @@ export function LibraosPlanResets({
   const [confirming, setConfirming] = useState<LibraosPlanReset | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const data = resets.data;
+  if (resets.missingScope) return null;
   if (data === null && (resets.error === null || !hasPlan)) return null;
   if (data !== null && !hasPlan && data.available.length === 0 && data.history.length === 0)
     return null;

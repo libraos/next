@@ -1,4 +1,5 @@
 import {
+  libraosCompanyGateway,
   libraosMemberCredits,
   type EnvironmentId,
   type LibraosGatewayPlan,
@@ -15,16 +16,18 @@ import { cn } from "../../lib/utils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { useAmountsHidden } from "./amounts";
 import { libraosPlansList } from "./libraosAccount.logic";
 import { ExternalLink } from "./LibraosCredits";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { formatCreditsUsd } from "./libraosCredits.logic";
+import { useMissingUsageScopeLine } from "./useMissingUsageScopeLine";
 
 /**
- * Console's plans, one card each, with Subscribe for those that can be bought. Names, prices,
- * summaries and what each includes are Console's. With none on offer it says so beside See plans;
- * a read still out or failed says that instead, with Retry. Nothing for a team member's key: only
- * the team's owner changes the plan.
+ * Console's plans, one card each, with Subscribe for those it sells; none, reading or failed says
+ * so (failed with Retry). Nothing for a team member's key: only the owner changes the plan. A key
+ * without the budget scope gets the one line, no Retry (it is refused again), and nothing beside a
+ * balance panel that already says it.
  */
 export function LibraosPlansPanel({
   environmentId: target,
@@ -41,8 +44,18 @@ export function LibraosPlansPanel({
   const credits = useLibraosCredits(target);
   const subscribing = useSubscribeLibraosPlan(plans.environmentId);
   const list = libraosPlansList(plans);
+  const missingScope = useMissingUsageScopeLine();
+  const amountsHidden = useAmountsHidden();
 
-  if (libraosMemberCredits(credits.data) !== null) return null;
+  if (amountsHidden || libraosMemberCredits(credits.data) !== null) return null;
+  if (credits.missingScope) return null;
+  if (plans.missingScope) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {missingScope}
+      </p>
+    );
+  }
   if (list.kind !== "listed") {
     return (
       <div className="space-y-2 text-sm" role="status">
@@ -231,7 +244,15 @@ export function LibraosPlansUsageSection() {
   const gt = useGT();
   const plans = useLibraosPlans();
   const credits = useLibraosCredits();
-  if (!plans.connected || libraosMemberCredits(credits.data) !== null) return null;
+  const amountsHidden = useAmountsHidden();
+  if (
+    amountsHidden ||
+    !plans.connected ||
+    credits.missingScope ||
+    libraosMemberCredits(credits.data) !== null ||
+    libraosCompanyGateway(credits.data, plans.data) !== null
+  )
+    return null;
   return (
     <section
       aria-label={gt`LibraOS Gateway plans`}

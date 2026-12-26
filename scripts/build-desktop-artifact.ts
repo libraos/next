@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
+// oxlint-disable effecttsgo/node-builtin-import -- Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
 
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
+import { macOfficeUnpackPatterns } from "./lib/mac-update-assets.ts";
 // plist is CommonJS; Node cannot load its named exports from an ES module.
 import Plist from "plist";
 
@@ -22,6 +23,8 @@ import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import rootPackageJson from "../package.json" with { type: "json" };
 import desktopPackageJson from "../apps/desktop/package.json" with { type: "json" };
 import gnomeCaptureBundle from "../apps/desktop/gnome-extension/bundle.json" with { type: "json" };
+import codexRelease from "../apps/server/src/provider/codexRelease.json" with { type: "json" };
+import portableGitRelease from "../apps/server/src/agentd/portableGitRelease.json" with { type: "json" };
 import serverPackageJson from "../apps/server/package.json" with { type: "json" };
 
 import {
@@ -49,6 +52,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
+import { resolveEntryType } from "@t3tools/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -88,6 +92,7 @@ const WorkspaceConfig = Schema.Struct({
 type WorkspaceConfig = typeof WorkspaceConfig.Type;
 
 const StageWorkspaceConfig = Schema.Struct({
+  enableGlobalVirtualStore: Schema.optional(Schema.Boolean),
   supportedArchitectures: Schema.Struct({
     os: Schema.Array(Schema.String),
     cpu: Schema.Array(Schema.String),
@@ -233,6 +238,20 @@ export class MacPasskeySigningConfigurationResolutionError extends Schema.Tagged
 
   override get message(): string {
     return "Failed to resolve macOS passkey signing configuration.";
+  }
+}
+
+export class StagePackageMutationOutsideStageError extends Schema.TaggedError<StagePackageMutationOutsideStageError>()(
+  "StagePackageMutationOutsideStageError",
+  {
+    stageDir: Schema.String,
+    targetPath: Schema.String,
+    resolvedPath: Schema.String,
+    operation: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Refusing to ${this.operation} outside stage directory (${this.stageDir}): ${this.targetPath} resolves to ${this.resolvedPath}`;
   }
 }
 
@@ -1017,6 +1036,10 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/resources/agentd/**/*",
   "!apps/desktop/prod-resources/agentd",
   "!apps/desktop/prod-resources/agentd/**/*",
+  "!apps/desktop/prod-resources/codex",
+  "!apps/desktop/prod-resources/codex/**/*",
+  "!apps/desktop/prod-resources/git",
+  "!apps/desktop/prod-resources/git/**/*",
   // Ships once as an extra resource; the packaged app never runs the in-ASAR copies.
   "!apps/desktop/resources/resource-monitor",
   "!apps/desktop/resources/resource-monitor/**/*",
@@ -1083,11 +1106,10 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-// Upstream's 80 plus room for the bundled LibraOS Engine, its Skills and our resources (100 in 0.2.3).
-// It catches files that should not ship: 0.3.0's Pi added 7, now packed in the ASAR or dropped.
-// Each server startup chunk adds a server-compile-cache entry, so upstream syncs that split the
-// server bundle raise the count: 40 entries in 0.6.4, 76 after the 2026-12-09 sync (143 files).
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 145;
+// Upstream's 80 plus our Engine, Skills and resources; it catches files that should not ship.
+// Each server startup chunk adds a server-compile-cache entry, so syncs that split the server
+// bundle raise it (268 entries, 342 files after the 2026-12-20 sync); see agentd/patches/294-*.
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 360;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
@@ -1129,6 +1151,16 @@ export const DESKTOP_EXTRA_RESOURCES = [
   {
     from: "apps/desktop/prod-resources/agentd",
     to: "agentd",
+  },
+  // OpenAI's Codex package as published; the server unpacks it on first use. Missing as above.
+  {
+    from: "apps/desktop/prod-resources/codex",
+    to: "codex",
+  },
+  // PortableGit as published, Windows only; the server unpacks it when the machine has no Git.
+  {
+    from: "apps/desktop/prod-resources/git",
+    to: "git",
   },
 ] as const;
 export const LINUX_CAPTURE_EXTRA_RESOURCES = [
@@ -1567,6 +1599,30 @@ export function resolveKeyringNativeArtifacts(
   }));
 }
 
+export const assertStagedPathWithinStageDir = Effect.fn("assertStagedPathWithinStageDir")(
+  function* (stageDir: string, targetPath: string, operation: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const resolvedStageDir = yield* fs.realPath(stageDir);
+    const resolvedPath = yield* fs.realPath(targetPath);
+    const relativePath = path.relative(resolvedStageDir, resolvedPath);
+    if (
+      relativePath === "" ||
+      relativePath === ".." ||
+      relativePath.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relativePath)
+    ) {
+      return yield* new StagePackageMutationOutsideStageError({
+        stageDir: resolvedStageDir,
+        targetPath,
+        resolvedPath,
+        operation,
+      });
+    }
+    return resolvedPath;
+  },
+);
+
 /** electron-builder omits pnpm-nested platform packages; stage keyring's binary beside its loader, which checks there first. */
 const stageKeyringNativeBinaries = Effect.fn("stageKeyringNativeBinaries")(function* (
   stageAppDir: string,
@@ -1578,7 +1634,11 @@ const stageKeyringNativeBinaries = Effect.fn("stageKeyringNativeBinaries")(funct
   const packageEntryPath = yield* fs.realPath(
     path.join(stageAppDir, "node_modules", "@napi-rs", "keyring", "index.js"),
   );
-  const packageDir = path.dirname(packageEntryPath);
+  const packageDir = yield* assertStagedPathWithinStageDir(
+    stageAppDir,
+    path.dirname(packageEntryPath),
+    "stage keyring native binaries",
+  );
   const packageRequire = NodeModule.createRequire(packageEntryPath);
 
   for (const artifact of resolveKeyringNativeArtifacts(platform, arch)) {
@@ -1609,7 +1669,11 @@ const stageClerkPasskeyNativeBinaries = Effect.fn("stageClerkPasskeyNativeBinari
   const packageEntryPath = yield* fs.realPath(
     path.join(stageAppDir, "node_modules", "@clerk", "electron-passkeys", "index.js"),
   );
-  const packageDir = path.dirname(packageEntryPath);
+  const packageDir = yield* assertStagedPathWithinStageDir(
+    stageAppDir,
+    path.dirname(packageEntryPath),
+    "stage Clerk passkey native binaries",
+  );
   const packageRequire = NodeModule.createRequire(packageEntryPath);
 
   for (const artifact of resolveClerkPasskeyNativeArtifacts(platform, arch)) {
@@ -1626,6 +1690,52 @@ const stageClerkPasskeyNativeBinaries = Effect.fn("stageClerkPasskeyNativeBinari
         }),
     });
     yield* fs.copyFile(sourcePath, path.join(packageDir, artifact.binaryFileName));
+  }
+});
+
+// ONNX ships every native binding in one package. Smart unpack would put foreign ELF files
+// next to the Linux app, and signing would pick up other architectures on macOS and Windows.
+export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
+  stageDir: string,
+  platform: typeof BuildPlatform.Type,
+  arch: typeof BuildArch.Type,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const bin = yield* assertStagedPathWithinStageDir(
+    stageDir,
+    path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6"),
+    "prune onnxruntime-node bindings",
+  );
+  const { os, cpu } = createStageWorkspaceConfig({ platform, arch }).supportedArchitectures;
+  for (const system of yield* fs.readDirectory(bin)) {
+    const dir = path.join(bin, system);
+    if (!os.includes(system)) {
+      yield* fs.remove(dir, { recursive: true });
+      continue;
+    }
+    for (const machine of yield* fs.readDirectory(dir)) {
+      const machineDir = path.join(dir, machine);
+      if (!cpu.includes(machine)) {
+        yield* fs.remove(machineDir, { recursive: true });
+      } else if (system === "darwin") {
+        // The binding loads @rpath/libonnxruntime.1.dylib. The npm package ships the same bytes
+        // under the full version too, and signing both turns them into distinct binaries.
+        const staged = yield* assertStagedPathWithinStageDir(
+          stageDir,
+          machineDir,
+          "prune ONNX dylib",
+        );
+        const library = path.join(staged, "libonnxruntime.1.dylib");
+        if ((yield* fs.exists(library)) && (yield* fs.realPath(library)) === library) {
+          for (const file of yield* fs.readDirectory(staged)) {
+            if (/^libonnxruntime\.1\.\d+\.\d+\.dylib$/.test(file)) {
+              yield* fs.remove(path.join(staged, file));
+            }
+          }
+        }
+      }
+    }
   }
 });
 
@@ -1653,6 +1763,8 @@ export function createStageWorkspaceConfig(input: {
         };
 
   return {
+    // Staging mutates installed packages in place; never link into a shared global virtual store.
+    enableGlobalVirtualStore: false,
     supportedArchitectures,
     ...(allowBuilds && Object.keys(allowBuilds).length > 0 ? { allowBuilds } : {}),
     ...(patchedDependencies && Object.keys(patchedDependencies).length > 0
@@ -2223,14 +2335,15 @@ export const copyDirectoryPreservingSymlinks = Effect.fn("copyDirectoryPreservin
         sourceDirectory: string,
         destinationDirectory: string,
       ): Effect.fn.Return<void, PlatformError | BundleNotSelfContainedError> {
-        for (const entry of yield* fs.readDirectory(sourceDirectory)) {
+        for (const { name: entry, type } of yield* fs.readDirectoryEntries(sourceDirectory)) {
           const sourceEntry = path.join(sourceDirectory, entry);
           const destinationEntry = path.join(destinationDirectory, entry);
-          const linkTarget = yield* fs.readLink(sourceEntry).pipe(Effect.option);
-          if (Option.isSome(linkTarget)) {
-            const absoluteSourceTarget = path.isAbsolute(linkTarget.value)
-              ? linkTarget.value
-              : path.resolve(path.dirname(sourceEntry), linkTarget.value);
+          const kind = type === "Unknown" ? (yield* fs.lstat(sourceEntry)).type : type;
+          if (kind === "SymbolicLink") {
+            const linkTarget = yield* fs.readLink(sourceEntry);
+            const absoluteSourceTarget = path.isAbsolute(linkTarget)
+              ? linkTarget
+              : path.resolve(path.dirname(sourceEntry), linkTarget);
             const sourceRelativeTarget = path.relative(source, absoluteSourceTarget);
             if (
               sourceRelativeTarget === ".." ||
@@ -2252,11 +2365,8 @@ export const copyDirectoryPreservingSymlinks = Effect.fn("copyDirectoryPreservin
                   output: `Could not isolate ${sourceEntry}: ${String(cause)}`,
                 }),
             });
-          } else {
-            const info = yield* fs.stat(sourceEntry);
-            if (info.type === "Directory") {
-              yield* restoreRelativeSymlinks(sourceEntry, destinationEntry);
-            }
+          } else if (kind === "Directory") {
+            yield* restoreRelativeSymlinks(sourceEntry, destinationEntry);
           }
         }
       },
@@ -2513,7 +2623,12 @@ export const stageResourceMonitor = Effect.fn("stageResourceMonitor")(function* 
 
 export class AgentdCliStageError extends Schema.TaggedError<AgentdCliStageError>()(
   "AgentdCliStageError",
-  { distDir: Schema.String, asset: Schema.String, reason: Schema.String },
+  {
+    distDir: Schema.String,
+    asset: Schema.String,
+    reason: Schema.String,
+    cause: Schema.optionalKey(Schema.Defect()),
+  },
 ) {
   override get message(): string {
     return `Cannot bundle agentd ${this.asset} from AGENTD_DIST_DIR=${this.distDir}: ${this.reason}.`;
@@ -2581,14 +2696,17 @@ export const stageAgentdCli = Effect.fn("stageAgentdCli")(function* (input: {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const dir = path.resolve(distDir.value);
-  const sums = yield* fs
-    .readFileString(path.join(dir, "SHA256SUMS"))
-    .pipe(
-      Effect.mapError(
-        () =>
-          new AgentdCliStageError({ distDir: dir, asset: "SHA256SUMS", reason: "not readable" }),
-      ),
-    );
+  const sums = yield* fs.readFileString(path.join(dir, "SHA256SUMS")).pipe(
+    Effect.mapError(
+      (cause) =>
+        new AgentdCliStageError({
+          distDir: dir,
+          asset: "SHA256SUMS",
+          reason: "not readable",
+          cause,
+        }),
+    ),
+  );
   const pinned = new Map(
     sums
       .split(/\r?\n/)
@@ -2609,7 +2727,7 @@ export const stageAgentdCli = Effect.fn("stageAgentdCli")(function* (input: {
       .readFile(source)
       .pipe(
         Effect.mapError(
-          () => new AgentdCliStageError({ distDir: dir, asset, reason: "not found" }),
+          (cause) => new AgentdCliStageError({ distDir: dir, asset, reason: "not found", cause }),
         ),
       );
     const expected = pinned.get(asset);
@@ -2655,6 +2773,134 @@ export const stageAgentdCli = Effect.fn("stageAgentdCli")(function* (input: {
   yield* Effect.log(
     `[desktop-artifact] Bundled LibraOS Engine (${assets.join(", ")}) at ${destinationPath}.`,
   );
+});
+
+/** Copies `source` when it has the pinned SHA-256; otherwise says what is wrong with it. */
+const copyPinnedFile = Effect.fn("copyPinnedFile")(function* (input: {
+  readonly source: string;
+  readonly sha256: string;
+  readonly destination: string;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const bytes = yield* fs.readFile(input.source).pipe(Effect.orElseSucceed(() => null));
+  if (bytes === null) return `${input.source} is not readable`;
+  const actual = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
+  if (actual !== input.sha256) {
+    return `${input.source} has sha256 ${actual}, not the pinned ${input.sha256}`;
+  }
+  yield* fs.makeDirectory(path.dirname(input.destination), { recursive: true });
+  yield* fs.copyFile(input.source, input.destination);
+  return null;
+});
+
+export class CodexStageError extends Schema.TaggedError<CodexStageError>()("CodexStageError", {
+  reason: Schema.String,
+}) {
+  override get message(): string {
+    return (
+      `Cannot bundle Codex: ${this.reason}. Put the codex-package-<target>.tar.gz that ` +
+      "apps/server/src/provider/codexRelease.json pins into a folder and set CODEX_DIST_DIR to it " +
+      "(agentd/scripts/build-desktop.sh does this). For a local development build only, set " +
+      "AGENTD_ALLOW_NO_BUNDLE=1."
+    );
+  }
+}
+
+/** Copies the target's pinned Codex archive into resources/codex, still packed: its 500 MB stay outside the signed app. */
+export const stageCodex = Effect.fn("stageCodex")(function* (input: {
+  readonly stageResourcesDir: string;
+  readonly platform: typeof BuildPlatform.Type;
+  readonly arch: typeof BuildArch.Type;
+  readonly assets?: Readonly<Record<string, { readonly target: string; readonly sha256: string }>>;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const destinationDirectory = path.join(input.stageResourcesDir, "codex");
+  yield* fs.remove(destinationDirectory, { recursive: true, force: true }).pipe(Effect.ignore);
+
+  const distDir = (yield* Config.String("CODEX_DIST_DIR").pipe(Config.withDefault(""))).trim();
+  if (distDir === "") {
+    const allowed = yield* Config.String("AGENTD_ALLOW_NO_BUNDLE").pipe(Config.withDefault(""));
+    if (allowed.trim() !== "1") {
+      return yield* new CodexStageError({ reason: "CODEX_DIST_DIR is unset" });
+    }
+    yield* Effect.log(
+      "[desktop-artifact] AGENTD_ALLOW_NO_BUNDLE=1: building without Codex (development only).",
+    );
+    return;
+  }
+  const os = { mac: "darwin", win: "win32", linux: "linux" }[input.platform];
+  const assets: NonNullable<typeof input.assets> = input.assets ?? codexRelease.assets;
+  const asset = assets[`${os}-${input.arch}`];
+  if (!asset) {
+    return yield* new CodexStageError({
+      reason: `no Codex package is pinned for ${input.platform} ${input.arch}`,
+    });
+  }
+  const source = path.join(path.resolve(distDir), `codex-package-${asset.target}.tar.gz`);
+  const problem = yield* copyPinnedFile({
+    source,
+    sha256: asset.sha256,
+    destination: path.join(destinationDirectory, "codex-package.tar.gz"),
+  });
+  if (problem !== null) return yield* new CodexStageError({ reason: problem });
+  yield* Effect.log(`[desktop-artifact] Bundled Codex (${asset.target}).`);
+});
+
+export class PortableGitStageError extends Schema.TaggedError<PortableGitStageError>()(
+  "PortableGitStageError",
+  { reason: Schema.String },
+) {
+  override get message(): string {
+    return (
+      `Cannot bundle Git: ${this.reason}. Put the PortableGit file that ` +
+      "apps/server/src/agentd/portableGitRelease.json pins into a folder and set " +
+      "PORTABLE_GIT_DIST_DIR to it (agentd/scripts/build-desktop.sh does this). For a local " +
+      "development build only, set AGENTD_ALLOW_NO_BUNDLE=1."
+    );
+  }
+}
+
+/** Copies the pinned PortableGit into the Windows app's resources/git. Not named .exe there: signing the app would change it. */
+export const stagePortableGit = Effect.fn("stagePortableGit")(function* (input: {
+  readonly stageResourcesDir: string;
+  readonly platform: typeof BuildPlatform.Type;
+  readonly arch: typeof BuildArch.Type;
+  readonly release?: { readonly asset: string; readonly sha256: string };
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const destinationDirectory = path.join(input.stageResourcesDir, "git");
+  yield* fs.remove(destinationDirectory, { recursive: true, force: true }).pipe(Effect.ignore);
+  if (input.platform !== "win") return;
+
+  const distDir = (yield* Config.String("PORTABLE_GIT_DIST_DIR").pipe(
+    Config.withDefault(""),
+  )).trim();
+  if (distDir === "") {
+    const allowed = yield* Config.String("AGENTD_ALLOW_NO_BUNDLE").pipe(Config.withDefault(""));
+    if (allowed.trim() !== "1") {
+      return yield* new PortableGitStageError({ reason: "PORTABLE_GIT_DIST_DIR is unset" });
+    }
+    yield* Effect.log(
+      "[desktop-artifact] AGENTD_ALLOW_NO_BUNDLE=1: building without Git (development only).",
+    );
+    return;
+  }
+  if (input.arch !== "x64") {
+    return yield* new PortableGitStageError({
+      reason: `no PortableGit is pinned for ${input.arch}`,
+    });
+  }
+  const { asset, sha256 } = input.release ?? portableGitRelease;
+  const problem = yield* copyPinnedFile({
+    source: path.join(path.resolve(distDir), asset),
+    sha256,
+    destination: path.join(destinationDirectory, "portable-git.7z"),
+  });
+  if (problem !== null) return yield* new PortableGitStageError({ reason: problem });
+  yield* Effect.log(`[desktop-artifact] Bundled Git (${asset}).`);
 });
 
 export const stageBrowserSecret = Effect.fn("stageBrowserSecret")(function* (input: {
@@ -2953,6 +3199,7 @@ export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig"
     ""
   ).trim();
   if (!rawRepo) return undefined;
+  if (rawRepo.toLowerCase() === "pingdotgg/t3code") return undefined;
 
   const [owner, repo, ...rest] = rawRepo.split("/");
   if (!owner || !repo || rest.length > 0) return undefined;
@@ -3031,6 +3278,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     | undefined,
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
+  officeUnpack: readonly string[] = [],
 ) {
   const buildConfig: Record<string, unknown> = {
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
@@ -3073,7 +3321,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
             "**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}",
             // Independent ZIP entries let the Mac updater reuse these assets across ASAR changes.
             ...(platform === "mac"
-              ? ["apps/server/dist/client/assets/*.{otf,ttf,woff,woff2,glb}"]
+              ? ["apps/server/dist/client/assets/*.{otf,ttf,woff,woff2,glb}", ...officeUnpack]
               : []),
           ],
         }),
@@ -3106,6 +3354,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac") {
     const path = yield* Path.Path;
     const repoRoot = yield* RepoRoot;
+    buildConfig.afterPack = path.join(repoRoot, "scripts/macos-after-pack.ts");
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
       icon: "icon.icns",
@@ -3330,7 +3579,7 @@ export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(functi
 
 // Match cliArchiveStem without its circular import. WSL uses the Windows host's architecture.
 export const wslRuntimeArchiveStem = (version: string, arch: typeof BuildArch.Type): string =>
-  `t3-${version}-linux-${arch}`;
+  `libraos-next-${version}-linux-${arch}`;
 
 export const parseWslRuntimeArchiveMembers = (listing: string): ReadonlyArray<string> =>
   listing
@@ -3456,6 +3705,7 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
     { label: "vp install --prod (server sidecar)", verbose: input.verbose },
   );
 
+  yield* pruneOnnxBindings(serverStageDir, "win", input.arch);
   yield* Effect.log("[desktop-artifact] Packing server.asar...");
   yield* fs.makeDirectory(path.dirname(input.asarPath), { recursive: true });
   yield* packWindowsServerAsar({
@@ -3494,13 +3744,13 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
   while (pendingDirectories.length > 0) {
     const directory = pendingDirectories.pop();
     if (directory === undefined) break;
-    const entries = yield* fs.readDirectory(directory);
-    for (const entry of entries) {
-      const entryPath = path.join(directory, entry);
-      const stat = yield* fs.stat(entryPath);
-      if (stat.type === "Directory") {
+    const entries = yield* fs.readDirectoryEntries(directory);
+    for (const { name, type } of entries) {
+      const entryPath = path.join(directory, name);
+      const kind = yield* resolveEntryType(fs, entryPath, type);
+      if (kind === "Directory") {
         pendingDirectories.push(entryPath);
-      } else if (stat.type === "File") {
+      } else if (kind === "File") {
         count += 1;
       }
     }
@@ -3635,14 +3885,16 @@ export const validateWindowsPackagedPayload = Effect.fn(
       Effect.map((stat) => stat.type === "File"),
       Effect.orElseSucceed(() => false),
     );
-  const stageEntries = yield* fs.readDirectory(input.stageDistDir);
+  const stageEntries = yield* fs.readDirectoryEntries(input.stageDistDir);
   let packagedAppDir: string | undefined;
 
-  for (const entry of stageEntries) {
-    if (!entry.endsWith("-unpacked")) continue;
-    const candidate = path.join(input.stageDistDir, entry);
-    const stat = yield* fs.stat(candidate).pipe(Effect.orElseSucceed(() => null));
-    if (stat?.type === "Directory") {
+  for (const { name, type } of stageEntries) {
+    if (!name.endsWith("-unpacked")) continue;
+    const candidate = path.join(input.stageDistDir, name);
+    const kind = yield* resolveEntryType(fs, candidate, type).pipe(
+      Effect.orElseSucceed(() => null),
+    );
+    if (kind === "Directory") {
       packagedAppDir = candidate;
       break;
     }
@@ -4228,6 +4480,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     arch: options.arch,
     verbose: options.verbose,
   });
+  yield* stageCodex({ stageResourcesDir, platform: options.platform, arch: options.arch });
+  yield* stagePortableGit({ stageResourcesDir, platform: options.platform, arch: options.arch });
   if (options.platform === "linux") {
     for (const backend of ["kde", "hyprland"] as const)
       yield* stageLinuxCaptureHelper({
@@ -4337,7 +4591,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
       : undefined;
   const stagePackageJson: StagePackageJson = {
-    name: "t3code",
+    name: DESKTOP_PACKAGE_NAME,
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,
@@ -4345,11 +4599,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     ...(macWebAuthn ? { t3codeWebAuthn: macWebAuthn } : {}),
     private: true,
     packageManager: rootPackageJson.packageManager,
-    description:
-      "T3 Code is an open-source desktop app for coding agents. Work with your existing agent subscriptions, review code changes, and run commands in your projects. Connect from desktop, web, or mobile to continue working remotely.",
+    description: "LibraOS Next is a desktop app for coding agents.",
     license: "MIT",
-    homepage: "https://t3.codes",
-    author: "T3 Tools",
+    homepage: "https://github.com/libraos/next",
+    author: "LibraOS",
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(
       options.platform,
@@ -4368,6 +4621,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
         : undefined,
       bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime }),
       options.arch,
+      options.platform === "mac" ? yield* macOfficeUnpackPatterns(repoRoot, stageAppDir) : [],
     ),
     dependencies: stageDependencies,
     devDependencies: {
@@ -4405,6 +4659,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   );
   yield* stageClerkPasskeyNativeBinaries(stageAppDir, options.platform, options.arch);
   yield* stageKeyringNativeBinaries(stageAppDir, options.platform, options.arch);
+  if (options.platform !== "win")
+    yield* pruneOnnxBindings(stageAppDir, options.platform, options.arch);
 
   if (options.platform === "win" && windowsServerAsarPath) {
     yield* stageWindowsServerSidecar({
@@ -4444,6 +4700,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   const buildEnv: NodeJS.ProcessEnv = {
     ...process.env,
   };
+  // 7-Zip encodes DOS timestamps in local time, including for assets with a fixed mtime.
+  if (options.platform === "mac") buildEnv.TZ = "UTC";
   buildEnv.npm_config_user_agent = resolvePackageManagerUserAgent(rootPackageJson.packageManager);
   for (const [key, value] of Object.entries(buildEnv)) {
     if (value === "") {
@@ -4580,15 +4838,14 @@ export const copyDesktopBuildArtifacts = Effect.fn("copyDesktopBuildArtifacts")(
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const stageEntries = yield* fs.readDirectory(stageDistDir);
+  const stageEntries = yield* fs.readDirectoryEntries(stageDistDir);
   yield* fs.makeDirectory(outputDir, { recursive: true });
 
   const copiedArtifacts: string[] = [];
-  for (const entry of stageEntries) {
+  for (const { name: entry, type } of stageEntries) {
     const from = path.join(stageDistDir, entry);
-    const stat = yield* fs.stat(from).pipe(Effect.orElseSucceed(() => null));
-    if (!stat || (stat.type !== "File" && !(includeDirectories && stat.type === "Directory")))
-      continue;
+    const kind = yield* resolveEntryType(fs, from, type).pipe(Effect.orElseSucceed(() => null));
+    if (kind !== "File" && !(includeDirectories && kind === "Directory")) continue;
 
     const to = path.join(outputDir, entry);
     // Replace whatever a reused output dir already holds at this path. fs.cp refuses to
@@ -4666,12 +4923,12 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
   ),
   wslRuntime: Flag.String("wsl-runtime").pipe(
     Flag.withDescription(
-      "Path to the Linux CLI release archive (t3-<version>-linux-x64.tar.gz) to embed as the WSL runtime of a Windows build (env: T3CODE_DESKTOP_WSL_RUNTIME).",
+      "Path to the Linux CLI release archive (libraos-next-<version>-linux-x64.tar.gz) to embed as the WSL runtime of a Windows build (env: T3CODE_DESKTOP_WSL_RUNTIME).",
     ),
     Flag.optional,
   ),
 }).pipe(
-  Command.withDescription("Build a desktop artifact for T3 Code."),
+  Command.withDescription("Build a desktop artifact for LibraOS Next."),
   Command.withHandler((input) => Effect.flatMap(resolveBuildOptions(input), buildDesktopArtifact)),
 );
 

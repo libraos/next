@@ -11,19 +11,16 @@ on:
         description: Sign and upload to TestFlight and Play internal testing
         type: boolean
         default: true
-  # The UI tests run on a pull request only when it changes the app itself; a change elsewhere in
-  # packages/ gets the bundle check on its pull request and the UI tests here, once a day on main.
+  # Tiered as ci.yml (#650). On a pull request the bundle check runs when it changes apps/mobile or
+  # packages/, and the UI tests when it changes the app itself. A change under .github/, to the
+  # dependencies or the workspace, an unreadable diff and the `full-tests` label run both, as do
+  # the nightly schedule and a mobile-v* tag. No `labeled` trigger, as in ci.yml.
   schedule:
     - cron: "0 7 * * *"
   push:
     tags:
       - "mobile-v*"
   pull_request:
-    paths:
-      - "apps/mobile/**"
-      - "packages/**"
-      - "scripts/mobile-*"
-      - ".github/workflows/mobile.yml"
 
 permissions:
   contents: read
@@ -47,6 +44,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      bundle: ${{ steps.diff.outputs.bundle }}
       ui: ${{ steps.diff.outputs.ui }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -58,17 +56,39 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-tests') }}
+        # NUL-separated and without rename detection, as .github/actions/ci-changes reads it: a
+        # move lists both its old and new path, and a file name git would quote arrives as is.
         run: |
-          if [ "$EVENT" != pull_request ]; then echo ui=true >> "$GITHUB_OUTPUT"; exit 0; fi
-          if git diff --name-only "$BASE...$HEAD" | grep -qE '^(apps/mobile/|scripts/mobile-|\.github/workflows/mobile\.yml$|pnpm-lock\.yaml$)'; then
+          set -uo pipefail
+          everything() {
+            echo "$*"
+            echo bundle=true >> "$GITHUB_OUTPUT"; echo ui=true >> "$GITHUB_OUTPUT"; exit 0
+          }
+          [ "$EVENT" = pull_request ] || everything "Not a pull request: running everything."
+          [ "$FULL" != true ] || everything "Labeled full-tests: running everything."
+          git diff --name-only --no-renames -z "$BASE...$HEAD" > "$RUNNER_TEMP/changed-paths" \
+            || everything "Could not read the change: running everything."
+          matches() { grep -qzE "$1" "$RUNNER_TEMP/changed-paths"; }
+          if matches '^(\.github/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.pnpmfile\.cjs$|patches/)'; then
+            everything "The change touches CI or the dependencies: running everything."
+          fi
+          if matches '^(apps/mobile/|packages/|scripts/mobile-)'; then
+            echo bundle=true >> "$GITHUB_OUTPUT"
+          else
+            echo bundle=false >> "$GITHUB_OUTPUT"
+          fi
+          if matches '^(apps/mobile/|scripts/mobile-)'; then
             echo ui=true >> "$GITHUB_OUTPUT"
           else
             echo ui=false >> "$GITHUB_OUTPUT"
-            echo "UI tests skipped: the change does not touch apps/mobile; they run daily on main." >> "$GITHUB_STEP_SUMMARY"
+            echo "UI tests skipped: the change does not touch apps/mobile; they run nightly on main, or add the full-tests label and push." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   check:
     name: Release build reaches no upstream service
+    needs: changes
+    if: needs.changes.outputs.bundle == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -105,10 +125,11 @@ jobs:
         with:
           node-version-file: package.json
           cache: true
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+      # The runner image's own Java 17: a nightly once failed downloading one.
+      - name: Use Java 17
+        run: |
+          echo "JAVA_HOME=${JAVA_HOME_17_X64:?}" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
       - name: Build the release APK
         working-directory: apps/mobile
         # Expo's release build type signs with the debug key, which an emulator accepts.
@@ -128,13 +149,19 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          # Without Google's apps: their first-boot work starves the emulator, which then drops adb
+          # (#677).
+          target: default
           disable-animations: true
-          # Each line runs in its own shell.
+          # Each line runs in its own shell. No "isn't responding" dialog may cover the app, and
+          # this image needs gesture navigation set to leave the app its full height.
           script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
             adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell cmd uimode night yes
             adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             bash apps/mobile/maestro/run-flows.sh 10.0.2.2 "$RUNNER_TEMP/ui-android"
       - name: Upload screenshots
         if: ${{ !cancelled() }}
@@ -145,6 +172,7 @@ jobs:
             ${{ runner.temp }}/ui-android/screenshots
             ${{ runner.temp }}/ui-android/maestro
             ${{ runner.temp }}/ui-android/host/server.log
+            ${{ runner.temp }}/ui-android/host/userdata/logs/event-loop-stalls.ndjson
           if-no-files-found: warn
 
   ui-ios:
@@ -161,10 +189,11 @@ jobs:
         with:
           node-version-file: package.json
           cache: true
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+      # The runner image's own Java 17: a nightly once failed downloading one.
+      - name: Use Java 17
+        run: |
+          echo "JAVA_HOME=${JAVA_HOME_17_arm64:?}" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_arm64/bin" >> "$GITHUB_PATH"
       - name: Build the release app for the simulator
         working-directory: apps/mobile
         run: |
@@ -206,7 +235,30 @@ jobs:
             ${{ runner.temp }}/ui-ios/screenshots
             ${{ runner.temp }}/ui-ios/maestro
             ${{ runner.temp }}/ui-ios/host/server.log
+            ${{ runner.temp }}/ui-ios/host/userdata/logs/event-loop-stalls.ndjson
           if-no-files-found: warn
+
+  # Also on a cancelled job: a UI suite cancelled at its time limit is not a failure().
+  nightly_issue:
+    name: Report a failing nightly
+    needs: [changes, check, ui-android, ui-ios]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/nightly-issue.cjs
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const { reportFailingNightly } = require("./.github/scripts/nightly-issue.cjs");
+            await reportFailingNightly({ github, context, workflow: "mobile.yml" });
 
   ios-release:
     name: iOS to TestFlight
@@ -346,10 +398,11 @@ jobs:
         with:
           node-version-file: package.json
           cache: true
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+      # The runner image's own Java 17: a nightly once failed downloading one.
+      - name: Use Java 17
+        run: |
+          echo "JAVA_HOME=${JAVA_HOME_17_X64:?}" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
       - name: Build and sign the bundle
         working-directory: apps/mobile
         env:

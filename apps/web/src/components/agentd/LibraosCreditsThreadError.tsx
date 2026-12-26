@@ -1,6 +1,7 @@
 import {
   libraosMemberCredits,
   libraosOwnerCredits,
+  libraosPlanLimitUntil,
   type EnvironmentId,
   type LibraosCreditsRefusal,
   type LibraosGatewayOwnerCredits,
@@ -20,10 +21,11 @@ import {
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
+import { useAmountsHidden } from "./amounts";
 import { libraosTeamOwner } from "./libraosAccount.logic";
 import { BuyLibraosCreditsButton, ExternalLink } from "./LibraosCredits";
 import { SeeLibraosPlansButton } from "./LibraosPlans";
-import { formatCreditsUsd, libraosPlanLimitUntil } from "./libraosCredits.logic";
+import { formatCreditsUsd } from "./libraosCredits.logic";
 
 /**
  * Replaces the generic error banner for a Gateway credit refusal: Buy credits, See plans, Retry when
@@ -52,7 +54,8 @@ export function LibraosCreditsThreadError({
   const locale = useLocale();
   const credits = useLibraosCredits(environmentId);
   const member = libraosMemberCredits(credits.data);
-  const owner = libraosOwnerCredits(credits.data);
+  const amountsHidden = useAmountsHidden();
+  const owner = amountsHidden ? null : libraosOwnerCredits(credits.data);
   const forMember = member !== null || refusal === "member-limit";
   const teamOwner = libraosTeamOwner(member?.admin);
   const retry =

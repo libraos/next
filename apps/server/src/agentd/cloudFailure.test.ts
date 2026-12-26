@@ -308,6 +308,23 @@ describe("cloud-first routing refusals", () => {
     expect(cloudJobNote("needs_attention", [null, message])).toBe(reason);
   });
 
+  it("says Cloud's words for a team on its company gateway, never credits or an upgrade", () => {
+    const cloud =
+      "Your team's Enterprise plan's model use is on your company gateway: https://gateway.example.com.";
+    for (const message of [
+      `cloud submit: submit refused (model_use_on_gateway): job api: 402 model_use_on_gateway: ${cloud}`,
+      `cloud submit: ${JSON.stringify({ code: "model_use_on_gateway", reason: "company_gateway", message: cloud })}`,
+    ]) {
+      expect(cloudReason(message)).toBe(cloud);
+      expect(cloudJobNote("needs_attention", [null, message])).toBe(cloud);
+    }
+    // Engine's park before it knew the code: its own fix and pages are not shown.
+    const park =
+      "model_use_on_gateway: Console refused the job's credit hold; buy credits or raise the plan in Console, then unpark it; upgrade: https://console.example.com/plans";
+    expect(cloudJobNote("needs_attention", [park])).toBe(CLOUD_REASONS.companyGateway);
+    expect(refusedBeforeTask(park)).toBe(false);
+  });
+
   it("is never a refusal before a task: Engine parks the handoff it made", () => {
     expect(refusedBeforeTask("cloud submit: plan_limit_reached: Console refused")).toBe(false);
   });

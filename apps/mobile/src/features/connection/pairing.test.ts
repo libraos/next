@@ -51,13 +51,16 @@ describe("buildPairingUrl", () => {
 });
 
 describe("extractPairingUrlFromQrPayload", () => {
-  it("unwraps mobile deep links that carry an encoded pairing url", () => {
-    expect(
-      extractPairingUrlFromQrPayload(
-        "t3code://pair?pairingUrl=https%3A%2F%2Fremote.example.com%2Fpair%23token%3Dpairing-token",
-      ),
-    ).toBe("https://remote.example.com/pair#token=pairing-token");
-  });
+  it.each(["t3code", "t3code-dev", "t3code-preview", "t3nitro", "t3nitro-dev"])(
+    "unwraps %s:// deep links that carry an encoded pairing url",
+    (scheme) => {
+      expect(
+        extractPairingUrlFromQrPayload(
+          `${scheme}://pair?pairingUrl=https%3A%2F%2Fremote.example.com%2Fpair%23token%3Dpairing-token`,
+        ),
+      ).toBe("https://remote.example.com/pair#token=pairing-token");
+    },
+  );
 });
 
 describe("parsePairingUrl", () => {
@@ -81,6 +84,14 @@ describe("pairingUrlToSubmit", () => {
     expect(pairingUrlToSubmit(scanned, "https://desktop.example.com", "pairing-token")).toBe(
       scanned,
     );
+  });
+
+  it("keeps a hosted link whose address the form shows in another spelling", () => {
+    const hosted =
+      "https://app.example.com/pair?host=Box.Example.com%2Ft3#token=pairing-token&relay=https%3A%2F%2Frelay.example.com";
+    const { host, code } = parsePairingUrl(hosted);
+    expect(host).toBe("Box.Example.com/t3");
+    expect(pairingUrlToSubmit(hosted, host, code)).toBe(hosted);
   });
 
   it("builds the link from the fields once either was edited", () => {

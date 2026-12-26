@@ -161,6 +161,25 @@ describe("mobile model options", () => {
     );
   });
 
+  it("names two accounts of one provider apart when the server gives both the driver's name", () => {
+    const config = {
+      providers: ["antigravity", "antigravity_2"].map((instanceId) => ({
+        instanceId,
+        driver: "antigravity",
+        displayName: "Antigravity",
+        enabled: true,
+        installed: true,
+        availability: "available",
+        auth: { status: "authenticated" },
+        models: [{ slug: "gemini", name: "Gemini", capabilities: null }],
+      })),
+    } as unknown as ServerConfig;
+    const groups = groupByProvider(buildModelOptions(config, null, undefined, null));
+
+    expect(groups.map((group) => group.providerLabel)).toEqual(["Antigravity", "Antigravity 2"]);
+    expect(groups.map((group) => group.models[0]?.providerBadge?.showBadge)).toEqual([true, true]);
+  });
+
   it("keeps accounts in the continuation group and excludes other providers", () => {
     const config = {
       providers: [
@@ -321,6 +340,50 @@ describe("mobile model options", () => {
       isModelSelectionUnavailable(mixed, { instanceId: opencode, model }, null);
     expect(unavailable("libraos/openai/gpt-6-astra")).toBe(true);
     expect(unavailable("openai/gpt-5.4")).toBe(false);
+  });
+
+  it("sends an old thread's model the Enterprise split moved to the agent that runs it", () => {
+    const gatewayAgent = (
+      instanceId: string,
+      driver: string,
+      displayName: string,
+      slugs: string[],
+    ) => ({
+      instanceId,
+      driver,
+      displayName,
+      enabled: true,
+      installed: true,
+      auth: { status: "authenticated" },
+      models: slugs.map((slug) => ({ slug, name: slug, isCustom: true, capabilities: null })),
+    });
+    const qwen = "Qwen/Qwen3.5-Plus";
+    const claude = "anthropic/claude-opus-5-5";
+    const config = {
+      providers: [
+        gatewayAgent("libraosPi", "pi", "Pi · LibraOS", [`libraos/${qwen}`]),
+        gatewayAgent("libraosClaude", "claudeAgent", "Claude Code · LibraOS", [claude, qwen]),
+        gatewayAgent("libraosCodex", "codex", "Codex · LibraOS", ["openai/gpt-5.5", qwen]),
+      ],
+    } as unknown as ServerConfig;
+    const pi = { instanceId: ProviderInstanceId.make("libraosPi"), model: `libraos/${claude}` };
+
+    expect(isModelSelectionUnavailable(config, pi, null)).toBe(true);
+    expect(describeUnavailableModelSelection(config, pi, null)).toEqual({
+      title: "Pi · LibraOS model unavailable",
+      detail:
+        "On the Enterprise plan, this model runs in Claude Code · LibraOS. Start a new thread in Claude Code · LibraOS.",
+    });
+    const codex = { instanceId: ProviderInstanceId.make("libraosCodex"), model: claude };
+    expect(describeUnavailableModelSelection(config, codex, null).detail).toContain(
+      "Start a new thread in Claude Code · LibraOS.",
+    );
+
+    // A model no agent lists any more is the key's doing, as without Enterprise.
+    const gone = { ...pi, model: "libraos/anthropic/claude-sonnet-4" };
+    expect(describeUnavailableModelSelection(config, gone, null).detail).toContain(
+      "LibraOS Gateway key",
+    );
   });
 
   it("keeps legacy models out of implicit defaults", () => {
@@ -531,6 +594,31 @@ describe("synchronized mobile model visibility", () => {
       isHidden: true,
       selection: saved,
     });
+  });
+
+  it.each(["libraosAntigravity", "gw-co-antigravity"])("accepts %s's default alias", (id) => {
+    const instanceId = ProviderInstanceId.make(id);
+    const saved = { instanceId, model: "antigravity-default" };
+    const gateway = {
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: { [instanceId]: { driver: "antigravity", enabled: true } },
+      },
+      providers: [
+        {
+          instanceId,
+          driver: "antigravity",
+          enabled: true,
+          installed: true,
+          status: "ready",
+          auth: { status: "authenticated" },
+          models: [{ ...models[1], isDefault: true, aliases: [saved.model] }],
+        },
+      ],
+    } as unknown as ServerConfig;
+
+    expect(isModelSelectionUnavailable(gateway, saved, null)).toBe(false);
+    expect(isModelSelectionUnavailable(gateway, { instanceId, model: "gone" }, null)).toBe(true);
   });
 
   describe("managed provider policy", () => {

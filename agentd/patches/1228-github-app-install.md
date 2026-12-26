@@ -9,5 +9,5 @@ the Start dialog's job: Background tasks has no rerun for finished cloud tasks.
 New file: `apps/web/src/components/agentd/GitHubAppInstall.tsx`.
 
 - `packages/contracts/src/agentd.ts` — `cloud.problem: "repository"` on a task.
-- `apps/web/src/i18n/translations/*.json` — the new text in every language.
+- `apps/web/src/i18n/translations/*.json` — the new text in every language. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md` — a cloud task needs the GitHub App, and where to install it.

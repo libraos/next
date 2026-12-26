@@ -46,7 +46,8 @@ import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/ser
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { shortcutLabelForCommand } from "../../keybindings";
-import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import type { EnvironmentUsageStatus } from "@t3tools/client-runtime/state/usage-selection";
+import { useUsage } from "../../state/usage";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   enumerateDays,
@@ -59,7 +60,11 @@ import {
   formatUsd,
   makeWindow,
 } from "@t3tools/shared/usageFormat";
-import { formatUsageContractMismatch, usageSourceMessages } from "@t3tools/shared/usageFormatCopy";
+import {
+  formatUsageContractMismatch,
+  formatCacheSavings,
+  usageSourceMessages,
+} from "@t3tools/shared/usageFormatCopy";
 import { Button, InlineButton } from "../ui/button";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -84,6 +89,7 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
+import { useAmountsHidden } from "../agentd/amounts";
 import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
 import { UsageLimitsSection } from "./UsageLimits";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
@@ -206,7 +212,17 @@ export function UsagePage() {
       preferences.windowDays === 1 ? "hour" : "day",
     ),
   }));
-  const metric = preferences.metric;
+  const amountsHidden = useAmountsHidden();
+  // Without amounts the page opens on tokens, whatever was chosen before.
+  const [chosenHere, setChosenHere] = useState<UsageMetric>("tokens");
+  const metric = !amountsHidden
+    ? preferences.metric
+    : chosenHere === "cost"
+      ? "tokens"
+      : chosenHere;
+  const metricOptions = METRIC_OPTIONS.filter(
+    (option) => !amountsHidden || option.value !== "cost",
+  );
   const showingLimits = metric === "limits";
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [limitsNow, setLimitsNow] = useState(() => Date.now());
@@ -267,6 +283,7 @@ export function UsagePage() {
   };
   const selectMetric = (nextMetric: UsageMetric) => {
     if (nextMetric === "limits") setLimitsNow(Date.now());
+    setChosenHere(nextMetric);
     updatePreferences({ metric: nextMetric });
   };
   const refreshLimits = (automatic = false) =>
@@ -309,7 +326,7 @@ export function UsagePage() {
       modalActionsRef.current?.close();
       return;
     }
-    const metricOption = METRIC_OPTIONS.find((option) => option.command === command);
+    const metricOption = metricOptions.find((option) => option.command === command);
     const periodOption = WINDOW_OPTIONS.find((option) => option.command === command);
     if (!metricOption && !periodOption) return;
 
@@ -410,7 +427,7 @@ export function UsagePage() {
             isPartial={isPartial}
             duplicateSources={merged.duplicateSources}
             contractMismatches={merged.contractMismatches}
-            onOpenModelPrices={() => setPriceDialog({})}
+            onOpenModelPrices={amountsHidden ? null : () => setPriceDialog({})}
           />
         </WorkspaceBreadcrumbItem>
         <WorkspaceBreadcrumbSeparator />
@@ -455,7 +472,7 @@ export function UsagePage() {
             if (isUsageMetric(value)) selectMetric(value);
           }}
         >
-          {METRIC_OPTIONS.map((option) => (
+          {metricOptions.map((option) => (
             <Toggle key={option.value} value={option.value} title={shortcutTitle(option)}>
               {m(option.label)}
             </Toggle>
@@ -511,7 +528,7 @@ export function UsagePage() {
             <SelectValue>{metricOptionLabel && m(metricOptionLabel)}</SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
-            {METRIC_OPTIONS.map((option) => (
+            {metricOptions.map((option) => (
               <SelectItem key={option.value} value={option.value} title={shortcutTitle(option)}>
                 {m(option.label)}
               </SelectItem>
@@ -561,7 +578,7 @@ export function UsagePage() {
                 now={limitsNow}
               />
             ) : shown === null ? (
-              <UsageSkeleton />
+              <UsageSkeleton amountsHidden={amountsHidden} />
             ) : !canReadDiagnostics ? (
               <div className="space-y-2 py-12 text-center text-sm text-muted-foreground">
                 {selectedEnvironments.map((environment) => (
@@ -585,6 +602,7 @@ export function UsagePage() {
                 hiddenProviders={hiddenProviders}
                 refreshingUsage={refreshingUsage}
                 showChatGptSharing={showChatGptSharing}
+                amountsHidden={amountsHidden}
                 onSelectModel={selectUsageModel}
               />
             )}
@@ -596,6 +614,7 @@ export function UsagePage() {
           models={merged.models}
           environments={shown?.environments ?? selectedEnvironments}
           metric={metric === "tokens" ? "tokens" : "cost"}
+          amountsHidden={amountsHidden}
           chartWindow={{
             days,
             hours,
@@ -607,7 +626,7 @@ export function UsagePage() {
           onSetPrice={(model) => setPriceDialog({ model })}
         />
       )}
-      {priceDialog ? (
+      {priceDialog && !amountsHidden ? (
         <UsagePriceOverrides
           usage={environments}
           initialSelectedEnvironmentIds={selectedEnvironmentIds}
@@ -633,6 +652,7 @@ function UsageOverview({
   hiddenProviders,
   refreshingUsage,
   showChatGptSharing,
+  amountsHidden,
   onSelectModel,
 }: {
   readonly merged: MergedUsage;
@@ -646,6 +666,7 @@ function UsageOverview({
   readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
   readonly refreshingUsage: boolean;
   readonly showChatGptSharing: boolean;
+  readonly amountsHidden: boolean;
   readonly onSelectModel: (key: string) => void;
 }) {
   const gt = useGT();
@@ -817,7 +838,9 @@ function UsageOverview({
                           other: "tokens",
                         },
                       )}`
-                    : gt`${{ share: formatPercent(share, undefined, locale) }} of tokens · ${{ cost: formatUsd(totals?.costUsd ?? 0, locale) }}`}
+                    : amountsHidden
+                      ? gt`${{ share: formatPercent(share, undefined, locale) }} of tokens`
+                      : gt`${{ share: formatPercent(share, undefined, locale) }} of tokens · ${{ cost: formatUsd(totals?.costUsd ?? 0, locale) }}`}
                 </p>
               </div>
             );
@@ -854,7 +877,12 @@ function UsageOverview({
         <h2 className="text-sm font-medium text-foreground">
           <T>Totals</T>
         </h2>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-1 md:grid-cols-5">
+        <dl
+          className={cn(
+            "grid grid-cols-2 gap-x-6 gap-y-4 py-1",
+            amountsHidden ? "md:grid-cols-4" : "md:grid-cols-5",
+          )}
+        >
           <Metric
             loading={loadingPartial}
             label={gt`Processed tokens`}
@@ -875,11 +903,13 @@ function UsageOverview({
             label={gt({ context: "output tokens" })`Output`}
             value={formatTokens(merged.outputTokens, locale)}
           />
-          <Metric
-            loading={loadingPartial}
-            label={gt`Cache savings`}
-            value={formatUsd(merged.costQuality.cacheSavingsUsd, locale)}
-          />
+          {amountsHidden ? null : (
+            <Metric
+              loading={loadingPartial}
+              label={gt`Cache savings`}
+              value={formatCacheSavings(merged.costQuality, m, locale)}
+            />
+          )}
         </dl>
       </section>
 
@@ -948,9 +978,11 @@ function UsageOverview({
                 <th className="w-full py-2 text-left font-normal">
                   <T>Model</T>
                 </th>
-                <th className="py-2 pl-6 font-normal">
-                  <T>Cost</T>
-                </th>
+                {amountsHidden ? null : (
+                  <th className="py-2 pl-6 font-normal">
+                    <T>Cost</T>
+                  </th>
+                )}
                 <th className="hidden py-2 pl-6 font-normal sm:table-cell">
                   <T context="column heading, percentage share">Share</T>
                 </th>
@@ -962,7 +994,10 @@ function UsageOverview({
             <tbody>
               {breakdownModels.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-muted-foreground">
+                  <td
+                    colSpan={amountsHidden ? 4 : 5}
+                    className="py-6 text-center text-muted-foreground"
+                  >
                     <T>No activity in this window.</T>
                   </td>
                 </tr>
@@ -1003,15 +1038,17 @@ function UsageOverview({
                           </div>
                         ) : null}
                       </td>
-                      <td className={cn("py-2.5 pl-6 text-foreground", rowFigures)}>
-                        {isModelCostUnknown(model) ? (
-                          <span className="text-muted-foreground">
-                            <T>Unpriced</T>
-                          </span>
-                        ) : (
-                          formatUsd(model.costUsd, locale)
-                        )}
-                      </td>
+                      {amountsHidden ? null : (
+                        <td className={cn("py-2.5 pl-6 text-foreground", rowFigures)}>
+                          {isModelCostUnknown(model) ? (
+                            <span className="text-muted-foreground">
+                              <T>Unpriced</T>
+                            </span>
+                          ) : (
+                            formatUsd(model.costUsd, locale)
+                          )}
+                        </td>
+                      )}
                       <td className={cn("hidden py-2.5 pl-6 sm:table-cell", rowFigures)}>
                         {share === null ? "" : formatPercent(share, undefined, locale)}
                       </td>
@@ -1043,9 +1080,11 @@ function UsageOverview({
                       {PROVIDER_PRESENTATION[provider].label}
                     </th>
                   ))}
-                  <th className="py-2 pl-4 text-right font-normal">
-                    <T>Total</T>
-                  </th>
+                  {amountsHidden ? null : (
+                    <th className="py-2 pl-4 text-right font-normal">
+                      <T>Total</T>
+                    </th>
+                  )}
                   <th className="py-2 pr-2 pl-4 text-right font-normal">
                     <T>Tokens</T>
                   </th>
@@ -1055,7 +1094,7 @@ function UsageOverview({
                 {breakdownPeriods.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={activeProviders.length + 3}
+                      colSpan={activeProviders.length + (amountsHidden ? 2 : 3)}
                       className="py-6 text-center text-muted-foreground"
                     >
                       <T>No activity in this window.</T>
@@ -1086,17 +1125,24 @@ function UsageOverview({
                             figureClass(loadingProviders.has(provider)),
                           )}
                         >
-                          {formatUsd(period.byProvider.get(provider)?.costUsd ?? 0, locale)}
+                          {amountsHidden
+                            ? formatTokens(
+                                period.byProvider.get(provider)?.totalTokens ?? 0,
+                                locale,
+                              )
+                            : formatUsd(period.byProvider.get(provider)?.costUsd ?? 0, locale)}
                         </td>
                       ))}
-                      <td
-                        className={cn(
-                          "py-2 pl-4 text-right text-foreground tabular-nums",
-                          figureClass(loadingPartial),
-                        )}
-                      >
-                        {formatUsd(period.costUsd, locale)}
-                      </td>
+                      {amountsHidden ? null : (
+                        <td
+                          className={cn(
+                            "py-2 pl-4 text-right text-foreground tabular-nums",
+                            figureClass(loadingPartial),
+                          )}
+                        >
+                          {formatUsd(period.costUsd, locale)}
+                        </td>
+                      )}
                       <td
                         className={cn(
                           "py-2 pr-2 pl-4 text-right text-muted-foreground tabular-nums",
@@ -1224,7 +1270,8 @@ function UsageEnvironmentFilter({
   readonly isPartial: boolean;
   readonly duplicateSources: readonly string[];
   readonly contractMismatches: MergedUsage["contractMismatches"];
-  readonly onOpenModelPrices: () => void;
+  /** Null where the page shows no amounts, so there is nothing to price. */
+  readonly onOpenModelPrices: (() => void) | null;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1375,11 +1422,15 @@ function UsageEnvironmentFilter({
             contractMismatches={contractMismatches}
           />
         ) : null}
-        <MenuSeparator />
-        <MenuItem onClick={onOpenModelPrices}>
-          <SlidersHorizontalIcon aria-hidden />
-          <T>Model prices</T>
-        </MenuItem>
+        {onOpenModelPrices === null ? null : (
+          <>
+            <MenuSeparator />
+            <MenuItem onClick={onOpenModelPrices}>
+              <SlidersHorizontalIcon aria-hidden />
+              <T>Model prices</T>
+            </MenuItem>
+          </>
+        )}
       </MenuPopup>
     </Menu>
   );
@@ -1451,7 +1502,7 @@ function UsageProviderFilter({
   );
 }
 
-function UsageSkeleton() {
+function UsageSkeleton({ amountsHidden }: { readonly amountsHidden: boolean }) {
   const gt = useGT();
   return (
     <>
@@ -1495,7 +1546,7 @@ function UsageSkeleton() {
             gt`Cached input`,
             gt`Uncached input`,
             gt({ context: "output tokens" })`Output`,
-            gt`Cache savings`,
+            ...(amountsHidden ? [] : [gt`Cache savings`]),
           ]}
         />
       </section>

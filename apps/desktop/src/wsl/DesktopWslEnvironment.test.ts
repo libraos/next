@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the executed suite runs the generated install script through a real POSIX shell.
+// oxlint-disable effecttsgo/node-builtin-import -- the executed suite runs the generated install script through a real POSIX shell.
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -11,16 +11,20 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { afterAll, expect } from "vite-plus/test";
 import * as NodeChildProcess from "node:child_process";
 
+import { buildWslCliCommandScript } from "./wslCliCommand.ts";
 import { ManagedPolicyFileError } from "@t3tools/shared/managedPolicyFile";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
 import {
   buildWslRuntimeInstallScript,
   makeIsAvailable,
+  makeWslServiceRegistryReader,
   buildWslRuntimePruneScript,
   buildWslRuntimeProbeScript,
   parseResolvedPath,
   parseWslRuntimeRoot,
   windowsToWslPathImpl,
+  WslServiceRegistry,
+  type WslServiceRegistryReader,
 } from "./DesktopWslEnvironment.ts";
 
 // The install script only fails the way this file cares about when a real shell
@@ -98,12 +102,12 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
       [
         "set -eu",
         "work=$(mktemp -d)",
-        'stage="$work/stage/t3-0.0.0-linux-x64"',
+        'stage="$work/stage/libraos-next-0.0.0-linux-x64"',
         'mkdir -p "$stage/node_modules/node-pty/build/Release" "$work/home"',
         `printf '%s' ${sh(serverEntry)} > "$stage/t3"`,
         'chmod +x "$stage/t3"',
         `printf '%s' 'pty-native-payload' > "$stage/node_modules/node-pty/build/Release/pty.node"`,
-        `tar -czf "$work/wsl-runtime.tar.gz" -C "$work/stage" t3-0.0.0-linux-x64`,
+        `tar -czf "$work/wsl-runtime.tar.gz" -C "$work/stage" libraos-next-0.0.0-linux-x64`,
         `printf 'work:%s\\n' "$work"`,
         `printf 'archiveSha:%s\\n' "$(sha256sum "$work/wsl-runtime.tar.gz" | cut -d ' ' -f 1)"`,
       ].join("\n"),
@@ -136,10 +140,11 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     };
   };
 
-  const probeFixture = (fixture: ReturnType<typeof createFixture>) =>
+  const probeFixture = (fixture: ReturnType<typeof createFixture>, profile: string = "") =>
     runShell(
       [
         `export HOME=${sh(`${fixture.work}/home`)}`,
+        profile,
         'export NVM_DIR="$HOME/.nvm" FNM_DIR="$HOME/.fnm" VOLTA_HOME="$HOME/.volta"',
         "bash() { (",
         "  command() {",
@@ -153,6 +158,32 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         buildWslRuntimeProbeScript(),
       ].join("\n"),
     );
+
+  it("installs lnext against the fork's WSL runtime and respects the configured home", () => {
+    const fixture = createFixture();
+    expect(fixture.install().status).toBe(0);
+    const result = runShell(
+      [
+        "set -u",
+        `export HOME=${sh(`${fixture.work}/home`)}`,
+        "unset LIBRAOS_NEXT_HOME AGENTD_DESKTOP_HOME",
+        'export T3CODE_HOME="$HOME/upstream-unavailable"',
+        'export LIBRAOS_NEXT_HOME="$HOME/next-custom"',
+        'mv "$HOME/.agentd-desktop" "$LIBRAOS_NEXT_HOME" || exit 1',
+        'mkdir -p "$HOME/.local/bin"',
+        'export PATH="$HOME/.local/bin:/usr/bin:/bin"',
+        `printf '%s' ${sh('#!/bin/sh\nprintf "%s\\n" "__T3CODE_LOGIN_PATH__" "$PATH"\n')} > "$HOME/test-login-shell"`,
+        'chmod +x "$HOME/test-login-shell"',
+        'getent() { printf "user:x:1000:1000::%s:%s\n" "$HOME" "$HOME/test-login-shell"; }',
+        "{",
+        buildWslCliCommandScript("install"),
+        "}",
+        '"$HOME/.local/bin/lnext" --version',
+      ].join("\n"),
+    );
+    expect(result.status, result.stderr || result.stdout).toBe(0);
+    expect(result.stdout).toContain("t3code wsl runtime test server 0.0.0");
+  });
 
   it("discovers version-managed Node for providers with a standalone runtime", () => {
     const fixture = createFixture();
@@ -178,6 +209,16 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     expect(provider.stdout).toBe("linux-node-provider\n");
   });
 
+  it("passes on a profile's LIBRAOS_NEXT_HOME over its T3CODE_HOME", () => {
+    const fixture = createFixture();
+    const both = probeFixture(fixture, "export LIBRAOS_NEXT_HOME=/srv/next T3CODE_HOME=/srv/t3");
+    expect(both.status, both.stderr).toBe(0);
+    expect(readField(both.stdout, "t3Home")).toBe("/srv/next");
+
+    const legacy = probeFixture(fixture, "unset LIBRAOS_NEXT_HOME; export T3CODE_HOME=/srv/t3");
+    expect(readField(legacy.stdout, "t3Home")).toBe("/srv/t3");
+  });
+
   it("reuses a warm cache without touching the archive", () => {
     const fixture = createFixture();
     expect(fixture.install().status).toBe(0);
@@ -187,6 +228,9 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
 
     expect(warm.status, warm.stderr).toBe(0);
     expect(parseWslRuntimeRoot(warm.stdout)).toBe(fixture.runtimeRoot);
+    // The t3 command in WSL runs whichever runtime the backend selected last.
+    const current = runShell(`set -eu\nreadlink ${sh(`${fixture.runtimeParent}/current`)}`);
+    expect(current.stdout.trim()).toBe(fixture.runtimeId);
   });
 
   it("reinstalls a cache whose executable was truncated", () => {
@@ -301,6 +345,7 @@ const registrySpawner = (keys: ReadonlyArray<string>) =>
 const isAvailable = (
   policy?: Parameters<typeof DesktopManagedPolicy.layerTest>[0],
   serviceKeys: ReadonlyArray<string> = [STORE_SERVICE],
+  registryReader?: WslServiceRegistryReader,
 ) =>
   makeIsAvailable("win32", "/windows").pipe(
     Effect.provide(
@@ -310,8 +355,55 @@ const isAvailable = (
         DesktopManagedPolicy.layerTest(policy),
       ),
     ),
+    Effect.provideService(WslServiceRegistry, registryReader),
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, registrySpawner(serviceKeys)),
   );
+
+const fakeKoffiRegistry = (statusBySubKey: Readonly<Record<string, number>>) => {
+  const closedHandles: Array<string> = [];
+  let nextHandle = 1;
+  const reader = makeWslServiceRegistryReader(
+    async () =>
+      ({
+        out: (type: unknown) => type,
+        pointer: (type: unknown) => type,
+        load: (library: string | null) => {
+          assert.strictEqual(library, "advapi32.dll");
+          return {
+            func: (_cc: string, name: string) => {
+              if (name === "RegOpenKeyExW") {
+                const fn = Object.assign(() => 0, {
+                  async: (
+                    _root: number,
+                    subKey: string,
+                    _options: number,
+                    _access: number,
+                    handleOut: [unknown],
+                    callback: (error: Error | null, status: number) => void,
+                  ) => {
+                    const status = statusBySubKey[subKey] ?? 2;
+                    if (status === 0) {
+                      handleOut[0] = `hkey-${nextHandle++}:${subKey}`;
+                    }
+                    callback(null, status);
+                  },
+                });
+                return fn;
+              }
+              if (name === "RegCloseKey") {
+                return (handle: string) => {
+                  closedHandles.push(handle);
+                  return 0;
+                };
+              }
+              throw new Error(`Unexpected Win32 call: ${name}`);
+            },
+          };
+        },
+      }) as unknown as typeof import("koffi"),
+  );
+  return { reader, closedHandles };
+};
 
 describe("makeIsAvailable", () => {
   it.effect("needs a registered WSL service, not just the System32 install stub", () =>
@@ -328,6 +420,61 @@ describe("makeIsAvailable", () => {
       assert.isFalse(
         yield* isAvailable(new ManagedPolicyFileError({ path: "/test", reason: "bad JSON" })),
       );
+    }),
+  );
+
+  it.effect("reads the service keys in-process without reg.exe and closes every handle", () =>
+    Effect.gen(function* () {
+      const noSpawn = ChildProcessSpawner.make(() =>
+        Effect.die("reg.exe should not be spawned when koffi succeeds"),
+      );
+      const checkWith = (statusBySubKey: Readonly<Record<string, number>>) => {
+        const { reader, closedHandles } = fakeKoffiRegistry(statusBySubKey);
+        return makeIsAvailable("win32", "/windows").pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              FileSystem.layerNoop({ exists: (path) => Effect.succeed(path === WSL_EXE) }),
+              Path.layer,
+              DesktopManagedPolicy.layerTest(),
+            ),
+          ),
+          Effect.provideService(WslServiceRegistry, reader),
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn),
+          Effect.map((available) => ({ available, closedHandles })),
+        );
+      };
+
+      const withStore = yield* checkWith({
+        "SYSTEM\\CurrentControlSet\\Services": 0,
+        "SYSTEM\\CurrentControlSet\\Services\\WSLService": 0,
+      });
+      assert.isTrue(withStore.available);
+      assert.lengthOf(withStore.closedHandles, 2);
+
+      const withInbox = yield* checkWith({
+        "SYSTEM\\CurrentControlSet\\Services": 0,
+        "SYSTEM\\CurrentControlSet\\Services\\LxssManager": 0,
+      });
+      assert.isTrue(withInbox.available);
+      assert.lengthOf(withInbox.closedHandles, 2);
+
+      const stubOnly = yield* checkWith({ "SYSTEM\\CurrentControlSet\\Services": 0 });
+      assert.isFalse(stubOnly.available);
+      assert.lengthOf(stubOnly.closedHandles, 1);
+
+      const rootDenied = yield* checkWith({ "SYSTEM\\CurrentControlSet\\Services": 5 });
+      assert.isTrue(rootDenied.available);
+      assert.lengthOf(rootDenied.closedHandles, 0);
+    }),
+  );
+
+  it.effect("falls back to reg.exe when koffi fails to load", () =>
+    Effect.gen(function* () {
+      const brokenReader = makeWslServiceRegistryReader(() =>
+        Promise.reject(new Error("koffi native binding missing")),
+      );
+      assert.isTrue(yield* isAvailable(undefined, [STORE_SERVICE], brokenReader));
+      assert.isFalse(yield* isAvailable(undefined, [], brokenReader));
     }),
   );
 });

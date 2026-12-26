@@ -1,3 +1,4 @@
+import { RegistryContext } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   type AgentdApproval,
@@ -14,6 +15,7 @@ import {
   type RepositoryIdentity,
   type AuthSessionState,
   type ScopedThreadRef,
+  ThreadIssueLink,
   type ThreadPullRequestLink,
   type VcsRef,
 } from "@t3tools/contracts";
@@ -24,19 +26,23 @@ import {
   type ContextWindowSnapshot,
 } from "@t3tools/client-runtime/state/context-window";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import "~/index.css";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 
+const decodeIssueLink = Schema.decodeUnknownSync(ThreadIssueLink);
 const SCRATCH_ROOT = "/home/user/.t3/scratch";
 
 const state = vi.hoisted(() => ({
   workspaceRoot: "",
   folder: "",
   pullRequests: [] as unknown[],
+  issues: [] as unknown[],
   configLoaded: true,
+  configAtom: null as unknown,
   checkpoints: [] as readonly ThreadCheckpointSummary[],
   repositoryIdentity: null as RepositoryIdentity | null,
   projection: null as ThreadStructure | null,
@@ -114,6 +120,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
           branch: null,
           runtime: null,
           pullRequests: state.pullRequests,
+          issues: state.issues,
         };
   return {
     ...(await importOriginal()),
@@ -134,6 +141,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
       ref === null || state.projection === null ? null : { projection: state.projection }) as never,
     useQuietThreadShell: threadShell as never,
     readThreadShell: threadShell as never,
+    useThreadIssueLinks: (() => state.issues) as never,
     useServerConfigs: (() =>
       new Map(
         state.configLoaded
@@ -148,6 +156,16 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
             ]
           : [],
       )) as never,
+  };
+});
+vi.mock(import("~/state/server"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      configValueAtom: (() => state.configAtom) as never,
+    },
   };
 });
 vi.mock(import("~/state/session"), async (importOriginal) => {
@@ -252,6 +270,7 @@ import { selectActiveRightPanel, useRightPanelStore } from "../../rightPanelStor
 import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { PopoverCreateHandle } from "../ui/popover";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
@@ -268,6 +287,7 @@ function setup(input: {
   workspaceRoot: string;
   folder: string;
   pullRequests?: ThreadPullRequestLink[];
+  issues?: ThreadIssueLink[];
   configLoaded?: boolean;
   checkpoints?: readonly ThreadCheckpointSummary[];
   contextWindow?: ContextWindowSnapshot | null;
@@ -282,9 +302,23 @@ function setup(input: {
   draftId?: DraftId;
 }) {
   state.configLoaded = input.configLoaded ?? true;
+  if (state.configAtom === null) {
+    state.configAtom = Atom.make<unknown>(undefined);
+  }
+  appAtomRegistry.set(
+    state.configAtom as Atom.Writable<unknown>,
+    state.configLoaded
+      ? {
+          scratchWorkspaceRoot: SCRATCH_ROOT,
+          environment: { capabilities: { pullRequests: true } },
+          settings: {},
+        }
+      : undefined,
+  );
   state.workspaceRoot = input.workspaceRoot;
   state.folder = input.folder;
   state.pullRequests = input.pullRequests ?? [];
+  state.issues = input.issues ?? [];
   state.checkpoints = input.checkpoints ?? [];
   state.repositoryIdentity = input.repositoryIdentity ?? null;
   state.projection = input.projection ?? null;
@@ -376,68 +410,70 @@ function Panel({
   const noop = () => {};
   const scriptResult = async () => ({ ok: true }) as never;
   return (
-    <ChatCanvasContext
-      value={{
-        container,
-        lane: { padding: 48, minChatWidth: 640 },
-        layout: resolveChatCanvasLayout({ container, preview: null }),
-        previewKey: null,
-        measureDetailsCard: noop,
-        detailsCardTopInset: 0,
-        preferredDetailsCard: placement,
-        detailsCardPlacement: placement,
-      }}
-    >
-      <ThreadDetailsPanel
-        anchor={fixture.anchor}
-        handle={fixture.handle}
-        environmentId={threadRef.environmentId}
-        threadId={threadRef.threadId}
-        projectId={ProjectId.make("project")}
-        {...(draftId ? { draftId } : {})}
-        composerDraftTarget={draftId ?? threadRef}
-        worktreePath={
-          worktreePath !== undefined
-            ? worktreePath
-            : draftEnvMode === undefined
-              ? state.folder
-              : null
-        }
-        isServerThread={draftEnvMode === undefined}
-        activeProjectName={state.workspaceRoot === SCRATCH_ROOT ? "No project" : "plain"}
-        activeProjectScripts={withScripts ? [] : undefined}
-        preferredScriptId={null}
-        keybindings={[]}
-        availableEditors={[]}
-        showOpenInPicker={false}
-        openInShortcutEnabled={false}
-        gitCwd={state.folder}
-        workspaceMutationId={null}
-        isGitRepo={isGitRepo}
-        offersWorkspaceModes={offersWorkspaceModes}
-        forceNewWorktree={forceNewWorktree}
-        envLocked={draftEnvMode === undefined}
-        availableEnvironments={onMachines ? machines : []}
-        {...(onMachines ? { onEnvironmentChange: noop } : {})}
-        onEnvModeChange={noop}
-        envMode={draftEnvMode ?? "local"}
-        startFromOrigin={false}
-        onStartFromOriginChange={noop}
-        onComposerFocusRequest={noop}
-        onRunProjectScript={noop}
-        onAddProjectScript={scriptResult}
-        onUpdateProjectScript={scriptResult}
-        onDeleteProjectScript={scriptResult}
-        usage={{
-          providerInstanceId: null,
-          model: null,
-          providers: [],
-          sources: [],
-          contextWindow: fixture.contextWindow,
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <ChatCanvasContext
+        value={{
+          container,
+          lane: { padding: 48, minChatWidth: 640 },
+          layout: resolveChatCanvasLayout({ container, preview: null }),
+          previewKey: null,
+          measureDetailsCard: noop,
+          detailsCardTopInset: 0,
+          preferredDetailsCard: placement,
+          detailsCardPlacement: placement,
         }}
-        taskList={null}
-      />
-    </ChatCanvasContext>
+      >
+        <ThreadDetailsPanel
+          anchor={fixture.anchor}
+          handle={fixture.handle}
+          environmentId={threadRef.environmentId}
+          threadId={threadRef.threadId}
+          projectId={ProjectId.make("project")}
+          {...(draftId ? { draftId } : {})}
+          composerDraftTarget={draftId ?? threadRef}
+          worktreePath={
+            worktreePath !== undefined
+              ? worktreePath
+              : draftEnvMode === undefined
+                ? state.folder
+                : null
+          }
+          isServerThread={draftEnvMode === undefined}
+          activeProjectName={state.workspaceRoot === SCRATCH_ROOT ? "No project" : "plain"}
+          activeProjectScripts={withScripts ? [] : undefined}
+          preferredScriptId={null}
+          keybindings={[]}
+          availableEditors={[]}
+          showOpenInPicker={false}
+          openIn={{ environmentId: threadRef.environmentId, cwd: null }}
+          openInShortcutEnabled={false}
+          gitCwd={state.folder}
+          workspaceMutationId={null}
+          isGitRepo={isGitRepo}
+          offersWorkspaceModes={offersWorkspaceModes}
+          forceNewWorktree={forceNewWorktree}
+          envLocked={draftEnvMode === undefined}
+          availableEnvironments={onMachines ? machines : []}
+          {...(onMachines ? { onEnvironmentChange: noop } : {})}
+          onEnvModeChange={noop}
+          envMode={draftEnvMode ?? "local"}
+          startFromOrigin={false}
+          onStartFromOriginChange={noop}
+          onComposerFocusRequest={noop}
+          onRunProjectScript={noop}
+          onAddProjectScript={scriptResult}
+          onUpdateProjectScript={scriptResult}
+          onDeleteProjectScript={scriptResult}
+          usage={{
+            providerInstanceId: null,
+            model: null,
+            sources: [],
+            contextWindow: fixture.contextWindow,
+          }}
+          taskList={null}
+        />
+      </ChatCanvasContext>
+    </RegistryContext.Provider>
   );
 }
 
@@ -636,7 +672,7 @@ it("opens the latest diff for a repeated output and offers the rest beyond eight
   });
   await using _screen = await render(<Panel fixture={fixture} />);
   const context = page.getByRole("region", { name: "Context" });
-  await expect.element(context.getByText("25% used")).toBeVisible();
+  await expect.element(context.getByLabelText("Context: 25% used")).toBeVisible();
   await expect.element(context.getByText("25k / 100k")).toBeVisible();
   const outputs = page.getByRole("region", { name: "Outputs" });
   const rows = outputs.getByRole("button", { name: /^Open diff for / });
@@ -646,27 +682,21 @@ it("opens the latest diff for a repeated output and offers the rest beyond eight
 
   await rows.last().click();
   expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef)).toBe("diff");
-  expect(
-    selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, threadRef),
-  ).toMatchObject({
+  expect(selectThreadDiffPanelSelection(useDiffPanelStore.getState(), threadRef)).toMatchObject({
     kind: "turn",
     turnId: olderRunId,
     filePath: "src/Older.ts",
   });
 
   await rows.first().click();
-  expect(
-    selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, threadRef),
-  ).toMatchObject({
+  expect(selectThreadDiffPanelSelection(useDiffPanelStore.getState(), threadRef)).toMatchObject({
     kind: "turn",
     turnId: latestRunId,
     filePath: "latest.ts",
   });
 
   await outputs.getByRole("button", { name: "Show all" }).click();
-  expect(
-    selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, threadRef),
-  ).toMatchObject({
+  expect(selectThreadDiffPanelSelection(useDiffPanelStore.getState(), threadRef)).toMatchObject({
     kind: "turn",
     turnId: latestRunId,
     filePath: null,
@@ -780,4 +810,31 @@ it("names the SSH host a worker runs on, and the one Hand to a worker starts on"
   await expect
     .element(page.getByRole("button", { name: "Hand to a worker SSH host box" }))
     .toBeVisible();
+});
+
+it("lists a linked issue when the project root is not a repository", async () => {
+  using fixture = setup({
+    workspaceRoot: "/work/plain",
+    folder: "/work/plain",
+    issues: [
+      decodeIssueLink({
+        tracker: "jira",
+        host: "example.atlassian.net",
+        scope: "PROJ",
+        key: "PROJ-7",
+        projectId: "project",
+        url: "https://example.atlassian.net/browse/PROJ-7",
+        source: "agent",
+        linkedAt: "2026-12-10T00:00:00.000Z",
+        displayKey: "PROJ-7",
+        title: "Linked from a plain folder",
+      }),
+    ],
+  });
+
+  await using _screen = await render(<Panel fixture={fixture} />);
+
+  await expect
+    .element(page.getByRole("link", { name: "Issue PROJ-7: Linked from a plain folder" }))
+    .toBeInTheDocument();
 });

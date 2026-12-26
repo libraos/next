@@ -5,9 +5,10 @@ import type {
   ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
-import { libraosCreditsRefusal } from "@t3tools/contracts";
+import { libraosCreditsRefusal, libraosNoModelsRefusal } from "@t3tools/contracts";
 import type { Dispatch, SetStateAction } from "react";
 import { LibraosCreditsThreadError } from "../agentd/LibraosCreditsThreadError";
+import { LibraosNoModelsThreadError } from "../agentd/LibraosNoModels";
 import {
   dismissProviderStatusBannerForSession,
   ProviderStatusBanner,
@@ -53,6 +54,7 @@ export function ChatBannerLane(props: {
     setThreadErrorBannerDismissTick((tick) => tick + 1);
   };
   const creditsRefusal = libraosCreditsRefusal(props.threadErrorInstanceId, threadError);
+  const noModelsRefusal = libraosNoModelsRefusal(props.threadErrorInstanceId, threadError);
   return (
     <div className="chat-banner-lane pointer-events-none absolute top-0 z-30 flex flex-col">
       <ProviderStatusBanner
@@ -61,7 +63,13 @@ export function ChatBannerLane(props: {
         onDismiss={() => dismissProviderStatusBannerForSession(providerStatusDismissalKey)}
         onOpenProviderSetup={onOpenProviderSetup}
       />
-      {creditsRefusal === null ? (
+      {noModelsRefusal !== null ? (
+        <LibraosNoModelsThreadError
+          environmentId={props.environmentId}
+          refusal={noModelsRefusal}
+          onDismiss={dismissThreadError}
+        />
+      ) : creditsRefusal === null ? (
         <ThreadErrorBanner
           error={threadError}
           provider={props.threadErrorProvider}

@@ -13,6 +13,7 @@ import { useState } from "react";
 
 import { agentdEnvironment, useAgentdCommands, useAgentdWorkerProviders } from "~/lib/agentdState";
 import { Button } from "../ui/button";
+import { useReasonText } from "./amounts";
 import { TASK_WORKERS } from "./startTask.logic";
 import { WorkerProviderEditor } from "./WorkerProviderSettings";
 
@@ -45,6 +46,7 @@ export function ProviderRefusedStart({
   const { retryStart } = useAgentdCommands();
   const [binding, setBinding] = useState(false);
   const [busy, setBusy] = useState(false);
+  const reasonText = useReasonText();
   const [error, setError] = useState<string | null>(null);
   const name = TASK_WORKERS[refusal.tool];
   const provider = providers.data?.tools.find((entry) => entry.tool === refusal.tool);
@@ -94,7 +96,9 @@ export function ProviderRefusedStart({
           />
         </div>
       ) : null}
-      {error !== null ? <p className="wrap-anywhere whitespace-pre-wrap">{error}</p> : null}
+      {error !== null ? (
+        <p className="wrap-anywhere whitespace-pre-wrap">{reasonText(error)}</p>
+      ) : null}
       <div className="flex gap-2">
         {binding || provider === undefined ? null : (
           <Button type="button" variant="outline" size="sm" onClick={() => setBinding(true)}>

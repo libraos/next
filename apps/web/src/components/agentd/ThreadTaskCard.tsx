@@ -36,6 +36,7 @@ import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { TimelineRowCtx, type TimelineRow } from "../chat/timelineRowContext";
 import { openBackgroundTasks } from "../chat/useRightPanelActions";
 import { Button } from "../ui/button";
+import { useAmountsHidden, useReasonText } from "./amounts";
 import { RecheckTaskButton, StopTaskButton } from "./AgentdBackgroundTaskRow";
 import {
   agentdTaskLink,
@@ -47,6 +48,7 @@ import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { placementLine } from "./cloudRouting.logic";
 import { CloudTaskReviewDialog } from "./CloudTaskReview";
 import { ExternalLinkButton } from "./GitHubAppInstall";
+import { budgetWithoutDollars } from "./startTask.logic";
 import { useTaskDirectory } from "./taskPlan";
 import {
   adminLabel,
@@ -180,7 +182,12 @@ export function ThreadTaskCard({
   const stopped = phase === "stopped";
   // Engine may still hold an ended task open (a worker that exited): Stop closes it.
   const finished = status !== null && isFinishedAgentdTask(status.state);
-  const costUsd = task?.cloud?.totalUsd ?? task?.costUsd ?? status?.cloudUsd ?? null;
+  const amountsHidden = useAmountsHidden();
+  const reasonText = useReasonText();
+  const costUsd = amountsHidden
+    ? null
+    : (task?.cloud?.totalUsd ?? task?.costUsd ?? status?.cloudUsd ?? null);
+  const cap = amountsHidden ? budgetWithoutDollars(task?.budget) : task?.budget;
   const startedAt = Date.parse(task?.started ?? status?.started ?? "");
   const title = task?.title || task?.goal || status?.title || gt`Task handed to a worker`;
   const pullRequest = task?.cloud?.pullRequest?.url ?? null;
@@ -224,11 +231,11 @@ export function ThreadTaskCard({
               ) : (
                 placementLine(placement, { github: threadTaskGitHubRefusal(offer) }, resolve)
               )}
-              {task?.budget ? (
+              {cap ? (
                 <>
                   {" · "}
                   <T>
-                    cap <Var>{task.budget}</Var>
+                    cap <Var>{cap}</Var>
                   </T>
                 </>
               ) : null}
@@ -298,11 +305,11 @@ export function ThreadTaskCard({
         ) : null}
 
         {phase === "not-started" && startProblem ? (
-          <p className="wrap-anywhere text-warning-foreground">{startProblem}</p>
+          <p className="wrap-anywhere text-warning-foreground">{reasonText(startProblem)}</p>
         ) : null}
         {stopped && (failedCheck ?? startProblem) ? (
           <p className="wrap-anywhere text-warning-foreground" data-testid="thread-task-check">
-            {failedCheck ?? startProblem}
+            {failedCheck ?? reasonText(startProblem ?? "")}
           </p>
         ) : null}
         {phase === "waiting" && task?.waitingFor ? (
@@ -521,7 +528,11 @@ function FixButton({
 }
 
 const isWorker = (value: string | null): value is AgentdWorkerTool =>
-  value === "claude" || value === "codex" || value === "opencode" || value === "pi";
+  value === "claude" ||
+  value === "codex" ||
+  value === "opencode" ||
+  value === "pi" ||
+  value === "antigravity";
 
 /**
  * Retry, or Trust this repository: a refused untrusted folder asks before Claude Code may work
@@ -550,6 +561,7 @@ function RetryStartButton({
   const task = useAgentdTask(id, environmentId).data;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reasonText = useReasonText();
   const [folder, setFolder] = useState<string | null>(null);
   if (!canStart) return null;
   const chosen: AgentdWorkerTool = isWorker(worker) ? worker : (defaultWorker ?? "claude");
@@ -597,7 +609,7 @@ function RetryStartButton({
       </Button>
       {error ? (
         <span role="alert" className="wrap-anywhere text-destructive">
-          {error}
+          {reasonText(error)}
         </span>
       ) : null}
       <ClaudeTrustDialog

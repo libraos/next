@@ -8,7 +8,7 @@ Configure under **Settings → Maintenance** (per environment):
 
 - **Background activity**: Choose **Balanced**, **Performance**, or **Battery saver**—or expand **Advanced** to customize pausing on host lock / low-power / battery, **Git fetch interval**, and provider health check intervals.
 - **Keep awake while agents work**: Prevents the host OS from sleeping while an agent turn is running.
-- **Continue threads after restarts**: Automatically resumes supported active threads after an update, crash, or reboot ([details](./updating.md#continue-threads-after-restarts)).
+- **Continue threads after restarts**: Automatically resumes supported active threads after an update, crash, or reboot ([details](./updating.md#before-you-update)).
 - **Provider update checks**: Enables checking for newer provider CLIs and updated model catalogs.
 - **Artifacts and logs / Delete now**: Manage disk cleanup ([Storage cleanup](./project-settings.md#storage-cleanup)) and database compaction ([Reclaim database space](./background-service.md#reclaim-database-space)).
 
@@ -19,9 +19,17 @@ Open **Settings → Maintenance → Diagnostics** (select an environment) to ins
 - Live server logs and recent failures
 - Trace spans and CPU/memory resource history
 - Running child processes (with controls to signal or stop them)
-- **OpenTelemetry export** (OTLP HTTP endpoints; see [Export diagnostics](./telemetry.md#export-diagnostics-to-your-own-opentelemetry-receiver))
+- **OpenTelemetry export** (OTLP HTTP endpoints; see [Export diagnostics](./telemetry.md#export-diagnostics-to-your-own-receiver))
 
-On mobile, startup crashes from the last 7 days are recorded under **Settings → Diagnostics** for bug reports.
+On mobile, startup crashes from the last 7 days are recorded under **Settings → About → Diagnostics** for bug reports.
+
+## Recurring problems
+
+Turn on **Check for recurring problems** in the Diagnostics view to see the errors that keep coming back on this computer over the last seven days, grouped from LibraOS Next's own logs and LibraOS Engine's records. It is off until you turn it on, and with `DO_NOT_TRACK` set it does not appear at all. The check runs on the computer and sends nothing.
+
+To help us fix a problem, choose **Review report**. It shows the exact text that would be sent: a code for each problem, how often it happened, version numbers and a few sample lines with names, paths, addresses and tokens removed. Nothing leaves the computer until you click **Send**, which sends it with this computer's LibraOS account. A computer sends at most three reports a day.
+
+On a phone, the same section is on the computer's **LibraOS Engine** screen.
 
 ## Inspect local trace files (`lnext trace`)
 

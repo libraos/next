@@ -76,13 +76,18 @@ export function appliedRouteSetting(input: {
 /** Where the person asked a task to run: Engine decides (auto), or they chose one. */
 export type TaskWhere = "auto" | "local" | "cloud";
 
-/** The dialog's starting choice: automatic with routing, else the setting kept on this client. */
+/**
+ * The dialog's starting choice: automatic with routing, else the setting kept on this client. A
+ * LibraOS key that may not read its account's setting (missing_scope) starts on this machine.
+ */
 export function defaultTaskWhere(
   mode: RoutingMode,
   legacySetting: "local" | "cloud",
   asked?: "local" | "cloud",
+  missingScope = false,
 ): TaskWhere {
   if (asked !== undefined) return asked;
+  if (missingScope) return "local";
   return mode === "routing" ? "auto" : legacySetting;
 }
 
@@ -172,11 +177,15 @@ export function predictPlacement(input: PlacementInput): Placement {
   if (input.githubReady === false) return local("github_not_ready");
   if (input.changes?.uncommitted === true) return local("local_changes");
   if (input.changes?.unpushed === true && !input.push) return local("local_changes");
-  // 3. Money.
+  // 3. Money: Console's own reason, else the funding's (a Console sending no funding names it).
   const exhausted = route.funding === "plan" ? "allowance_exhausted" : "no_credit";
   if (!route.eligible)
     return local(
-      route.reason === "no_credit" || route.reason === "member_limit" ? route.reason : exhausted,
+      route.reason === "no_credit" ||
+        route.reason === "member_limit" ||
+        route.reason === "allowance_exhausted"
+        ? route.reason
+        : exhausted,
     );
   if (route.funding === "plan" && route.availableNowPercent === 0)
     return local("allowance_exhausted");

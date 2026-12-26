@@ -15,8 +15,8 @@ import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import { customGatewayKeySecret, GATEWAY_KEY_SECRET } from "../gateway/gatewaySetup.ts";
-import * as ClaudeAdapterV2 from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
-import * as CodexAdapterV2 from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import * as ClaudeAdapter from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
+import * as CodexAdapter from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import * as GatewayMcp from "./GatewayMcp.ts";
 
@@ -266,7 +266,7 @@ it.effect(
         }),
       };
       const gatewayMcpServers = yield* service.servers(PROJECT);
-      const claude = ClaudeAdapterV2.claudeMcpQueryOverrides({
+      const claude = ClaudeAdapter.claudeMcpQueryOverrides({
         mcpSession,
         readOnlySandbox: false,
         gatewayMcpServers,
@@ -280,7 +280,7 @@ it.effect(
       // Codex and OpenCode are handed the same merged list.
       const handed = yield* launchMcpServers(mcpSession);
       assert.deepStrictEqual(Object.keys(handed).toSorted(), ["docs", "libraos-gateway"]);
-      const codex = CodexAdapterV2.codexThreadRuntimeParams({
+      const codex = CodexAdapter.codexThreadRuntimeParams({
         threadId: THREAD,
         mcpSession,
         pluginMcpServers: handed,

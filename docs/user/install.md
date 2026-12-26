@@ -24,7 +24,8 @@ in its name so that updates replace it in place.
 
 From 0.2.0 the app checks for a new release at launch and regularly after (see
 [Updating LibraOS Next](./updating.md)), and asks before installing it (Settings → About also has **Check for Updates**). On
-Windows and Linux it downloads and installs the update; on macOS it opens the
+Windows and Linux it downloads and installs the update. On macOS it does the same
+from 0.4.0; versions up to 0.3.1 open the
 release page, and you install the new version by hand. 0.1.10-agentd.8 and
 earlier do not check: install 0.2.0 by hand once.
 
@@ -111,7 +112,7 @@ sudo apt install ./LibraOS-Next-<version>-amd64.deb
 
 The desktop app includes the `lnext` command-line tool. `libraos-next` (the
 longer name, `libraos-next.cmd` on Windows) and the earlier names `agentd-next`
-and `lnext` are installed beside it and run the same command, so scripts that use
+and `t3` are installed beside it and run the same command, so scripts that use
 them need no change. An update adds `lnext` beside a command installed before
 it the next time the app starts. A
 new install sets it up on first launch; after an update, or any time, choose
@@ -197,6 +198,11 @@ to that environment's machine, even when you connect from another computer.
 
 Provider CLIs must be on the server's `PATH`. If LibraOS Next cannot find one, set its
 **Binary path** in provider settings, especially when using a version manager.
+The desktop app carries its own Codex for [gateways](./welcome-page.md#api-keys-and-gateways),
+used when none is on `PATH`.
+
+The Windows app also carries Git, used when the machine has none. It is set up in the background the
+first time the app starts, and a Git you install yourself is used instead.
 Cursor's executable is `cursor-agent`, although its login command is
 `agent login`. Codex connected through ChatGPT and Antigravity can use their
 managed runtimes without a `PATH` entry.

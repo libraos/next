@@ -1,9 +1,10 @@
-// @effect-diagnostics nodeBuiltinImport:off - Probes the server's native SQLite ownership lock and an SSH-launched server's command line.
+// oxlint-disable effecttsgo/node-builtin-import -- Probes the server's native SQLite ownership lock and an SSH-launched server's command line.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeUtil from "node:util";
 
 import { compareSemverVersions } from "@t3tools/shared/semver";
+import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -17,7 +18,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { m } from "../i18n/messages.ts";
 import { BACKEND_QUIT_STOP_TIMEOUT } from "./DesktopBackendManager.ts";
 
-// The fields of the server's `server-runtime.json` that identify the owner of a T3 home.
+// The fields of the server's `server-runtime.json` that identify the owner of a LibraOS Next home.
 const HomeOwnerRuntimeState = Schema.Struct({
   pid: Schema.Int,
   port: Schema.Int,
@@ -42,7 +43,7 @@ const isProcessAlive = (pid: number): boolean => {
 };
 
 /**
- * Whether a server holds the T3 home's ownership lock (an exclusive transaction on
+ * Whether a server holds the LibraOS Next home's ownership lock (an exclusive transaction on
  * `server-owner.sqlite`). A read-only read is refused with SQLITE_BUSY only while it is held.
  */
 const isHomeOwnershipLocked = Effect.fn("DesktopHomeOwner.isHomeOwnershipLocked")(function* () {
@@ -84,7 +85,7 @@ export const awaitHomeOwnershipRelease = Effect.fn("DesktopHomeOwner.awaitHomeOw
   }),
 );
 
-/** The live server recorded as owning the desktop's T3 home. Only call once the ownership lock is known held: a live PID alone may be reused. */
+/** The live server recorded as owning the desktop's LibraOS Next home. Only call once the ownership lock is known held: a live PID alone may be reused. */
 export const readLiveHomeOwner = Effect.fn("DesktopHomeOwner.readLiveHomeOwner")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -113,7 +114,7 @@ const isSshLaunchedServe = (pid: number) =>
   );
 
 /**
- * A server that a T3 Code app on another machine launched over SSH, recorded as `managed`
+ * A server that a LibraOS Next app on another machine launched over SSH, recorded as `managed`
  * under `<home>/ssh-launch/<key>/`. A newer one may have migrated the database past this app.
  */
 const isYieldingSshServer = Effect.fn("DesktopHomeOwner.isYieldingSshServer")(function* (
@@ -147,7 +148,7 @@ const isYieldingSshServer = Effect.fn("DesktopHomeOwner.isYieldingSshServer")(fu
 });
 
 /**
- * Stops a server that another machine's T3 Code app launched over SSH on this home, so this app
+ * Stops a server that another machine's LibraOS Next app launched over SSH on this home, so this app
  * can own it. That app restarts its server through the launch script, which waits on the launch
  * lock held here until this app's backend owns the home, and then adopts that backend instead.
  */
@@ -162,9 +163,10 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
     const { baseDir } = yield* DesktopEnvironment.DesktopEnvironment;
     const lockPath = path.join(baseDir, "ssh-launch", ".launch.lock");
     const lockContents = `${process.pid}\n`;
-    const takeLock = fs
-      .writeFileString(lockPath, lockContents, { flag: "wx" })
-      .pipe(Effect.retry(Schedule.spaced("250 millis")));
+    const takeLock = fs.writeFileString(lockPath, lockContents, { flag: "wx" }).pipe(
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- lock wait while another launch holds the lock; the SSH_LAUNCH_LOCK_WAIT timeout where takeLock runs ends it
+      Effect.retry(Schedule.spaced("250 millis")),
+    );
     const releaseLock = fs.readFileString(lockPath).pipe(
       Effect.flatMap((contents) => (contents === lockContents ? fs.remove(lockPath) : Effect.void)),
       Effect.ignore,
@@ -181,7 +183,10 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
       return false;
     }
 
-    yield* Effect.logInfo("stopping a server launched over SSH to use this T3 home", owner.value);
+    yield* Effect.logInfo(
+      "stopping a server launched over SSH to use this LibraOS Next home",
+      owner.value,
+    );
     yield* Effect.try({
       try: () => process.kill(owner.value.pid, "SIGTERM"),
       catch: () => undefined,
@@ -203,14 +208,41 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
   },
 );
 
-export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
-  Option.match(owner, {
-    onNone: () =>
-      m(
+/**
+ * Whether this app can own its LibraOS Next home: the lock frees within the release grace, or its owner is
+ * reclaimable from SSH. Reclaim is retried because an SSH server may record itself while we wait.
+ */
+export const awaitHomeAvailable = Effect.fn("DesktopHomeOwner.awaitHomeAvailable")(function* () {
+  const deadline =
+    (yield* Clock.currentTimeMillis) + Duration.toMillis(HOME_OWNERSHIP_RELEASE_GRACE);
+  while (yield* isHomeOwnershipLocked()) {
+    if (yield* reclaimHomeFromSshServer()) return true;
+    if ((yield* Clock.currentTimeMillis) >= deadline) return false;
+    yield* Effect.sleep(HOME_OWNERSHIP_RELEASE_POLL_INTERVAL);
+  }
+  return true;
+});
+
+/**
+ * For a home whose owner is unknown. `baseDir` is the LibraOS Next home itself (not its `userdata`), or null
+ * when the backend's home is not known here, as for a WSL distro without an absolute T3CODE_HOME.
+ */
+export const unknownHomeOwnerMessage = (baseDir: string | null): string =>
+  baseDir === null
+    ? m(
         msg(
-          "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.",
+          "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Install the current LibraOS Next CLI if `lnext` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.",
         ),
-      ),
+      )
+    : m(
+        msg`Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`lnext update\`. If the older launcher cannot update, run \`lnext service uninstall\` and optionally reinstall with \`lnext service install\` from a current CLI. Install the current LibraOS Next CLI if \`lnext\` is missing or outdated, and pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
+      );
+
+/** `baseDir` is the LibraOS Next home itself, not its `userdata` state directory. */
+export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: string): string => {
+  const uninstallCommand = `lnext service uninstall --base-dir "${baseDir}"`;
+  return Option.match(owner, {
+    onNone: () => unknownHomeOwnerMessage(baseDir),
     onSome: (owner) => {
       const variables = {
         pid: String(owner.pid),
@@ -220,18 +252,19 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg`The LibraOS Next background service is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`lnext service uninstall\`, passing \`--base-dir\` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.`,
+              msg`The LibraOS Next background service is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
             )
           : m(
-              msg`The LibraOS Next background service is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`lnext service uninstall\`, passing \`--base-dir\` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.`,
+              msg`The LibraOS Next background service is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
             );
       }
       return owner.serverVersion
         ? m(
-            msg`Another LibraOS Next server (for example \`lnext serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            msg`Another LibraOS Next server (for example \`lnext serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
           )
         : m(
-            msg`Another LibraOS Next server (for example \`lnext serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            msg`Another LibraOS Next server (for example \`lnext serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
           );
     },
   });
+};

@@ -1,5 +1,5 @@
 import "vite-plus/test/config";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- tsdown needs the asset path when it reads this config.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- tsdown needs the asset path when it reads this config.
 import * as NodePath from "node:path";
 import { defineConfig, mergeConfig } from "vite-plus";
 
@@ -86,11 +86,6 @@ export default mergeConfig(
           dependsOn: ["@t3tools/web#build"],
           cache: false,
         },
-        // A local tsbuildinfo is leftover build state, not a typecheck input.
-        typecheck: {
-          command: "effect-tsgo tsrs --noEmit",
-          cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
-        },
       },
     },
     pack: {
@@ -158,6 +153,13 @@ export default mergeConfig(
         // A packed server never reads LIBRAOS_DEV_CONSOLE_ORIGIN (apps/server/src/gateway/consoleOrigin.ts).
         __LIBRAOS_PACKED_BUILD__: "true",
         __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
+        // A cloud workspace connected as a machine installs this release's pinned server archive.
+        __T3CODE_BUILD_RELEASE_BASE_URL__: JSON.stringify(
+          repoEnv.T3CODE_BUILD_RELEASE_BASE_URL?.trim() ?? "",
+        ),
+        __T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS__: JSON.stringify(
+          repoEnv.T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS?.trim() ?? "",
+        ),
         __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),
         // The hosted app the web build links pairing to, so `pair` prints the link Settings makes.
         __T3CODE_BUILD_HOSTED_APP_URL__: JSON.stringify(

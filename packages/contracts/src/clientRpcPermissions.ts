@@ -4,6 +4,7 @@ import {
   AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
   AuthFilesystemReadScope,
+  AuthFilesystemWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthPreviewOperateScope,
@@ -26,6 +27,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mcpGatewaySignInStart]: AuthProvidersManageScope,
   [WS_METHODS.mcpGatewaySignInComplete]: AuthProvidersManageScope,
   [WS_METHODS.mcpGatewaySignOut]: AuthProvidersManageScope,
+  // Reveals only an outcome, to whoever holds the unguessable id its start returned: Settings,
+  // a thread's card and Connect (environment:maintain) all watch with it.
+  [WS_METHODS.mcpSignInWatch]: AuthOrchestrationReadScope,
   [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
   // Stopping a server signals its processes, as closing a terminal does.
@@ -35,6 +39,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverCheckOtlpEndpoint]: AuthSettingsWriteScope,
   [WS_METHODS.serverCheckSecretSource]: AuthSettingsWriteScope,
+  // The agent's commands can read the stored key, as they can read what a sent message names.
+  [WS_METHODS.secretsStorePasted]: AuthOrchestrationOperateScope,
   // Listing models spends the stored API key, so only those who can choose a model may.
   [WS_METHODS.serverListTextGeneratorModels]: AuthSettingsWriteScope,
   [WS_METHODS.serverRefreshProviders]: AuthOrchestrationReadScope,
@@ -59,6 +65,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.issueTrackersBindProject]: AuthSettingsWriteScope,
   // Writing a guide runs a model on this environment's providers, which reading one does not.
   [WS_METHODS.pullRequestsGenerateReviewGuide]: AuthOrchestrationOperateScope,
+  [WS_METHODS.filesystemCreateFolder]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsCreateFromThread]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadsMoveWorkspace]: AuthOrchestrationOperateScope,
   [WS_METHODS.sourceControlCloneRepository]: AuthSourceControlWriteScope,
@@ -88,6 +95,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scheduledTasksUpsert]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
+  [WS_METHODS.homeWidgetsDelete]: AuthOrchestrationOperateScope,
+  [WS_METHODS.homeWidgetsApplyEdits]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
   // agentd tasks start and stop agent workers on this host, as threads do.
@@ -107,6 +116,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdAnswerApproval]: AuthOrchestrationOperateScope,
   // Setting the Git identity writes the global Git config of the user the server runs as.
   [WS_METHODS.agentdSetGitIdentity]: AuthEnvironmentMaintainScope,
+  // A self-check report leaves the machine with this install's credential.
+  [WS_METHODS.agentdSelfcheckSend]: AuthEnvironmentMaintainScope,
   // Connecting an agent edits its config on this host; joining a team links the host to a server.
   [WS_METHODS.agentdConnectAgent]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdJoinTeam]: AuthEnvironmentMaintainScope,
@@ -115,13 +126,19 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdBackupCreate]: AuthFilesystemReadScope,
   // Cloud setup writes agentd's account key and [cloud] settings on this host.
   [WS_METHODS.agentdCloudConfigure]: AuthEnvironmentMaintainScope,
+  // Plan setup writes a token file and agentd's [cloud] credential settings on this host.
+  [WS_METHODS.agentdCloudPlanSetup]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAction]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAgentAccess]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAgentAccessDisclosure]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceGatewayKey]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceSession]: AuthTerminalOperateScope,
   [WS_METHODS.agentdWorkspacePorts]: AuthTerminalOperateScope,
+  // Installs and starts a server in the workspace and mints its pairing code.
+  [WS_METHODS.agentdWorkspaceMachine]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceCredential]: AuthEnvironmentMaintainScope,
+  // Enabling or running an automation starts workers that spend, as starting a task does.
+  [WS_METHODS.agentdScheduleAction]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentdCloudGitHubConnect]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdCloudGitHubWait]: AuthEnvironmentMaintainScope,
   // Making a key file private changes a mode anywhere the server user can, not only in a workspace.
@@ -132,6 +149,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdSetTeamNode]: AuthEnvironmentMaintainScope,
   // Setting agentd up accepts its EULA and writes its services on this host.
   [WS_METHODS.agentdSetupStart]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.agentdAcceptEula]: AuthEnvironmentMaintainScope,
   // Lowering the worker permission mode writes agentd's config on this host.
   [WS_METHODS.agentdLowerPermissionMode]: AuthEnvironmentMaintainScope,
   // The local worker limit is agentd's config on this host.
@@ -163,6 +181,12 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdHostedKnowledgePreview]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdHostedKnowledgeConnect]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdHostedKnowledgeDisconnect]: AuthEnvironmentMaintainScope,
+  // Copies a folder of this host to a workspace; the rest writes in that folder, as threads do.
+  [WS_METHODS.agentdFolderSyncStart]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.agentdFolderSyncBringUpToDate]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentdFolderSyncUndo]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentdFolderSyncAnswerDeletion]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentdFolderSyncForget]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentdPluginsAddSource]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdPluginsRemoveSource]: AuthEnvironmentMaintainScope,
   // Developer mode runs a folder on this host as a plugin.
@@ -190,6 +214,16 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.libraosGatewaySetPlanOverage]: AuthEnvironmentMaintainScope,
   // Spends one of the account's resets, which the host's key reaches as a checkout does.
   [WS_METHODS.libraosGatewayUsePlanReset]: AuthEnvironmentMaintainScope,
+  // Team changes act with the host's key, as its checkouts do; a dry-run invite prices one.
+  [WS_METHODS.libraosGatewayTeamInvite]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamRevokeInvite]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamRemoveMember]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamSetMemberLimit]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamSetBillingOnly]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamSetInviteByLink]: AuthEnvironmentMaintainScope,
+  // Replaces the key this host's chats and workers use.
+  [WS_METHODS.libraosGatewaySwitchTeam]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayNewTeam]: AuthEnvironmentMaintainScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,

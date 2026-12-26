@@ -67,6 +67,12 @@ describe("routingMode", () => {
     expect(defaultTaskWhere("routing", "local", "cloud")).toBe("cloud");
     expect(defaultTaskWhere("routing", "cloud", "local")).toBe("local");
   });
+
+  it("starts on this machine for a key without the budget scope, unless the person asked", () => {
+    expect(defaultTaskWhere("legacy", "cloud", undefined, true)).toBe("local");
+    expect(defaultTaskWhere("routing", "cloud", undefined, true)).toBe("local");
+    expect(defaultTaskWhere("legacy", "cloud", "cloud", true)).toBe("cloud");
+  });
 });
 
 describe("appliedRouteSetting", () => {
@@ -156,6 +162,11 @@ describe("predictPlacement", () => {
     [
       "a used-up allowance",
       { route: { ...route, eligible: false, reason: "allowance_exhausted" } },
+      "allowance_exhausted",
+    ],
+    [
+      "a used-up allowance Console names without its funding",
+      { route: { ...route, eligible: false, reason: "allowance_exhausted", funding: null } },
       "allowance_exhausted",
     ],
     [

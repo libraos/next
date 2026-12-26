@@ -1,5 +1,6 @@
 import {
   isLibraosGatewayInstanceId,
+  LIBRAOS_GATEWAY_INSTANCE_IDS,
   libraosMemberCredits,
   type LibraosGatewayAccount,
   type LibraosGatewayCredits,
@@ -7,6 +8,8 @@ import {
   type LibraosGatewayOwnerCredits,
   type LibraosGatewayPlans,
   type LibraosGatewayStatus,
+  type LibraosTeamAccount,
+  type LibraosTeamRole,
   type ServerProvider,
 } from "@t3tools/contracts";
 
@@ -109,24 +112,61 @@ export type LibraosSignedInAs =
   /** A pasted key: Console never told the app whose it is. */
   | { readonly kind: "apiKey" }
   | { readonly kind: "owner"; readonly email: string; readonly workspace: string | null }
-  | { readonly kind: "member"; readonly email: string; readonly owner: string | null };
+  | { readonly kind: "member"; readonly email: string; readonly owner: string | null }
+  /** Views a Team: no seat, no models, no limit of their own. */
+  | { readonly kind: "viewer"; readonly email: string; readonly team: string };
 
 /**
  * Whose key is connected: the account a sign-in made it for, a team member's with their team's
- * owner; null for a sign-in whose answer named no email. A workspace that only repeats the email
- * is not shown twice.
+ * owner, a Viewer's with the Team they view (Console's teams, when read); null for a sign-in whose
+ * answer named no email. A workspace that only repeats the email is not shown twice.
  */
 export function libraosSignedInAs(
   account: LibraosGatewayAccount | null,
   credits: LibraosGatewayCredits | null | undefined,
+  team: Pick<LibraosTeamAccount, "role" | "name"> | null = null,
 ): LibraosSignedInAs | null {
   if (account === null) return { kind: "apiKey" };
   const email = account.email.trim();
   if (email === "") return null;
+  if (team?.role === "viewer") return { kind: "viewer", email, team: team.name };
   const member = libraosMemberCredits(credits);
   if (member !== null) return { kind: "member", email, owner: libraosTeamOwner(member.admin) };
   return { kind: "owner", email, workspace: libraosWorkspace(account) };
 }
+
+/**
+ * Whether the connected account is a team member's, who sees no money amount; undefined while
+ * LibraOS hasn't said. Undefined `credits` or `role`: not read, or the read failed; null: LibraOS
+ * gives none. A Viewer's key gets a member's balance answer, so only the role tells them apart.
+ */
+export function isLibraosTeamMember(
+  credits: LibraosGatewayCredits | null | undefined,
+  role: LibraosTeamRole | null | undefined,
+): boolean | undefined {
+  // A role read earlier can be behind the balance: by itself it only ever hides.
+  if (credits === undefined) return role === "member" ? true : undefined;
+  if (credits === null) return role == null ? undefined : role === "member";
+  if (libraosMemberCredits(credits) === null) return false;
+  return role === undefined ? undefined : role !== "viewer";
+}
+
+const NUMBER = String.raw`\d+(?:[.,]\d+)*(?:e-?\d+)?`;
+const AMOUNT = String.raw`(?:(?:(?:US)?[$€£]|\bUSD)\s?${NUMBER}|${NUMBER}\s?(?:[€£]|\$(?!\w)|USD\b))`;
+const LIMIT = "limit|cap|budget";
+// "($1.90 spent this day)", "its $2 budget" and "a limit of $2": the sentence stands without them.
+const SPARE_AMOUNT = new RegExp(
+  String.raw`\s*\([^()]*${AMOUNT}[^()]*\)|[\s,]${AMOUNT}(?=\s+(?:${LIMIT})\b)|\b(${LIMIT})(?:\s+of)?\s+${AMOUNT}`,
+  "gi",
+);
+const ANY_AMOUNT = new RegExp(AMOUNT, "gi");
+
+/**
+ * A reason in LibraOS Engine's, a gateway's or LibraOS's own words without its amounts: "Today's
+ * spending limit of $2.00 is reached." still says that the limit is reached, and what to do next.
+ */
+export const withoutAmounts = (reason: string): string =>
+  reason.replace(SPARE_AMOUNT, "$1").replace(ANY_AMOUNT, "…");
 
 /** The sign-in's workspace name; null when there is none or it only repeats the email. */
 export function libraosWorkspace(account: LibraosGatewayAccount | null): string | null {
@@ -158,19 +198,22 @@ export function libraosPlansList(plans: Read<LibraosGatewayPlans>): LibraosPlans
 
 /**
  * The built-in Gateway's agents that are ready, by name, and whether any other agent is: those keep
- * their own sign-in and billing.
+ * their own sign-in and billing. `bundledOnly` names only the bundled Pi, for setup that must not
+ * mention a coding agent.
  */
 export function libraosReadyAgents(
   providers: ReadonlyArray<ServerProvider> | null | undefined,
   settings: Parameters<typeof welcomeAgentState>[1],
   nameOf: (provider: ServerProvider) => string,
+  bundledOnly = false,
 ) {
   const gateway: string[] = [];
   let othersReady = false;
   for (const provider of providers ?? []) {
     if (welcomeAgentState(provider, settings) !== "ready") continue;
-    if (isLibraosGatewayInstanceId(provider.instanceId)) gateway.push(nameOf(provider));
-    else othersReady = true;
+    if (!isLibraosGatewayInstanceId(provider.instanceId)) othersReady = true;
+    else if (!bundledOnly || provider.instanceId === LIBRAOS_GATEWAY_INSTANCE_IDS.pi)
+      gateway.push(nameOf(provider));
   }
   return { gateway: gateway.toSorted((a, b) => a.localeCompare(b)), othersReady };
 }

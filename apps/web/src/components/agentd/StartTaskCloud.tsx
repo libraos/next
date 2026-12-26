@@ -43,6 +43,8 @@ import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { useAmountsHidden } from "./amounts";
+import { ClaudeTokenPaste, CodexSignInUse } from "./CloudPlanSetup";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
 import { CloudGitHubAccess, useCloudGitHubAccess } from "./CloudGitHubAccess";
 import {
@@ -121,6 +123,7 @@ export function useStartTaskCloud(
   const canFixKeyFile = useAtomValue(
     agentdEnvironment.cloudKeyFileFix.permissionAtom(environmentId),
   );
+  const canSetUpPlan = useAtomValue(agentdEnvironment.cloudPlanSetup.permissionAtom(environmentId));
   // With routing the account decides (auto) unless the person picks a place; else Settings →
   // Workers' choice kept here, which the checkbox overrides per task.
   const routing = useCloudRouting(environmentId);
@@ -144,11 +147,22 @@ export function useStartTaskCloud(
       : (ssh.hosts.find((host) => host.name === chosenSshHost && host.refused === null) ?? null);
   // A chosen host not (yet) listed runs the task here, never by routing that may send it away.
   const sshFallback = chosenSshHost === undefined && ssh.wanted !== null;
-  const where =
+  const selectedWhere =
     workspace !== null || sshHost !== null
       ? "local"
       : (chosenWhere ??
-        (sshFallback ? "local" : defaultTaskWhere(routing.mode, workerDefaults.runTasksOn)));
+        (sshFallback
+          ? "local"
+          : defaultTaskWhere(
+              routing.mode,
+              workerDefaults.runTasksOn,
+              undefined,
+              routing.missingScope,
+            )));
+  const checkingPlacement =
+    routing.checkingCredits &&
+    (selectedWhere === "auto" || (selectedWhere === "cloud" && chosenWhere === null));
+  const where = checkingPlacement ? "local" : selectedWhere;
   const auto = routing.mode === "routing" && where === "auto";
   const requested = where === "cloud";
   const setWhere = (next: TaskWhere) => {
@@ -181,6 +195,7 @@ export function useStartTaskCloud(
     true,
   );
   const setup = requested ? (billing.data ?? availability.data) : availability.data;
+  const amountsHidden = useAmountsHidden();
   const [chosenAccess, setModelAccess] = useState<CloudModelChoice | null>(null);
   const [enteredDollars, setDollars] = useState<string | null>(null);
   const [enteredMinutes, setMinutes] = useState<string | null>(null);
@@ -197,11 +212,14 @@ export function useStartTaskCloud(
   const claudeFile = keyPath(keyText("claude"));
   const codexFile = keyPath(keyText("codex"));
   const [chosenPlan, setPlan] = useState<AgentdCloudPlan | null>(null);
-  // Signed in: agentd read the LibraOS account's balance with its cloud key.
+  // Signed in: agentd read the LibraOS account with its cloud key, whether or not it gave a
+  // balance (a key without the budget scope reads none); an older server says so by the balance.
   const signedIn =
     billing.data != null &&
     billing.data.problem !== "setup" &&
-    (billing.data.balanceUsd !== null || billing.data.balanceText !== null);
+    (billing.data.accountRead === true ||
+      billing.data.balanceUsd !== null ||
+      billing.data.balanceText !== null);
   const sessionProvider =
     useEnvironmentProviders()
       .get(environmentId)
@@ -237,7 +255,8 @@ export function useStartTaskCloud(
   const filled = autoBudget({
     estimate,
     defaultMinutes: budgetMinutes(setup?.defaultBudget),
-    balanceUsd: setup?.balanceUsd ?? null,
+    // The balance would show as the cap it lowers.
+    balanceUsd: amountsHidden ? null : (setup?.balanceUsd ?? null),
     fallback: workerDefaults.budget,
   });
   const dollars = enteredDollars ?? budgetDollars(filled.dollars);
@@ -431,6 +450,7 @@ export function useStartTaskCloud(
     enabled,
     waiting,
     signedIn,
+    checkingPlacement,
     checkingBalance,
     github,
     githubProblem,
@@ -470,6 +490,7 @@ export function useStartTaskCloud(
     keyProblems,
     refreshKeyFiles,
     canFixKeyFile,
+    canSetUpPlan,
     remember,
     unreachable,
     checkoutUnknown,
@@ -699,11 +720,14 @@ export function StartTaskCloud({
   const gt = useGT();
   const locale = useLocale();
   const id = useId();
+  const amountsHidden = useAmountsHidden();
   const { setup, modelAccess } = cloud;
   if (cloud.unreachable) {
+    const picker =
+      cloud.mode === "routing" || cloud.workspaces.length > 0 || cloud.sshHosts.length > 0;
     return (
       <div className="space-y-1.5">
-        {cloud.mode === "routing" || cloud.workspaces.length > 0 || cloud.sshHosts.length > 0 ? (
+        {picker ? (
           <WhereChoice cloud={cloud} disabled={disabled} describedBy={`${id}-where ${id}-down`} />
         ) : (
           <div className="flex items-center gap-2">
@@ -728,14 +752,24 @@ export function StartTaskCloud({
         <div className="flex items-center gap-2">
           <p id={`${id}-down`} role="status" className="text-xs text-muted-foreground">
             {cloud.checkoutUnknown ? (
-              cloud.requested ? (
+              !cloud.requested ? (
+                <T>Couldn’t read this checkout’s origin.</T>
+              ) : picker ? (
+                <T>
+                  Couldn’t read this checkout’s origin. Retry, or set Run on to This machine to run
+                  this task here.
+                </T>
+              ) : (
                 <T>
                   Couldn’t read this checkout’s origin. Retry, or turn off Run in the cloud to run
                   this task here.
                 </T>
-              ) : (
-                <T>Couldn’t read this checkout’s origin.</T>
               )
+            ) : cloud.requested && picker ? (
+              <T>
+                Couldn’t reach LibraOS Engine. Retry, or set Run on to This machine to run this task
+                here.
+              </T>
             ) : cloud.requested ? (
               <T>
                 Couldn’t reach LibraOS Engine. Retry, or turn off Run in the cloud to run this task
@@ -797,7 +831,7 @@ export function StartTaskCloud({
       </div>
     );
   const balance =
-    setup.balanceUsd === null
+    setup.balanceUsd === null || amountsHidden
       ? null
       : new Intl.NumberFormat(locale, {
           style: "currency",
@@ -952,7 +986,7 @@ export function StartTaskCloud({
                 Available LibraOS credit: <Var>{balance}</Var>
               </T>
             </p>
-          ) : setup.balanceText ? (
+          ) : setup.balanceText && !amountsHidden ? (
             <p className="whitespace-pre-wrap break-words text-xs">{setup.balanceText}</p>
           ) : setup.problem === "setup" ? (
             <div className="space-y-2">
@@ -986,7 +1020,7 @@ export function StartTaskCloud({
             <p role="alert" className="text-xs">
               <T>There is not enough LibraOS credit.</T>
             </p>
-          ) : (
+          ) : amountsHidden ? null : (
             <p className="text-xs text-muted-foreground">
               <T>LibraOS balance unavailable.</T>
             </p>
@@ -1407,6 +1441,12 @@ function SubscriptionPlan({
   });
   const folded =
     state?.configured === true && planProblem === null && text === "" && !differentFile[field];
+  // A server from before plan setup takes no paste and finds no sign-in.
+  const settable = cloud.canSetUpPlan && subscription?.planSetup === true;
+  const signIn =
+    plan === "codex" && planProblem === "not-set-up" && settable
+      ? (subscription?.codexSignIn ?? null)
+      : null;
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
@@ -1452,6 +1492,18 @@ function SubscriptionPlan({
               can’t keep the sign-in file private there.
             </T>
           </p>
+        ) : signIn !== null ? (
+          <>
+            <p>
+              <T>Your ChatGPT plan isn’t set up for Cloud Workers.</T>
+            </p>
+            <CodexSignInUse
+              environmentId={cloud.environmentId}
+              file={signIn}
+              disabled={disabled}
+              onUsed={cloud.refresh}
+            />
+          </>
         ) : planProblem === "not-set-up" || planProblem === "invalid" ? (
           <>
             <p>
@@ -1470,22 +1522,30 @@ function SubscriptionPlan({
               )}
             </p>
             <CommandBlock command={PLAN_COMMANDS[plan]} />
-            <p className="text-muted-foreground">
-              {plan === "codex" ? (
-                <T>
-                  Then enter the absolute path of Codex’s auth.json on that machine below (in the
-                  .codex folder of its home folder, or in CODEX_HOME), or set it once with
-                  libraos-engine config set cloud.codex_auth_file PATH. Run libraos-engine config
-                  set in a terminal, then reopen this dialog.
-                </T>
-              ) : (
-                <T>
-                  Save the token alone in a private file (chmod 600), then enter its path below, or
-                  set it once with libraos-engine config set cloud.claude_token_file PATH. Come back
-                  to this dialog when it’s saved.
-                </T>
-              )}
-            </p>
+            {plan === "claude" && settable ? (
+              <ClaudeTokenPaste
+                environmentId={cloud.environmentId}
+                disabled={disabled}
+                onSaved={cloud.refresh}
+              />
+            ) : (
+              <p className="text-muted-foreground">
+                {plan === "codex" ? (
+                  <T>
+                    Then enter the absolute path of Codex’s auth.json on that machine below (in the
+                    .codex folder of its home folder, or in CODEX_HOME), or set it once with
+                    libraos-engine config set cloud.codex_auth_file PATH. Run libraos-engine config
+                    set in a terminal, then reopen this dialog.
+                  </T>
+                ) : (
+                  <T>
+                    Save the token alone in a private file (chmod 600), then enter its path below,
+                    or set it once with libraos-engine config set cloud.claude_token_file PATH. Come
+                    back to this dialog when it’s saved.
+                  </T>
+                )}
+              </p>
+            )}
           </>
         ) : state?.configured && file === "" ? (
           <p className="text-muted-foreground">

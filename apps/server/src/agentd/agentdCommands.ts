@@ -68,6 +68,20 @@ function text(name: string, value: string): string {
   return value;
 }
 
+const SCHEDULE_NAME = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+
+function scheduleName(value: string): string {
+  if (!SCHEDULE_NAME.test(value))
+    throw new AgentdArgumentError({ message: "not a LibraOS Engine automation name" });
+  return value;
+}
+
+function scheduleDigest(value: string): string {
+  if (!/^[0-9a-f]{6,64}$/.test(value))
+    throw new AgentdArgumentError({ message: "not a LibraOS Engine automation digest" });
+  return value;
+}
+
 const APP_SESSION = "agentd-new";
 
 /** `--to ssh:NAME`, the name held to Engine's rule so nothing else reaches the flag. */
@@ -226,6 +240,8 @@ export const agentdArgs = {
     /^\d{1,3}[dhm]$/.test(since) ? since : "7d",
     ...logs.flatMap((log) => ["--log", absolute(log)]),
   ],
+  /** The self-check report the person chose to send, as feedback with this install's credential. */
+  selfcheckSend: (report: string) => ["feedback", "--category", "bug", text("report", report)],
   defaultWorker: () => ["config", "get", "dispatch.default_tool"],
   maxWorkers: () => ["config", "get", "dispatch.max_workers"],
   setMaxWorkers: (max: number) => ["config", "set", "dispatch.max_workers", String(max)],
@@ -326,7 +342,10 @@ export const agentdArgs = {
     "--cwd",
     input.cwd,
     ...(input.push === true ? ["--push"] : []),
+    // A retry with the key answers the first task: never a second worker, push or cloud job.
+    ...(input.idem === undefined ? [] : ["--idem", input.idem]),
   ],
+  newHelp: () => ["new", "--help"],
   // Engine finds the workspace's checkout of the repository and starts the task's worker there.
   newInWorkspace: (input: AgentdStartTaskInput & { readonly workspace: string }) => [
     "workspace",
@@ -360,6 +379,13 @@ export const agentdArgs = {
     "set",
     "cloud.model_access",
     source === "subscription" || source === "byok" ? source : "console",
+  ],
+  // agentd checks the file (its owner, mode and what it holds) before it points at it.
+  setCloudPlanFile: (plan: "claude" | "codex", file: string) => [
+    "config",
+    "set",
+    plan === "codex" ? "cloud.codex_auth_file" : "cloud.claude_token_file",
+    absolute(file),
   ],
   // force starts past an open task holding the directory or issue, after the person chose to.
   dispatch: (id: string, worker: AgentdWorkerTool, force: boolean, queuedCwd?: string) => [
@@ -540,6 +566,30 @@ export const agentdArgs = {
     ...(input.check === null ? ["--no-check"] : ["--check", text("check", input.check)]),
     "--json",
   ],
+  schedules: () => ["schedule", "list", "--json"],
+  schedulesBare: () => ["schedule", "list"],
+  scheduleHelp: () => ["schedule", "--help"],
+  // No --force or session: Engine holds a person's click to its rules on who enables, as at a
+  // terminal, and refuses enable and run to an agent session.
+  // `--digest` pins enable to the definition the person read (libraos/core#1999).
+  scheduleAction: (
+    action: "enable" | "disable" | "run" | "remove",
+    name: string,
+    which: {
+      readonly repo?: string | undefined;
+      readonly source?: "file" | "engine" | undefined;
+      readonly digest?: string | undefined;
+    },
+  ) => [
+    "schedule",
+    action,
+    scheduleName(name),
+    ...(which.repo === undefined ? [] : ["--repo", absolute(which.repo)]),
+    ...(which.source === undefined ? [] : ["--source", which.source]),
+    ...((action !== "enable" && action !== "remove") || which.digest === undefined
+      ? []
+      : ["--digest", scheduleDigest(which.digest)]),
+  ],
   enrolWorker: (server: string) => [
     "worker",
     "--server",
@@ -549,6 +599,8 @@ export const agentdArgs = {
   ],
   foreground: (minutes: number) => ["worker", "foreground", "on", "--for", `${minutes}m`],
   eula: () => ["eula"],
+  // The record `init --accept-eula` writes, for the text with this digest and with nothing set up.
+  acceptEula: (sha256: string) => ["eula", "--accept", sha256],
   initHelp: () => ["init", "--help"],
   // Run in the home folder, so init registers no repository; each flag once agentd has it.
   init: (acceptFlag: boolean, permissionMode: AgentdPermissionMode | null = null) => [

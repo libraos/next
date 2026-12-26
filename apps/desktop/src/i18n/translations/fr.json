@@ -1,6 +1,22 @@
 {
   "f63aaf38addff379": "Échec du démarrage de LibraOS Next",
   "b4978c6c81557ef8": "This LibraOS Next home is unavailable",
+  "a296e790f9a214aa": ["Passer à ", ["requestedApp"], " ?"],
+  "0ce4afa127b42905": [
+    "Le changement fermera ",
+    ["runningApp"],
+    ". Les commandes des terminaux locaux s’arrêteront et les agents en cours d’exécution pourraient être interrompus."
+  ],
+  "ca6445ddae9080f7": ["Passer à ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Impossible de passer à ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Vérifiez que l’application est toujours installée et que vous avez l’autorisation de l’ouvrir.",
+  "bc6141a0927f0417": [
+    "Après ce message, ",
+    ["runningApp"],
+    " se fermera. Ouvrez ",
+    ["requestedApp"],
+    " vous-même pour continuer."
+  ],
   "9604c019872ad1df": "Saisissez l’URL racine d’un serveur de développement LibraOS Next actif sur cet appareil, votre réseau local ou votre tailnet.",
   "be9c862bf6362cf6": "Saisissez le chemin complet du dossier de compilation contenant index.html.",
   "2fcf62b16083c240": "Impossible d’enregistrer le choix de l’interface",
@@ -12,72 +28,74 @@
     " est disponible. Elle peut contenir un correctif."
   ],
   "72dea87608e4858d": ["Mettre à jour vers ", ["version"]],
-  "a7221ee85a43fc1d": [
-    "Téléchargement de ",
-    ["version"],
-    ". LibraOS Next redémarrera une fois le téléchargement terminé."
-  ],
-  "fc5fb32c5d2f0196": [
-    "Téléchargement de ",
-    ["version"],
-    " (",
-    ["percent"],
-    " %). LibraOS Next redémarrera une fois le téléchargement terminé."
-  ],
-  "3767a4d859a1761a": [
-    "Version ",
-    ["version"],
-    " started correctly on this computer. Reinstall it to go back."
-  ],
-  "1a8d8bba0d2db16d": "Reinstall LibraOS Next from the copy you installed it from.",
+  "6c20f0e321c37953": ["Téléchargement de ", ["version"], "."],
+  "c94fd55a1205c79a": ["Téléchargement de ", ["version"], " (", ["percent"], " %)."],
+  "542df728e6d87def": "Consultez la page des versions pour trouver une mise à jour.",
+  "c53bda742e62e95f": "Ouvrir les versions",
   "7b61f2edf20df615": "La politique gérée de votre organisation a empêché LibraOS Next de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
-  "528dcf46f3cacee5": "LibraOS Next n’a pas pu démarrer",
   "2a1bb6d6e945a5e9": "Copier les détails",
   "36376190a4b2e0fa": "Quitter",
   "8ac85f6f6b935f15": "Le serveur n’a écrit aucune sortie.",
+  "2ab33bc4e8dde9c0": "Cette version de LibraOS Next ne prend pas en charge l’historique des migrations de la base de données. Utilisez la version qui a écrit en dernier dans la base ou installez une mise à jour compatible.",
+  "4b99117c06a10209": ["Version ", ["version"], ". Journaux : ", ["logDir"]],
   "40ad45abd85326db": [
     "Version ",
     ["version"],
     ". LibraOS Next réessaie en arrière-plan. Journaux : ",
     ["logDir"]
   ],
+  "528dcf46f3cacee5": "LibraOS Next n’a pas pu démarrer",
   "4f12f349194f1c68": "Le backend WSL est toujours indisponible",
   "cdfdc0abb6b43c99": "LibraOS Next utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
   "998520433c51fde6": "Retour au backend Windows pour que LibraOS Next puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
-  "f8ed430c977ad400": "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "d909dcfc7831263b": [
-    "The LibraOS Next background service is using this LibraOS Next home (PID ",
+  "e3458e39a747d85b": "Un autre serveur LibraOS Next, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service est configuré pour ce répertoire. Arrêtez ce serveur ou essayez `lnext update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `lnext service uninstall`, puis réinstallez éventuellement le service avec `lnext service install`. Installez la CLI LibraOS Next actuelle si `lnext` est absent ou obsolète. Passez `--base-dir` avec le répertoire de données du service à chaque commande. Rouvrez ensuite LibraOS Next. Vous pouvez aussi définir un LIBRAOS_NEXT_HOME distinct et appairer le serveur en cours d’exécution.",
+  "99ac07ba754105a5": [
+    "Un autre serveur LibraOS Next, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service est configuré pour ce répertoire. Arrêtez ce serveur ou essayez `lnext update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `lnext service uninstall`, puis réinstallez éventuellement le service avec `lnext service install`. Installez la CLI LibraOS Next actuelle si `lnext` est absent ou obsolète. Passez `",
+    ["flag"],
+    "` à chaque commande. Rouvrez ensuite LibraOS Next. Vous pouvez aussi définir un LIBRAOS_NEXT_HOME distinct et appairer le serveur en cours d’exécution."
+  ],
+  "7c38c0cb58f98e27": [
+    "Le service en arrière-plan de LibraOS Next utilise ce home LibraOS Next (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Arrêtez-le avec `",
+    ["command"],
+    "`, puis rouvrez LibraOS Next. Vous pouvez aussi définir un LIBRAOS_NEXT_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "d8758cae81417868": [
-    "The LibraOS Next background service is using this LibraOS Next home (PID ",
+  "3ac67674e397a0b4": [
+    "Le service en arrière-plan de LibraOS Next utilise ce home LibraOS Next (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Arrêtez-le avec `",
+    ["command"],
+    "`, puis rouvrez LibraOS Next. Vous pouvez aussi définir un LIBRAOS_NEXT_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "e119d606e6bca373": [
+  "9e4a62634a559587": [
     "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
-  "9c59ece9931d4598": [
+  "7183f7e00f378fdc": [
     "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
+  "8d0e24a49eef1cd1": "Vérifiez le serveur de développement et réessayez.",
+  "84da4a267b180590": "Compilez l’application web dans ce dossier. La fenêtre se recharge dès que index.html apparaît.",
+  "248cca9d2ff58753": "Frontend personnalisé indisponible",
+  "54aa046892677e0e": "Réessayer",
+  "986a47a9a75b3176": "Utiliser le frontend intégré",
   "90ccaf218f2b1927": "Configurer l’enregistrement de l’écran",
   "bec9cd92b8557fb9": "Configurer l’accessibilité",
   "b4083a48aa3b4572": "Configurer l’accès complet au disque",
@@ -122,6 +140,7 @@
   "5fc83e63e028cfed": "Aperçu du navigateur",
   "9a977b37cce7d9ea": "Clé d’accès sans nom",
   "8cfcc2b2943aae3e": "Choisir une clé d’accès",
+  "1cf3eda3c00343a1": "Si vous avez extrait une AppImage, faites pointer votre raccourci vers le fichier AppImage d’origine ou installez le paquet .deb sous Ubuntu ou Debian. Si vous avez utilisé un gestionnaire de paquets, passez par celui-ci pour les mises à jour.",
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stable",
   "401d077e95c45668": "Vous êtes à jour !",
@@ -132,7 +151,6 @@
   ],
   "bc180ba81f137d59": "Mise à jour disponible",
   "a4ab49f171108943": "Une nouvelle version de LibraOS Next est disponible.",
-  "f51b5b966cafec8c": ["LibraOS Next ", ["version"], " est disponible."],
   "9c081f54a1451be8": ["Vous utilisez LibraOS Next ", ["version"], "."],
   "716c7a6c7bba40ad": "Télécharger",
   "e821adbeb7085e2f": "Plus tard",
@@ -208,23 +226,21 @@
   "d0e24bc088b596e9": "Parcourir…",
   "823f1de841139edb": "N’utilisez que du code de confiance.",
   "bcc8af7701664bbc": "Cette interface et ses futures modifications peuvent accéder à vos environnements connectés et exécuter des commandes avec vos droits.",
-  "913be9aaf7c9ef7c": "Utilisation à vos risques et périls. La responsabilité de T3 Tools est limitée.",
+  "7749fa29e4ec4139": "Utilisation à vos risques et périls. La responsabilité de LibraOS est limitée.",
   "5b9857a9cd0e7a6f": "Conditions d’utilisation",
-  "da5fddb339325f89": "Guide des interfaces personnalisées",
   "cb27bf7770f47446": "Faire confiance et utiliser",
-  "248cca9d2ff58753": "Frontend personnalisé indisponible",
-  "8d0e24a49eef1cd1": "Vérifiez le serveur de développement et réessayez.",
-  "84da4a267b180590": "Compilez l’application web dans ce dossier. La fenêtre se recharge dès que index.html apparaît.",
-  "54aa046892677e0e": "Réessayer",
-  "986a47a9a75b3176": "Utiliser le frontend intégré",
-  "b98a6454af6f04d4": "En HTTP non chiffré, votre code et le trafic de rechargement à chaud peuvent être visibles. Utilisez HTTPS ou Tailscale sur les réseaux partagés.",
-  "4a406815f8830c75": "Comparez cette empreinte à celle du terminal du serveur. Continuez uniquement si elles correspondent et si vous faites confiance au réseau.",
   "0b5b18ce5695dd0c": "L’identité du serveur de l’interface a changé",
   "15966797423d9820": "Faire confiance à ce serveur d’interface ?",
+  "b98a6454af6f04d4": "En HTTP non chiffré, votre code et le trafic de rechargement à chaud peuvent être visibles. Utilisez HTTPS ou Tailscale sur les réseaux partagés.",
+  "4a406815f8830c75": "Comparez cette empreinte à celle du terminal du serveur. Continuez uniquement si elles correspondent et si vous faites confiance au réseau.",
   "45e4a6de6b15817b": "Aucune suggestion",
   "65f3b974446a77d7": "Copier le lien",
   "699e785bd8e7ccee": "Copier l’adresse e-mail",
   "7b82ecc522028dbb": "Copier l’image",
   "a99041bf11de0677": "Configuration du bureau",
-  "4188ef53a7b02ef1": "Images"
+  "4188ef53a7b02ef1": "Images",
+  "c38ec1ad5100c82e": "Mise à jour manuelle requise",
+  "f51b5b966cafec8c": ["LibraOS Next ", ["version"], " est disponible."],
+  "50423d47fe8e463f": "Cette copie ne peut pas installer les mises à jour. Lancez directement l’AppImage ou installez le paquet .deb sous Ubuntu ou Debian.",
+  "9836bb67559ddebc": "Voir les téléchargements"
 }

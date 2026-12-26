@@ -14,35 +14,47 @@ import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { T3Wordmark } from "../T3Wordmark";
 import { Button } from "../ui/button";
+import { useAmountsHidden } from "./amounts";
 import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 import { libraosBalance, libraosConnection, libraosReadyAgents } from "./libraosAccount.logic";
 import { useLibraosMemberLines } from "./useLibraosMemberLines";
+import { useMissingUsageScopeLine } from "./useMissingUsageScopeLine";
 
 /**
  * The welcome page's LibraOS row, shaped like an agent row: the account (cloud workers, every
  * device, models with nothing to install), not a preferred agent. Sign in starts the browser
- * sign-in at once; Manage leads to the Gateway screen.
+ * sign-in at once; Manage leads to the Gateway screen. `chatOnly` is the non-developer setup: it
+ * names only the bundled Pi, never a coding agent.
  */
 export function WelcomeLibraosRow({
   environmentId,
   gatewayLink,
+  chatOnly = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly gatewayLink: ReactElement;
+  readonly chatOnly?: boolean;
 }) {
   const gt = useGT();
   const locale = useLocale();
   const gateway = useLibraosGateway(environmentId);
   const credits = useLibraosCredits(environmentId);
+  const amountsHidden = useAmountsHidden();
   const signIn = useLibraosSignIn(environmentId);
   const buying = useBuyLibraosCredits(credits.environmentId);
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.settings;
-  const ready = libraosReadyAgents(providers, settings, resolveProviderInstanceDisplayName);
+  const ready = libraosReadyAgents(
+    providers,
+    settings,
+    resolveProviderInstanceDisplayName,
+    chatOnly,
+  );
   const connection = libraosConnection(gateway);
   const balance = libraosBalance(credits, credits.data?.plan != null);
   const member = useLibraosMemberLines(credits.data);
+  const missingScope = useMissingUsageScopeLine();
   const link = (action: string) => (
     <Button
       className="shrink-0"
@@ -104,23 +116,24 @@ export function WelcomeLibraosRow({
         ready.gateway.length === 0
           ? null
           : gt`${{ agents: new Intl.ListFormat(locale, { type: "conjunction" }).format(ready.gateway) }} ready, nothing to install`;
+      const memberLine = member === null ? null : (member.limit ?? member.plan);
       const money =
         member !== null ? (
-          <Line tone={member.reached ? "warning" : "muted"}>
-            {member.reached && member.limit !== null
-              ? `${member.paidBy} · ${member.limit}`
-              : member.paidBy}
-          </Line>
+          memberLine === null ? null : (
+            <Line tone={member.reached ? "warning" : "muted"}>{memberLine}</Line>
+          )
         ) : balance.kind === "usedUp" ? (
           <Line tone="warning">{gt`Credits used up. Buy credits to use LibraOS Gateway.`}</Line>
-        ) : balance.kind === "low" || balance.kind === "ok" ? (
+        ) : (balance.kind === "low" || balance.kind === "ok") && !amountsHidden ? (
           <Line tone={balance.kind === "low" ? "warning" : "muted"}>
             {gt`${{ available: formatCreditsUsd(balance.credits.availableUsd, locale) }} available`}
           </Line>
         ) : balance.kind === "reading" ? (
           <Line>{gt`Reading balance…`}</Line>
         ) : balance.kind === "failed" ? (
-          <Line>{gt`Balance unavailable`}</Line>
+          <Line tone={credits.missingScope ? "warning" : "muted"}>
+            {credits.missingScope ? missingScope : gt`Balance unavailable`}
+          </Line>
         ) : null;
       lines = (
         <>
@@ -151,7 +164,7 @@ export function WelcomeLibraosRow({
         <div role="status" className="space-y-0.5">
           {lines}
         </div>
-        {ready.othersReady ? (
+        {ready.othersReady && !chatOnly ? (
           <Line>{gt`Agents you already use keep their own sign-in and billing.`}</Line>
         ) : null}
       </div>

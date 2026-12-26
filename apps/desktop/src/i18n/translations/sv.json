@@ -1,6 +1,22 @@
 {
   "f63aaf38addff379": "LibraOS Next kunde inte starta",
   "b4978c6c81557ef8": "This LibraOS Next home is unavailable",
+  "a296e790f9a214aa": ["Byt till ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Vid bytet stängs ",
+    ["runningApp"],
+    ". Kommandon i lokala terminaler stoppas, och agenter som körs kan avbrytas."
+  ],
+  "ca6445ddae9080f7": ["Byt till ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Det går inte att byta till ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Kontrollera att appen fortfarande är installerad och att du har behörighet att öppna den.",
+  "bc6141a0927f0417": [
+    "Efter det här meddelandet stängs ",
+    ["runningApp"],
+    ". Öppna ",
+    ["requestedApp"],
+    " själv för att fortsätta."
+  ],
   "9604c019872ad1df": "Ange rotadressen till en aktiv LibraOS Next-utvecklingsserver på den här enheten, i ditt lokala nätverk eller i ditt tailnet.",
   "be9c862bf6362cf6": "Ange hela sökvägen till en byggmapp med index.html.",
   "2fcf62b16083c240": "Det gick inte att spara valet av gränssnitt",
@@ -12,72 +28,74 @@
     " är tillgänglig. Den kan innehålla en korrigering."
   ],
   "72dea87608e4858d": ["Uppdatera till ", ["version"]],
-  "a7221ee85a43fc1d": [
-    "Laddar ner ",
-    ["version"],
-    ". LibraOS Next startar om när nedladdningen är klar."
-  ],
-  "fc5fb32c5d2f0196": [
-    "Laddar ner ",
-    ["version"],
-    " (",
-    ["percent"],
-    " %). LibraOS Next startar om när nedladdningen är klar."
-  ],
-  "3767a4d859a1761a": [
-    "Version ",
-    ["version"],
-    " started correctly on this computer. Reinstall it to go back."
-  ],
-  "1a8d8bba0d2db16d": "Reinstall LibraOS Next from the copy you installed it from.",
+  "6c20f0e321c37953": ["Laddar ner ", ["version"], "."],
+  "c94fd55a1205c79a": ["Laddar ner ", ["version"], " (", ["percent"], " %)."],
+  "542df728e6d87def": "Sök efter uppdateringar på versionssidan.",
+  "c53bda742e62e95f": "Öppna versioner",
   "7b61f2edf20df615": "Din organisations hanterade policy hindrade LibraOS Next från att starta. Skicka informationen nedan till din IT-administratör.",
-  "528dcf46f3cacee5": "LibraOS Next kunde inte starta",
   "2a1bb6d6e945a5e9": "Kopiera detaljer",
   "36376190a4b2e0fa": "Avsluta",
   "8ac85f6f6b935f15": "Servern skrev ingen utdata.",
+  "2ab33bc4e8dde9c0": "Den här versionen av LibraOS Next stöder inte databasens migreringshistorik. Använd den version som senast skrev till databasen eller installera en kompatibel uppdatering.",
+  "4b99117c06a10209": ["Version ", ["version"], ". Loggar: ", ["logDir"]],
   "40ad45abd85326db": [
     "Version ",
     ["version"],
     ". LibraOS Next försöker igen i bakgrunden. Loggar: ",
     ["logDir"]
   ],
+  "528dcf46f3cacee5": "LibraOS Next kunde inte starta",
   "4f12f349194f1c68": "WSL-backend är fortfarande inte tillgänglig",
   "cdfdc0abb6b43c99": "LibraOS Next använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
   "998520433c51fde6": "Faller tillbaka på Windows-backend så att LibraOS Next kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
-  "f8ed430c977ad400": "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "d909dcfc7831263b": [
-    "The LibraOS Next background service is using this LibraOS Next home (PID ",
+  "e3458e39a747d85b": "En annan LibraOS Next-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så finns en äldre bakgrundstjänst konfigurerad för den. Stoppa servern eller prova `lnext update`. Om den äldre startaren inte går att uppdatera kör du `lnext service uninstall` och installerar vid behov om tjänsten med `lnext service install`. Installera aktuell LibraOS Next-CLI om `lnext` saknas eller är inaktuellt. Ange `--base-dir` med tjänstens datakatalog för varje kommando. Öppna sedan LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla den server som körs.",
+  "99ac07ba754105a5": [
+    "En annan LibraOS Next-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så finns en äldre bakgrundstjänst konfigurerad för den. Stoppa servern eller prova `lnext update`. Om den äldre startaren inte går att uppdatera kör du `lnext service uninstall` och installerar vid behov om tjänsten med `lnext service install`. Installera aktuell LibraOS Next-CLI om `lnext` saknas eller är inaktuellt. Ange `",
+    ["flag"],
+    "` för varje kommando. Öppna sedan LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla den server som körs."
+  ],
+  "7c38c0cb58f98e27": [
+    "LibraOS Nexts bakgrundstjänst använder den här LibraOS Next-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stoppa den med `",
+    ["command"],
+    "` och öppna LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla med servern som körs."
   ],
-  "d8758cae81417868": [
-    "The LibraOS Next background service is using this LibraOS Next home (PID ",
+  "3ac67674e397a0b4": [
+    "LibraOS Nexts bakgrundstjänst använder den här LibraOS Next-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stoppa den med `",
+    ["command"],
+    "` och öppna LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla med servern som körs."
   ],
-  "e119d606e6bca373": [
+  "9e4a62634a559587": [
     "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
-  "9c59ece9931d4598": [
+  "7183f7e00f378fdc": [
     "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
+  "8d0e24a49eef1cd1": "Kontrollera utvecklingsservern och försök igen.",
+  "84da4a267b180590": "Bygg webbappen till den här mappen. Fönstret laddas om när index.html dyker upp.",
+  "248cca9d2ff58753": "Eget gränssnitt är inte tillgängligt",
+  "54aa046892677e0e": "Försök igen",
+  "986a47a9a75b3176": "Använd det medföljande gränssnittet",
   "90ccaf218f2b1927": "Konfigurera skärminspelning",
   "bec9cd92b8557fb9": "Konfigurera hjälpmedel",
   "b4083a48aa3b4572": "Konfigurera Full skivåtkomst",
@@ -119,13 +137,13 @@
   "5fc83e63e028cfed": "Förhandsvisning i webbläsaren",
   "9a977b37cce7d9ea": "Namnlös lösenordsnyckel",
   "8cfcc2b2943aae3e": "Välj en lösenordsnyckel",
+  "1cf3eda3c00343a1": "Om du har packat upp en AppImage kan du ändra genvägen så att den öppnar den ursprungliga AppImage-filen eller installera .deb-paketet på Ubuntu eller Debian. Om du använde en pakethanterare ska du uppdatera via den.",
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stable",
   "401d077e95c45668": "Du har den senaste versionen!",
   "fa8a84c1d93985ae": ["LibraOS Next ", ["version"], " är den senaste tillgängliga versionen."],
   "bc180ba81f137d59": "Uppdatering tillgänglig",
   "a4ab49f171108943": "En ny version av LibraOS Next är tillgänglig.",
-  "f51b5b966cafec8c": ["LibraOS Next ", ["version"], " är tillgänglig."],
   "9c081f54a1451be8": ["Du kör LibraOS Next ", ["version"], "."],
   "716c7a6c7bba40ad": "Ladda ned",
   "e821adbeb7085e2f": "Senare",
@@ -201,23 +219,21 @@
   "d0e24bc088b596e9": "Bläddra…",
   "823f1de841139edb": "Använd bara kod du litar på.",
   "bcc8af7701664bbc": "Gränssnittet och framtida ändringar kan komma åt dina anslutna miljöer och köra kommandon med dina behörigheter.",
-  "913be9aaf7c9ef7c": "Använd på egen risk. T3 Tools har begränsat ansvar.",
+  "7749fa29e4ec4139": "Använd på egen risk. LibraOS har begränsat ansvar.",
   "5b9857a9cd0e7a6f": "Användarvillkor",
-  "da5fddb339325f89": "Guide till anpassade gränssnitt",
   "cb27bf7770f47446": "Lita på och använd",
-  "248cca9d2ff58753": "Eget gränssnitt är inte tillgängligt",
-  "8d0e24a49eef1cd1": "Kontrollera utvecklingsservern och försök igen.",
-  "84da4a267b180590": "Bygg webbappen till den här mappen. Fönstret laddas om när index.html dyker upp.",
-  "54aa046892677e0e": "Försök igen",
-  "986a47a9a75b3176": "Använd det medföljande gränssnittet",
-  "b98a6454af6f04d4": "Med okrypterad HTTP kan andra se din kod och trafiken vid direktuppdateringar. Använd HTTPS eller Tailscale i delade nätverk.",
-  "4a406815f8830c75": "Jämför fingeravtrycket med det som visas i serverns terminal. Fortsätt bara om de stämmer överens och du litar på nätverket.",
   "0b5b18ce5695dd0c": "Gränssnittsserverns identitet har ändrats",
   "15966797423d9820": "Litar du på den här gränssnittsservern?",
+  "b98a6454af6f04d4": "Med okrypterad HTTP kan andra se din kod och trafiken vid direktuppdateringar. Använd HTTPS eller Tailscale i delade nätverk.",
+  "4a406815f8830c75": "Jämför fingeravtrycket med det som visas i serverns terminal. Fortsätt bara om de stämmer överens och du litar på nätverket.",
   "45e4a6de6b15817b": "Inga förslag",
   "65f3b974446a77d7": "Kopiera länk",
   "699e785bd8e7ccee": "Kopiera e-postadress",
   "7b82ecc522028dbb": "Kopiera bild",
   "a99041bf11de0677": "Skrivbordskonfiguration",
-  "4188ef53a7b02ef1": "Bilder"
+  "4188ef53a7b02ef1": "Bilder",
+  "c38ec1ad5100c82e": "Manuell uppdatering krävs",
+  "f51b5b966cafec8c": ["LibraOS Next ", ["version"], " är tillgänglig."],
+  "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
+  "9836bb67559ddebc": "Öppna nedladdningssidan"
 }

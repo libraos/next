@@ -2,6 +2,7 @@ import {
   LIBRAOS_CLOUD_ORIGIN,
   LibraosCloudRouteReason,
   type LibraosCloudRoute,
+  type LibraosCompanyGateway,
   type LibraosGatewayCheckout,
   type LibraosGatewayCredits,
   type LibraosGatewayMemberCredits,
@@ -21,6 +22,7 @@ import {
 
 import * as Schema from "effect/Schema";
 
+import { gatewayOriginOf } from "../agentd/agentdWorkspaces.ts";
 import { consoleCreditsUrl, consolePageUrl } from "./consoleOrigin.ts";
 import { cloudRefusal, cloudSaid } from "./deviceSignIn.ts";
 
@@ -85,6 +87,144 @@ function parseCloudRoute(
   };
 }
 
+/**
+ * Cloud's `gateway` field: the account's, or a member's team's, models run on its company gateway
+ * (libraos/cloud#938). Nothing when absent, or when it says the plan includes LibraOS model use.
+ */
+function parseCompanyGateway(value: unknown): { gateway?: LibraosCompanyGateway } {
+  if (!isRecord(value) || value.model_use_included === true) return {};
+  const url = httpsUrl(value.url);
+  const said =
+    typeof value.message === "string" && value.message.trim() !== "" && value.message.length <= 500
+      ? value.message.trim()
+      : null;
+  const message =
+    said ??
+    (url === null
+      ? "Model use for your team is on your company gateway."
+      : `Model use for your team is on your company gateway: ${url}`);
+  const counted = value.usage_counted === true ? { usageCounted: true as const } : {};
+  return { gateway: { url, message, ...counted } };
+}
+
+export type CompanyWorkspaceLimits = NonNullable<LibraosCompanyGateway["workspaceLimits"]>;
+
+/**
+ * A credits answer on the person's key for their company gateway (core#2155): Console can get one,
+ * `unissued` when it can't for this gateway, `none` for an account that is on no such gateway.
+ */
+export type CompanyKeySaid =
+  | { readonly workspaceLimits: CompanyWorkspaceLimits }
+  | "unissued"
+  | "none";
+
+/** Null when the read says nothing: it failed, or can't be read. */
+export function companyKeyOf(status: number, body: unknown): CompanyKeySaid | null {
+  if (status < 200 || status >= 300 || parseCredits(body, LIBRAOS_CLOUD_ORIGIN) === null)
+    return null;
+  const value = isRecord(body) ? body.gateway : undefined;
+  if (!isRecord(value) || parseCompanyGateway(value).gateway === undefined) return "none";
+  const limits = isRecord(value.workspace_limits) ? value.workspace_limits : {};
+  const { per_day: perDay, per_month: perMonth } = limits;
+  if (value.issues_keys !== true) return "unissued";
+  if (!isAmount(perDay) || !isAmount(perMonth) || perDay <= 0 || perMonth <= 0) return "unissued";
+  return { workspaceLimits: { perDay, perMonth } };
+}
+
+/** Where the person's key for its company gateway stands here; `origin`, the gateway it is for. */
+export type CompanySetUp = Pick<
+  LibraosCompanyGateway,
+  "setUp" | "needsSignIn" | "ownChoice" | "workspaceLimits"
+> & {
+  readonly origin?: string;
+};
+
+/** The balance with that. It names the key's own gateway, which a chat is only sent to. */
+export function withCompanySetUp(
+  credits: LibraosGatewayCredits | null,
+  { origin, ...added }: CompanySetUp,
+): LibraosGatewayCredits | null {
+  if (credits?.gateway === undefined) return credits;
+  const { url } = credits.gateway;
+  const named = origin === undefined || (url !== null && gatewayOriginOf(url) === origin);
+  const gateway = { ...credits.gateway, ...added, ...(named ? {} : { url: origin }) };
+  return "member" in credits ? { ...credits, gateway } : { ...credits, gateway };
+}
+
+export type CompanyKeyAnswer =
+  | {
+      readonly kind: "issued";
+      readonly keyId: string;
+      readonly origin: string;
+      readonly key: string;
+      /** By this computer's clock, as below. */
+      readonly endsAt: number;
+    }
+  | { readonly kind: "renewed"; readonly endsAt: number }
+  /** The key can't be renewed any more: a new one is to be asked for. */
+  | { readonly kind: "ended" }
+  /** Console's word that there is no key for the person now. */
+  | { readonly kind: "none" }
+  /** Anything else changes nothing here. `retryAfter`: at least how long Console asks to wait. */
+  | { readonly kind: "failed"; readonly retryAfter: number };
+
+/**
+ * POST /v1/enterprise-gateway-key and its /renew. The key's end is counted from Console's own
+ * clock (its Date header), so one that differs here makes no fresh key look ended.
+ */
+export function readCompanyKeyAnswer(
+  answer: {
+    readonly status: number;
+    readonly body: unknown;
+    readonly retryAfter: string | undefined;
+    readonly date: string | undefined;
+  },
+  now: number,
+): CompanyKeyAnswer {
+  const { status, body } = answer;
+  const failed = {
+    kind: "failed",
+    retryAfter: Math.max(0, Number(answer.retryAfter ?? "") || 0) * 1000,
+  } as const;
+  if (!isRecord(body)) return failed;
+  if (status === 409 && body.error === "key_ended") return { kind: "ended" };
+  if (status === 409 && body.error === "not_on_gateway") return { kind: "none" };
+  if (status === 403 && body.error === "gateway_account_disabled") return { kind: "none" };
+  if (status === 403 && body.code === "viewer_read_only") return { kind: "none" };
+  const { key_id: keyId, url, key, expires_at: expiresAt } = body;
+  if (status < 200 || status >= 300 || typeof keyId !== "string" || !isTime(expiresAt))
+    return failed;
+  const sent = Date.parse(answer.date ?? "");
+  const endsAt = now + Date.parse(expiresAt) - (Number.isNaN(sent) ? now : sent);
+  if (key === undefined) return { kind: "renewed", endsAt };
+  const origin = typeof url === "string" ? gatewayOriginOf(url) : null;
+  if (
+    origin === null ||
+    typeof key !== "string" ||
+    key.trim() === "" ||
+    /[\r\n\0]/.test(key.trim())
+  )
+    return failed;
+  return { kind: "issued", keyId, origin, key: key.trim(), endsAt };
+}
+
+/**
+ * The gateway's list of the person's workspaces: the names of those it saved because the key they
+ * rested on had ended, which a new key opens again. Null when it can't be read.
+ */
+export function closedWithKey(status: number, body: unknown): ReadonlyArray<string> | null {
+  if (status < 200 || status >= 300 || !isRecord(body) || !Array.isArray(body.workspaces))
+    return null;
+  return body.workspaces.flatMap((row) =>
+    isRecord(row) &&
+    typeof row.name === "string" &&
+    row.state === "saved" &&
+    row.saved_reason === "entitlement_closed"
+      ? [row.name]
+      : [],
+  );
+}
+
 function parseMemberLimit(value: unknown): LibraosGatewayMemberLimit | null {
   if (!isRecord(value)) return null;
   const { limit_percent: limit, used_percent: used, resets_at: resetsAt } = value;
@@ -142,6 +282,7 @@ function parseMemberCredits(
           }
         : null,
     route: parseCloudRoute(body.route, origin, true),
+    ...parseCompanyGateway(body.gateway),
   };
 }
 
@@ -164,24 +305,10 @@ function parseCredits(body: unknown, origin: string): LibraosGatewayCredits | nu
         ? { name: plan.name, overage: plan.overage === true, ...parsePlanUsage(plan) }
         : null,
     route: parseCloudRoute(body.route, origin),
+    ...parseCompanyGateway(body.gateway),
   };
 }
 
-export type CreditsAnswer =
-  | { readonly credits: LibraosGatewayCredits | null }
-  | { readonly refusal: string };
-
-export function readCreditsAnswer(
-  status: number,
-  body: unknown,
-  origin: string = LIBRAOS_CLOUD_ORIGIN,
-): CreditsAnswer {
-  if (status >= 200 && status < 300) return { credits: parseCredits(body, origin) };
-  if (status === 404 || status === 501) return { credits: null };
-  return { refusal: cloudRefusal(status, body, "read the balance") };
-}
-
-/** PATCH /v1/account/settings: a team member's 403 says the owner decides. */
 // Console's refusal code: `error.code` (missing_scope), else `error.type` (owner_only).
 function refusalCode(body: unknown): string | null {
   if (!isRecord(body)) return null;
@@ -190,6 +317,40 @@ function refusalCode(body: unknown): string | null {
   return typeof code === "string" && /^[\w.-]{1,64}$/.test(code) ? code : null;
 }
 
+/** A usage read refused; `missingScope`: the key lacks the `budget` scope every usage read needs. */
+export interface UsageRefusal {
+  readonly refusal: string;
+  readonly missingScope?: true;
+}
+
+const MISSING_BUDGET_SCOPE =
+  "This LibraOS key can't read usage. Sign out and sign in again, or connect a key that has the budget scope.";
+
+/** Console's 403 missing_scope for the `budget` scope (an answer naming no scope is taken as it). */
+function missingBudgetScope(status: number, body: unknown): UsageRefusal | null {
+  if (status !== 403 || refusalCode(body) !== "missing_scope") return null;
+  const error = isRecord(body) && isRecord(body.error) ? body.error : body;
+  const scope = isRecord(error) ? error.scope : undefined;
+  return scope === undefined || scope === "budget"
+    ? { refusal: MISSING_BUDGET_SCOPE, missingScope: true }
+    : null;
+}
+
+export type CreditsAnswer = { readonly credits: LibraosGatewayCredits | null } | UsageRefusal;
+
+export function readCreditsAnswer(
+  status: number,
+  body: unknown,
+  origin: string = LIBRAOS_CLOUD_ORIGIN,
+): CreditsAnswer {
+  if (status >= 200 && status < 300) return { credits: parseCredits(body, origin) };
+  if (status === 404 || status === 501) return { credits: null };
+  return (
+    missingBudgetScope(status, body) ?? { refusal: cloudRefusal(status, body, "read the balance") }
+  );
+}
+
+/** PATCH /v1/account/settings: a team member's 403 says the owner decides. */
 export function readCloudRouteAnswer(status: number, body: unknown): { readonly refusal?: string } {
   if (status >= 200 && status < 300) return {};
   if (status === 403) {
@@ -314,21 +475,76 @@ function parsePlans(body: unknown, origin: string): LibraosGatewayPlans | null {
     plans,
     current,
     manageUrl: consolePageUrl(body.manage_url, origin) ?? consoleCreditsUrl(origin),
+    ...parseCompanyGateway(body.gateway),
   };
 }
 
 export type PlansAnswer =
-  | { readonly plans: LibraosGatewayPlans | null }
-  | { readonly refusal: string };
+  | {
+      readonly plans: LibraosGatewayPlans | null;
+      /** The account, or a member's team, is on Enterprise; older Consoles never say so. */
+      readonly enterprise: boolean;
+    }
+  | UsageRefusal;
 
 export function readPlansAnswer(
   status: number,
   body: unknown,
   origin: string = LIBRAOS_CLOUD_ORIGIN,
 ): PlansAnswer {
-  if (status >= 200 && status < 300) return { plans: parsePlans(body, origin) };
-  if (status === 404 || status === 501) return { plans: null };
-  return { refusal: cloudRefusal(status, body, "read the plans") };
+  if (status >= 200 && status < 300)
+    return {
+      plans: parsePlans(body, origin),
+      enterprise: isRecord(body) && body.enterprise === true,
+    };
+  if (status === 404 || status === 501) return { plans: null, enterprise: false };
+  return (
+    missingBudgetScope(status, body) ?? { refusal: cloudRefusal(status, body, "read the plans") }
+  );
+}
+
+/** What the app names the plan of an account Console's plans say is on Enterprise. */
+const ENTERPRISE_PLAN_NAME = "Enterprise";
+
+/** The plans with the account's own named Enterprise, when it is on it; the others as sold. */
+export function withEnterprisePlans(
+  plans: LibraosGatewayPlans | null,
+  enterprise: boolean,
+): LibraosGatewayPlans | null {
+  if (plans === null || !enterprise) return plans;
+  const current =
+    plans.plans.find((plan) => plan.id === plans.current) ??
+    plans.plans.find((plan) => plan.state === "current");
+  return {
+    ...plans,
+    plans: plans.plans.map((plan) =>
+      plan === current ? { ...plan, name: ENTERPRISE_PLAN_NAME } : plan,
+    ),
+  };
+}
+
+/**
+ * The balance with its plan named Enterprise, the owner's or a member's, when it is on it: the
+ * plans said so, or this answer does, as only Enterprise counts a company gateway's use.
+ */
+export function withEnterpriseCredits(
+  credits: LibraosGatewayCredits | null,
+  enterprise: boolean,
+): LibraosGatewayCredits | null {
+  if (credits === null || credits.plan === null) return credits;
+  if (!enterprise && credits.gateway?.usageCounted !== true) return credits;
+  return "member" in credits
+    ? { ...credits, plan: { ...credits.plan, name: ENTERPRISE_PLAN_NAME } }
+    : { ...credits, plan: { ...credits.plan, name: ENTERPRISE_PLAN_NAME } };
+}
+
+/** The current account's row named Enterprise, when it is on it; other accounts as Console says. */
+export function withEnterpriseAccount<
+  A extends { readonly current: boolean; readonly plan: string },
+>(rows: ReadonlyArray<A>, enterprise: boolean): ReadonlyArray<A> {
+  return enterprise
+    ? rows.map((row) => (row.current ? { ...row, plan: ENTERPRISE_PLAN_NAME } : row))
+    : rows;
 }
 
 const isTime = (value: unknown): value is string =>
@@ -364,15 +580,17 @@ function parsePlanResets(body: unknown): LibraosPlanResets | null {
   };
 }
 
-export type PlanResetsAnswer =
-  | { readonly resets: LibraosPlanResets | null }
-  | { readonly refusal: string };
+export type PlanResetsAnswer = { readonly resets: LibraosPlanResets | null } | UsageRefusal;
 
 /** GET /v1/plan/resets: a Console from before resets answers 404, and the app shows none. */
 export function readPlanResetsAnswer(status: number, body: unknown): PlanResetsAnswer {
   if (status >= 200 && status < 300) return { resets: parsePlanResets(body) };
   if (status === 404 || status === 501) return { resets: null };
-  return { refusal: cloudRefusal(status, body, "read the usage limit resets") };
+  return (
+    missingBudgetScope(status, body) ?? {
+      refusal: cloudRefusal(status, body, "read the usage limit resets"),
+    }
+  );
 }
 
 function parseTeamMember(value: unknown): LibraosTeamMemberUsage | null {
@@ -392,13 +610,12 @@ function parseTeamMember(value: unknown): LibraosTeamMemberUsage | null {
   };
 }
 
-export type TeamUsageAnswer =
-  | { readonly team: LibraosTeamUsage | null }
-  | { readonly refusal: string };
+export type TeamUsageAnswer = { readonly team: LibraosTeamUsage | null } | UsageRefusal;
 
 /**
  * GET /v1/plan/members: a Console from before it answers 404, and a team member's key 403
- * owner_only, as the team's use is its owner's to see. Both show nothing.
+ * owner_only, as the team's use is its owner's to see. Both show nothing. A key without the
+ * `budget` scope (403 missing_scope) is no sign of a member: it fails as such.
  */
 export function readTeamUsageAnswer(status: number, body: unknown): TeamUsageAnswer {
   if (status >= 200 && status < 300) {
@@ -413,7 +630,11 @@ export function readTeamUsageAnswer(status: number, body: unknown): TeamUsageAns
   }
   if (status === 404 || status === 501) return { team: null };
   if (status === 403 && refusalCode(body) === "owner_only") return { team: null };
-  return { refusal: cloudRefusal(status, body, "read your team's use") };
+  return (
+    missingBudgetScope(status, body) ?? {
+      refusal: cloudRefusal(status, body, "read your team's use"),
+    }
+  );
 }
 
 const RESET_REFUSALS: ReadonlyArray<LibraosPlanResetRefusal> = [

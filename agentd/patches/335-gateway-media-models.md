@@ -12,6 +12,6 @@ Ours (no upstream counterpart):
 
 Upstream files:
 
-- `apps/web/src/i18n/translations/*.json` — The new strings in every locale.
+- `apps/web/src/i18n/translations/*.json` — The new strings in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not done: an image generation tool, and a way to pick a media model outside a thread's chat.

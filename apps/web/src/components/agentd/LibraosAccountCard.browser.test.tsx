@@ -2,9 +2,11 @@ import type {
   EnvironmentId,
   LibraosGatewayAccount,
   LibraosGatewayCredits,
+  LibraosGatewayMemberCredits,
   LibraosGatewayOwnerCredits,
   LibraosGatewayPlans,
   LibraosPlanResets,
+  LibraosTeamAccount,
 } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -19,6 +21,7 @@ const state = vi.hoisted(() => ({
       connected: boolean;
       refusal: string | null;
       account: LibraosGatewayAccount | null;
+      signInAgain?: boolean;
     } | null,
     error: null as string | null,
     isPending: false,
@@ -33,6 +36,7 @@ const state = vi.hoisted(() => ({
     error: null as string | null,
     isPending: false,
     isSuccess: true,
+    missingScope: false,
     refresh: vi.fn(),
   },
   plans: {
@@ -62,6 +66,16 @@ const state = vi.hoisted(() => ({
     refresh: vi.fn(),
   },
   applyReset: vi.fn((_id: string) => Promise.resolve("used" as const)),
+  // Console's account in use; null from a Console without teams.
+  team: null as LibraosTeamAccount | null,
+}));
+
+vi.mock("../../lib/libraosTeamsState", () => ({
+  useLibraosTeamAccounts: () => ({
+    accounts: state.team === null ? null : [state.team],
+    current: state.team,
+    isPending: false,
+  }),
 }));
 
 vi.mock("../../lib/libraosGatewayState", async () => {
@@ -152,7 +166,14 @@ function setup(
     ...state.gateway,
     data: { connected, refusal, account },
   };
-  state.credits = { ...state.credits, connected, data: credits, error: null, isSuccess: true };
+  state.credits = {
+    ...state.credits,
+    connected,
+    data: credits,
+    error: null,
+    isSuccess: true,
+    missingScope: false,
+  };
   state.plans = {
     ...state.plans,
     connected,
@@ -171,6 +192,7 @@ function setup(
   state.plans.refresh.mockClear();
   state.resets = { ...state.resets, connected, data: null, error: null };
   state.applyReset.mockClear();
+  state.team = null;
 }
 
 it("shows the balance and plan on one line, with Buy credits and Plans opening their lists", async () => {
@@ -191,13 +213,22 @@ it("shows the balance and plan on one line, with Buy credits and Plans opening t
   expect(state.subscribe).toHaveBeenCalledExactlyOnceWith("pro");
 });
 
+it("a link to the plans opens their list", async () => {
+  setup(true, balance());
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect.element(screen.getByRole("button", { name: "Plans" })).toBeVisible();
+  expect(page.getByRole("button", { name: "Subscribe to Pro" }).all()).toHaveLength(0);
+  await screen.router?.navigate({ to: ".", hash: "libraos-plans" });
+  await expect.element(page.getByRole("button", { name: "Subscribe to Pro" })).toBeVisible();
+});
+
 it("names the account's plan", async () => {
   setup(true, balance({ plan: { name: "Pro", overage: false } }));
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
   await expect.element(screen.getByText("$12.34 available · Plan: Pro")).toBeVisible();
 });
 
-const member = (usedPercent: number): LibraosGatewayCredits => ({
+const member = (usedPercent: number): LibraosGatewayMemberCredits => ({
   member: true,
   admin: { name: null, email: "owner@example.com" },
   plan: {
@@ -206,18 +237,19 @@ const member = (usedPercent: number): LibraosGatewayCredits => ({
   },
 });
 
-it("for a team member shows who pays, the plan and their own limit, with no Buy credits or Plans", async () => {
+it("for a team member shows the plan and their own limit, not who pays, with no Buy credits or Plans", async () => {
   setup(true, member(40), null);
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
   await expect
     .element(
       screen.getByText(
-        "Paid by your team (owner: owner@example.com) · Plan: Team · Your limit: 25% of the monthly allowance, 40% used, resets Jan 1, 2027",
+        "Plan: Team · Your limit: 25% of the monthly allowance, 40% used, resets Jan 1, 2027",
+        { exact: true },
       ),
     )
     .toBeVisible();
   expect(screen.getByRole("button").all()).toHaveLength(0);
-  expect(screen.getByText(/\$|available|owner can raise/).all()).toHaveLength(0);
+  expect(screen.getByText(/\$|available|owner can raise|paid by/i).all()).toHaveLength(0);
 });
 
 it("tells a team member at their limit that the team's owner can raise it", async () => {
@@ -226,17 +258,19 @@ it("tells a team member at their limit that the team's owner can raise it", asyn
   await expect
     .element(
       screen.getByText(
-        "Paid by your team (owner: owner@example.com) · Plan: Team · Your limit: 25% of the monthly allowance, 100% used, resets Jan 1, 2027 · Your team’s owner can raise your limit.",
+        "Plan: Team · Your limit: 25% of the monthly allowance, 100% used, resets Jan 1, 2027 · Your team’s owner can raise your limit.",
       ),
     )
     .toBeVisible();
   expect(screen.getByRole("button").all()).toHaveLength(0);
 });
 
-it("for a team member whose owner set no limit and whose team has no plan, says only who pays", async () => {
+it("for a team member whose owner set no limit and whose team has no plan, adds no line", async () => {
   setup(true, { member: true, admin: { name: null, email: null }, plan: null }, null);
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
-  await expect.element(screen.getByText("Paid by your team", { exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "LibraOS" })).toBeVisible();
+  expect(screen.getByRole("status").element().textContent).toBe("");
+  expect(screen.getByText(/paid by/i).all()).toHaveLength(0);
   expect(screen.getByRole("button").all()).toHaveLength(0);
 });
 
@@ -288,6 +322,20 @@ it("says what it is still reading, and offers Retry for a read that failed", asy
   await screen.getByRole("button", { name: "Retry" }).click();
   expect(state.credits.refresh).toHaveBeenCalledOnce();
   expect(state.plans.refresh).toHaveBeenCalledOnce();
+});
+
+it("with a key without the budget scope, says in one line it can't read usage, with no Retry", async () => {
+  setup(true, null, null, null, signedIn);
+  state.credits = { ...state.credits, isSuccess: false, error: "refused", missingScope: true };
+  state.plans = { ...state.plans, isSuccess: false, error: "refused" };
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect
+    .element(screen.getByRole("status"))
+    .toHaveTextContent(
+      "This LibraOS key can't read usage. Sign out and sign in again, or connect a key that has the budget scope.",
+    );
+  expect(screen.getByRole("button", { name: "Retry" }).all()).toHaveLength(0);
+  expect(screen.getByText(/Balance unavailable/).all()).toHaveLength(0);
 });
 
 it("is checking until the status is in, and the Plans popover says when none are on offer", async () => {
@@ -461,7 +509,7 @@ it("offers no switch without a plan, or to a team member", async () => {
   }
   setup(true, member(40), null);
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
-  await expect.element(screen.getByText(/Paid by your team/)).toBeVisible();
+  await expect.element(screen.getByText(/Plan: Team/)).toBeVisible();
   expect(screen.getByRole("switch").all()).toHaveLength(0);
 });
 
@@ -508,4 +556,120 @@ it("shows no resets from a Console without them, or for an account with no plan 
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
   await expect.element(screen.getByText("$12.34 available · No plan")).toBeVisible();
   expect(screen.getByText("Usage limit resets").query()).toBeNull();
+});
+
+it.each([
+  ["an owner", balance({ plan: null })],
+  ["a member", { ...member(40), plan: null }],
+])(
+  "for %s whose team is on its company gateway, says Cloud's line instead of the plan: no Buy credits, Plans, switch or resets",
+  async (_who, credits) => {
+    const gateway = {
+      url: "https://gateway.example.com",
+      message: "Model use for your team is on your company gateway: https://gateway.example.com",
+    };
+    setup(true, { ...credits, gateway });
+    state.resets = { ...state.resets, data: { canUse: true, available: grants, history: [] } };
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect
+      .element(screen.getByRole("status"))
+      .toHaveTextContent(
+        "Model use for your team is on your company gateway: https://gateway.example.com",
+      );
+    await expect
+      .element(screen.getByRole("link", { name: "https://gateway.example.com" }))
+      .toHaveAttribute("href", "https://gateway.example.com");
+    expect(screen.getByRole("button").all()).toHaveLength(0);
+    expect(screen.getByRole("switch").all()).toHaveLength(0);
+    expect(screen.getByText(/available|Usage limit resets|used up/).all()).toHaveLength(0);
+  },
+);
+
+it("shows the plan as a Team's where Console counts the company gateway's use", async () => {
+  const gateway = {
+    url: "https://gateway.example.com",
+    message: "Model use for your team is on your company gateway: https://gateway.example.com",
+    usageCounted: true as const,
+  };
+  const enterprise = { name: "Enterprise", overage: false };
+  setup(true, { ...balance({ plan: enterprise }), gateway });
+  state.resets = { ...state.resets, data: { canUse: true, available: grants, history: [] } };
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect.element(screen.getByText("$12.34 available · Plan: Enterprise")).toBeVisible();
+    await expect.element(screen.getByText("Usage limit resets")).toBeVisible();
+    await expect.element(screen.getByRole("switch")).toBeVisible();
+    expect(screen.getByText(/company gateway/).all()).toHaveLength(0);
+  }
+  const limited = member(100);
+  setup(true, { ...limited, plan: { ...limited.plan!, name: "Enterprise" }, gateway });
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect
+    .element(
+      screen.getByText(
+        "Plan: Enterprise · Your limit: 25% of the monthly allowance, 100% used, resets Jan 1, 2027 · Your team’s owner can raise your limit.",
+      ),
+    )
+    .toBeVisible();
+  expect(screen.getByText(/company gateway/).all()).toHaveLength(0);
+});
+
+it("for a Viewer says whose team they view and that it uses no models: no limit, no resets", async () => {
+  setup(true, member(40), null, null, { email: "vi@example.com", workspace: "Viewed team" });
+  state.team = {
+    accountId: "acc_view",
+    name: "Viewed team",
+    role: "viewer",
+    group: "viewer",
+    billingOnly: false,
+    canUseModels: false,
+    plan: "Team",
+    status: "ok",
+    current: true,
+  };
+  state.resets = { ...state.resets, data: { canUse: false, available: grants, history: [] } };
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect
+    .element(
+      screen.getByText("Signed in as vi@example.com · Viewer of Viewed team", { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      screen.getByText("Plan: Team · This account doesn't use LibraOS models", { exact: true }),
+    )
+    .toBeVisible();
+  expect(screen.getByText(/member of|Your limit|Usage limit resets/).all()).toHaveLength(0);
+  expect(screen.getByRole("button").all()).toHaveLength(0);
+});
+
+it("asks an Enterprise sign-in without a device proof to sign in again, and starts the sign-in", async () => {
+  setup(true, balance({ plan: { name: "Enterprise", overage: false } }), plansBody, null, signedIn);
+  state.gateway = { ...state.gateway, data: { ...state.gateway.data!, signInAgain: true } };
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect
+      .element(
+        screen.getByText("Sign in to LibraOS again to keep your plan's rate in LibraOS agents."),
+      )
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Sign in again" }).click();
+    expect(state.start).toHaveBeenCalledOnce();
+  }
+
+  // A Viewer uses no models, so there is no rate to keep.
+  state.team = {
+    accountId: "acc_view",
+    name: "Viewed team",
+    role: "viewer",
+    group: "viewer",
+    billingOnly: false,
+    canUseModels: false,
+    plan: "Team",
+    status: "ok",
+    current: true,
+  };
+  await using viewer = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect.element(viewer.getByText(/This account doesn't use LibraOS models/)).toBeVisible();
+  expect(viewer.getByRole("button", { name: "Sign in again" }).all()).toHaveLength(0);
 });

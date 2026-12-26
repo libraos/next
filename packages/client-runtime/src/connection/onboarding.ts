@@ -71,6 +71,8 @@ export interface PairingConnectionInput {
   readonly host?: string;
   readonly pairingCode?: string;
   readonly expectedEnvironmentId?: EnvironmentId;
+  /** Refuse a new address for an already saved environment, including when its ID was expected. */
+  readonly knownAddressOnly?: boolean;
 }
 
 export interface SshConnectionInput {
@@ -81,7 +83,7 @@ export interface SshConnectionInput {
 
 export interface DirectPairingInput {
   readonly environmentId: EnvironmentId;
-  /** A route T3 Connect found (`isRelayLearnedRoute`). */
+  /** A route hosted relay found (`isRelayLearnedRoute`). */
   readonly routeId: string;
 }
 
@@ -114,9 +116,9 @@ export class ConnectionOnboarding extends Context.Service<
       ConnectionAttemptError | Persistence.ConnectionPersistenceError
     >;
     /**
-     * Pairs this device with an address T3 Connect found, using a code the host mints over the
+     * Pairs this device with an address hosted relay found, using a code the host mints over the
      * live Connect session and binds to this device's key. The host lists the new session like
-     * any paired device; a T3 Connect sign-out removes it from this device.
+     * any paired device; a hosted relay sign-out removes it from this device.
      */
     readonly pairDirectly: (
       input: DirectPairingInput,
@@ -158,7 +160,7 @@ const resolvePairingTarget = Effect.fn("clientRuntime.connection.onboarding.reso
   },
 );
 
-function bearerConnectionId(environmentId: EnvironmentId, httpBaseUrl: string): string {
+export function bearerConnectionId(environmentId: EnvironmentId, httpBaseUrl: string): string {
   return `bearer:${environmentId}:${new URL(httpBaseUrl).origin}`;
 }
 
@@ -171,7 +173,7 @@ function differentMachineError(label: string) {
   });
 }
 
-export const preparePairingRegistration = Effect.fn(
+const preparePairingRegistration = Effect.fn(
   "clientRuntime.connection.onboarding.preparePairingRegistration",
 )(function* (
   input: PairingConnectionInput,
@@ -207,7 +209,7 @@ export const preparePairingRegistration = Effect.fn(
     }),
   };
   // The registry checks again under its lease; this early check keeps a refused code unspent.
-  if (input.expectedEnvironmentId === undefined) {
+  if (input.knownAddressOnly ?? input.expectedEnvironmentId === undefined) {
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     yield* registry.assertKnownAddress({ ...route, profile: Option.some(route.profile) });
   }
@@ -353,7 +355,7 @@ const registerPairingConnection = Effect.fn(
   const { registration, relayRoute } =
     account === undefined ? prepared : pairedOverAccount(prepared);
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-  const knownAddressOnly = input.expectedEnvironmentId === undefined;
+  const knownAddressOnly = input.knownAddressOnly ?? input.expectedEnvironmentId === undefined;
   const registered = yield* registry.register(registration, {
     knownAddressOnly,
     ...(account?.adopt === undefined ? {} : { adopt: account.adopt }),

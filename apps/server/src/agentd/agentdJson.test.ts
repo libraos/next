@@ -115,6 +115,35 @@ describe("a cloud job's cost page", () => {
   });
 });
 
+describe("a cloud job's own endpoint", () => {
+  it("decodes a response from an Engine that has no model_endpoint, and names none", () => {
+    const show = decodeShow(
+      `{"id":"hof-c357b80b83","state":"claimed","cloud":{"state":"running"},"body":{"model_access":"byok"}}`,
+    );
+    expect(agentdTask(show, null).cloud).not.toHaveProperty("endpoint");
+  });
+
+  it("keeps an https origin and nothing else", () => {
+    const named = (endpoint: string | null) =>
+      agentdTask(
+        decodeShow(
+          JSON.stringify({
+            id: "hof-c357b80b83",
+            state: "claimed",
+            cloud: { state: "running", model_endpoint: endpoint },
+            body: { model_access: "byok" },
+          }),
+        ),
+        null,
+      ).cloud;
+    expect(named("https://gw.example.com/v1?k=1")).toMatchObject({
+      endpoint: "https://gw.example.com",
+    });
+    expect(named(null)).not.toHaveProperty("endpoint");
+    expect(named("http://gw.example.com")).not.toHaveProperty("endpoint");
+  });
+});
+
 describe("a task's progress and changes", () => {
   it("reads Engine's latest step and change summary from handoff show", () => {
     const task = agentdTask(decodeShow(CLOUD_SHOW_JSON), null);
@@ -415,5 +444,33 @@ describe("agentdSshHosts", () => {
     expect(agentdSshHosts("[]")).toBeNull();
     expect(agentdSshHosts(JSON.stringify({ environments: {} }))).toBeNull();
     expect(agentdSshHosts(JSON.stringify({ environments: [] }))).toEqual([]);
+  });
+});
+
+describe("a task's check without Core's verdict", () => {
+  const show = (results: ReadonlyArray<{ check_result: string }>, state = "done") =>
+    agentdTask({ id: "hof-abc123", state, check_cmd: "vp test", results }, null).verdict;
+
+  it("shows a finished task's last failed run, not a check that never ran", () => {
+    expect(show([{ check_result: "not run" }, { check_result: "failed: exit 1" }])).toEqual({
+      verdict: "act",
+      check: "failed: exit 1",
+      delivery: null,
+      next: null,
+    });
+    expect(show([{ check_result: "timed_out after 10m" }], "delivered")?.check).toBe(
+      "timed_out after 10m",
+    );
+  });
+
+  it("leaves a passed, missing, superseded or unfinished run without a verdict", () => {
+    expect(show([{ check_result: "passed" }])).toBeNull();
+    expect(show([{ check_result: "not run" }])).toBeNull();
+    expect(show([])).toBeNull();
+    // A later attempt ran no check: the earlier failure is not this task's answer.
+    expect(show([{ check_result: "failed: exit 1" }, { check_result: "not run" }])).toBeNull();
+    // Started again, or waiting for a worker: only Core says what to do.
+    expect(show([{ check_result: "failed: exit 1" }], "claimed")).toBeNull();
+    expect(show([{ check_result: "failed: exit 1" }], "offered")).toBeNull();
   });
 });

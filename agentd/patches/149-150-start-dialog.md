@@ -14,6 +14,6 @@ unchanged here.
 
 ## Upstream files changed
 
-- `apps/web/src/i18n/translations/*.json`: one new string, translated in every locale; the old
+- `apps/web/src/i18n/translations/*.json`: one new string, translated in every locale; the old. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   refusal's string is dropped.
 - `docs/user/workers.md`: a worker can start from `main` or `master`.

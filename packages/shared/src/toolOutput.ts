@@ -12,6 +12,14 @@ import {
   type AgentdHandoffOffer,
 } from "./agentdHandoffOffer.ts";
 import {
+  isAgentdScheduleDraftAnswer,
+  isAgentdScheduleDraftCall,
+  isAgentdScheduleDraftTool,
+  isAgentdToolsMoreTool,
+  readAgentdScheduleDraft,
+  type AgentdScheduleDraft,
+} from "./agentdScheduleDraft.ts";
+import {
   HTML_RENDER_TOOL_NAME,
   readHtmlRenderReference,
   type HtmlRenderReference,
@@ -25,6 +33,7 @@ import {
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
+const HOME_WIDGET_SET_TOOL_NAME = "t3_widget_set";
 // 4,000 UTF-16 units stay inside MAX_PARSED_BYTES even as 3-byte characters.
 export const SEND_TO_USER_MAX_LENGTH = 4_000;
 
@@ -37,6 +46,8 @@ const MAX_CONTENT_BLOCKS = 32;
 const MAX_ENVELOPE_DEPTH = 4;
 const MAX_ENVELOPE_NODES = 128;
 const encoder = new TextEncoder();
+const NON_ASCII = /[\u0080-\uffff]/;
+const JSON_ENVELOPE_START = /^[\t\n\r ]*[{["]/;
 // Antigravity's terminal tool prefixes an `acp-mcp-call` result's stdout with timestamps and exit status.
 const TERMINAL_OUTPUT_MARKER = "\nCommand output:\n";
 
@@ -70,6 +81,8 @@ interface CompactToolOutput {
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
   agentdHandoff?: AgentdHandoffOffer;
+  agentdScheduleDraft?: AgentdScheduleDraft;
+  homeWidgetId?: string;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -82,12 +95,13 @@ function readResult(value: unknown, budget: ResultReadBudget, depth = 0): Result
       budget.exceeded = true;
       return { failed: false };
     }
-    const bytes = encoder.encode(value).byteLength;
+    const bytes = NON_ASCII.test(value) ? encoder.encode(value).byteLength : value.length;
     if (bytes > budget.remainingBytes) {
       budget.exceeded = true;
       return { failed: false };
     }
     budget.remainingBytes -= bytes;
+    if (!JSON_ENVELOPE_START.test(value)) return { failed: false };
     try {
       return readResult(JSON.parse(value), budget, depth + 1);
     } catch {
@@ -200,6 +214,11 @@ export function compactDynamicToolOutput(
     ) {
       output.sentMessage = data.sentMessage;
     }
+    // The wire carries this compact form, which clients compact again.
+    const homeWidgetId = boundedId(
+      Predicate.isObject(data.widget) ? data.widget.id : data.homeWidgetId,
+    );
+    if (homeWidgetId !== undefined) output.homeWidgetId = homeWidgetId;
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const agentdHandoff =
@@ -207,6 +226,11 @@ export function compactDynamicToolOutput(
         ? readAgentdHandoffOffer(data)
         : undefined;
     if (agentdHandoff !== undefined) output.agentdHandoff = agentdHandoff;
+    const agentdScheduleDraft =
+      !result.failed && isAgentdScheduleDraftTool(toolName)
+        ? readAgentdScheduleDraft(data)
+        : undefined;
+    if (agentdScheduleDraft !== undefined) output.agentdScheduleDraft = agentdScheduleDraft;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
@@ -254,15 +278,22 @@ export function compactDynamicToolOutput(
   if (isAgentdOfferWrapperTool(toolName)) {
     const agentdHandoff = wrappedAgentdHandoff(value);
     if (agentdHandoff !== undefined) output.agentdHandoff = agentdHandoff;
+    // Kept only for the reader to check against the call's input: see agentdScheduleDraftFromToolItem.
+    const agentdScheduleDraft = isAgentdToolsMoreTool(toolName)
+      ? wrappedAgentdScheduleDraft(value)
+      : undefined;
+    if (agentdScheduleDraft !== undefined) output.agentdScheduleDraft = agentdScheduleDraft;
   }
+  if (Object.keys(output).length === 0) return undefined;
   const oversized = () => encoder.encode(JSON.stringify(output)).byteLength > MAX_METADATA_BYTES;
-  if (oversized()) {
-    delete output.threads;
-    delete output.threadId;
-    delete output.status;
-    delete output.guides;
-    delete output.checks;
+  if (!oversized()) {
+    return output;
   }
+  delete output.threads;
+  delete output.threadId;
+  delete output.status;
+  delete output.guides;
+  delete output.checks;
   const app = output[MCP_APP_OUTPUT_KEY];
   if (app?.csp !== undefined && oversized()) {
     const { csp: _csp, ...rest } = app;
@@ -291,6 +322,29 @@ function wrappedAgentdHandoff(value: unknown): AgentdHandoffOffer | undefined {
     const data = result.failed || budget.exceeded ? undefined : result.data;
     if (data !== undefined && (Predicate.isObject(data.agentdHandoff) || isAgentdOfferAnswer(data)))
       return readAgentdHandoffOffer(data);
+  }
+  return undefined;
+}
+
+function wrappedAgentdScheduleDraft(value: unknown): AgentdScheduleDraft | undefined {
+  if (Predicate.isObject(value) && (value.isError === true || value.error != null))
+    return undefined;
+  for (const block of outputBlocks(value).slice(0, MAX_CONTENT_BLOCKS)) {
+    const text = Predicate.isObject(block) ? block.text : block;
+    if (typeof text === "string" && !text.includes("cron")) continue;
+    const budget: ResultReadBudget = {
+      remainingBytes: MAX_PARSED_BYTES,
+      remainingNodes: MAX_ENVELOPE_NODES,
+      exceeded: false,
+    };
+    const result = readResult(text ?? block, budget);
+    const data = result.failed || budget.exceeded ? undefined : result.data;
+    const draft =
+      data !== undefined &&
+      (Predicate.isObject(data.agentdScheduleDraft) || isAgentdScheduleDraftAnswer(data))
+        ? readAgentdScheduleDraft(data)
+        : undefined;
+    if (draft !== undefined) return draft;
   }
   return undefined;
 }
@@ -335,6 +389,19 @@ export function agentdHandoffFromToolItem(item: {
   if (!isAgentdHandoffOfferTool(item.toolName) && !isAgentdOfferWrapperTool(item.toolName))
     return undefined;
   return compactDynamicToolOutput(item.output, item.toolName)?.agentdHandoff;
+}
+
+/**
+ * The schedule a thread's agent drafted through LibraOS Engine's MCP, from raw or wire output.
+ * Which tool ran is read from the call itself, never from what its result looks like.
+ */
+export function agentdScheduleDraftFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly input?: unknown;
+  readonly output?: unknown;
+}): AgentdScheduleDraft | undefined {
+  if (!isAgentdScheduleDraftCall(item.toolName, item.input)) return undefined;
+  return compactDynamicToolOutput(item.output, item.toolName)?.agentdScheduleDraft;
 }
 
 /** The thread-owned file `preview_recording_stop` stored for the agent. */
@@ -408,6 +475,9 @@ export function toolOutputIndicatesFailure(text: string): boolean {
       (/cannot find path/i.test(text) && /because it does not exist/i.test(text)) ||
       (/is not recognized/i.test(text) && /the term '/i.test(text)) ||
       /exit(?:ed)? with exit code\s+[1-9]\d*/i.test(text) ||
+      /^[ \t]*(?:(?:command|process)[ \t]+)?exit(?:ed)? with code[ \t]+[1-9]\d*\.?[ \t]*\r?$/im.test(
+        text,
+      ) ||
       /exit code\s*[:\s]\s*[1-9]\d*\b/i.test(text))
   );
 }
@@ -498,4 +568,19 @@ export function omitToolOutputImageData(value: unknown): unknown {
     return { ...value, content: value.content.map(omit) };
   }
   return omit(value);
+}
+
+/** The widget `t3_widget_set` saved, which clients show as a card the user can place. */
+export function homeWidgetIdFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): string | undefined {
+  if (
+    item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME &&
+    resolveT3McpToolId(item.toolName) !== HOME_WIDGET_SET_TOOL_NAME
+  ) {
+    return undefined;
+  }
+  const output = compactDynamicToolOutput(item.output);
+  return output?.isError ? undefined : output?.homeWidgetId;
 }

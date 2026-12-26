@@ -9,12 +9,25 @@ const state = vi.hoisted(() => ({
   connected: true,
   credits: null as LibraosGatewayCredits | null,
   team: undefined as LibraosTeamUsage | null | undefined,
+  missingScope: false,
 }));
 
 vi.mock("../../lib/libraosGatewayState", () => ({
   useGatewayEnvironment: () => "env-1",
-  useLibraosCredits: () => ({ connected: state.connected, data: state.credits }),
-  useLibraosTeamUsage: () => ({ data: state.team, error: null }),
+  useLibraosCredits: () => ({
+    connected: state.connected,
+    data: state.credits,
+    missingScope: false,
+  }),
+  useLibraosTeamUsage: () =>
+    state.missingScope
+      ? { data: null, error: "refused", missingScope: true }
+      : { data: state.team, error: null, missingScope: false },
+}));
+// A Console without Teams: Settings → Teams shows each person's use as before them.
+vi.mock("../../lib/libraosTeamsState", () => ({
+  useLibraosTeamAccounts: () => ({ accounts: null, current: null, isPending: false }),
+  useLibraosTeamsSummary: () => ({ data: null }),
 }));
 vi.mock("./LibraosSignIn", () => ({
   LibraosAccountNeeded: () => <p>This needs a LibraOS account</p>,
@@ -59,12 +72,17 @@ it("shows the owner each person's use under their name, and a member only where 
   {
     await using _screen = await render(<TeamSettings />);
     const ann = page.getByRole("listitem").filter({ hasText: "ann@example.com" });
-    await expect.element(ann.getByText("60% of their limit")).toBeVisible();
+    await expect.element(ann.getByText("Used 10% of the team allowance")).toBeVisible();
     await expect
-      .element(ann.getByText(/Limit of 20% · 10% of the allowance · 2% reserved/))
+      .element(
+        ann.getByText(
+          "Limit: 20% of the allowance (60% of it used) · 2% reserved by running jobs",
+          { exact: true },
+        ),
+      )
       .toBeVisible();
     const self = page.getByRole("listitem").filter({ hasText: "owner@example.com" });
-    await expect.element(self.getByText("5% of the allowance")).toBeVisible();
+    await expect.element(self.getByText("Used 5% of the team allowance")).toBeVisible();
     await expect.element(self.getByText("No limit")).toBeVisible();
     await expect
       .element(page.getByRole("link", { name: "Change limits in Console" }))
@@ -86,4 +104,14 @@ it("shows the owner each person's use under their name, and a member only where 
   state.connected = false;
   await using _screen = await render(<TeamSettings />);
   await expect.element(page.getByText("This needs a LibraOS account")).toBeVisible();
+});
+
+it("says a key without the budget scope can't read usage, not that only the owner sees it", async () => {
+  state.connected = true;
+  state.credits = null;
+  state.missingScope = true;
+  await using _screen = await render(<TeamSettings />);
+  await expect.element(page.getByText(/This LibraOS key can't read usage/)).toBeVisible();
+  expect(page.getByText(/Only your team’s owner/).all()).toHaveLength(0);
+  state.missingScope = false;
 });

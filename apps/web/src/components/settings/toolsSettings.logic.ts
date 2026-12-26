@@ -1,10 +1,12 @@
 import {
-  suggestMcpServerName,
+  isSuggestedMcpServerName,
   type AgentMcpServer,
   type AgentMcpServerSource,
   type McpGatewayServer,
   type McpServerConfig,
   type McpServerTransport,
+  type ProjectId,
+  type ServerSettings,
 } from "@t3tools/contracts";
 import { fileDisplayName } from "@t3tools/shared/path";
 
@@ -40,6 +42,19 @@ export function configOf(
   name: string,
 ): McpServerConfig | undefined {
   return Object.hasOwn(configs, name) ? configs[name] : undefined;
+}
+
+/** A project's own servers. An entry without a transport only switches the environment's server. */
+export function projectMcpServerConfigs(
+  settings: Pick<ServerSettings, "projectSettingsOverrides"> | null,
+  projectId: ProjectId,
+): Readonly<Record<string, McpServerConfig>> {
+  return Object.fromEntries(
+    Object.entries(settings?.projectSettingsOverrides[projectId]?.mcpServers ?? {}).flatMap(
+      ([name, { enabled, transport }]) =>
+        transport === undefined ? [] : [[name, { enabled, transport }]],
+    ),
+  );
 }
 
 /**
@@ -144,25 +159,6 @@ export function groupMcpServers(servers: ReadonlyArray<McpGatewayServer>): {
   return { groups, showGroupHeaders };
 }
 
-/** Which OAuth-backed servers are affected while the Labs MCP gateway switch is off. */
-export function gatewayOffImpact(
-  enabled: boolean,
-  servers: ReadonlyArray<McpGatewayServer>,
-): "sign-in-and-use" | "sign-in" | "use" | null {
-  if (enabled) return null;
-  let hasSignedIn = false;
-  let hasSignedOut = false;
-  for (const server of servers) {
-    if (server.unavailable !== "labs-off") continue;
-    if (server.signIn === "signed-in") hasSignedIn = true;
-    else if (server.signIn === "signed-out") hasSignedOut = true;
-  }
-  if (hasSignedIn && hasSignedOut) return "sign-in-and-use";
-  if (hasSignedOut) return "sign-in";
-  if (hasSignedIn) return "use";
-  return null;
-}
-
 const variablesOf = (transport: McpServerTransport) =>
   transport.type === "stdio" ? transport.env : transport.headers;
 
@@ -204,11 +200,9 @@ export function isAgentMcpServerInT3(
 ): boolean {
   const transport = server.transport;
   if (transport === undefined) return false;
-  const base = suggestMcpServerName(server.name, new Set());
   return Object.entries(configs).some(
     ([name, config]) =>
-      (name === base ||
-        (name.startsWith(`${base}-`) && /^\d+$/.test(name.slice(base.length + 1)))) &&
+      isSuggestedMcpServerName(server.name, name) &&
       sameAddress(transport, config.transport) &&
       sameVariables(transport, config.transport),
   );

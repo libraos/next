@@ -12,7 +12,7 @@ import { useState } from "react";
 
 import { agentdEnvironment, useAgentdTasks } from "../../lib/agentdState";
 import { useQuietThreadProjection } from "../../state/entities";
-import { deriveThreadPendingBackgroundTasks } from "../ChatView.logic";
+import { deriveThreadPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
 import { useCommandOutputStreaming } from "../chat/CommandOutputPanel";
 import { AgentdBackgroundTaskRow } from "./AgentdBackgroundTaskRow";
 import type { BackgroundTaskCardLink } from "./BackgroundTaskCard";

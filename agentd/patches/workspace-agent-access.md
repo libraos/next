@@ -1,10 +1,10 @@
 # Workspace card: Allow AI sessions
 
-- `packages/contracts/src/rpc.ts`: declare `agentd.workspaceAgentAccess` and `agentd.workspaceAgentAccessDisclosure`.
-- `packages/contracts/src/clientRpcPermissions.ts`: both change or lead to a change of Engine configuration on this host, like the workspace's other actions.
-- `apps/server/src/ws.ts`: route both methods to the agentd bridge.
-- `apps/server/src/observability/RpcInstrumentation.ts`: count both methods under `agentd`.
-- `apps/web/src/i18n/translations/*.json`: the row's, the question's and the refusals' copy.
+- `packages/contracts/src/rpc.ts`: declare `agentd.workspaceAgentAccess` and `agentd.workspaceAgentAccessDisclosure`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: both change or lead to a change of Engine configuration on this host, like the workspace's other actions. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: route both methods to the agentd bridge. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: count both methods under `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the row's, the question's and the refusals' copy. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 A workspace's details gain Allow AI sessions when Engine's `workspace list --json` reports `agent_access`; an older Engine shows nothing new. Turning it off runs `workspace set NAME agent-access off --json` on the person's click, asks nothing, and reads the list again. The card says "Opened by an AI session." when Engine reports `opened_by: agent`.
 

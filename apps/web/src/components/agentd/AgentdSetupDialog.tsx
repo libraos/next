@@ -26,14 +26,12 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
-import { AgreementMarkdown } from "./AgreementMarkdown";
+import { AgreementView } from "./AgreementView";
 import { installAgentdBeforeSetup } from "./agentdSetupInstall.logic";
 import { offerAccountLink } from "./agentdVisibility.logic";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
 import { CloudWorkersGitHubSetup } from "./CloudWorkersGitHubSetup";
 import { PermissionModeChoice } from "./WorkerPermissionMode";
-
-const EULA_URL = "https://libraos.com/eula";
 
 // On a short window the benefit lines would push the agreement off screen, so it starts open.
 function openAgreementFirst() {
@@ -306,7 +304,7 @@ function AgentdSetupDialog({
                   </li>
                 </ul>
                 <p className="text-sm">
-                  <T>Chat and Code work without it.</T>
+                  <T>Chat and Code on this computer work without it.</T>
                 </p>
                 <Collapsible defaultOpen={openAgreementFirst()}>
                   <CollapsibleTrigger className="group inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline">
@@ -321,41 +319,17 @@ function AgentdSetupDialog({
                   </CollapsibleTrigger>
                   <CollapsiblePanel>
                     <div className="mt-2 space-y-2">
-                      {eula.error ? (
-                        <p role="alert" className="text-destructive text-sm">
-                          <T>
-                            Couldn&apos;t read the agreement from LibraOS Engine:{" "}
-                            <Var>{eula.error}</Var>
-                          </T>
-                        </p>
-                      ) : (
-                        <div
-                          role="document"
-                          aria-label={gt`LibraOS Engine End User Agreement`}
-                          tabIndex={0}
-                          className="max-h-72 overflow-y-auto rounded-lg border border-border p-3"
-                        >
-                          {eula.data?.text ? (
-                            <AgreementMarkdown text={eula.data.text} />
-                          ) : (
-                            <p className="text-xs">{gt`Loading…`}</p>
-                          )}
-                        </div>
-                      )}
-                      <p className="text-muted-foreground text-sm">
-                        <T>
-                          Also at{" "}
-                          <a
-                            className="underline"
-                            href={EULA_URL}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                          >
-                            libraos.com/eula
-                          </a>
-                          .
-                        </T>
-                      </p>
+                      <AgreementView
+                        text={eula.data?.text}
+                        problem={
+                          eula.error ? (
+                            <T>
+                              Couldn&apos;t read the agreement from LibraOS Engine:{" "}
+                              <Var>{eula.error}</Var>
+                            </T>
+                          ) : null
+                        }
+                      />
                     </div>
                   </CollapsiblePanel>
                 </Collapsible>

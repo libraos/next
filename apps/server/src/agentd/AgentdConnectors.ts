@@ -447,12 +447,18 @@ const make = Effect.gen(function* () {
   const appRow = Effect.fn("AgentdConnectors.appRow")(function* (
     name: string,
     config: McpServerConfig,
-    gatewayEnabled: boolean,
   ) {
     const { transport } = config;
     const server = signInServer(name, config);
     const signIn: AgentdConnectorSignIn | undefined =
       server === undefined ? undefined : yield* signInOf(server);
+    // Labs can offer a sign-in from a thread, but only a held grant changes its server's route.
+    const reach =
+      transport.type !== "http" || !config.enabled || transport.url.includes("${")
+        ? undefined
+        : signIn === "signedIn"
+          ? ("libraosNext" as const)
+          : ("agent" as const);
     return {
       name,
       ...(transport.type === "stdio"
@@ -474,14 +480,10 @@ const make = Effect.gen(function* () {
       toggle: "none",
       removable: true,
       ...(signIn === undefined ? {} : { signIn }),
-      ...(signIn === "needsSignIn" && !gatewayEnabled
-        ? {
-            connectReason:
-              "Turn on Labs → MCP gateway: agents get LibraOS Next’s sign-in through it.",
-          }
-        : transport.type === "http" && server === undefined
-          ? { connectReason: "Sign it in from Settings → Tools." }
-          : {}),
+      ...(reach === undefined ? {} : { reach }),
+      ...(transport.type === "http" && server === undefined
+        ? { connectReason: "Sign it in from Settings → Tools." }
+        : {}),
     } satisfies AgentdConnector;
   });
 
@@ -493,7 +495,7 @@ const make = Effect.gen(function* () {
         Object.entries(settings.mcpServers).toSorted(([left], [right]) =>
           left.localeCompare(right),
         ),
-        ([name, config]) => appRow(name, config, settings.mcpGatewayEnabled),
+        ([name, config]) => appRow(name, config),
         { concurrency: 4 },
       );
       return { gatewayEnabled: settings.mcpGatewayEnabled, connectors: rows };
@@ -505,40 +507,50 @@ const make = Effect.gen(function* () {
     Object.hasOwn(settings.mcpServers, name) ? settings.mcpServers[name] : undefined;
 
   /** One of the app's servers that LibraOS Next can sign in to now, and its sign-in client. */
-  const appSignIn = Effect.fn("AgentdConnectors.appSignIn")(function* (name: string) {
+  const appSignIn = Effect.fn("AgentdConnectors.appSignIn")(function* (
+    name: string,
+    action: "connect" | "disconnect",
+  ) {
     const settings = yield* readSettings;
     const config = appServer(settings, name);
     if (config === undefined) {
       return yield* refuse("notFound", `There’s no LibraOS Next connector named ${name}.`);
     }
+    if (action === "connect" && !config.enabled) {
+      return yield* refuse("unsupported", `The ${name} connector is turned off.`);
+    }
     const server = signInServer(name, config);
     if (server === undefined || Option.isNone(oauth)) {
       return yield* refuse("unsupported", `LibraOS Next can’t sign ${name} in.`);
     }
-    return { settings, server, client: oauth.value };
+    return { server, client: oauth.value };
   });
   const signInFailed = (error: McpClientOAuth.McpClientOAuthError) =>
     refuse("failed", error.detail);
 
+  // No Labs switch: a server connected here reaches agents through the local gateway either way.
   const connectStart = Effect.fn("AgentdConnectors.connectStart")(function* (
     input: AgentdConnectorConnectInput,
   ) {
-    const { settings, server, client } = yield* appSignIn(input.name);
-    if (!settings.mcpGatewayEnabled) {
-      return yield* refuse(
-        "unsupported",
-        "Turn on Labs → MCP gateway: agents get LibraOS Next’s sign-in through it.",
-      );
-    }
-    const { authorizationUrl } = yield* client.start(server).pipe(Effect.mapError(signInFailed));
-    return { authorizationUrl } satisfies AgentdConnectorConnectStarted;
+    const { server, client } = yield* appSignIn(input.name, "connect");
+    // The browser's return finishes it as a pasted address would, relays and all.
+    const { authorizationUrl, attemptId, listening } = yield* client
+      .start(server, (callbackUrl) =>
+        connectComplete({ ...input, callbackUrl }).pipe(Effect.ignore),
+      )
+      .pipe(Effect.mapError(signInFailed));
+    return { authorizationUrl, attemptId, listening } satisfies AgentdConnectorConnectStarted;
   });
 
   const connectComplete = Effect.fn("AgentdConnectors.connectComplete")(function* (
     input: AgentdConnectorConnectCompleteInput,
   ) {
-    const { server, client } = yield* appSignIn(input.name);
-    yield* client.complete(server, input.callbackUrl).pipe(Effect.mapError(signInFailed));
+    const { server, client } = yield* appSignIn(input.name, "connect");
+    const signedIn = yield* client
+      .complete(server, input.callbackUrl)
+      .pipe(Effect.mapError(signInFailed));
+    // Open relays to an older grant's route end; new sessions route to the server.
+    if (signedIn && Option.isSome(mcpGateway)) yield* mcpGateway.value.serverChanged(input.name);
     return yield* relist(input);
   });
 
@@ -546,9 +558,11 @@ const make = Effect.gen(function* () {
   const disconnect = Effect.fn("AgentdConnectors.disconnect")(function* (
     input: AgentdConnectorConnectInput,
   ) {
-    const { server, client } = yield* appSignIn(input.name);
-    yield* client.signOut(server).pipe(Effect.mapError(signInFailed));
-    if (Option.isSome(mcpGateway)) yield* mcpGateway.value.serverChanged(input.name);
+    const { server, client } = yield* appSignIn(input.name, "disconnect");
+    const endRelays = Option.isSome(mcpGateway)
+      ? mcpGateway.value.serverChanged(input.name)
+      : Effect.void;
+    yield* client.signOut(server, endRelays).pipe(Effect.mapError(signInFailed));
     return yield* relist(input);
   });
 
@@ -598,10 +612,12 @@ const make = Effect.gen(function* () {
     }
     const server = signInServer(name, config);
     if (server !== undefined && Option.isSome(oauth)) {
-      yield* oauth.value.signOut(server).pipe(Effect.mapError(signInFailed));
+      const endRelays = Option.isSome(mcpGateway)
+        ? mcpGateway.value.serverChanged(name)
+        : Effect.void;
+      yield* oauth.value.signOut(server, endRelays).pipe(Effect.mapError(signInFailed));
     }
     yield* writeSettings({ mcpServers: { [name]: null } });
-    if (Option.isSome(mcpGateway)) yield* mcpGateway.value.serverChanged(name);
   });
 
   const list = Effect.fn("AgentdConnectors.list")(function* (input: AgentdConnectorsListInput) {

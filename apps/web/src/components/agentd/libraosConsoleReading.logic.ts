@@ -8,6 +8,22 @@ const NO_MINUTES = {
   leftMinutes: null,
 };
 
+const originOf = (url: string | null | undefined) => URL.parse(url ?? "")?.origin ?? null;
+
+/**
+ * The gateway at `url` is the account's company gateway, on the key the sign-in got for it, and
+ * Console counts its use on the plan.
+ */
+export function isCompanyPlan(credits: LibraosGatewayCredits | null, url: string): boolean {
+  const company = credits?.gateway;
+  return (
+    company?.usageCounted === true &&
+    company.setUp !== undefined &&
+    originOf(url) !== null &&
+    originOf(url) === originOf(company.url)
+  );
+}
+
 /**
  * The Usage page's LibraOS reading from Console's own credits answer, so the plan's bars do not
  * wait on LibraOS Engine holding the account. Engine's reading is used as it is where Console sent
@@ -17,8 +33,10 @@ const NO_MINUTES = {
 export function consoleLibraosReading(
   credits: LibraosGatewayCredits | null,
   checkedAt: number,
-  engine: LibraosReading | null,
+  engineReading: LibraosReading | null,
 ): LibraosReading | null {
+  // Engine reads what Cloud Workers may use, which a plan used on a company gateway doesn't pay.
+  const engine = credits?.gateway?.usageCounted === true ? null : engineReading;
   if (credits !== null && "member" in credits) {
     const limit = credits.plan?.memberLimit ?? null;
     if (credits.plan === null || limit === null) return null;

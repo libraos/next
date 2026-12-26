@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a computer signed in to LibraOS, the test relay standing in for the Console, and a browser, on real sockets.
+// oxlint-disable effecttsgo/node-builtin-import -- a computer signed in to LibraOS, the test relay standing in for the Console, and a browser, on real sockets.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";
@@ -466,6 +466,21 @@ describe("remote access through the LibraOS Console's relay", () => {
           expect(yield* Effect.promise(() => back.closed)).toBeGreaterThan(0);
         }),
       ),
+  );
+
+  it.live("turning on again keeps the new host the Console answers, and leaves one", () =>
+    withFixture((made) =>
+      Effect.gen(function* () {
+        expect(Exit.isSuccess(yield* turnOn(made))).toBe(true);
+        expect(Exit.isSuccess(yield* turnOn(made))).toBe(true);
+        // The Console gives the same computer a new host id; its environment id stays.
+        const config = yield* Effect.promise(() => readRelayConfig(made.stateDir));
+        expect(config?.hostId).not.toBe(TEST_HOST_ID);
+        expect(made.relay.activeHosts()).toEqual([
+          expect.objectContaining({ id: config?.hostId, environmentId: TEST_ENVIRONMENT_ID }),
+        ]);
+      }),
+    ),
   );
 
   it.live("keeps nothing when the plan has no remote access, and says so", () =>

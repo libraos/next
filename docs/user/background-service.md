@@ -4,7 +4,7 @@ Run LibraOS Next as a background user service on Linux, macOS, or Windows so you
 
 ## Manage the service
 
-Install the `lnext` CLI first ([Command line](./install.md#command-line)), then run these commands on the host machine:
+Install the `lnext` CLI first ([Command line](./install.md#the-lnext-command)), then run these commands on the host machine. Installing the service (`lnext up`, `lnext service install`) and `lnext update` need a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL` ([Update a server](./updating.md#update-a-server)):
 
 | Task                                    | Command                                                                  |
 | --------------------------------------- | ------------------------------------------------------------------------ |
@@ -18,7 +18,7 @@ Install the `lnext` CLI first ([Command line](./install.md#command-line)), then 
 | Remove service, launcher, and downloads | `lnext uninstall` (keeps `~/.agentd-desktop/userdata` and `service.env`) |
 
 - Pairing codes are never written to logs; run `lnext pair` or `lnext up` on the host to connect a device.
-- `lnext update` asks before restarting (pass `--yes` in scripts). Pin a version with `lnext update 0.0.42`, switch tracks with `--channel nightly`, or downgrade with `--allow-downgrade`.
+- `lnext update` asks before restarting (pass `--yes` in scripts). Pin a version with `lnext update 0.0.42`, switch tracks with `--channel nightly` (no nightly builds are published at present), or downgrade with `--allow-downgrade`.
 
 ## Local network access
 
@@ -29,8 +29,8 @@ New services bind to localhost only. Run `lnext up --lan` (sets `T3CODE_LAN=true
 Add `KEY=VALUE` entries to `service.env` in your LibraOS Next home directory (`~/.agentd-desktop/service.env` by default). Values are literal (quote spaces or `#`; no shell expansion) and survive installs and updates.
 
 ```dotenv
-T3CODE_PORT=3773
-T3CODE_HOST=127.0.0.1
+LIBRAOS_NEXT_PORT=3773
+LIBRAOS_NEXT_HOST=127.0.0.1
 ```
 
 - `PATH`, `T3CODE_HOME` (or `LIBRAOS_NEXT_HOME`), `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
@@ -56,7 +56,8 @@ It previews system changes, asks for confirmation and `sudo`, and optionally pro
 When the host is in trouble, the sidebar (or a pill at the bottom of the thread
 list on mobile) says so: **Low on memory** (this can happen before
 memory runs out), **Almost out of disk space** (where LibraOS Next keeps its data and
-worktrees), or **Machine overloaded** (work waiting for a CPU or for the disk).
+worktrees), **Machine overloaded** (work waiting for a CPU), or **Disk I/O waits**
+(some tasks are waiting for disk reads or writes).
 A machine that is merely busy shows nothing. With several machines in trouble,
 one notice covers them all. On Linux the warning names the agents using the most
 memory or CPU, and you can force stop one there to free the machine for the

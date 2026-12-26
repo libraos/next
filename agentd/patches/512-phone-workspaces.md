@@ -26,9 +26,9 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `packages/client-runtime/package.json` — Exports `./agentd/workspaces`.
-- `apps/mobile/src/features/terminal/ThreadTerminalRouteScreen.tsx` — Optional `workspace` and `cwd` route params stand in for the thread, so the terminal attaches to the workspace's session at its own cwd; Open new terminal is hidden there, since it would start a shell on the computer, not in the workspace.
-- `apps/mobile/src/i18n/translations/*.json` — 33 new phone strings (`vp run i18n:generate`), translated in every locale; strings the web already has reuse its wording.
+- `packages/client-runtime/package.json` — Exports `./agentd/workspaces`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/terminal/ThreadTerminalRouteScreen.tsx` — Optional `workspace` and `cwd` route params stand in for the thread, so the terminal attaches to the workspace's session at its own cwd; Open new terminal is hidden there, since it would start a shell on the computer, not in the workspace. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/i18n/translations/*.json` — 33 new phone strings (`vp run i18n:generate`), translated in every locale; strings the web already has reuse its wording. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not done:
 

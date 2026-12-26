@@ -1,4 +1,3 @@
-import { createAgentdEnvironmentAtoms } from "@t3tools/client-runtime/state/agentd";
 import {
   AuthOrchestrationReadScope,
   type AgentdCloudEstimateInput,
@@ -10,16 +9,18 @@ import {
   type ProjectId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { rereadQuery } from "@t3tools/client-runtime/state/runtime";
+import * as Effect from "effect/Effect";
 import { useMessages } from "gt-react";
 
-import { connectionAtomRuntime } from "../connection/runtime";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { usePrimaryEnvironment } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
 import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
+import { agentdEnvironment } from "./agentdEnvironment";
 
-/** agentd's atoms; read `permissionAtom` on a command to decide whether to offer it. */
-export const agentdEnvironment = createAgentdEnvironmentAtoms(connectionAtomRuntime);
+export { agentdEnvironment };
 
 // The primary environment unless one is named; null when it cannot read agentd.
 function useAgentdEnvironment(target: EnvironmentId | null | undefined): EnvironmentId | null {
@@ -185,6 +186,7 @@ export function useAgentdCommands() {
     setTeamNode: useAtomCommand(agentdEnvironment.setTeamNode),
     cloudConfigure: useAtomCommand(agentdEnvironment.cloudConfigure),
     cloudKeyFileFix: useAtomCommand(agentdEnvironment.cloudKeyFileFix),
+    cloudPlanSetup: useAtomCommand(agentdEnvironment.cloudPlanSetup, { reportFailure: false }),
     repairServices: useAtomCommand(agentdEnvironment.repairServices),
     setWorkerGateway: useAtomCommand(agentdEnvironment.setWorkerGateway, { reportFailure: false }),
     workerProviderAction: useAtomCommand(agentdEnvironment.workerProviderAction, {
@@ -389,7 +391,7 @@ export function useAgentdSshHosts(target: EnvironmentId | null) {
   );
 }
 
-export function useAgentdWorkspaceDefaults(target: EnvironmentId) {
+export function useAgentdWorkspaceDefaults(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null
@@ -404,6 +406,22 @@ export function useAgentdWorkspaceTasks(target: EnvironmentId) {
   return useEnvironmentQuery(
     environmentId === null ? null : agentdEnvironment.workspaceTasks({ environmentId, input: {} }),
     useMessages(),
+  );
+}
+
+/** Engine's schedules, file and Engine-kept, and whether Engine can draft one. */
+export function useAgentdSchedules(target?: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.schedules({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
+/** Engine's schedules read again now, not from the cache; null when they don't arrive in time. */
+export function readAgentdSchedulesNow(environmentId: EnvironmentId) {
+  return Effect.runPromise(
+    rereadQuery(appAtomRegistry, agentdEnvironment.schedules({ environmentId, input: {} })),
   );
 }
 
@@ -466,6 +484,17 @@ export function useAgentdGitIdentity(cwd: string | null, target: EnvironmentId) 
     environmentId === null || cwd === null
       ? null
       : agentdEnvironment.gitIdentity({ environmentId, input: { cwd } }),
+    useMessages(),
+  );
+}
+
+/** The check's program a local worker on this host can't run, as Engine's Start would refuse it. */
+export function useAgentdCheckProgram(cwd: string | null, check: string, target: EnvironmentId) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null || cwd === null || check === ""
+      ? null
+      : agentdEnvironment.checkProgram({ environmentId, input: { cwd, check } }),
     useMessages(),
   );
 }

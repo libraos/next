@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - plain async helpers shared by `lnext relay`, Settings and the auth handlers.
 import { isProcessAlive } from "../../serverRuntimeState.ts";
 import { deleteRelayDevice } from "./relayApi.ts";
 import {

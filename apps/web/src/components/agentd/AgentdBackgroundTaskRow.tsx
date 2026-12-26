@@ -26,6 +26,7 @@ import { formatEnvironmentQueryError } from "../../state/query";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { useAmountsHidden, useReasonText } from "./amounts";
 import { AgentdApprovalAnswer } from "./AgentdApprovalAnswer";
 import { AgentdTaskOutput } from "./AgentdTaskOutput";
 import { TaskWaiting } from "./WorkerPermissionMode";
@@ -149,14 +150,17 @@ function useUsdFormat() {
 
 function FinishedLocalTaskDetails({ task }: { readonly task: AgentdTask }) {
   const usd = useUsdFormat();
+  const amountsHidden = useAmountsHidden();
   return (
     <>
       <TaskDetail label={<T>Branch</T>}>
         {task.branch ? <TaskBranch branch={task.branch} /> : <T>Unavailable</T>}
       </TaskDetail>
-      <TaskDetail label={task.costEstimate ? <T>Estimated cost</T> : <T>Cost</T>}>
-        {task.costUsd === null ? <T>Unavailable</T> : usd.format(task.costUsd)}
-      </TaskDetail>
+      {amountsHidden ? null : (
+        <TaskDetail label={task.costEstimate ? <T>Estimated cost</T> : <T>Cost</T>}>
+          {task.costUsd === null ? <T>Unavailable</T> : usd.format(task.costUsd)}
+        </TaskDetail>
+      )}
     </>
   );
 }
@@ -228,14 +232,16 @@ function TaskBudgetDetails(props: {
   const locale = useLocale();
   const resolve = useMessages();
   const { task, elapsedMs, showReport } = props;
+  const amountsHidden = useAmountsHidden();
   const minutes = budgetMinutes(task.budget);
-  const dollars = budgetDollarLimit(task.budget);
-  if (!minutes && !dollars) return null;
+  const dollarLimit = budgetDollarLimit(task.budget);
+  if (!minutes && !dollarLimit) return null;
+  const dollars = amountsHidden ? null : dollarLimit;
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "USD" });
   const used = formatDuration(elapsedMs, resolve);
   return (
     <dl className="space-y-2 wrap-anywhere select-text">
-      <div>
+      <div hidden={!minutes && !dollars}>
         <dt className="font-medium">
           <T>Budget used</T>
         </dt>
@@ -308,7 +314,8 @@ function FinishedTaskDetails({ task }: { readonly task: AgentdTask }) {
 }
 
 function StuckTaskDetails({ task }: { readonly task: AgentdTask }) {
-  const report = task.report ?? task.note;
+  const reasonText = useReasonText();
+  const report = task.report ?? (task.note === null ? null : reasonText(task.note));
   return (
     <dl className="space-y-2 wrap-anywhere select-text">
       <div>
@@ -339,6 +346,7 @@ function ContinueLocallyButton(props: {
   const { environmentId, id } = props;
   const gt = useGT();
   const resolve = useMessages();
+  const reasonText = useReasonText();
   const canContinue = useAtomValue(agentdEnvironment.continueTask.permissionAtom(environmentId));
   const { continueTask } = useAgentdCommands();
   const [pending, setPending] = useState(false);
@@ -354,10 +362,18 @@ function ContinueLocallyButton(props: {
       setError(formatEnvironmentQueryError(result.cause, resolve));
       return;
     }
-    toastManager.add({
-      type: "success",
-      title: gt`Started task ${{ taskId: result.value.id }} on this machine.`,
-    });
+    toastManager.add(
+      result.value.started
+        ? {
+            type: "success",
+            title: gt`Started task ${{ taskId: result.value.id }} on this machine.`,
+          }
+        : {
+            type: "info",
+            title: gt`Task ${{ taskId: result.value.id }} is offered on this machine.`,
+            ...(result.value.note === null ? {} : { description: result.value.note }),
+          },
+    );
   };
 
   return (
@@ -371,7 +387,7 @@ function ContinueLocallyButton(props: {
           role="alert"
         >
           <T>
-            Continue on this machine: <Var>{error}</Var>
+            Continue on this machine: <Var>{reasonText(error)}</Var>
           </T>
         </p>
       ) : null}
@@ -556,6 +572,11 @@ function CloudState({ state }: { readonly state: string | null }) {
       return <T>Stopped</T>;
     case "budget_exceeded":
       return <T>Budget exceeded</T>;
+    // Engine's own states: its submits stopped (parked until unparked), or the Job API refused.
+    case "needs_attention":
+      return <T>Not submitted</T>;
+    case "refused":
+      return <T>Refused</T>;
     default:
       return state ?? <T>Status unavailable</T>;
   }
@@ -588,7 +609,13 @@ export function AgentdCloudTaskSummary({
         </span>
       ) : cloud?.modelAccess === "byok" ? (
         <span>
-          <T>Your API key</T>
+          {cloud.endpoint === undefined ? (
+            <T>Your API key</T>
+          ) : (
+            <T>
+              Your gateway <Var>{cloud.endpoint}</Var>
+            </T>
+          )}
         </span>
       ) : cloud?.modelAccess === "libraos" ? (
         <span>LibraOS</span>
@@ -606,12 +633,13 @@ export function AgentdCloudTaskDetails({
   readonly task: AgentdTask | null;
 }) {
   const usd = useUsdFormat();
+  const amountsHidden = useAmountsHidden();
   const cloud = task?.cloud;
-  const total = row.cloudUsd ?? cloud?.totalUsd;
+  const total = amountsHidden ? null : (row.cloudUsd ?? cloud?.totalUsd);
   const branch = task?.branch ?? row.branch;
   return (
     <>
-      {cloud?.workerUsd != null ? (
+      {cloud?.workerUsd != null && !amountsHidden ? (
         <TaskDetail label={<T>Worker cost</T>}>{usd.format(cloud.workerUsd)}</TaskDetail>
       ) : null}
       {cloud?.modelAccess === "subscription" ? (
@@ -624,9 +652,15 @@ export function AgentdCloudTaskDetails({
         </TaskDetail>
       ) : cloud?.modelAccess === "byok" ? (
         <TaskDetail label={<T>Inference</T>}>
-          <T>Billed by your provider</T>
+          {cloud.endpoint === undefined ? (
+            <T>Billed by your provider</T>
+          ) : (
+            <T>
+              Billed by your gateway <Var>{cloud.endpoint}</Var>
+            </T>
+          )}
         </TaskDetail>
-      ) : cloud?.inferenceUsd != null ? (
+      ) : cloud?.inferenceUsd != null && !amountsHidden ? (
         <TaskDetail label={<T>Inference</T>}>{usd.format(cloud.inferenceUsd)}</TaskDetail>
       ) : null}
       {total != null ? (
@@ -673,13 +707,17 @@ export function AgentdBackgroundTaskRow(props: {
   const live = section === "running";
   const gt = useGT();
   const resolve = useMessages();
+  const reasonText = useReasonText();
   const { task, error } = useAgentdTaskDetails(row, environmentId, queued);
   const pending = useAgentdApprovals(environmentId).data;
   const approvals = finished || !pending ? [] : agentdTaskApprovals(pending, row.id);
 
   const title = task?.goal?.trim() || row.title || gt`Untitled task`;
   const worker = workerName(task?.workerTool ?? row.workerTool);
-  const location = task?.runsOn ?? (row.runsOn === "cloud" ? row.runsOn : null);
+  // Engine's placement on the row still says where a routed task runs when its details fail.
+  const location =
+    task?.runsOn ??
+    (row.runsOn === "cloud" ? row.runsOn : row.placement === "local" ? "local" : null);
   const cloud = location === "cloud";
   const pickup = task?.queuePickup;
   const parked = !finished && !cloud ? task?.parked : undefined;
@@ -722,7 +760,7 @@ export function AgentdBackgroundTaskRow(props: {
           ) : !finished && (!cloud || worker !== null) ? (
             <span>{worker ?? <T>Agent unknown</T>}</span>
           ) : null}
-          {parked ? <span className="wrap-anywhere">{parked}</span> : null}
+          {parked ? <span className="wrap-anywhere">{reasonText(parked)}</span> : null}
           {parkAction === "unpark" ? (
             <span className="wrap-anywhere">
               <span>
@@ -759,7 +797,9 @@ export function AgentdBackgroundTaskRow(props: {
             />
           ) : null}
           {cloud && task?.note && githubRefusal === undefined ? (
-            <span className="basis-full wrap-anywhere text-destructive">{task.note}</span>
+            <span className="basis-full wrap-anywhere text-destructive">
+              {reasonText(task.note)}
+            </span>
           ) : null}
           {showBudget ? (
             <TaskBudgetBar task={task} finished={finished} elapsedMs={elapsedMs} />

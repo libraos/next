@@ -9,6 +9,9 @@ import {
   readPlanResetsAnswer,
   readTeamUsageAnswer,
   readPlansAnswer,
+  withEnterpriseAccount,
+  withEnterpriseCredits,
+  withEnterprisePlans,
 } from "./gatewayCredits.ts";
 
 const ORIGIN = "https://console.libraos.com";
@@ -247,7 +250,174 @@ describe("Console purchases for a team member", () => {
         },
         ORIGIN,
       ),
-    ).toEqual({ plans: null });
+    ).toEqual({ plans: null, enterprise: false });
+  });
+
+  it("reads Enterprise from the top of the answer, a member's too, and nothing else as it", () => {
+    const owner = { current: "team", plans: [], manage_url: "/plans", enterprise: true };
+    const read = readPlansAnswer(200, owner, ORIGIN);
+    expect("enterprise" in read && read.enterprise).toBe(true);
+    expect(readPlansAnswer(200, { member: true, plans: [], enterprise: true }, ORIGIN)).toEqual({
+      plans: null,
+      enterprise: true,
+    });
+    for (const enterprise of [undefined, false, "true", 1]) {
+      const other = readPlansAnswer(200, { ...owner, enterprise }, ORIGIN);
+      expect("enterprise" in other && other.enterprise).toBe(false);
+    }
+    expect(readPlansAnswer(404, null, ORIGIN)).toEqual({ plans: null, enterprise: false });
+  });
+});
+
+describe("an Enterprise team on its company gateway (libraos/cloud#938)", () => {
+  const LINE = "Model use for your team is on your company gateway: https://gateway.example.com";
+  const GATEWAY = { model_use_included: false, url: "https://gateway.example.com", message: LINE };
+
+  it("reads the gateway field from the owner's and a member's balance, plan null", () => {
+    const owner = readCreditsAnswer(200, { ...BALANCE, plan: null, gateway: GATEWAY }, ORIGIN);
+    expect("credits" in owner && owner.credits).toMatchObject({
+      plan: null,
+      gateway: { url: "https://gateway.example.com", message: LINE },
+    });
+    const member = readCreditsAnswer(
+      200,
+      { member: true, admin: { email: "owner@example.com" }, plan: null, gateway: GATEWAY },
+      ORIGIN,
+    );
+    expect("credits" in member && member.credits).toMatchObject({
+      member: true,
+      gateway: { url: "https://gateway.example.com", message: LINE },
+    });
+  });
+
+  it("reads it from the plans answer beside Enterprise", () => {
+    const read = readPlansAnswer(
+      200,
+      { current: "team", plans: [], manage_url: "/plans", enterprise: true, gateway: GATEWAY },
+      ORIGIN,
+    );
+    expect(read).toMatchObject({
+      enterprise: true,
+      plans: { current: "team", gateway: { url: "https://gateway.example.com", message: LINE } },
+    });
+  });
+
+  it("reads that Console counts its use, with the plan's windows as a Team's, named Enterprise", () => {
+    const gateway = { ...GATEWAY, usage_counted: true };
+    const windows = [
+      { name: "5h", used_percent: 40, resets_at: "2026-12-23T15:00:00Z" },
+      { name: "7d", used_percent: 25, resets_at: "2026-12-28T00:00:00Z" },
+      { name: "month", used_percent: 10, resets_at: "2027-01-01T00:00:00Z" },
+    ];
+    const plan = { name: "Team", windows, used_percent: 10, resets_at: "2027-01-01T00:00:00Z" };
+    const usage = {
+      usedPercent: 10,
+      resetsAt: "2027-01-01T00:00:00Z",
+      windows: windows.map((window) => ({
+        name: window.name,
+        usedPercent: window.used_percent,
+        reservedPercent: null,
+        resetsAt: window.resets_at,
+      })),
+    };
+    const counted = { url: "https://gateway.example.com", message: LINE, usageCounted: true };
+    const read = (body: object) => {
+      const answer = readCreditsAnswer(200, { ...body, gateway }, ORIGIN);
+      // The plans, which say Enterprise too, may not be read yet.
+      return "credits" in answer ? withEnterpriseCredits(answer.credits, false) : null;
+    };
+    expect(read({ ...BALANCE, plan })).toMatchObject({
+      plan: { name: "Enterprise", usage },
+      gateway: counted,
+    });
+    const limit = { limit_percent: 30, used_percent: 50, resets_at: "2027-01-01T00:00:00Z" };
+    expect(read({ member: true, admin: {}, plan: { ...plan, member_limit: limit } })).toMatchObject(
+      {
+        plan: { name: "Enterprise", usage, memberLimit: { limitPercent: 30, usedPercent: 50 } },
+        gateway: counted,
+      },
+    );
+    const plans = readPlansAnswer(200, { current: "team", plans: [], gateway }, ORIGIN);
+    expect(plans).toMatchObject({ plans: { gateway: counted } });
+    for (const usage_counted of [undefined, false, "true"]) {
+      const body = { ...BALANCE, plan, gateway: { ...GATEWAY, usage_counted } };
+      const other = readCreditsAnswer(200, body, ORIGIN);
+      expect("credits" in other && other.credits?.gateway).not.toHaveProperty("usageCounted");
+    }
+  });
+
+  it("parses without it, and keeps only a message and an https address of it", () => {
+    const without = readCreditsAnswer(200, BALANCE, ORIGIN);
+    expect("credits" in without && without.credits).not.toHaveProperty("gateway");
+    const included = readCreditsAnswer(
+      200,
+      { ...BALANCE, gateway: { ...GATEWAY, model_use_included: true } },
+      ORIGIN,
+    );
+    expect("credits" in included && included.credits).not.toHaveProperty("gateway");
+    const odd = readCreditsAnswer(
+      200,
+      { ...BALANCE, gateway: { url: "http://gateway.example.com", extra: 1 } },
+      ORIGIN,
+    );
+    expect("credits" in odd && odd.credits && odd.credits.gateway).toEqual({
+      url: null,
+      message: "Model use for your team is on your company gateway.",
+    });
+    const plans = readPlansAnswer(200, { current: null, plans: [], gateway: "yes" }, ORIGIN);
+    expect("plans" in plans && plans.plans).not.toHaveProperty("gateway");
+  });
+});
+
+describe("the Enterprise plan's name", () => {
+  const plan = (id: string, name: string, state: "available" | "current") => ({
+    id,
+    name,
+    price_usd: 99,
+    interval: "month",
+    state,
+  });
+  const read = (enterprise?: boolean) => {
+    const answer = readPlansAnswer(
+      200,
+      {
+        current: "team",
+        plans: [plan("pro", "Pro", "available"), plan("team", "Team", "current")],
+        ...(enterprise === undefined ? {} : { enterprise }),
+      },
+      ORIGIN,
+    );
+    return "enterprise" in answer ? withEnterprisePlans(answer.plans, answer.enterprise) : null;
+  };
+
+  it("names the account's own plan Enterprise when Console says it is, and leaves the rest", () => {
+    expect(read(true)?.plans.map((row) => row.name)).toEqual(["Pro", "Enterprise"]);
+    expect(read()?.plans.map((row) => row.name)).toEqual(["Pro", "Team"]);
+    expect(read(false)?.plans.map((row) => row.name)).toEqual(["Pro", "Team"]);
+    expect(withEnterprisePlans(null, true)).toBeNull();
+  });
+
+  it("names the balance's plan, an owner's or a member's, and the current account's row", () => {
+    const owner = readCreditsAnswer(200, { ...BALANCE, plan: { name: "Team" } }, ORIGIN);
+    const member = readCreditsAnswer(200, { member: true, plan: { name: "Team" } }, ORIGIN);
+    for (const answer of [owner, member]) {
+      const credits = "credits" in answer ? answer.credits : null;
+      expect(withEnterpriseCredits(credits, true)?.plan?.name).toBe("Enterprise");
+      expect(withEnterpriseCredits(credits, false)).toBe(credits);
+    }
+    const none = readCreditsAnswer(200, BALANCE, ORIGIN);
+    const noPlan = "credits" in none ? none.credits : null;
+    expect(withEnterpriseCredits(noPlan, true)?.plan).toBeNull();
+
+    const rows = [
+      { current: false, plan: "Team" },
+      { current: true, plan: "Team" },
+    ];
+    expect(withEnterpriseAccount(rows, true).map((row) => row.plan)).toEqual([
+      "Team",
+      "Enterprise",
+    ]);
+    expect(withEnterpriseAccount(rows, false)).toBe(rows);
   });
 });
 
@@ -465,6 +635,7 @@ describe("Console usage limit resets", () => {
 
   it("reads a use, and each refusal as its code", () => {
     expect(readPlanResetUseAnswer(200, { windows: [] })).toEqual({ used: true });
+    expect(readPlanResetUseAnswer(200, {})).toEqual({ used: true });
     for (const code of ["used", "expired", "revoked", "nothing_to_reset", "month_used_up"]) {
       expect(readPlanResetUseAnswer(409, { error: { type: code, message: "No." } })).toEqual({
         refused: code,
@@ -545,5 +716,40 @@ describe("Console team usage answer", () => {
     expect(readTeamUsageAnswer(403, ownerOnly)).toEqual({ team: null });
     expect(readTeamUsageAnswer(404, null)).toEqual({ team: null });
     expect(readTeamUsageAnswer(500, null)).toHaveProperty("refusal");
+  });
+});
+
+describe("a key without the budget scope", () => {
+  const missingScope = {
+    error: {
+      type: "missing_scope",
+      code: "missing_scope",
+      scope: "budget",
+      message: "This key lacks the budget scope.",
+    },
+  };
+
+  it("fails every usage read as such, and Team does not take it for a member's key", () => {
+    for (const read of [
+      readCreditsAnswer(403, missingScope, ORIGIN),
+      readPlansAnswer(403, missingScope, ORIGIN),
+      readPlanResetsAnswer(403, missingScope),
+      readTeamUsageAnswer(403, missingScope),
+    ]) {
+      expect(read).toEqual({
+        refusal: expect.stringContaining("can't read usage"),
+        missingScope: true,
+      });
+    }
+  });
+
+  it("leaves another scope or another 403 as before", () => {
+    const otherScope = { error: { code: "missing_scope", scope: "workers", message: "No." } };
+    expect(readCreditsAnswer(403, otherScope, ORIGIN)).toEqual({
+      refusal: "LibraOS could not read the balance: No.",
+    });
+    expect(readCreditsAnswer(403, { error: { code: "forbidden" } }, ORIGIN)).not.toHaveProperty(
+      "missingScope",
+    );
   });
 });

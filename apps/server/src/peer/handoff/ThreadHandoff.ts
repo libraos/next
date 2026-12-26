@@ -1,11 +1,21 @@
 import {
+  AgentAttachmentCreateUploadUrlInput,
+  type ChatAttachment,
+  ChatAttachmentId,
+  type ChatFileAttachment,
+  type ChatImageAttachment,
   CommandId,
   type EnvironmentId,
   isMovedThreadId,
   linkOriginIsFenced,
+  MessageId,
+  ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   type OrchestratorMcpFailure,
   ThreadHandoffError,
+  type ThreadHandoffQueuedMessage,
+  type ThreadHandoffRefusal,
   type OrchestrationV2AppThread,
+  type OrchestrationV2QuietMove,
   type OrchestrationV2ThreadHandoff,
   type OrchestratorMcpImportedMessage,
   type ProjectId,
@@ -25,12 +35,22 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
+import { IsFolderCopy } from "../../agentd/folderSync/folderCopyLookup.ts";
+import {
+  isAutomatic,
+  outsideConversation,
+  queuedMessages,
+  queueLeftBehind,
+} from "../../agentd/queuedMove.ts";
+import { resolveAttachmentPath } from "../../attachmentStore.ts";
+import * as ServerConfig from "../../config.ts";
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
@@ -38,6 +58,7 @@ import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../../serverActivation.ts";
@@ -45,7 +66,9 @@ import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { projectFolders } from "../../workspace/WorkspaceFolders.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
 import * as PeerLinks from "../PeerLinks.ts";
+import * as PeerMcpClient from "../PeerMcpClient.ts";
 import * as HandoffGit from "./HandoffGit.ts";
+import * as HandoffScratch from "./HandoffScratch.ts";
 
 /** What the thread there starts with, unless the move names its own. */
 const DEFAULT_CONTINUATION =
@@ -57,7 +80,7 @@ const LFS_DOWNLOAD_GUIDANCE =
 type HandoffState = OrchestrationV2ThreadHandoff["state"];
 
 /**
- * Moves a thread to a linked environment with its conversation and git work. One copy stays
+ * Moves a thread to a linked environment with its conversation and files. One copy stays
  * live: this one takes no turns while moving and only reads once moved; a failed move releases
  * it. An agent can only ask, with a card in its thread: the user accepts it and picks the
  * machine. Accepted mid-turn, it waits for the turn to end, and a message before then cancels.
@@ -65,10 +88,13 @@ type HandoffState = OrchestrationV2ThreadHandoff["state"];
 export class ThreadHandoff extends Context.Service<
   ThreadHandoff,
   {
-    /** Where the thread can go: linked environments with a project of its repository. */
+    /** Where the thread can go: linked environments that can accept the move. */
     readonly options: (
       threadId: ThreadId,
-    ) => Effect.Effect<ReadonlyArray<ThreadHandoffOption>, ThreadHandoffError>;
+    ) => Effect.Effect<
+      { readonly options: ReadonlyArray<ThreadHandoffOption>; readonly scratch: boolean },
+      ThreadHandoffError
+    >;
     /**
      * Shows a card in the calling agent's thread asking its user to move it. Nothing moves
      * until a client answers with `start`; `environmentId` is a suggestion the user may change.
@@ -86,19 +112,24 @@ export class ThreadHandoff extends Context.Service<
     >;
     /**
      * Moves `threadId` to `environmentId`, for its user. With `turnItemId` it accepts that
-     * request, and while the asking turn still runs the thread moves once it ends. Returns the
-     * state the move is in.
+     * request, and while the asking turn still runs the thread moves once it ends, as a `quiet`
+     * one does. Returns the state the move is in.
      */
     readonly start: (input: {
       readonly threadId: ThreadId;
       readonly environmentId: EnvironmentId;
       readonly projectId?: ProjectId | undefined;
       readonly turnItemId?: TurnItemId | undefined;
+      readonly quiet?: OrchestrationV2QuietMove | undefined;
     }) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
-    /** Declines the request `turnItemId`, or cancels a move still waiting for its turn to end. */
+    /**
+     * Declines the request `turnItemId`, cancels a move still waiting for its turn to end, or
+     * clears a failed one, so its notice closes on every client.
+     */
     readonly cancel: (input: {
       readonly threadId: ThreadId;
       readonly turnItemId?: TurnItemId | undefined;
+      readonly handoffId?: string | undefined;
     }) => Effect.Effect<void, ThreadHandoffError>;
     /**
      * Makes a thread that was moved here an ordinary thread of this environment, for a user
@@ -108,16 +139,96 @@ export class ThreadHandoff extends Context.Service<
     readonly adopt: (threadId: ThreadId) => Effect.Effect<void, ThreadHandoffError>;
     /** Runs moves whose turn ended, and settles any a restart cut short. */
     readonly start_: () => Effect.Effect<void, never, Scope.Scope>;
+    /** What a move of the thread now would leave here, for its user to know before it. */
+    readonly stays: (threadId: ThreadId) => Effect.Effect<
+      {
+        readonly olderMessages: boolean;
+        readonly attachments: boolean;
+        readonly files: boolean;
+        readonly queued: ReadonlyArray<ThreadHandoffQueuedMessage>;
+      },
+      ThreadHandoffError
+    >;
     /** Settles one thread's move now: what the follower does when its turn ends. */
     readonly settle: (threadId: ThreadId) => Effect.Effect<void>;
   }
 >()("t3/peer/handoff/ThreadHandoff") {}
+
+const notFound = () =>
+  new ThreadHandoffError({
+    reason: "not_found",
+    code: "not_found" satisfies ThreadHandoffRefusal,
+    message: "The thread was not found.",
+  });
 
 const STILL_FENCED =
   "This thread arrived over a limited link. Its user here makes it a normal thread before it can move on.";
 
 const SUBAGENTS_STILL_WORK =
   "Background subagents are still working in this thread. Move it once they finish, or stop them and move it: it brings their reports and, where it can, the files they changed so far.";
+
+/** A refusal clients say in the user's language by its code (core#2258). */
+const refusal = (code: ThreadHandoffRefusal, message: string) =>
+  new ThreadHandoffError({ reason: "refused", code, message });
+
+const sentMeanwhile = () =>
+  refusal("message_sent", "A message sent in the meantime keeps this thread here.");
+
+const packRefusal = (error: HandoffGit.HandoffGitError) =>
+  refusal(
+    error._tag === "HandoffNotARepositoryError"
+      ? "not_git"
+      : error._tag === "HandoffTooLargeError"
+        ? "too_large"
+        : "git_state",
+    error.message,
+  );
+
+/** For a user to read: what the call itself says is advice for an agent. */
+const unanswered = (cause?: OrchestratorMcpFailure) =>
+  new ThreadHandoffError({
+    reason: "failed",
+    message: "The other machine didn’t answer. Try again in a moment.",
+    unanswered: true,
+    ...(cause === undefined ? {} : { cause }),
+  });
+
+const MAX_MESSAGES_CARRIED = 2_000;
+/** The messages' files go along up to this much, the newest first. */
+const MAX_FILES_CARRIED_BYTES = 200 * 1024 * 1024;
+
+const decodeUpload = Schema.decodeUnknownOption(AgentAttachmentCreateUploadUrlInput);
+/** The file as an upload there takes it, or none when it can't go along. */
+const uploadOf = ({ type, name, mimeType, sizeBytes }: ChatAttachment) =>
+  decodeUpload({ type, name, mimeType: mimeType.toLowerCase(), sizeBytes });
+const canTravel = (
+  attachment: ChatAttachment,
+): attachment is ChatImageAttachment | ChatFileAttachment => Option.isSome(uploadOf(attachment));
+
+/** Says in the conversation which files of the folder no move takes. */
+const leftOutNotice = (names: ReadonlyArray<string>) =>
+  names.length === 0
+    ? []
+    : [
+        `These files stayed on your computer, as they can hold secrets or are installed again: ${names
+          .slice(0, 20)
+          .join(", ")}${names.length > 20 ? ` and ${names.length - 20} more` : ""}.`,
+      ];
+
+/** The message with the files that don't go along named in it. */
+const withNames = (
+  message: OrchestratorMcpImportedMessage,
+  staying: ReadonlyArray<ChatAttachment>,
+): OrchestratorMcpImportedMessage => {
+  if (staying.length === 0) return message;
+  const names = staying
+    .map(({ type, name }) => `${type === "image" ? "Image" : "File"}: ${name}, on your computer`)
+    .join("\n");
+  const text = message.text.slice(0, 199_998 - names.length);
+  return { ...message, text: text === "" ? names : `${text}\n\n${names}` };
+};
+
+const jsonBytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value)) + 1;
 
 const MAX_SUBAGENTS_CARRIED = 500;
 const MAX_SUBAGENT_REPORT_CHARS = 8_000;
@@ -142,13 +253,32 @@ const refusesArgument = (failure: OrchestratorMcpFailure, name: string) =>
     .includes(`"${name}"`) === true;
 
 const fromRemote = (cause: OrchestratorMcpFailure) =>
-  new ThreadHandoffError({
-    reason: "failed",
-    message: refusesArgument(cause, "subagentBranches")
-      ? "Update LibraOS Next on the other machine before moving a thread with subagent branches."
-      : cause.message,
-    cause,
-  });
+  PeerMcpClient.isTransportFailure(cause)
+    ? unanswered(cause)
+    : new ThreadHandoffError({
+        reason: "failed",
+        code: "refused_there" satisfies ThreadHandoffRefusal,
+        message: refusesArgument(cause, "scratch")
+          ? "Update LibraOS Next on the other machine before moving a No project thread."
+          : refusesArgument(cause, "subagentBranches")
+            ? "Update LibraOS Next on the other machine before moving a thread with subagent branches."
+            : cause.message,
+        cause,
+      });
+
+const failedMove = (
+  handoff: Extract<OrchestrationV2ThreadHandoff, { readonly state: "pending" | "departing" }>,
+  error: Pick<ThreadHandoffError, "message" | "unanswered" | "code">,
+): Extract<OrchestrationV2ThreadHandoff, { readonly state: "failed" }> => ({
+  state: "failed",
+  handoffId: handoff.handoffId,
+  environmentId: handoff.environmentId,
+  label: handoff.label,
+  lastError: error.message,
+  ...(error.code === undefined ? {} : { code: error.code }),
+  ...(handoff.quiet === undefined ? {} : { quiet: true }),
+  ...(error.unanswered === undefined ? {} : { unanswered: true }),
+});
 
 const checkoutReport = (moved: HandoffGit.HandoffExtra | undefined) => {
   if (moved === undefined) return undefined;
@@ -187,6 +317,7 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectService.ProjectService;
+  const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const forwarding = yield* PeerForwarding.PeerForwarding;
   const links = yield* PeerLinks.PeerLinks;
@@ -196,6 +327,8 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
+  const config = yield* ServerConfig.ServerConfig;
+  const isFolderCopy = yield* IsFolderCopy;
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -245,6 +378,49 @@ const make = Effect.gen(function* () {
       );
 
   /**
+   * Ends a move as failed. An agent whose request the user accepted ended its turn to wait for
+   * the move, so it is woken with the reason, as a link request's answer wakes its agent.
+   */
+  const failMove = Effect.fnUntraced(function* (
+    threadId: ThreadId,
+    expected: HandoffState,
+    failed: Extract<OrchestrationV2ThreadHandoff, { readonly state: "failed" }>,
+  ) {
+    yield* setHandoff(threadId, expected, failed, "failed");
+    yield* Effect.gen(function* () {
+      const records = yield* threads.getThreadRecords(threadId, ["turnItems"], {
+        turnItemTypes: ["handoff_request"],
+        messageRoles: [],
+      });
+      const asked = records.turnItems.some(
+        (item) =>
+          item.type === "handoff_request" &&
+          item.acceptedHandoffId === failed.handoffId &&
+          item.failure !== undefined,
+      );
+      if (!asked || records.thread.archivedAt !== null || records.thread.deletedAt !== null) {
+        return;
+      }
+      yield* threads.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`command:handoff:${threadId}:${failed.handoffId}:tell-agent`),
+        threadId,
+        messageId: MessageId.make(`message:handoff-failed:${failed.handoffId}`),
+        text: `The user accepted moving this thread to ${failed.label}, but the move failed: ${failed.lastError} The thread stays here.`,
+        notification: {
+          source: { kind: "background_task" },
+          outcome: "failed",
+          summary: `Could not move to ${failed.label}`,
+        },
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "agent",
+        creationSource: "server",
+      });
+    }).pipe(Effect.ignoreCause({ log: true }));
+  });
+
+  /**
    * The thread's mode there: its own, lowered to the most its link allows. The other
    * environment refuses a broader one outright, which would fail the whole move.
    */
@@ -274,7 +450,9 @@ const make = Effect.gen(function* () {
     const key =
       here === undefined
         ? undefined
-        : (yield* repositoryIdentities.resolve(here.workspaceRoot))?.canonicalKey;
+        : (yield* repositoryIdentities
+            .resolve(here.workspaceRoot)
+            .pipe(Effect.orElseSucceed(() => null)))?.canonicalKey;
     if (key === undefined) {
       return {
         projectId: null,
@@ -315,24 +493,36 @@ const make = Effect.gen(function* () {
     } as const;
   });
 
-  /** The project there with this thread's repository, or the one named. */
+  /** A scratch folder that has become a Git checkout still moves with its history. */
   const remoteProject = Effect.fn("ThreadHandoff.remoteProject")(function* (
     scope: McpInvocationContext.McpThreadInvocationScope,
     environmentId: EnvironmentId,
-    projectId: ProjectId,
+    thread: OrchestrationV2AppThread,
     requested: ProjectId | undefined,
   ) {
+    if (
+      thread.worktreePath !== null &&
+      (yield* managedFolders.isScratchProject(thread.projectId)) &&
+      !(yield* git.canPack(thread.worktreePath))
+    )
+      return undefined;
     if (requested !== undefined) return requested;
-    const match = yield* inspectRemoteProject(scope, environmentId, projectId);
+    const match = yield* inspectRemoteProject(scope, environmentId, thread.projectId);
     if (match.projectId !== null) return match.projectId;
-    return yield* new ThreadHandoffError({ reason: "project_required", message: match.reason });
+    return yield* new ThreadHandoffError({
+      reason: "project_required",
+      code: "project_required" satisfies ThreadHandoffRefusal,
+      message: match.reason,
+    });
   });
 
-  /** The thread's subagents, newest last, each with the thread it ran in. */
+  /** The subagents of the thread's conversation, newest last, each with the thread it ran in. */
   const subagentsOf = Effect.fn("ThreadHandoff.subagentsOf")(function* (threadId: ThreadId) {
-    const { subagents } = yield* threads
-      .getThreadRecords(threadId, ["subagents"])
-      .pipe(Effect.orElseSucceed(() => ({ subagents: [] })));
+    const records = yield* threads
+      .getThreadRecords(threadId, ["runs", "subagents"])
+      .pipe(Effect.orElseSucceed(() => ({ runs: [], subagents: [] })));
+    const outside = outsideConversation(records.runs);
+    const subagents = records.subagents.filter((subagent) => !outside(subagent));
     const listed = yield* Effect.forEach(
       subagents.slice(-MAX_SUBAGENTS_CARRIED),
       (subagent) =>
@@ -428,102 +618,155 @@ const make = Effect.gen(function* () {
     return reportMessages(summary, [...sections, ...missing, ...inventory]);
   };
 
-  const conversation = (threadId: ThreadId, reports: ReadonlyArray<string>) =>
-    threads
-      .getThreadRecords(threadId, ["messages"], {
+  /**
+   * What a move takes of the thread's history: its newest messages, and the files of theirs that
+   * can travel. A file that can't is named in its message instead. What nobody sent, or a rewind
+   * discarded, isn't part of it.
+   */
+  const history = Effect.fn("ThreadHandoff.history")(function* (
+    threadId: ThreadId,
+    reports: ReadonlyArray<string>,
+  ) {
+    const records = yield* threads
+      .getThreadRecords(threadId, ["runs", "messages"], {
         messageRoles: ["user", "assistant"],
-        recentMessageLimit: 2_000,
+        // One more than can go, to know whether any stays.
+        recentMessageLimit: MAX_MESSAGES_CARRIED + 1,
       })
       .pipe(
-        Effect.flatMap((records) =>
-          DateTime.now.pipe(
-            Effect.map((now) => {
-              const messages: Array<OrchestratorMcpImportedMessage> = reports.map((text) => ({
-                role: "assistant",
-                text,
-                createdAt: DateTime.formatIso(now),
-              }));
-              let bytes = messages.reduce(
-                (sum, message) => sum + Buffer.byteLength(JSON.stringify(message)) + 1,
-                0,
-              );
-              for (const message of records.messages.toReversed()) {
-                if (messages.length === 2_000) break;
-                if (
-                  message.streaming ||
-                  message.notification !== undefined ||
-                  message.delegatedCompletion !== undefined ||
-                  message.text.trim() === ""
-                )
-                  continue;
-                const imported = {
-                  role: message.role === "user" ? ("user" as const) : ("assistant" as const),
-                  text: message.text.slice(0, 200_000),
-                  createdAt: DateTime.formatIso(message.createdAt),
-                };
-                bytes += Buffer.byteLength(JSON.stringify(imported)) + 1;
-                if (bytes > 4 * 1024 * 1024) break;
-                messages.push(imported);
-              }
-              return messages.reverse();
-            }),
-          ),
-        ),
         Effect.mapError(
-          () =>
+          (cause) =>
             new ThreadHandoffError({
               reason: "failed",
               message: "The conversation could not be read.",
+              cause,
             }),
         ),
       );
+    const outside = outsideConversation(records.runs);
+    interface Carried {
+      readonly message: OrchestratorMcpImportedMessage;
+      readonly attachments: ReadonlyArray<ChatImageAttachment | ChatFileAttachment>;
+    }
+    const createdAt = DateTime.formatIso(yield* DateTime.now);
+    const chunks = reports.map((text): Carried => ({
+      message: { role: "assistant", text, createdAt },
+      attachments: [],
+    }));
+    const carried: Array<Carried> = [];
+    let bytes = chunks.reduce((sum, { message }) => sum + jsonBytes(message), 0);
+    let olderMessages = records.messages.length > MAX_MESSAGES_CARRIED;
+    let filesStay = false;
+    let fileBytes = 0;
+    for (const message of records.messages.toReversed()) {
+      if (
+        message.streaming ||
+        outside(message) ||
+        message.notification !== undefined ||
+        message.delegatedCompletion !== undefined ||
+        (message.text.trim() === "" && message.attachments.length === 0)
+      )
+        continue;
+      if (carried.length + chunks.length === MAX_MESSAGES_CARRIED) {
+        olderMessages = true;
+        break;
+      }
+      const attachments: Array<ChatImageAttachment | ChatFileAttachment> = [];
+      const staying: Array<ChatAttachment> = [];
+      for (const attachment of message.attachments) {
+        const file = canTravel(attachment) ? fileOf(attachment) : null;
+        const size =
+          file === null
+            ? undefined
+            : yield* fileSystem.stat(file).pipe(
+                Effect.map((info) => Number(info.size)),
+                Effect.orElseSucceed(() => undefined),
+              );
+        if (
+          canTravel(attachment) &&
+          size === attachment.sizeBytes &&
+          fileBytes + size <= MAX_FILES_CARRIED_BYTES
+        ) {
+          fileBytes += size;
+          // A screenshot's own record of the app it shows can be larger than the picture.
+          attachments.push(
+            attachment.type === "image" ? { ...attachment, source: undefined } : attachment,
+          );
+        } else staying.push(attachment);
+      }
+      const imported = withNames(
+        {
+          role: message.role === "user" ? "user" : "assistant",
+          text: message.text.slice(0, 200_000),
+          createdAt: DateTime.formatIso(message.createdAt),
+        },
+        staying,
+      );
+      bytes += jsonBytes([imported, attachments]);
+      if (bytes > 4 * 1024 * 1024) {
+        olderMessages = true;
+        break;
+      }
+      filesStay ||= staying.length > 0;
+      carried.push({ message: imported, attachments });
+    }
+    if (chunks.length > 0) {
+      // Both import budgets favor recent messages. Keep the last exchange after the reports.
+      const user = carried.findIndex(({ message }) => message.role === "user");
+      const assistant = carried.findIndex(({ message }) => message.role === "assistant");
+      carried.splice(Math.max(user, assistant) + 1, 0, ...chunks);
+    }
+    return {
+      carried: carried.reverse(),
+      stays: {
+        olderMessages,
+        attachments: filesStay,
+        files: carried.some(({ attachments }) => attachments.length > 0),
+      },
+    };
+  });
 
-  /** Uploads the bundle there through its signed upload route. */
-  const upload = Effect.fn("ThreadHandoff.upload")(function* (
+  const fileOf = (attachment: ChatAttachment) =>
+    resolveAttachmentPath({ attachmentsDir: config.attachmentsDir, attachment });
+
+  /** Uploads a file there through its signed upload route. */
+  const uploadFile = Effect.fn("ThreadHandoff.upload")(function* (
     scope: McpInvocationContext.McpThreadInvocationScope,
     environmentId: EnvironmentId,
-    packed: HandoffGit.HandoffPackage,
+    file: string,
+    upload: typeof AgentAttachmentCreateUploadUrlInput.Type,
   ) {
     const prepared = yield* forwarding
-      .call(scope, AttachmentToolkit.tools.attachment_prepare_upload, environmentId, {
-        upload: {
-          type: "file",
-          name: `${packed.snapshot.slice(0, 12)}.bundle`,
-          mimeType: "application/x-git-bundle",
-          sizeBytes: packed.bundleBytes,
-        },
-      })
+      .call(scope, AttachmentToolkit.tools.attachment_prepare_upload, environmentId, { upload })
       .pipe(Effect.mapError(fromRemote));
     const resolved = yield* links
       .resolve(environmentId)
       .pipe(
-        Effect.mapError(
-          (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
+        Effect.mapError((error) =>
+          error.reason === "unreachable"
+            ? unanswered()
+            : new ThreadHandoffError({ reason: "failed", message: error.message }),
         ),
       );
-    const bytes = yield* fileSystem.readFile(packed.bundlePath).pipe(
+    const bytes = yield* fileSystem.readFile(file).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new ThreadHandoffError({
             reason: "failed",
-            message: "The bundle could not be read.",
+            message: "A file of the move could not be read.",
+            cause,
           }),
       ),
     );
     const response = yield* httpClient
       .execute(
         HttpClientRequest.post(`${resolved.url}${prepared.relativeUrl}`).pipe(
-          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, "application/x-git-bundle")),
+          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, upload.mimeType)),
         ),
       )
       .pipe(
-        Effect.mapError(
-          () =>
-            new ThreadHandoffError({
-              reason: "failed",
-              message: "The linked environment stopped answering mid-upload.",
-            }),
-        ),
+        // Without its cause: the request error names the signed upload URL.
+        Effect.mapError(() => unanswered()),
       );
     if (response.status !== 204) {
       // The route answers a refusal with its reason as text.
@@ -538,6 +781,80 @@ const make = Effect.gen(function* () {
     return prepared.attachmentId;
   });
 
+  const upload = (
+    scope: McpInvocationContext.McpThreadInvocationScope,
+    environmentId: EnvironmentId,
+    packed: Pick<HandoffGit.HandoffPackage, "bundlePath" | "bundleBytes"> & {
+      readonly snapshot?: string;
+    },
+  ) =>
+    uploadFile(scope, environmentId, packed.bundlePath, {
+      type: "file",
+      ...(packed.snapshot === undefined
+        ? { name: "scratch.tar", mimeType: "application/x-tar" }
+        : {
+            name: `${packed.snapshot.slice(0, 12)}.bundle`,
+            mimeType: "application/x-git-bundle",
+          }),
+      sizeBytes: packed.bundleBytes,
+    });
+
+  /** What a move's files are called there: a retry that confirms it sends none of them again. */
+  const sentFiles = new Map<string, Map<string, ChatAttachmentId>>();
+  const uploadAttachments = (
+    scope: McpInvocationContext.McpThreadInvocationScope,
+    handoff: { readonly environmentId: EnvironmentId; readonly handoffId: string },
+    carried: Effect.Success<ReturnType<typeof history>>["carried"],
+  ) => {
+    const sent = sentFiles.get(handoff.handoffId) ?? new Map<string, ChatAttachmentId>();
+    sentFiles.set(handoff.handoffId, sent);
+    const send = Effect.fnUntraced(function* (
+      attachment: ChatImageAttachment | ChatFileAttachment,
+    ) {
+      const { id } = attachment;
+      const known = sent.get(id);
+      if (known !== undefined) return { ...attachment, id: known };
+      // Only what `canTravel` let through is carried.
+      const upload = Option.getOrThrow(uploadOf(attachment));
+      const there = ChatAttachmentId.make(
+        yield* uploadFile(scope, handoff.environmentId, fileOf(attachment) ?? "", upload),
+      );
+      sent.set(id, there);
+      return { ...attachment, id: there };
+    });
+    return Effect.forEach(
+      carried.flatMap(({ attachments }, message) =>
+        attachments.length === 0 ? [] : [{ message, attachments }],
+      ),
+      ({ message, attachments }) =>
+        Effect.forEach(attachments, send).pipe(
+          Effect.map((uploaded) => ({ message, attachments: uploaded })),
+        ),
+      { concurrency: 4 },
+    );
+  };
+
+  const sentByUser = (threadId: ThreadId) =>
+    threads
+      .getThreadRecords(threadId, ["runs", "messages"], { messageRoles: ["user"] })
+      .pipe(Effect.mapError(notFound));
+
+  const stays: ThreadHandoff["Service"]["stays"] = Effect.fn("ThreadHandoff.stays")(
+    function* (threadId) {
+      const reports = subagentReports(yield* subagentsOf(threadId), []);
+      const queued = queuedMessages(yield* sentByUser(threadId));
+      const { stays } = yield* history(threadId, reports);
+      return {
+        ...stays,
+        queued: queued.map(({ id, text, attachments, context }) => ({
+          messageId: id,
+          text: context?.guest?.text ?? text,
+          attached: attachments.length > 0 || (context?.records.length ?? 0) > 0,
+        })),
+      };
+    },
+  );
+
   /** The move itself, from `departing`: package, send, import, then mark departed. */
   const recovering = new Map<ThreadId, string>();
   const departOnce = Effect.fn("ThreadHandoff.depart")(function* (
@@ -546,28 +863,37 @@ const make = Effect.gen(function* () {
   ) {
     const threadId = thread.id;
     const stopRecovering = () => {
+      sentFiles.delete(handoff.handoffId);
       if (recovering.get(threadId) === handoff.handoffId) recovering.delete(threadId);
     };
     let uncertain = handoff.confirmingImport === true;
     if (uncertain) recovering.set(threadId, handoff.handoffId);
     const scope = scopeFor(thread);
     const result = yield* Effect.gen(function* () {
-      const projectId = yield* remoteProject(
-        scope,
-        handoff.environmentId,
-        thread.projectId,
-        handoff.projectId,
-      );
+      const projectId =
+        handoff.sentScratch !== undefined
+          ? undefined
+          : (handoff.projectId ??
+            (yield* remoteProject(scope, handoff.environmentId, thread, undefined)));
       const project = yield* projects.getById(thread.projectId).pipe(
         Effect.map(Option.getOrUndefined),
         Effect.orElseSucceed(() => undefined),
       );
-      const cwd = thread.worktreePath ?? project?.workspaceRoot;
+      // The files of a folder without Git are there already, kept in step (core#2185).
+      const copied =
+        projectId !== undefined &&
+        thread.worktreePath === null &&
+        (yield* isFolderCopy({
+          projectId: thread.projectId,
+          environmentId: handoff.environmentId,
+          copyProjectId: projectId,
+        }));
+      const cwd = copied ? undefined : (thread.worktreePath ?? project?.workspaceRoot);
       // The other repositories the thread works in: its task folder's worktrees, or the
       // project's folders when it runs in the project folder itself. A retry confirming an
       // import skips them: the attempt that sent it already found them clean.
       const taskFolder =
-        thread.worktreePath === null || handoff.confirmingImport === true
+        projectId === undefined || thread.worktreePath === null || handoff.confirmingImport === true
           ? null
           : yield* taskFolders
               .find(thread.worktreePath)
@@ -577,7 +903,7 @@ const make = Effect.gen(function* () {
                 ),
               );
       const trackedFolders =
-        handoff.confirmingImport === true
+        projectId === undefined || handoff.confirmingImport === true
           ? []
           : taskFolder !== null
             ? taskFolder.repositories.map(({ worktreePath, name }) => ({
@@ -595,10 +921,11 @@ const make = Effect.gen(function* () {
               : [];
       const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-handoff-" }).pipe(
         Effect.mapError(
-          () =>
+          (cause) =>
             new ThreadHandoffError({
               reason: "failed",
               message: "No temp space for the move.",
+              cause,
             }),
         ),
       );
@@ -623,8 +950,38 @@ const make = Effect.gen(function* () {
       // A retry still confirms the import it sent when the checkout is gone since.
       const orSentBundle = <E>(error: E) =>
         handoff.sentBundle === undefined ? Effect.fail(error) : Effect.undefined;
+      let scratch = handoff.sentScratch;
+      let leftOut: ReadonlyArray<string> = [];
+      if (projectId === undefined && scratch === undefined) {
+        if (!project) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            code: "folder" satisfies ThreadHandoffRefusal,
+            message: "The No project folder is unavailable.",
+          });
+        }
+        const archive = yield* HandoffScratch.pack(
+          project.workspaceRoot,
+          thread.worktreePath,
+          tempDir,
+        ).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
+          Effect.mapError(
+            (cause) =>
+              new ThreadHandoffError({
+                reason: cause.reason,
+                code: "folder" satisfies ThreadHandoffRefusal,
+                message: cause.message,
+                cause,
+              }),
+          ),
+        );
+        scratch = yield* upload(scope, handoff.environmentId, archive);
+        leftOut = archive.leftOut;
+      }
       const packed =
-        cwd === undefined
+        projectId === undefined || cwd === undefined
           ? undefined
           : yield* git
               .pack({
@@ -636,9 +993,7 @@ const make = Effect.gen(function* () {
               })
               .pipe(
                 // A folder outside git is refused too: moving only the conversation leaves its files behind.
-                Effect.mapError(
-                  (error) => new ThreadHandoffError({ reason: "refused", message: error.message }),
-                ),
+                Effect.mapError(packRefusal),
                 Effect.catch(orSentBundle),
               );
       const uploaded =
@@ -660,7 +1015,7 @@ const make = Effect.gen(function* () {
       );
       const continuation =
         handoff.continuationPrompt ??
-        (bundle === undefined
+        (bundle === undefined && scratch === undefined
           ? "This thread was moved here with its conversation. Continue where it left off."
           : DEFAULT_CONTINUATION);
       const lfsNotice = packed?.lfs
@@ -668,34 +1023,59 @@ const make = Effect.gen(function* () {
         : extras.some((extra) => extra.commit !== null && extra.lfs)
           ? ` Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
           : "";
+      const { carried } = yield* history(threadId, [
+        ...subagentReports(subagents, extras),
+        ...(handoff.quiet !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
+        ...leftOutNotice(packed?.leftOut ?? leftOut),
+      ]);
+      const messageAttachments = yield* uploadAttachments(scope, handoff, carried);
       const importArgs = {
         source: {
           environmentId: hereId,
           threadId,
           handoffId: handoff.handoffId,
         },
-        projectId,
+        ...(scratch === undefined ? { projectId } : { scratch }),
         title: thread.title,
-        modelSelection: thread.modelSelection,
+        modelSelection: handoff.quiet?.modelSelection ?? thread.modelSelection,
         runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
         interactionMode: thread.interactionMode,
-        messages: yield* conversation(threadId, subagentReports(subagents, extras)),
-        continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice,
+        messages: carried.map(({ message }) => message),
+        ...(handoff.quiet === undefined
+          ? { continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice }
+          : {}),
         ...(subagentBranches.length === 0 ? {} : { subagentBranches }),
         ...(bundle === undefined ? {} : { bundle }),
       };
-      const importWith = (args: typeof importArgs & { readonly group?: ThreadGroup }) =>
+      type ImportArgs = typeof importArgs & {
+        readonly group?: ThreadGroup;
+        readonly messageAttachments?: typeof messageAttachments;
+      };
+      const importWith = (args: ImportArgs) =>
         forwarding.call(scope, ProjectToolkit.tools.thread_import, handoff.environmentId, args);
-      const group = thread.group;
-      const importThere = group
-        ? importWith({ ...importArgs, group }).pipe(
-            Effect.catchIf(
-              (error) =>
-                refusesArgument(error, "group") && !refusesArgument(error, "subagentBranches"),
-              () => importWith(importArgs),
-            ),
-          )
-        : importWith(importArgs);
+      const files = messageAttachments.length === 0 ? {} : { messageAttachments };
+      const group = thread.group ? { group: thread.group } : {};
+      // An older peer doesn't know every argument: what it refuses to take is left out, and files
+      // are named in their messages instead.
+      const importThere = importWith({ ...importArgs, ...files, ...group }).pipe(
+        Effect.catchIf(
+          (error) =>
+            (refusesArgument(error, "group") || refusesArgument(error, "messageAttachments")) &&
+            !refusesArgument(error, "subagentBranches"),
+          (error) =>
+            importWith({
+              ...importArgs,
+              ...(refusesArgument(error, "group") ? {} : group),
+              ...(refusesArgument(error, "messageAttachments")
+                ? {
+                    messages: carried.map(({ message, attachments }) =>
+                      withNames(message, attachments),
+                    ),
+                  }
+                : files),
+            }),
+        ),
+      );
       // Persist the fence before sending an import whose reply may be lost.
       if (handoff.confirmingImport !== true) {
         yield* setHandoff(
@@ -705,6 +1085,7 @@ const make = Effect.gen(function* () {
             ...handoff,
             confirmingImport: true,
             ...(bundle === undefined ? {} : { sentBundle: bundle }),
+            ...(scratch === undefined ? {} : { sentScratch: scratch }),
           },
           "confirming-import",
         ).pipe(
@@ -723,19 +1104,18 @@ const make = Effect.gen(function* () {
       return yield* importThere.pipe(Effect.mapError(() => fromRemote(reply.failure)));
     }).pipe(Effect.scoped, Effect.result);
     if (result._tag === "Failure") {
-      if (uncertain) return yield* result.failure;
-      yield* setHandoff(
-        threadId,
-        "departing",
-        {
-          state: "failed",
-          handoffId: handoff.handoffId,
-          environmentId: handoff.environmentId,
-          label: handoff.label,
-          lastError: result.failure.message,
-        },
-        "failed",
-      );
+      if (uncertain) {
+        const { message, cause } = result.failure;
+        return yield* new ThreadHandoffError({
+          reason: "failed",
+          message: result.failure.unanswered
+            ? "The other machine didn’t answer, so it isn’t known yet whether the thread arrived there. This keeps being checked."
+            : message,
+          confirming: true,
+          ...(cause === undefined ? {} : { cause }),
+        });
+      }
+      yield* failMove(threadId, "departing", failedMove(handoff, result.failure));
       stopRecovering();
       return yield* result.failure;
     }
@@ -754,14 +1134,16 @@ const make = Effect.gen(function* () {
   // A turn ending mid-move, or the startup sweep, would otherwise pack and send a second time.
   const departing = new Set<string>();
   const depart = Effect.fn("ThreadHandoff.departCurrent")(function* (threadId: ThreadId) {
-    const { thread } = yield* threads
-      .getThreadRecords(threadId, [])
-      .pipe(
-        Effect.mapError(
-          () =>
-            new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." }),
-        ),
-      );
+    const { thread } = yield* threads.getThreadRecords(threadId, []).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ThreadHandoffError({
+            reason: "not_found",
+            message: "The thread was not found.",
+            cause,
+          }),
+      ),
+    );
     const handoff = thread.handoff;
     if (handoff?.state !== "departing") {
       recovering.delete(threadId);
@@ -786,14 +1168,16 @@ const make = Effect.gen(function* () {
 
   const options: ThreadHandoff["Service"]["options"] = Effect.fn("ThreadHandoff.options")(
     function* (threadId) {
-      const records = yield* threads
-        .getThreadRecords(threadId, [])
-        .pipe(
-          Effect.mapError(
-            () =>
-              new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." }),
-          ),
-        );
+      const records = yield* threads.getThreadRecords(threadId, []).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ThreadHandoffError({
+              reason: "not_found",
+              message: "The thread was not found.",
+              cause,
+            }),
+        ),
+      );
       const listed = yield* links.list.pipe(
         Effect.mapError(
           (cause) => new ThreadHandoffError({ reason: "failed", message: cause.message, cause }),
@@ -807,7 +1191,11 @@ const make = Effect.gen(function* () {
         ));
       // The move would refuse it once accepted, so no destination is offered.
       const notGit = cwd !== undefined && !(yield* git.canPack(cwd));
-      return yield* Effect.forEach(
+      const scratch =
+        notGit &&
+        records.thread.worktreePath !== null &&
+        (yield* managedFolders.isScratchProject(records.thread.projectId));
+      const options = yield* Effect.forEach(
         listed,
         (link) =>
           Effect.gen(function* () {
@@ -824,6 +1212,7 @@ const make = Effect.gen(function* () {
                       : "This link is read-only, so nothing can be moved over it.",
               };
             }
+            if (scratch) return { ...destination, projectId: null, reason: null };
             if (notGit) {
               return {
                 ...destination,
@@ -845,11 +1234,9 @@ const make = Effect.gen(function* () {
           }),
         { concurrency: 4 },
       );
+      return { options, scratch };
     },
   );
-
-  const notFound = () =>
-    new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." });
 
   const requestCards = (threadId: ThreadId) =>
     threads
@@ -993,21 +1380,15 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError(notFound));
       const thread = records.thread;
       if (thread.archivedAt !== null) {
-        return yield* new ThreadHandoffError({
-          reason: "refused",
-          message: "Unarchive the thread to move it.",
-        });
+        return yield* refusal("archived", "Unarchive the thread to move it.");
       }
       // Moving on over a broader link would shed the limit this thread arrived with.
       if (thread.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin)) {
-        return yield* new ThreadHandoffError({ reason: "refused", message: STILL_FENCED });
+        return yield* refusal("limited_link", STILL_FENCED);
       }
       const current = thread.handoff?.state ?? null;
       if (current === "pending" || current === "departing" || current === "departed") {
-        return yield* new ThreadHandoffError({
-          reason: "refused",
-          message: `This thread's move is already ${current}.`,
-        });
+        return yield* refusal("already_moving", `This thread's move is already ${current}.`);
       }
       const request =
         input.turnItemId === undefined
@@ -1023,10 +1404,7 @@ const make = Effect.gen(function* () {
         (candidate) => candidate.environmentId === input.environmentId,
       );
       if (link === undefined) {
-        return yield* new ThreadHandoffError({
-          reason: "refused",
-          message: "That environment is not linked.",
-        });
+        return yield* refusal("not_linked", "That environment is not linked.");
       }
       // The project the agent named holds only for the machine it suggested.
       const projectHint =
@@ -1036,17 +1414,23 @@ const make = Effect.gen(function* () {
       const projectId = yield* remoteProject(
         scopeFor(thread),
         input.environmentId,
-        thread.projectId,
+        thread,
         projectHint,
       );
       const handoffId = (yield* random.uuidV4()).replaceAll("-", "");
-      const busy = records.runs.some(
-        (run) =>
-          run.status === "running" ||
-          run.status === "starting" ||
-          run.status === "waiting" ||
-          run.status === "queued" ||
-          run.status === "preparing",
+      let { runs } = records;
+      let quiet = input.quiet;
+      if (quiet !== undefined) {
+        // Read again: asking the other machine about its projects took time.
+        const now = yield* sentByUser(input.threadId);
+        const queued = queueLeftBehind(now, quiet.queued ?? []);
+        if (queued === null) return yield* sentMeanwhile();
+        // What waits in the queue doesn't hold this move up, only a turn does.
+        runs = now.runs.filter((run) => run.status !== "queued");
+        quiet = { modelSelection: quiet.modelSelection, ...(queued.length > 0 ? { queued } : {}) };
+      }
+      const busy = runs.some((run) =>
+        ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES.some((status) => status === run.status),
       );
       const base = {
         handoffId,
@@ -1056,12 +1440,14 @@ const make = Effect.gen(function* () {
         ...(request?.continuationPrompt === undefined
           ? {}
           : { continuationPrompt: request.continuationPrompt }),
+        ...(quiet === undefined ? {} : { quiet }),
       };
       // Once the move starts, the server owns it even if the client stops waiting.
       return yield* Effect.gen(function* () {
         if (busy) {
-          // The agent that asked is still in its turn; anything else the user stops first.
-          if (request === undefined) {
+          // The agent that asked is still in its turn; anything else the user stops first,
+          // unless they chose to go on there after it.
+          if (request === undefined && quiet === undefined) {
             return yield* new ThreadHandoffError({
               reason: "refused",
               message: "The thread is running a turn. Stop it, then move it.",
@@ -1072,28 +1458,45 @@ const make = Effect.gen(function* () {
             ...base,
             acceptedAt: DateTime.formatIso(yield* DateTime.now),
           };
-          yield* setHandoff(input.threadId, current, pending, "pending", undefined, request.id);
+          yield* setHandoff(input.threadId, current, pending, "pending", undefined, request?.id);
           // The turn may have ended while the other machine was asked about its projects.
           yield* settle(input.threadId);
           const settled = yield* threads
             .getThreadRecords(input.threadId, [])
             .pipe(Effect.mapError(notFound));
-          if (settled.thread.handoff === undefined) {
-            return yield* new ThreadHandoffError({
-              reason: "refused",
-              message: "A message sent in the meantime keeps this thread here.",
-            });
-          }
+          if (settled.thread.handoff === undefined) return yield* sentMeanwhile();
           return settled.thread.handoff;
         }
         if (yield* subagentsStillWork(input.threadId)) {
-          return yield* new ThreadHandoffError({
-            reason: "refused",
-            message: SUBAGENTS_STILL_WORK,
-          });
+          return yield* refusal("subagents_working", SUBAGENTS_STILL_WORK);
         }
         const moving: OrchestrationV2ThreadHandoff = { state: "departing", ...base };
-        yield* setHandoff(input.threadId, current, moving, "departing", undefined, request?.id);
+        yield* setHandoff(
+          input.threadId,
+          current,
+          moving,
+          "departing",
+          undefined,
+          request?.id,
+        ).pipe(
+          // One sent since the look above, which the update refuses too.
+          Effect.catchIf(
+            () => quiet !== undefined,
+            (error) =>
+              sentByUser(input.threadId).pipe(
+                Effect.flatMap(({ runs }) =>
+                  runs.some(
+                    (run) =>
+                      ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES.some(
+                        (status) => status === run.status,
+                      ) && !quiet?.queued?.includes(run.userMessageId),
+                  )
+                    ? sentMeanwhile()
+                    : error,
+                ),
+              ),
+          ),
+        );
         if (request === undefined) {
           yield* closeOpenRequests(input.threadId).pipe(Effect.ignoreCause({ log: true }));
         }
@@ -1120,13 +1523,22 @@ const make = Effect.gen(function* () {
         .getThreadRecords(input.threadId, [])
         .pipe(Effect.mapError(notFound));
       const handoff = thread.handoff;
-      if (handoff?.state !== "pending") {
+      if (
+        (handoff?.state !== "pending" && handoff?.state !== "failed") ||
+        (input.handoffId !== undefined && handoff.handoffId !== input.handoffId)
+      ) {
         return yield* new ThreadHandoffError({
           reason: "refused",
           message: "This thread has no move to cancel.",
         });
       }
-      yield* setHandoff(input.threadId, handoff.state, null, "cancel", handoff.handoffId);
+      yield* setHandoff(
+        input.threadId,
+        handoff.state,
+        null,
+        handoff.state === "failed" ? "dismiss" : "cancel",
+        handoff.handoffId,
+      );
     },
   );
 
@@ -1184,25 +1596,42 @@ const make = Effect.gen(function* () {
             ? undefined
             : Option.getOrUndefined(DateTime.make(handoff.acceptedAt))) ??
           records.runs.at(-1)?.requestedAt;
+        const { quiet } = handoff;
         const writtenSince = records.messages.some(
-          (message) => asked !== undefined && DateTime.isGreaterThan(message.createdAt, asked),
+          (message) =>
+            asked !== undefined &&
+            DateTime.isGreaterThan(message.createdAt, asked) &&
+            (quiet === undefined || !isAutomatic(message)),
         );
-        if (writtenSince || records.runs.some((run) => run.status === "queued")) {
+        const queued =
+          quiet !== undefined
+            ? queueLeftBehind(records, quiet.queued ?? [])
+            : records.runs.some((run) => run.status === "queued")
+              ? null
+              : [];
+        if (writtenSince || queued === null) {
           yield* setHandoff(threadId, "pending", null, "cancel-by-user", handoff.handoffId);
           return;
         }
         if (yield* subagentsStillWork(threadId)) {
-          const { acceptedAt: _a, projectId: _p, continuationPrompt: _c, ...failed } = handoff;
-          yield* setHandoff(
+          yield* failMove(
             threadId,
             "pending",
-            { ...failed, state: "failed", lastError: SUBAGENTS_STILL_WORK },
-            "failed",
+            failedMove(handoff, refusal("subagents_working", SUBAGENTS_STILL_WORK)),
           );
           return;
         }
         const { acceptedAt: _accepted, ...moving } = handoff;
-        yield* setHandoff(threadId, "pending", { ...moving, state: "departing" }, "departing");
+        yield* setHandoff(
+          threadId,
+          "pending",
+          {
+            ...moving,
+            ...(quiet === undefined ? {} : { quiet: { ...quiet, queued } }),
+            state: "departing",
+          },
+          "departing",
+        );
       }
       const now = yield* threads.getThreadRecords(threadId, []);
       if (now.thread.handoff?.state === "departing") {
@@ -1215,18 +1644,11 @@ const make = Effect.gen(function* () {
   const start_: ThreadHandoff["Service"]["start_"] = () =>
     forkParked(
       Effect.gen(function* () {
-        const snapshot = yield* projections.getShellSnapshot().pipe(Effect.option);
+        const snapshot = yield* projections.getPendingHandoffSnapshot().pipe(Effect.option);
         // Moves a restart cut short, or that were waiting for a turn that ended meanwhile.
         yield* Effect.forEach(
-          Option.match(snapshot, {
-            onNone: () => [],
-            onSome: (shells) =>
-              shells.threads.filter(
-                (shell) =>
-                  shell.handoff?.state === "pending" || shell.handoff?.state === "departing",
-              ),
-          }),
-          (shell) => settle(shell.id).pipe(Effect.forkIn(handoffs)),
+          Option.getOrUndefined(snapshot)?.threadIds ?? [],
+          (threadId) => settle(threadId).pipe(Effect.forkIn(handoffs)),
           { discard: true },
         );
         // Turns that ended from the snapshot on, during that sweep included, still settle.
@@ -1237,10 +1659,12 @@ const make = Effect.gen(function* () {
         yield* ended.pipe(
           Stream.filter(
             (event) =>
-              event.type === "run.updated" &&
-              ["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(
-                event.payload.status,
-              ),
+              (event.type === "run.updated" &&
+                ["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(
+                  event.payload.status,
+                )) ||
+              // The sweep above skips archived threads, so their moves resume once unarchived.
+              event.type === "thread.unarchived",
           ),
           Stream.map((event) => event.threadId),
           Stream.merge(
@@ -1254,7 +1678,7 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return ThreadHandoff.of({ options, propose, start, cancel, adopt, start_, settle });
+  return ThreadHandoff.of({ options, propose, start, cancel, adopt, start_, settle, stays });
 });
 
 export const layer = Layer.effect(ThreadHandoff, make);

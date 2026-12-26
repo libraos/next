@@ -123,10 +123,18 @@ export type PeerLinkThreadInput = typeof PeerLinkThreadInput.Type;
 
 export const PeerLinkSubscribeThreadInput = Schema.Struct({
   ...PeerLinkThreadInput.fields,
+  /** Omit for legacy clients, send null for a first read or the hash of a retained snapshot. */
+  ifSnapshotMatches: Schema.optionalKey(
+    Schema.NullOr(Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))),
+  ),
   /** Opt in to compact snapshots where local turn items appear once in `visibleTurnItems`. */
   acceptCompactTurnItems: Schema.optional(Schema.Boolean),
   /** Opt in to body deduplication within the initial bounded snapshot. */
   acceptDedupedBodies: Schema.optional(Schema.Boolean),
+  /** Opt in to incremental `text-delta` items instead of the full text on each streaming tick. */
+  acceptTextDeltas: Schema.optional(Schema.Boolean),
+  /** Opt in to preview-only settled reasoning, subagent, and checkpoint bodies. */
+  acceptCompactItemBodies: Schema.optional(Schema.Boolean),
 });
 export type PeerLinkSubscribeThreadInput = typeof PeerLinkSubscribeThreadInput.Type;
 
@@ -296,6 +304,26 @@ export class PeerLinkRequestError extends Schema.TaggedError<PeerLinkRequestErro
   }
 }
 
+/** Why a move was refused, for clients to say in the user's language; `message` is English. */
+export type ThreadHandoffRefusal =
+  | "not_found"
+  | "archived"
+  | "limited_link"
+  | "already_moving"
+  | "not_linked"
+  | "project_required"
+  /** A message was sent, or queued, after the user chose to move. */
+  | "message_sent"
+  | "subagents_working"
+  | "not_git"
+  | "too_large"
+  /** Its Git state can't go along as it is; `message` says what to change. */
+  | "git_state"
+  /** Its folder outside Git can't go along as it is; `message` says why. */
+  | "folder"
+  /** The other environment answered no; `message` is its reason. */
+  | "refused_there";
+
 /**
  * Moving a thread to a linked environment failed or was refused. The message
  * says why and what to do; the move itself, when one started, records it too.
@@ -305,6 +333,12 @@ export class ThreadHandoffError extends Schema.TaggedError<ThreadHandoffError>()
   {
     reason: Schema.Literals(["not_found", "refused", "failed", "project_required"]),
     message: Schema.String,
+    /** A `ThreadHandoffRefusal`; any text, so a client older than the code still reads the error. */
+    code: Schema.optionalKey(Schema.String),
+    /** The answer was lost after the thread was sent: it may be there, and this keeps being checked. */
+    confirming: Schema.optionalKey(Schema.Literal(true)),
+    /** The other environment didn't answer; clients say so in the user's language. */
+    unanswered: Schema.optionalKey(Schema.Literal(true)),
     cause: Schema.optionalKey(Schema.Defect()),
   },
 ) {}

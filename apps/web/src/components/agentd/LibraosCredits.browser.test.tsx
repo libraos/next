@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
     data: null as LibraosGatewayCredits | null,
     error: null as string | null,
     isPending: false,
+    missingScope: false,
+    dataUpdatedAt: 0,
     refresh: () => {},
   },
   buying: {
@@ -30,9 +32,13 @@ const state = vi.hoisted(() => ({
 vi.mock("../../lib/libraosGatewayState", () => ({
   useLibraosCredits: () => state.credits,
   useBuyLibraosCredits: () => state.buying,
+  useGatewayEnvironment: () => null,
+  useLibraosGateway: () => ({ environmentId: null, data: null }),
 }));
 
-import { LibraosCreditsPanel } from "./LibraosCredits";
+import { LibraosCreditsPanel, LibraosCreditsUsageRow } from "./LibraosCredits";
+import { LibraosPlanAllowance } from "./LibraosPlanAllowance";
+import { useLibraosLimitAccount } from "./useLibraosLimitAccount";
 
 const environmentId = "env-1" as EnvironmentId;
 const balance = (
@@ -49,12 +55,19 @@ const balance = (
 
 function setup(credits: Partial<typeof state.credits>, buying: Partial<typeof state.buying> = {}) {
   const buy = vi.fn((_usd: number) => Promise.resolve());
-  state.credits = { ...state.credits, data: null, error: null, isPending: false, ...credits };
+  state.credits = {
+    ...state.credits,
+    data: null,
+    error: null,
+    isPending: false,
+    missingScope: false,
+    ...credits,
+  };
   state.buying = { canBuy: true, buy, buying: null, error: null, opened: null, ...buying };
   return buy;
 }
 
-it("shows a team member who pays and their own limit, with nothing to buy and no billing link", async () => {
+it("shows a team member the plan and their own limit, not who pays, with nothing to buy and no billing link", async () => {
   setup({
     data: {
       member: true,
@@ -66,10 +79,8 @@ it("shows a team member who pays and their own limit, with nothing to buy and no
     },
   });
   await using screen = await render(<LibraosCreditsPanel environmentId={environmentId} />);
-  await expect
-    .element(page.getByText("Paid by your team (owner: owner@example.com)"))
-    .toBeVisible();
   await expect.element(page.getByText("Plan: Team")).toBeVisible();
+  expect(screen.container.textContent).not.toMatch(/paid by|owner@example\.com/i);
   await expect
     .element(
       page.getByText("Your limit: 25% of the monthly allowance, 100% used, resets Jan 1, 2027"),
@@ -142,4 +153,123 @@ it("cannot buy without permission to change this environment", async () => {
   setup({ data: balance() }, { canBuy: false });
   await using _screen = await render(<LibraosCreditsPanel environmentId={environmentId} />);
   await expect.element(page.getByRole("button", { name: "Buy $10" })).toBeDisabled();
+});
+
+it("on Usage, a key without the budget scope says in one line it can't read usage", async () => {
+  setup({ error: "LibraOS could not read the balance (HTTP 403).", missingScope: true });
+  await using screen = await render(<LibraosCreditsUsageRow />);
+  await expect
+    .element(screen.getByRole("status"))
+    .toHaveTextContent(
+      "This LibraOS key can't read usage. Sign out and sign in again, or connect a key that has the budget scope.",
+    );
+  expect(screen.getByText(/HTTP 403/).all()).toHaveLength(0);
+});
+
+it.each([
+  ["owner", balance({ amountsUsd: [10, 20] })],
+  ["member", { member: true as const, admin: { name: null, email: null }, plan: null }],
+])(
+  "on Usage, a team on its company gateway (%s) sees Cloud's line, not bars or credits to buy",
+  async (_who, credits) => {
+    const gateway = {
+      url: "https://gateway.example.com",
+      message: "Model use for your team is on your company gateway: https://gateway.example.com",
+    };
+    setup({ data: { ...credits, gateway } });
+    await using screen = await render(<LibraosCreditsUsageRow />);
+    await expect
+      .element(screen.getByRole("status"))
+      .toHaveTextContent(
+        "Model use for your team is on your company gateway: https://gateway.example.com",
+      );
+    await expect
+      .element(screen.getByRole("link", { name: "https://gateway.example.com" }))
+      .toHaveAttribute("href", "https://gateway.example.com");
+    expect(screen.getByRole("button", { name: "Buy credits" }).all()).toHaveLength(0);
+    expect(screen.getByText(/available/).all()).toHaveLength(0);
+  },
+);
+
+function PlanBars() {
+  const account = useLibraosLimitAccount(() => "This computer");
+  if (account?.libraosAllowance === undefined) return <p>No bars</p>;
+  return (
+    <>
+      <p>{account.plan}</p>
+      <LibraosPlanAllowance allowance={account.libraosAllowance} now={0} />
+    </>
+  );
+}
+
+it("on Usage, a company gateway's use shows as a Team's bars and resets once Console counts it", async () => {
+  const resetsAt = "2027-01-01T00:00:00Z";
+  const usage = {
+    usedPercent: 10,
+    resetsAt,
+    windows: [
+      { name: "5h" as const, usedPercent: 40, reservedPercent: null, resetsAt },
+      { name: "7d" as const, usedPercent: 25, reservedPercent: null, resetsAt },
+      { name: "month" as const, usedPercent: 10, reservedPercent: null, resetsAt },
+    ],
+  };
+  const plan = { name: "Enterprise", overage: false, usage };
+  const gateway = { url: null, message: "On your company gateway." };
+  const counted = { ...gateway, usageCounted: true as const };
+  setup({ data: { ...balance({ plan }), gateway: counted } });
+  {
+    await using screen = await render(<PlanBars />);
+    await expect.element(screen.getByText("Enterprise")).toBeVisible();
+    for (const text of ["5-hour", "40% used", "Weekly", "25% used", "Monthly", "10% used"])
+      await expect.element(screen.getByText(text, { exact: true })).toBeVisible();
+    expect(screen.getByText(/^Resets /).all()).toHaveLength(3);
+  }
+  const memberLimit = { limitPercent: 30, usedPercent: 50, resetsAt };
+  const member = {
+    member: true as const,
+    admin: { name: null, email: null },
+    plan: { name: "Enterprise", memberLimit, usage },
+  };
+  setup({ data: { ...member, gateway: counted } });
+  {
+    await using screen = await render(<PlanBars />);
+    await expect.element(screen.getByText("Your limit")).toBeVisible();
+    await expect.element(screen.getByText("50% used")).toBeVisible();
+    expect(screen.getByText(/^Resets /).all()).toHaveLength(1);
+  }
+  setup({ data: { ...member, gateway } });
+  await using screen = await render(<PlanBars />);
+  await expect.element(screen.getByText("No bars")).toBeVisible();
+});
+
+it("on Usage, a company gateway whose use counts on the plan leaves the row as a Team's", async () => {
+  const gateway = { url: null, message: "On your company gateway.", usageCounted: true as const };
+  const memberLimit = { limitPercent: 25, usedPercent: 40, resetsAt: null };
+  const plan = { name: "Enterprise", memberLimit };
+  setup({ data: { member: true, admin: { name: null, email: null }, plan, gateway } });
+  {
+    await using screen = await render(<LibraosCreditsUsageRow />);
+    await expect
+      .element(screen.getByText("Your limit: 25% of the monthly allowance, 40% used"))
+      .toBeVisible();
+  }
+  setup({ data: { ...balance({ plan: { name: "Enterprise", overage: false } }), gateway } });
+  await using screen = await render(<LibraosCreditsUsageRow />);
+  await expect.element(screen.getByText("$12.34 available")).toBeVisible();
+  expect(screen.getByText(/company gateway/).all()).toHaveLength(0);
+});
+
+it("in the credits panel, a team on its company gateway is offered no amounts", async () => {
+  setup({
+    data: {
+      ...balance(),
+      gateway: { url: null, message: "Model use for your team is on your company gateway." },
+    },
+  });
+  await using screen = await render(<LibraosCreditsPanel environmentId={environmentId} />);
+  await expect
+    .element(screen.getByRole("status"))
+    .toHaveTextContent("Model use for your team is on your company gateway.");
+  expect(screen.getByRole("button", { name: "Buy $10" }).all()).toHaveLength(0);
+  expect(screen.getByRole("link", { name: "Manage billing" }).all()).toHaveLength(0);
 });

@@ -40,6 +40,7 @@ const makeHarness = Effect.fn("test.makeCodexInstallation")(function* (
     local?: { version: string; appServerFails?: boolean; versionFails?: boolean };
     platform?: NodeJS.Platform;
     spawner?: ChildProcessSpawner.ChildProcessSpawner["Service"];
+    environment?: NodeJS.ProcessEnv;
     runtimeRenameFailures?: number;
     /** Served by URL instead of the pinned package. */
     responses?: Readonly<Record<string, () => Response>>;
@@ -105,6 +106,7 @@ const makeHarness = Effect.fn("test.makeCodexInstallation")(function* (
     Effect.provideService(HostProcess.Environment, {
       PATH: input.local ? localDirectory : "",
       SystemRoot: "C:\\Windows",
+      ...input.environment,
     }),
     Effect.provideService(FileSystem.FileSystem, lockingFs),
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
@@ -175,6 +177,29 @@ it.effect.each(["0.156.0"])(
       expect(yield* h.fs.exists(h.localBinaryPath)).toBe(true);
       expect((yield* h.installation.state).source).toBe("local");
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+it.effect("probes an installed Codex without the server's AppImage runtime", () =>
+  Effect.gen(function* () {
+    const nodeSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const probeEnvs: Array<ChildProcess.CommandOptions["env"]> = [];
+    const spawner = ChildProcessSpawner.make((command) => {
+      if (command._tag === "StandardCommand") probeEnvs.push(command.options.env);
+      return nodeSpawner.spawn(command);
+    });
+    const appDir = "/tmp/.mount_T3-CodXXXX";
+    const h = yield* makeHarness({
+      local: { version: "0.156.1" },
+      spawner,
+      environment: { APPIMAGE: "/home/ada/T3-Code.AppImage", APPDIR: appDir },
+    });
+    expect((yield* h.installation.resolve()).source).toBe("local");
+    expect(probeEnvs).toHaveLength(2);
+    // The spawn extends process.env, so only an explicit undefined keeps these out of the child.
+    for (const env of probeEnvs) {
+      expect(env).toHaveProperty("APPIMAGE", undefined);
+      expect(env).toHaveProperty("APPDIR", undefined);
+    }
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 it.effect.each([
   { version: "0.155.9" },
@@ -447,6 +472,85 @@ it.effect("updates an older supported managed installation to the pinned release
     expect((yield* terminalState(restarted.installation)).phase).toBe("succeeded");
     expect((yield* restarted.installation.resolve()).version).toBe("0.156.1");
     expect(restarted.downloads()).toBe(1);
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect("installs the archive the app ships without the network and keeps it for agents", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-bundled-test-" });
+    const shipped = `${baseDir}/shipped.tar.gz`;
+    yield* fs.writeFile(shipped, archive);
+    const h = yield* makeHarness({ baseDir }).pipe(
+      Effect.provideService(CodexInstallation.BundledCodexArchive, shipped),
+    );
+    const bin = `${h.installation.managedDirectory}/${asset.version}/bin`;
+    expect(yield* h.installation.agentBinDirectory).toBe(bin);
+    expect(yield* h.installation.start).toMatchObject({
+      phase: "extracting",
+      message: "Setting up Codex.",
+    });
+    expect(yield* terminalState(h.installation)).toMatchObject({
+      phase: "succeeded",
+      source: "managed",
+      installedVersion: asset.version,
+      executablePath: `${bin}/codex`,
+    });
+    expect(h.downloads()).toBe(0);
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect("keeps the directory agents run from when the managed Codex is updated", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const digest = yield* Digest.Digest;
+    const checksum = Hex.encode(
+      yield* digest.digest(Digest.sha256, upstreamArchive).pipe(Effect.orDie),
+    );
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-bundled-test-" });
+    const shipped = `${baseDir}/shipped.tar.gz`;
+    yield* fs.writeFile(shipped, archive);
+    const h = yield* makeHarness({ baseDir, responses: upstreamResponses(checksum) }).pipe(
+      Effect.provideService(CodexInstallation.BundledCodexArchive, shipped),
+    );
+    const bin = yield* h.installation.agentBinDirectory;
+    yield* h.installation.start;
+    yield* terminalState(h.installation);
+    yield* h.installation.checkForUpdate;
+    yield* h.installation.start;
+    expect(yield* terminalState(h.installation)).toMatchObject({
+      installedVersion: upstreamVersion,
+    });
+    expect(yield* h.fs.exists(`${bin}/codex`)).toBe(true);
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect("refuses a shipped archive that was altered", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-bundled-test-" });
+    const shipped = `${baseDir}/shipped.tar.gz`;
+    const altered = Buffer.from(archive);
+    altered[altered.length - 1] = altered[altered.length - 1]! ^ 1;
+    yield* fs.writeFile(shipped, altered);
+    const h = yield* makeHarness({ baseDir }).pipe(
+      Effect.provideService(CodexInstallation.BundledCodexArchive, shipped),
+    );
+    yield* h.installation.start;
+    expect(yield* terminalState(h.installation)).toMatchObject({
+      phase: "failed",
+      message:
+        "The Codex that came with LibraOS Next is damaged. Reinstall LibraOS Next. Nothing was installed.",
+    });
+    expect(yield* h.fs.exists(`${h.installation.managedDirectory}/${asset.version}`)).toBe(false);
+    expect(h.downloads()).toBe(0);
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect("gives agents no directory when the app ships no Codex", () =>
+  Effect.gen(function* () {
+    const h = yield* makeHarness();
+    expect(yield* h.installation.agentBinDirectory).toBeNull();
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 

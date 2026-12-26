@@ -7,11 +7,11 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
-import { msg } from "gt-react";
+import { type M, useMessages, msg } from "gt-react";
 
+import { setRunOnTarget } from "~/components/agentd/cloudRun";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { currentClientMetadata } from "~/connection/platform";
-import { m } from "~/i18n/messages";
 import { projectEnvironment } from "~/state/projects";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -21,7 +21,7 @@ import { useScratchProject } from "./useScratchProject";
 
 export const TRIAGE_CLI_COMMAND = "npx t3 triage";
 
-const copyTriageCliCommand = () =>
+const copyTriageCliCommand = (m: M) =>
   writeTextToClipboard(TRIAGE_CLI_COMMAND, {
     target: "command",
     unavailableMessage: msg("Clipboard API is unavailable while copying command."),
@@ -40,6 +40,7 @@ const copyTriageCliCommand = () =>
  * the problem.
  */
 export function useStartTriage() {
+  const m = useMessages();
   const router = useRouter();
   const { scratchWorkspaceRootFor } = useScratchProject();
   const handleNewThread = useNewThreadHandler();
@@ -58,7 +59,7 @@ export function useStartTriage() {
         timeout: 0,
         actionProps: {
           children: m(msg("Copy command")),
-          onClick: () => void copyTriageCliCommand(),
+          onClick: () => void copyTriageCliCommand(m),
         },
         // "Copy command" is the copy that helps here, not the error text.
         data: { hideCopyButton: true },
@@ -86,7 +87,10 @@ export function useStartTriage() {
     // A null result means the user went elsewhere; only a throw is a failure.
     await handleNewThread(scopeProjectRef(project.value.environmentId, project.value.id), {
       prompt: prepared.value.prompt,
-    }).catch(() => fail(m(msg("LibraOS Next could not open a new thread."))));
+    })
+      // agentd: the playbook is on this machine, so Cloud is no default for it (core#2155).
+      .then((opened) => opened && setRunOnTarget(opened.draftId, null))
+      .catch(() => fail(m(msg("LibraOS Next could not open a new thread."))));
   };
 
   return async (environmentId: EnvironmentId) => {

@@ -38,6 +38,8 @@ export const ProviderAuthInteraction = Schema.Union([
     url: SignInUrl,
     requiresConsent: Schema.Boolean,
     acceptsCallback: Schema.optionalKey(Schema.Boolean),
+    // What the user pastes back: the final redirect URL (the default) or a one-time code.
+    callbackKind: Schema.optionalKey(Schema.Literals(["url", "code"])),
   }),
   Schema.Struct({
     type: Schema.Literal("deviceCode"),
@@ -111,6 +113,9 @@ export const ProviderAuthRespondInput = Schema.Struct({
   response: ProviderAuthResponse,
 });
 export type ProviderAuthRespondInput = typeof ProviderAuthRespondInput.Type;
+
+/** The waiting message when the provider has nothing more specific to say. */
+export const PROVIDER_AUTH_WAITING_MESSAGE = "Complete sign-in to continue.";
 
 export const ProviderAuthState = Schema.Struct({
   instanceId: ProviderInstanceId,

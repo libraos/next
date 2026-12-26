@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  type AgentdWorkspaceMachine,
   type AgentdWorkspacePorts,
   type AgentdWorkspaceSession,
 } from "@t3tools/contracts";
@@ -7,13 +8,15 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
-import { render, stubGlobal } from "../../../test/render";
+import { fakeTimers, render, stubGlobal } from "../../../test/render";
 
 const LINK = "http://127.0.0.1:41234/login?code=0123456789abcdef0123456789abcdef";
 
 const fake = vi.hoisted(() => ({
   primary: "env-here" as string,
-  answers: [] as Array<AgentdWorkspaceSession | AgentdWorkspacePorts>,
+  // The client's connection to each saved environment, by id; absent: not saved here.
+  phases: new Map<string, string>(),
+  answers: [] as Array<AgentdWorkspaceSession | AgentdWorkspacePorts | AgentdWorkspaceMachine>,
   run: vi.fn(),
   // The desktop app's launcher of links in the system browser.
   openExternal: vi.fn<(url: string) => Promise<boolean>>(),
@@ -28,11 +31,32 @@ vi.mock("~/lib/agentdState", async () => {
       workspaceSession: { permissionAtom: () => allowed },
       workspaceCredential: { permissionAtom: () => denied },
       workspacePorts: {},
+      workspaceMachine: { permissionAtom: () => allowed },
     },
+    useAgentdWorkspaces: () => ({ data: undefined }),
   };
 });
+// Signed out of LibraOS, so the routes cleanup asks Engine about no workspaces.
+vi.mock(import("~/lib/libraosGatewayState"), async (original) => ({
+  ...(await original()),
+  useLibraosGateway: (() => ({ environmentId: null, data: undefined })) as never,
+}));
+// The routes cleanup also mounts the LibraOS key keeper; its cases are in ChatView.cloudGateway.
+vi.mock("./cloudGateway", () => ({ CloudGatewayKeeper: () => null }));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => fake.run }));
-vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => fake.primary }));
+vi.mock("~/connection/onboarding", () => ({ connectPairing: {} }));
+vi.mock("~/connection/catalog", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const catalogValueAtom = Atom.make({ entries: new Map() });
+  return { environmentCatalog: { removeRoute: {}, catalogValueAtom } };
+});
+vi.mock("~/state/environments", () => ({
+  usePrimaryEnvironmentId: () => fake.primary,
+  useEnvironment: (id: string | null) => {
+    const phase = id === null ? undefined : fake.phases.get(id);
+    return phase === undefined ? null : { connection: { phase } };
+  },
+}));
 vi.mock("~/state/server", async () => {
   const { Atom } = await import("effect/reactivity");
   const config = Atom.make({ keybindings: [] });
@@ -46,21 +70,29 @@ vi.mock("~/components/ThreadTerminalDrawer", () => ({
   ),
 }));
 
-import { AgentdWorkspaceAccess } from "./AgentdWorkspaceAccess";
+import { AgentdSavedWorkspaceMachine, AgentdWorkspaceAccess } from "./AgentdWorkspaceAccess";
+import { AgentdWorkspaceRoutesCleanup } from "./AgentdWorkspaceRoutesCleanup";
 
 const here = EnvironmentId.make("env-here");
 
 function setup(
-  answers: Array<AgentdWorkspaceSession | AgentdWorkspacePorts>,
+  answers: Array<AgentdWorkspaceSession | AgentdWorkspacePorts | AgentdWorkspaceMachine>,
   primary = "env-here",
 ) {
   fake.primary = primary;
   fake.answers = answers;
+  fake.phases = new Map([["env-ws", "connected"]]);
   fake.openExternal.mockReset().mockResolvedValue(true);
-  fake.run.mockReset().mockImplementation(async () => ({
-    _tag: "Success",
-    value: fake.answers.shift() ?? { kind: "closed" },
-  }));
+  fake.run.mockReset().mockImplementation(async (call: unknown) => {
+    // The machine button's read on mount, adding the environment it connects, removing it.
+    if (typeof call === "object" && call !== null && "routeId" in call)
+      return { _tag: "Success", value: undefined };
+    const { input, pairingUrl } = call as { input?: { action?: string }; pairingUrl?: string };
+    if (input?.action === "status")
+      return { _tag: "Success", value: { kind: "status", name: "dev", environmentId: null } };
+    if (pairingUrl !== undefined) return { _tag: "Success", value: "env-workspace" };
+    return { _tag: "Success", value: fake.answers.shift() ?? { kind: "closed" } };
+  });
 }
 
 const ADDRESS = "127.0.0.1:41234";
@@ -181,6 +213,73 @@ it("never opens or shows another computer's dash link in the desktop app", async
   expect(fake.openExternal).not.toHaveBeenCalled();
 });
 
+/** The dash and terminal calls, without the machine button's status reads. */
+const sessionCalls = () =>
+  fake.run.mock.calls
+    .map(([call]) => (call as { input?: { kind?: string; open?: boolean } }).input)
+    .filter((input) => input?.kind !== undefined);
+
+it("ends a dash or terminal that answers after its page closed, opening nothing", async () => {
+  using _bridge = desktop();
+  setup([]);
+  const answers: Array<(value: AgentdWorkspaceSession) => void> = [];
+  fake.run.mockImplementation(({ input }: { input: { open?: boolean; action?: string } }) =>
+    input.action === "status"
+      ? Promise.resolve({
+          _tag: "Success",
+          value: { kind: "status", name: "dev", environmentId: null },
+        })
+      : input.open
+        ? new Promise((resolve) => answers.push((value) => resolve({ _tag: "Success", value })))
+        : Promise.resolve({ _tag: "Success", value: { kind: "closed" } }),
+  );
+  await using screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" open />);
+  await page.getByRole("button", { name: "Open dash" }).click();
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  expect(answers).toHaveLength(2);
+  await screen.unmount();
+  answers[0]?.({ kind: "dash", address: ADDRESS, signInUrl: LINK });
+  answers[1]?.({ kind: "terminal", threadId: "agentd-workspace-dev", terminalId: "ssh", cwd: "/" });
+  await expect.poll(() => sessionCalls().length).toBe(4);
+  expect(sessionCalls().slice(2)).toEqual([
+    { name: "dev", kind: "dash", open: false },
+    { name: "dev", kind: "terminal", open: false },
+  ]);
+  expect(fake.openExternal).not.toHaveBeenCalled();
+});
+
+it("never lets a left page's late answer close the terminal a newer page opened", async () => {
+  using _bridge = desktop();
+  setup([]);
+  const answers: Array<(value: AgentdWorkspaceSession) => void> = [];
+  fake.run.mockImplementation(({ input }: { input: { open?: boolean; action?: string } }) =>
+    input.action === "status"
+      ? Promise.resolve({
+          _tag: "Success",
+          value: { kind: "status", name: "dev", environmentId: null },
+        })
+      : input.open
+        ? new Promise((resolve) => answers.push((value) => resolve({ _tag: "Success", value })))
+        : Promise.resolve({ _tag: "Success", value: { kind: "closed" } }),
+  );
+  const opened = {
+    kind: "terminal",
+    threadId: "agentd-workspace-dev",
+    terminalId: "ssh",
+    cwd: "/",
+  };
+  const left = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" open />);
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  await left.unmount();
+  await using screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" open />);
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  expect(answers).toHaveLength(2);
+  answers[0]?.(opened as AgentdWorkspaceSession);
+  answers[1]?.(opened as AgentdWorkspaceSession);
+  await expect.element(screen.getByRole("button", { name: "Close terminal" })).toBeVisible();
+  expect(sessionCalls().map((input) => input?.open)).toEqual([true, true]);
+});
+
 /** `window.open`, so Open loads nothing, restored when the test ends. */
 function stubOpen() {
   const open = vi.spyOn(window, "open").mockReturnValue(null);
@@ -201,6 +300,10 @@ it("lists what listens in the workspace, forwards a port, opens it and stops", a
   ]);
   using _open = stubOpen();
   await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  // A page, even on a loopback address, is never given the inside server's pairing code.
+  await expect
+    .element(page.getByRole("button", { name: "Connect as machine" }))
+    .not.toBeInTheDocument();
   await page.getByRole("button", { name: "Ports", exact: true }).click();
   expect(fake.run).toHaveBeenLastCalledWith({
     environmentId: here,
@@ -255,4 +358,274 @@ it("offers no Ports where the forward would listen on another computer", async (
   await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
   await expect.element(page.getByRole("button", { name: "Terminal", exact: true })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Ports" })).not.toBeInTheDocument();
+});
+
+const RELAY_HOST_ID = "0123456789abcdef0123456789abcdef";
+const RELAY_PAIRING_URL = `https://${RELAY_HOST_ID}.relay.invalid/pair#token=PAIRCODE123&relay=https%3A%2F%2Fconsole.example`;
+const REMOVED_ROUTE = {
+  environmentId: "env-ws",
+  routeId: `bearer:env-ws:https://${RELAY_HOST_ID}.relay.invalid`,
+};
+
+it("signs the workspace in, adds it through its relay, and disconnect removes it", async () => {
+  using _bridge = desktop();
+  setup([
+    {
+      kind: "signIn",
+      name: "dev",
+      userCode: "WXYZ-1234",
+      verificationUriComplete: "https://console.example/device?code=WXYZ-1234",
+      expiresAt: 0,
+    },
+    { kind: "connected", name: "dev", pairingUrl: RELAY_PAIRING_URL, environmentId: "env-ws" },
+    { kind: "disconnected", name: "dev", environmentId: "env-ws", relayHostId: RELAY_HOST_ID },
+  ]);
+  let approve = () => {};
+  const approved = new Promise<void>((resolve) => (approve = resolve));
+  const run = fake.run.getMockImplementation()!;
+  fake.run.mockImplementation(async (call: { input?: { action?: string } }) => {
+    if (call.input?.action === "await") await approved;
+    return run(call);
+  });
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Connect as machine" }).click();
+  // The person approves the workspace's own sign-in in the browser this app opened.
+  await expect.element(page.getByText("WXYZ-1234")).toBeVisible();
+  expect(fake.openExternal).toHaveBeenCalledWith("https://console.example/device?code=WXYZ-1234");
+  approve();
+  await expect.element(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
+  expect(fake.run).toHaveBeenCalledWith({
+    environmentId: here,
+    input: { name: "dev", action: "await" },
+  });
+  // Through the relay alone: no loopback forward is added.
+  // Only the environment the workspace named is added from the link.
+  expect(fake.run).toHaveBeenLastCalledWith({
+    pairingUrl: RELAY_PAIRING_URL,
+    expectedEnvironmentId: "env-ws",
+    knownAddressOnly: true,
+  });
+  await expect.element(page.getByText("WXYZ-1234")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  expect(fake.run).toHaveBeenCalledWith({
+    environmentId: here,
+    input: { name: "dev", action: "disconnect" },
+  });
+  expect(fake.run).toHaveBeenLastCalledWith(REMOVED_ROUTE);
+  await expect.element(page.getByRole("button", { name: "Connect as machine" })).toBeVisible();
+});
+
+it("offers Disconnect for a saved workspace, shows Disconnecting until LibraOS confirms, then nothing", async () => {
+  using _bridge = desktop();
+  setup([
+    { kind: "disconnecting", name: "dev", environmentId: "env-ws", relayHostId: RELAY_HOST_ID },
+  ]);
+  let status: Record<string, unknown> = { environmentId: "env-ws", relayHostId: RELAY_HOST_ID };
+  const run = fake.run.getMockImplementation()!;
+  fake.run.mockImplementation(async (call: { input?: { action?: string } }) =>
+    call.input?.action === "status"
+      ? { _tag: "Success", value: { kind: "status", name: "dev", ...status } }
+      : run(call),
+  );
+  await using _screen = await render(
+    <AgentdSavedWorkspaceMachine environmentId={here} name="dev" />,
+  );
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  expect(fake.run).toHaveBeenCalledWith({
+    environmentId: here,
+    input: { name: "dev", action: "disconnect" },
+  });
+  // Never "disconnected" early: the environment stays until LibraOS confirms.
+  await expect.element(page.getByRole("button", { name: "Disconnecting…" })).toBeDisabled();
+  expect(fake.run).not.toHaveBeenCalledWith(REMOVED_ROUTE);
+  using _timers = fakeTimers();
+  status = { environmentId: null };
+  await vi.advanceTimersByTimeAsync(10_000);
+  await expect.element(page.getByRole("button", { name: /Disconnect/ })).not.toBeInTheDocument();
+  expect(fake.run).toHaveBeenCalledWith(REMOVED_ROUTE);
+});
+
+it("says which key to revoke in Console when Disconnect left the workspace's key working", async () => {
+  using _bridge = desktop();
+  const key = "LibraOS Next in workspace dev";
+  setup([
+    {
+      kind: "disconnected",
+      name: "dev",
+      environmentId: "env-ws",
+      relayHostId: RELAY_HOST_ID,
+      gatewayKeyLeft: key,
+    },
+  ]);
+  let status: Record<string, unknown> = { environmentId: "env-ws", relayHostId: RELAY_HOST_ID };
+  withStatus(() => status);
+  await using screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  // The workspace is disconnected all the same; the key is named until it is revoked.
+  await expect.element(page.getByRole("button", { name: "Connect as machine" })).toBeVisible();
+  expect(fake.run).toHaveBeenCalledWith(REMOVED_ROUTE);
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      `LibraOS didn’t revoke the key “${key}” that workspace dev was given, so it still works. Revoke it on the API keys page in LibraOS Console. Open API keys`,
+    );
+  await expect
+    .element(page.getByRole("link", { name: "Open API keys" }))
+    .toHaveAttribute("href", expect.stringMatching(/\/api-keys$/));
+
+  // The row read again later, as after a restart of this app, still says so.
+  status = { environmentId: null, gatewayKeyLeft: key };
+  await screen.unmount();
+  await using _again = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await expect.element(page.getByRole("link", { name: "Open API keys" })).toBeVisible();
+});
+
+it("removes a confirmed workspace's relay route the server kept while the app was closed", async () => {
+  using _bridge = desktop();
+  const route = { environmentId: "env-ws", relayHostId: RELAY_HOST_ID };
+  const told = Promise.withResolvers<void>();
+  fake.run.mockReset().mockImplementation(async (call: Record<string, unknown>) => {
+    if ("routeId" in call) return { _tag: "Success", value: undefined };
+    const input = call.input as { removed?: unknown };
+    if (input.removed !== undefined) told.resolve();
+    const routes = input.removed === undefined ? [route] : [];
+    return { _tag: "Success", value: { kind: "routes", routes, pending: false } };
+  });
+  await using _screen = await render(<AgentdWorkspaceRoutesCleanup />);
+  await told.promise;
+  // Only the relay route by its host: the environment's other routes stay.
+  expect(fake.run).toHaveBeenCalledWith(REMOVED_ROUTE);
+  expect(fake.run).toHaveBeenLastCalledWith({
+    environmentId: here,
+    input: { action: "routes", removed: [route] },
+  });
+});
+
+it("links to My computers when the plan's computers are in use", async () => {
+  using _bridge = desktop();
+  const message = "Your LibraOS plan’s computers are all in use, so workspace dev wasn’t added.";
+  setup([{ kind: "error", error: { code: "too_many_computers", message } }]);
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Connect as machine" }).click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent(`${message} Open My computers`);
+  await expect
+    .element(page.getByRole("link", { name: "Open My computers" }))
+    .toHaveAttribute("href", expect.stringMatching(/\/computers$/));
+});
+
+it("shows why a workspace couldn't be connected", async () => {
+  using _bridge = desktop();
+  const message = "Workspace dev is saved, not running. Wake it, then connect again.";
+  setup([{ kind: "error", error: { code: "not_running", message } }]);
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Connect as machine" }).click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent(message);
+  expect(fake.run.mock.calls.some(([call]) => call.pairingUrl !== undefined)).toBe(false);
+});
+
+/** Answers status as `status` says; other calls as `setup` does. */
+function withStatus(status: () => Record<string, unknown>) {
+  const run = fake.run.getMockImplementation()!;
+  fake.run.mockImplementation(async (call: { input?: { action?: string } }) =>
+    call.input?.action === "status"
+      ? { _tag: "Success", value: { kind: "status", name: "dev", ...status() } }
+      : run(call),
+  );
+}
+
+it("offers Reconnect for a registered workspace whose server doesn't answer, and it pairs again", async () => {
+  using _bridge = desktop();
+  setup([
+    { kind: "connected", name: "dev", pairingUrl: RELAY_PAIRING_URL, environmentId: "env-ws" },
+  ]);
+  fake.phases.set("env-ws", "reconnecting");
+  withStatus(() => ({ environmentId: "env-ws", relayHostId: RELAY_HOST_ID }));
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await expect.element(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
+  await page.getByRole("button", { name: "Reconnect", exact: true }).click();
+  expect(fake.run).toHaveBeenCalledWith({
+    environmentId: here,
+    input: { name: "dev", action: "connect" },
+  });
+  // The same host and environment: its route stays, and the link adds it again.
+  expect(fake.run).not.toHaveBeenCalledWith(REMOVED_ROUTE);
+  expect(fake.run).toHaveBeenLastCalledWith({
+    pairingUrl: RELAY_PAIRING_URL,
+    expectedEnvironmentId: "env-ws",
+    knownAddressOnly: true,
+  });
+});
+
+it("offers no Reconnect while the workspace's server answers", async () => {
+  using _bridge = desktop();
+  setup([]);
+  withStatus(() => ({ environmentId: "env-ws", relayHostId: RELAY_HOST_ID }));
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await expect.element(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Reconnect", exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it("shows Connect as machine when Remove disconnects the workspace but leaves its row", async () => {
+  using _bridge = desktop();
+  setup([]);
+  let registration: string | null = "env-ws";
+  withStatus(() => ({ environmentId: registration }));
+  await using screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  const disconnect = page.getByRole("button", { name: "Disconnect", exact: true });
+  await expect.element(disconnect).toBeEnabled();
+  await screen.rerender(<AgentdWorkspaceAccess environmentId={here} name="dev" removing />);
+  await expect.element(disconnect).toBeDisabled();
+
+  registration = null;
+  await screen.rerender(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await expect.element(page.getByRole("button", { name: "Connect as machine" })).toBeEnabled();
+});
+
+it("leaves a stuck Disconnect once the host is removed on My computers: Connect again", async () => {
+  using _bridge = desktop();
+  const NEW_HOST = "fedcba9876543210fedcba9876543210";
+  const newLink = `https://${NEW_HOST}.relay.invalid/pair#token=PAIRCODE123&relay=https%3A%2F%2Fconsole.example&host=${NEW_HOST}&hk=KEY&dt=lrd_x`;
+  setup([
+    {
+      kind: "signIn",
+      name: "dev",
+      userCode: "BCDF-GHJK",
+      verificationUriComplete: "https://console.example/device?user_code=BCDF-GHJK",
+      expiresAt: 0,
+    },
+    {
+      kind: "connected",
+      name: "dev",
+      pairingUrl: newLink,
+      environmentId: "env-ws",
+    },
+  ]);
+  withStatus(() => ({
+    environmentId: "env-ws",
+    relayHostId: RELAY_HOST_ID,
+    disconnecting: "stuck",
+  }));
+  const approval = Promise.withResolvers<void>();
+  const run = fake.run.getMockImplementation()!;
+  fake.run.mockImplementation(async (call: { input?: { action?: string } }) => {
+    if (call.input?.action === "await") await approval.promise;
+    return run(call);
+  });
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await expect.element(page.getByRole("link", { name: "Open My computers" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Disconnect" })).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Connect again" }).click();
+  await expect.element(page.getByText("BCDF-GHJK")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Connecting…" })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Disconnect" })).not.toBeInTheDocument();
+  approval.resolve();
+  await expect.element(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
+  // The removed host's route goes before the new host's link is added.
+  const calls = fake.run.mock.calls.map(([call]) => call);
+  const removed = calls.findIndex((call) => JSON.stringify(call) === JSON.stringify(REMOVED_ROUTE));
+  const paired = calls.findIndex((call) => call.pairingUrl !== undefined);
+  expect(removed).toBeGreaterThan(-1);
+  expect(removed).toBeLessThan(paired);
 });

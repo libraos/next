@@ -12,31 +12,43 @@ goal, acceptance criteria, check command and budget, then choose **Start**.
 
 The **Background workers** line at the bottom of the sidebar says whether a worker can start
 from the open project: **Ready**, **Setup required** or **Setup failed**. Ready needs LibraOS
-Engine set up with no failing check, the default worker signed in, and a Git repository. Click
-the line for the reason and its fix. When the failing check is LibraOS Engine's link to Claude Code,
-Codex, opencode or Pi (its MCP registration, hooks or approval settings), **Fix** writes that link into
-the tool's settings again and checks once more; the command it stands for is under **Fix by
-hand**. After fixing something in a terminal, choose **Refresh** there to check again. **Hand to
-a worker** makes the same check and starts nothing until it passes. Missing LibraOS Engine Skills
-only show a warning.
+Engine set up with no failing check the worker needs, the default worker signed in, and a Git
+repository; a failing check of another worker's link does not stop it. Click the line for the
+reason and its fix. When the failing check is LibraOS Engine's link to Claude Code, Codex or
+opencode (its MCP registration, hooks or approval settings), **Fix** writes that link into the
+tool's settings again and checks once more; the command it stands for is under **Fix by hand**.
+Pi workers get their link from Engine for each run, so a failing **pi-mcp** check stops no worker;
+it is your interactive Pi's link, which you fix with `libraos-engine connect pi`. After fixing
+something in a terminal, choose **Refresh** there to check again. For a worker on your machine,
+**Hand to a worker** makes the same check and starts nothing until it passes. A task for Cloud
+Workers or a workspace runs that place's own worker, so only LibraOS Engine's own checks hold it
+back: this machine's worker sign-in and its link to the tool don't, and a workspace task doesn't
+need the open folder to be a Git repository. Missing LibraOS Engine Skills only show a warning.
+In a cloud workspace the line reads **Optional** when only a Git name and email are missing: chats
+work without them, and workers there need them before they start.
+If the field you chose on the [Welcome page](./welcome-page.md) isn't **Engineer or developer**, the
+line also reads **Optional** while LibraOS Engine isn't set up on your computer, or while all that is
+missing there is what only workers need: Claude Code, Codex, Git, a name and email for Git, or the
+service that starts workers. Chats work without them. Any
+other check that stops workers still reads **Setup failed**.
 
 For a worker on your machine, the working directory must be a Git repository on a named branch.
 From `main` or `master`, the worker runs on a new branch in its own worktree and leaves your
 checkout alone.
 
-For LibraOS Cloud Workers, link your LibraOS account on the **LibraOS Engine** page. Cloud
-Workers and cloud workspaces run on LibraOS, so they go on while this computer is off; signed
+For LibraOS Cloud Workers, link your LibraOS account in **Settings → Workers → Cloud Workers**. Cloud
+Workers and [cloud workspaces](./workspaces.md) run on LibraOS, so they go on while this computer is off; signed
 out, each says it needs a LibraOS account and offers **Sign in to LibraOS**. Choose
 **Connect GitHub** and check that the code on the approval page matches the one in Next.
 Use a GitHub account with write access to the repositories where you want to run tasks.
 
 Choose **Install the GitHub App** and select the repositories you want Cloud Workers to use.
 An organization owner or repository admin can install the App. Anyone else can request it
-from the same page. In **Hand to a worker**, turn on **Run in the cloud** to check both steps
-for the current repository.
+from the same page. In **Hand to a worker**, set **Run on** to **Cloud Workers** to check both
+steps for the current repository (with an older LibraOS Engine, turn on **Run in the cloud**).
 With an older LibraOS Engine, use **Install the GitHub App** to set up repository access.
 
-With **Run in the cloud** on, **Repository** lists the repositories your GitHub account can push
+With **Run on** set to **Cloud Workers**, **Repository** lists the repositories your GitHub account can push
 to and that have the App. It starts on the current checkout's repository; search it to run the
 task on another one. If yours is missing, choose **Install or configure the LibraOS GitHub App**
 to change which repositories the App can use, then come back to Next and the list updates. A
@@ -62,7 +74,8 @@ worker sends its model requests to that gateway with the key saved for it, which
 hands to the task and LibraOS doesn't store. LibraOS bills the worker's time and your gateway bills
 the models. A cloud worker reaches only a public https address on port 443, with no user name,
 password or query in the URL, so a gateway on your own network or another port runs its tasks on
-your computer instead. This needs LibraOS Engine v0.1.36 or later.
+your computer instead. This needs LibraOS Engine v0.1.36 or later. The task then names the
+gateway's address (never its key) where it says what pays for its models.
 
 ## Code changes you ask for in chat
 
@@ -88,9 +101,16 @@ credits** or **Trust this repository** and **Retry**. A task on your machine sho
 up to two minutes while its worker starts. If Claude Code refuses the folder, **Trust this
 repository** trusts the repository itself, even when a folder above it is already trusted, then starts
 the task again. When two sessions work in the same folder at once, a handed-off task can miss its
-card; it still shows with your background tasks. On a team, your team admin raises the allowance and
+card; it still shows with your background tasks. If LibraOS Engine refuses a hand-off, the session
+gives its reason once the turn ends. If the hand-off's answer is lost, for example when the agent's
+turn times out, the session says the outcome isn't known yet, names any task LibraOS Engine has made
+from the folder since, and shows the task's card if the answer still arrives. A task missing from your
+background tasks doesn't mean the hand-off failed, so don't ask again until you know, or the work can
+run twice. On a team, your team admin raises the allowance and
 sets **Run tasks on**. If the app says your sign-in can't change **Run tasks on**, sign out of
-LibraOS and sign in again, or change it in Console under **Workers**.
+LibraOS and sign in again, or change it in Console under **Workers**. If it says your LibraOS key
+can't read usage, the key lacks the budget scope: tasks stay on this machine until you sign in again
+or connect a key that has it, unless you choose the cloud for a task yourself.
 
 While a cloud task runs, its card shows what the worker is doing, such as "Running check · go test
 ./...", and updates every few seconds while the card is on screen. **Show progress** lists the
@@ -107,18 +127,20 @@ When a turn ends with work the agent says it could not finish, the reply offers 
 a worker** with that work as the goal; nothing starts until you choose **Start**.
 
 **Settings → Workers → Local workers at once** sets how many workers run on your machine at the
-same time. It suggests a number for the machine's CPU cores, used only if you choose it.
+same time. It suggests a number from the machine's cores and memory (half the performance cores, or a
+third of all cores where they are not told apart, at most one per 16 GB of memory, and never fewer
+than 4), used only if you choose it.
 
 In **Background tasks**, a queued local task with no agent chosen waits until someone
 starts it. Use **Start with…** to choose an agent for the working directory shown in the
 menu, or **Stop** to cancel the task. Tasks addressed to a recipient or waiting for a remote
-worker show who can pick them up. If Core pauses automatic retries, look under **Waiting**
+worker show who can pick them up. If LibraOS Engine pauses automatic retries, look under **Waiting**
 for the reason. Use **Start anyway** to retry an eligible task in its listed checkout. A task
 whose worker asks for your approval also waits there: open its card to read the request, add a
 note if you like, and choose **Approve** or **Reject**. The same buttons are under **Needs you**
-on the LibraOS Engine page, and the session panel marks such a worker **Needs approval**. Core
+on the LibraOS Engine page, and the session panel marks such a worker **Needs approval**. LibraOS Engine
 still decides who may answer: on a team, a request from your own task goes to someone else, and
-Core's reason shows beside the buttons.
+LibraOS Engine's reason shows beside the buttons.
 
 ## Pi workers
 
@@ -150,7 +172,7 @@ In **Hand to a worker**, choose **Draft from this conversation**. The session's 
 is asked to write the task, and its reply shows in the chat as a task card with **Start** and
 **Edit**. **Edit** opens the dialog with the card's fields.
 
-Only that button produces a card. If you ask the agent in your own words, for example
+Only that button produces this card. If you ask the agent in your own words, for example
 "hand this to a worker", its answer is an ordinary reply: the app does not read it as a task. An
 agent connected to LibraOS Engine may try to create the task itself, and LibraOS Engine refuses it while the
 checkout is on the default branch. In either case, open **Hand to a worker** and choose

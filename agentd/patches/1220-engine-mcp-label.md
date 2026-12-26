@@ -8,13 +8,13 @@ Kept: the MCP server and `mcp__agentd__*` tool names (permission rules, skills a
 
 Upstream files:
 
-- `packages/provider-core/src/server/mcpToolPresentation.ts` — Known-server name map for LibraOS Engine.
+- `packages/provider-core/src/server/mcpToolPresentation.ts` — Known-server name map for LibraOS Engine. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/provider-core/src/server/mcpToolPresentation.test.ts` — Engine server names, and third-party servers unchanged.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` — `mcp__agentd__handoff_dispatch` reaches the work log as LibraOS Engine, with and without display metadata.
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` — `mcp__agentd__handoff_dispatch` reaches the work log as LibraOS Engine, with and without display metadata. The paths were removed in [the December 20 sync](sync-2026-12-20.md).
 - `apps/server/src/provider/CodexToolPresentation.test.ts` — New: a Codex `agentd` MCP call is LibraOS Engine; a third-party server keeps its name.
-- `packages/client-runtime/src/work-log/presentation.ts` — `singleToolCallLabelWithSource`: name an icon-less integration on a lone call row.
-- `packages/client-runtime/src/work-log/presentation.test.ts` — Its cases: no icon, icon on the call or source, name already in the label, non-integration sources.
-- `apps/web/src/components/chat/MessagesTimeline.logic.ts` — The single-call label goes through it.
-- `apps/web/src/components/chat/MessagesTimeline.logic.test.ts` — A lone completed Engine call reads "LibraOS Engine: Handoff dispatch"; with an icon, "Handoff dispatch".
+- `packages/client-runtime/src/work-log/presentation.ts` — `singleToolCallLabelWithSource`: name an icon-less integration on a lone call row. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/work-log/presentation.test.ts` — Its cases: no icon, icon on the call or source, name already in the label, non-integration sources. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/MessagesTimeline.logic.ts` — The single-call label goes through it. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/MessagesTimeline.logic.test.ts` — A lone completed Engine call reads "LibraOS Engine: Handoff dispatch"; with an icon, "Handoff dispatch". See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/src/lib/threadActivity.ts` — Same for the mobile single-call label.
 - `apps/mobile/src/lib/threadActivity.test.ts` — Same cases on mobile.

@@ -34,7 +34,7 @@ vi.mock("gt-react-native", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react-native")>();
   // The testing entry renders the English source with no provider and no React.
   const sourceGT = await gt.getGT();
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource };
 });
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate: state.navigate }),
@@ -69,6 +69,8 @@ vi.mock("./attachmentDownload", () => ({
   shareLocalAttachment: state.shareLocal,
 }));
 vi.mock("./saveToMediaLibrary", () => ({
+  androidMediaLibraryFolder: (video: boolean) =>
+    video ? "Movies/LibraOS Next" : "Pictures/LibraOS Next",
   mediaLibraryKind: (mimeType: string) =>
     mimeType === "image/png" ? "image" : mimeType === "video/mp4" ? "video" : null,
   saveToMediaLibrary: state.saveImage,

@@ -58,7 +58,7 @@ const FAILED_READ_BACKOFF_MS = 60 * 1_000;
 
 // Where a shell starts a command, past `NAME=value` assignments and wrappers like `timeout 60`.
 // A create command anywhere else, as in `echo "gh pr create"`, is text, not a command that runs.
-const COMMAND_START =
+export const COMMAND_START =
   "(?:^|[;&|({`\\n]|\\b(?:do|then|else)\\s)\\s*(?:(?:\\w+=\\S*|env|time|nohup|timeout\\s+\\S+)\\s+)*";
 const CREATE_COMMANDS = sourceControlDefinitions.definitions.flatMap(
   ({ kind, changeRequestCreateCommand: command }) =>
@@ -94,7 +94,7 @@ const LISTS_CHANGE_REQUESTS =
 const URL_LINE = /^[ \t]*(https?:\/\/\S+)[ \t]*$/gmu;
 
 /** The script a shell input runs, unwrapped from Codex's `sh -lc`. */
-function shellScript(input: string): string {
+export function shellScript(input: string): string {
   const [, wrapped] = SHELL_WRAPPER.exec(input) ?? [];
   return wrapped === undefined
     ? input
@@ -234,7 +234,7 @@ function replaceCarriedText(
 }
 
 /** The commands a script runs, without the text it carries. */
-const shellCode = (script: string) =>
+export const shellCode = (script: string) =>
   replaceCarriedText(script, ({ start, end, kind }) =>
     kind === "escape" ? script.slice(start, end) : kind === "heredoc" ? "" : "''",
   );
@@ -484,6 +484,19 @@ function isUnsettled(thread: ProjectionStore.ProjectionThreadPullRequests): bool
   return thread.settledOverride !== "settled" && thread.settledAt === null;
 }
 
+// A side chat's unwatched copy of its parent's link (same linkedAt) syncs only while the parent does.
+function isActiveEntry(entry: LinkEntry, group: ReadonlyArray<LinkEntry>): boolean {
+  if (!isUnsettled(entry.thread)) return false;
+  const { lineage } = entry.thread;
+  if (lineage.sideChat !== true || entry.link.watch !== undefined) return true;
+  const parent = group.find(
+    (candidate) =>
+      candidate.thread.id === lineage.parentThreadId &&
+      candidate.link.linkedAt === entry.link.linkedAt,
+  );
+  return parent === undefined || isActiveEntry(parent, group);
+}
+
 export class PullRequestSyncReactor extends Context.Service<
   PullRequestSyncReactor,
   {
@@ -520,7 +533,7 @@ export const make = Effect.gen(function* () {
   const isDue = (key: string, entries: ReadonlyArray<LinkEntry>, nowMs: number): boolean => {
     if ((failedReads.get(key)?.retryAtMs ?? 0) > nowMs) return false;
     if (requested.has(key)) return true;
-    const active = entries.filter((entry) => isUnsettled(entry.thread));
+    const active = entries.filter((entry) => isActiveEntry(entry, entries));
     if (active.length === 0) return false;
     const last = lastSyncedAt.get(key);
     const sinceLastMs = last === undefined ? Number.POSITIVE_INFINITY : nowMs - last;
@@ -938,15 +951,16 @@ export const make = Effect.gen(function* () {
     function* (threadId: ThreadId, item: CommandExecution) {
       if (isOrchestrationV2WorkActive(item.status) || !isPushCommand(item.input)) return;
       const threads = yield* projections.getThreadsWithPullRequests(threadId);
-      const answered = threads.some((thread) =>
-        (thread.pullRequests ?? []).some((link) => link.watch?.checksPending !== undefined),
+      const watching = threads.some((thread) =>
+        thread.pullRequests?.some((link) => link.watch !== undefined),
       );
-      if (!answered) return;
+      if (!watching) return;
       yield* engine.dispatch({
         type: "thread.pull-request-watch.checks-reopen",
         // Stable per command, so a repeated settlement clears an answer read since only once.
         commandId: CommandId.make(`server:pr-push-checks:${threadId}:${item.id}`),
         threadId,
+        afterPush: true,
       });
     },
     (effect, threadId) =>
@@ -988,6 +1002,7 @@ export const make = Effect.gen(function* () {
         switch (event.type) {
           case "thread.pull-request-link-updated":
             return requestUnsyncedLinks(event.threadId, [event.payload]);
+          case "thread.created":
           case "thread.pull-request-synced":
             return requestUnsyncedLinks(
               event.threadId,

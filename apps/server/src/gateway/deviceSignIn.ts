@@ -46,7 +46,15 @@ export function parseDeviceCode(
 }
 
 export type TokenAnswer =
-  | { readonly _tag: "Token"; readonly token: string; readonly account: LibraosGatewayAccount }
+  | {
+      readonly _tag: "Token";
+      readonly token: string;
+      readonly account: DeviceAccount;
+      /** Empty when Console gave none. */
+      readonly refreshToken: string;
+      /** Console's `expires_in`, or an hour when it named none. */
+      readonly expiresInSeconds: number;
+    }
   | { readonly _tag: "Pending" }
   | { readonly _tag: "SlowDown" }
   | {
@@ -60,10 +68,18 @@ export function readTokenAnswer(status: number, body: unknown): TokenAnswer {
   if (status >= 200 && status < 300 && isRecord(body)) {
     const token = text(body.access_token);
     if (token) {
+      const tenantId = text(body.tenant_id);
+      const expires = Number(body.expires_in);
       return {
         _tag: "Token",
         token,
-        account: { email: text(body.email), workspace: text(body.workspace) },
+        account: {
+          email: text(body.email),
+          workspace: text(body.workspace),
+          ...(tenantId === "" ? {} : { tenantId }),
+        },
+        refreshToken: text(body.refresh_token),
+        expiresInSeconds: Number.isFinite(expires) && expires > 0 ? expires : 3600,
       };
     }
   }
@@ -137,7 +153,24 @@ export function gatewayKeyName(hostname: string): string {
 /** The secret a sign-in keeps its account in; `lnext remote-control status` reads it too. */
 export const ACCOUNT_SECRET_NAME = "libraos-gateway-account";
 
-export interface StoredAccount extends LibraosGatewayAccount {
+export interface DeviceAccount extends LibraosGatewayAccount {
+  /** Only of the account this computer signed in to; one switched to has just its `accountId`. */
+  readonly tenantId?: string;
+  /** Switched to as a Viewer, who gets no company gateway key by any sign-in. */
+  readonly viewer?: true;
+}
+
+/** The account as clients are told it. */
+export function clientAccount(account: DeviceAccount): LibraosGatewayAccount {
+  const accountId = account.tenantId ?? account.accountId;
+  return {
+    email: account.email,
+    workspace: account.workspace,
+    ...(accountId === undefined ? {} : { accountId }),
+  };
+}
+
+export interface StoredAccount extends DeviceAccount {
   readonly keyId: string;
 }
 
@@ -146,6 +179,9 @@ export function serializeStoredAccount(account: StoredAccount): string {
     keyId: account.keyId,
     email: account.email,
     workspace: account.workspace,
+    tenantId: account.tenantId,
+    accountId: account.accountId,
+    viewer: account.viewer,
   });
 }
 
@@ -153,7 +189,16 @@ export function parseStoredAccount(raw: string): StoredAccount | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (!isRecord(value) || !text(value.keyId)) return null;
-    return { keyId: text(value.keyId), email: text(value.email), workspace: text(value.workspace) };
+    const tenantId = text(value.tenantId);
+    const accountId = text(value.accountId);
+    return {
+      keyId: text(value.keyId),
+      email: text(value.email),
+      workspace: text(value.workspace),
+      ...(tenantId === "" ? {} : { tenantId }),
+      ...(accountId === "" ? {} : { accountId }),
+      ...(value.viewer === true ? { viewer: true } : {}),
+    };
   } catch {
     return null;
   }

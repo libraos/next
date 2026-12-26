@@ -20,7 +20,7 @@ import * as Scope from "effect/Scope";
 import type { ProcessRunner } from "../processRunner.ts";
 import { agentdArgs } from "./agentdCommands.ts";
 
-const githubLogin = Schema.String.check(
+export const githubLogin = Schema.String.check(
   Schema.isPattern(/^[a-z\d](?:[a-z\d]|-[a-z\d]){0,38}(?:_[a-z\d]{3,8})?$/i),
 );
 const optionalLogin = Schema.optionalKey(

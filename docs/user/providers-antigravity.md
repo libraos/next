@@ -4,7 +4,7 @@ LibraOS Next runs Google's official Antigravity ACP agent on your selected envir
 
 ## Set up Antigravity
 
-Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity on, installs Google's Antigravity CLI, then starts Google sign-in. If Google's installer fails or your platform has none, LibraOS Next downloads its managed runtime instead.
+On the Welcome page, open **More agents**, turn Antigravity on, then click **Set up** next to it to finish in Settings. Installing there runs Google's Antigravity CLI installer; if it fails or your platform has none, LibraOS Next downloads its managed runtime instead.
 
 To set it up from Settings:
 
@@ -29,6 +29,8 @@ Choose **Sign-in method** in the Antigravity instance settings:
 
 API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Google env vars do not override the instance's configured method.
 
+Signing in to LibraOS adds **Antigravity · LibraOS**: a separate instance that uses your LibraOS key as its Gemini API key and sends requests to LibraOS Gateway. It keeps its own profile, so your Google-account instance and `~/.gemini` stay as they are. If your LibraOS plan does not allow a model in Antigravity, the turn stops with LibraOS's message saying which agent to use.
+
 ## Models, planning, and goals
 
 - Models (including Claude and GPT when included in your plan) and thinking levels come from your Antigravity account.
@@ -42,6 +44,7 @@ API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Goog
 
 - **Project skills**: Loaded in priority order from `.gemini/skills`, `.agents/skills`, then `.agent/skills`.
 - **Global skills**: Loaded from `~/.gemini/config/skills` or `~/.gemini/antigravity-cli/skills` (list `~/.agents/skills` in `~/.gemini/config/skills.json` or `.agents/skills.json` to include it).
+- **Global rules**: `~/.gemini/AGENTS.md`, `~/.gemini/GEMINI.md` and the rule files in `~/.gemini/config/rules` apply to every Antigravity thread.
 - **Global MCP servers**: Servers in `~/.gemini/config/mcp_config.json` are available in Antigravity threads. A new session gives its profile MCP servers up to 10 seconds to finish starting before the first turn. While that file lists servers, Antigravity does not write titles or commit messages, so LibraOS Next uses another provider for them when one is ready.
 - **Attachments**: Images go directly to the model; PDFs and text files load as documents; videos and other files pass a saved file path (supported videos go natively to Gemini models). Audio goes directly when your Antigravity version accepts audio input and the file is AAC, FLAC, MP3, M4A or MP4 audio, OGG, WAV, or WebM. Each audio file can be up to 20 MiB, and images, audio, and documents in one message share a 50 MiB limit. Audio that does not meet these limits passes a saved file path.
 

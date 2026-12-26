@@ -1,6 +1,9 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A sync digest of the agreement's text.
+import * as NodeCrypto from "node:crypto";
 import * as NodeOS from "node:os";
 
 import {
+  type AgentdAcceptEulaInput,
   AgentdApprovalListJson,
   AgentdCommandError,
   AgentdDoctorJson,
@@ -42,17 +45,20 @@ import {
   type AgentdWorkspaceAgentAccessInput,
   type AgentdWorkspaceCredential,
   type AgentdWorkspaceCredentialInput,
+  type AgentdScheduleActionInput,
+  type AgentdScheduleActionResult,
+  type AgentdSchedules,
   type AgentdWorkspaces,
   type AgentdWorkspaceTask,
   type AgentdWorkspaceTaskInput,
   type AgentdWorkspaceTasks,
   type AgentdWorkspaceDefaults,
-  type AgentdWorkspaceGatewayKey,
-  type AgentdWorkspaceGatewayKeyInput,
   type AgentdWorkspacePorts,
   type AgentdCloudReposInput,
   type AgentdCloudConfigureInput,
   type AgentdCloudConfigured,
+  type AgentdCloudPlanSetupInput,
+  type AgentdCloudPlanSetupResult,
   type AgentdCloudKeyFileCheck,
   type AgentdCloudKeyFileInput,
   type AgentdServicesProblem,
@@ -60,6 +66,8 @@ import {
   type AgentdServicesRepairInput,
   type AgentdTaskDefaults,
   type AgentdTaskDefaultsInput,
+  type AgentdCheckProgram,
+  type AgentdCheckProgramInput,
   type AgentdGitIdentity,
   type AgentdGitIdentityInput,
   type AgentdSetGitIdentityInput,
@@ -106,7 +114,17 @@ import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeAgentdCloud, UPGRADE_ROUTING } from "./agentdCloud.ts";
 import { makeWorkspaceCredentials } from "./agentdWorkspaceCredentials.ts";
-import { makeWorkspaces, UNSUPPORTED } from "./agentdWorkspaces.ts";
+import { makeWorkspaceGitHub } from "./agentdWorkspaceGitHub.ts";
+import { makeSchedules } from "./agentdSchedules.ts";
+import {
+  type AccountKey,
+  type GatewayChange,
+  type GatewayKeyChanged,
+  type GatewayKeyInput,
+  type HeldGatewayKey,
+  makeWorkspaces,
+  UNSUPPORTED,
+} from "./agentdWorkspaces.ts";
 import { makeCloudReview } from "./agentdCloudReview.ts";
 import {
   type AgentdCloudEndpoint,
@@ -135,6 +153,8 @@ import {
 import { makeConfigFiles } from "./agentConfigs/configFileWrite.ts";
 import { makeClaudeTrust, projectFolder } from "./claudeTrust.ts";
 import { makeCloudKeyFile } from "./cloudKeyFile.ts";
+import { makeCheckProgram } from "./checkProgram.ts";
+import { makeCloudPlanFiles } from "./cloudPlanFiles.ts";
 import { AGENTD_SKILLS, workerSkillsDirectories } from "./skillCatalog.ts";
 import {
   estimateType,
@@ -220,8 +240,13 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceDefaults: () => Effect.Effect<AgentdWorkspaceDefaults, AgentdError>;
     /** `workspace credential set` / `clear`; the key goes to Engine on stdin. */
     readonly workspaceGatewayKey: (
-      input: AgentdWorkspaceGatewayKeyInput,
-    ) => Effect.Effect<AgentdWorkspaceGatewayKey, AgentdError>;
+      input: GatewayKeyInput,
+      account?: AccountKey,
+    ) => Effect.Effect<GatewayKeyChanged, AgentdError>;
+    /** The gateway key Engine holds and whether it is the account's; null when it doesn't answer. */
+    readonly workspaceGatewayHeld: Effect.Effect<HeldGatewayKey | null, AgentdError>;
+    /** The gateway's last change in Engine's settings history; null when Engine doesn't say. */
+    readonly workspaceGatewayChange: Effect.Effect<GatewayChange | null, AgentdError>;
     /** `workspace ports`: what listens inside a workspace. */
     readonly workspaceListening: (name: string) => Effect.Effect<AgentdWorkspacePorts, AgentdError>;
     readonly workspaceAction: (
@@ -239,6 +264,12 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceCredential: (
       input: AgentdWorkspaceCredentialInput,
     ) => Effect.Effect<AgentdWorkspaceCredential, AgentdError>;
+    /** `schedule list`: file and Engine-kept schedules, and whether Engine has `schedule add`. */
+    readonly schedules: () => Effect.Effect<AgentdSchedules, AgentdError>;
+    /** `schedule enable|disable|run|remove NAME`, on a person's click only. */
+    readonly scheduleAction: (
+      input: AgentdScheduleActionInput,
+    ) => Effect.Effect<AgentdScheduleActionResult, AgentdError>;
     /** `agentd cloud estimate`; null for any miss, an older Engine's included. */
     readonly cloudEstimate: (
       input: AgentdCloudEstimateInput,
@@ -252,6 +283,10 @@ export class AgentdBridge extends Context.Service<
     readonly cloudConfigure: (
       input: AgentdCloudConfigureInput,
     ) => Effect.Effect<AgentdCloudConfigured, AgentdError>;
+    /** A pasted Claude token saved privately, or Codex's own auth.json, set as agentd's plan file. */
+    readonly cloudPlanSetup: (
+      input: AgentdCloudPlanSetupInput,
+    ) => Effect.Effect<AgentdCloudPlanSetupResult, AgentdError>;
     /** A chosen key file's provider and privacy; with makePrivate, chmod 600 first. */
     readonly cloudKeyFile: (
       input: AgentdCloudKeyFileInput,
@@ -268,6 +303,11 @@ export class AgentdBridge extends Context.Service<
     readonly gitIdentity: (
       input: AgentdGitIdentityInput,
     ) => Effect.Effect<AgentdGitIdentity, AgentdError>;
+    /** Whether a local worker started here can run the check's program, before Engine is asked; only for a folder of the app's projects. */
+    readonly checkProgram: (
+      input: AgentdCheckProgramInput,
+      projectRoots: ReadonlyArray<string>,
+    ) => Effect.Effect<AgentdCheckProgram>;
     /** `git config --global user.name` and `user.email`, for every repository of this user. */
     readonly setGitIdentity: (input: AgentdSetGitIdentityInput) => Effect.Effect<{}, AgentdError>;
     readonly taskOthers: (
@@ -280,6 +320,8 @@ export class AgentdBridge extends Context.Service<
     readonly enrolWorker: (server: string, ticket: string) => Effect.Effect<void, AgentdError>;
     readonly foreground: (minutes: number) => Effect.Effect<void, AgentdError>;
     readonly eula: Effect.Effect<AgentdEula, AgentdError>;
+    /** Only on the person's own click on that text; it depends on nothing else `init` sets up. */
+    readonly acceptEula: (input: AgentdAcceptEulaInput) => Effect.Effect<void, AgentdError>;
     /** `doctor --json`, read now. */
     readonly doctor: Effect.Effect<AgentdDoctorJson, AgentdError>;
     /**
@@ -291,6 +333,11 @@ export class AgentdBridge extends Context.Service<
       logsDir: string,
       enabled: boolean,
     ) => Effect.Effect<LocalSelfcheckView | null, AgentdError>;
+    /**
+     * Sends a self-check report the person was shown and chose to send, byte for byte; refused
+     * unless it is one `buildSelfcheckReport` could have written. The caller keeps the daily cap.
+     */
+    readonly sendSelfcheckReport: (report: string) => Effect.Effect<void, AgentdError>;
     /**
      * `cloud connect`: with dryRun the plan, else the connection, as agentd's JSON. agentd sends
      * the key from its own key file; url null takes the address agentd already has.
@@ -415,6 +462,8 @@ const RoutedNewJson = Schema.Struct({
   placement: Schema.optionalKey(Schema.NullOr(Schema.String)),
   route_reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
   route_note: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** `handoff continue`: the task already continuing this one, made by an earlier call. */
+  existing: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
 });
 const decodeRetryStart = Schema.decodeEffect(AgentdRetryStartInput, { onExcessProperty: "error" });
 
@@ -460,6 +509,12 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
           ),
   );
   const skillHost = { platform, home: yield* HostProcess.HomeDirectory, env };
+  const probeCheckProgram = makeCheckProgram({
+    run: runner.run,
+    env,
+    home: skillHost.home,
+    platform,
+  });
 
   // Set by the desktop app beside the AGENTD_BIN of the agentd it carries.
   const bundled = env.AGENTD_DESKTOP_BUNDLED === "1" ? { bundled: true } : {};
@@ -546,10 +601,25 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         Effect.orElseSucceed(() => null),
       ),
     bundled: env.AGENTD_DESKTOP_BUNDLED === "1",
+    planFiles: makeCloudPlanFiles({
+      fs,
+      path: pathService,
+      runProcess: runner.run,
+      platform,
+      home: skillHost.home || null,
+      env,
+      username: hostUser,
+    }),
   });
 
   const workspaces = makeWorkspaces({ binary, runProcess: runner.run });
+  const schedules = makeSchedules({ binary, runProcess: runner.run });
   const workspaceCredentials = makeWorkspaceCredentials({ binary, runProcess: runner.run });
+  const workspaceCredential = yield* makeWorkspaceGitHub({
+    binary,
+    runProcess: runner.run,
+    credential: workspaceCredentials.credential,
+  });
 
   const readShow = (id: string) =>
     args(() => agentdArgs.show(id)).pipe(
@@ -702,7 +772,12 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   });
 
   const eula: AgentdBridge["Service"]["eula"] = run(agentdArgs.eula()).pipe(
-    Effect.map((text) => ({ version: AgentdJson.eulaVersion(text), text })),
+    // Engine takes the digest of the bytes it prints.
+    Effect.map((text) => ({
+      version: AgentdJson.eulaVersion(text),
+      text,
+      sha256: NodeCrypto.createHash("sha256").update(text).digest("hex"),
+    })),
     Effect.withSpan("AgentdBridge.eula"),
   );
 
@@ -737,7 +812,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
             .exists(pathService.join(directory, skill, "SKILL.md"))
             .pipe(Effect.orElseSucceed(() => false)),
         ),
-        (found) => !found.includes(true),
+        (found) => found.length > 0 && !found.includes(true),
       ),
     );
 
@@ -1088,7 +1163,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     input: AgentdStartTaskInput,
   ) {
     if (!(yield* cloud.routing)) return yield* commandError(UPGRADE_ROUTING);
-    const routed = yield* run(yield* args(() => agentdArgs.newRouted(input)), {
+    // Sent only to an Engine that takes it: an older one refuses the flag, so that Start goes
+    // without its key as before.
+    const { idem, ...unkeyed } = input;
+    const keyed = idem !== undefined && (yield* cloud.newIdem) ? input : unkeyed;
+    const routed = yield* run(yield* args(() => agentdArgs.newRouted(keyed)), {
       timeout: Duration.minutes(7),
     }).pipe(Effect.result);
     if (routed._tag === "Failure") {
@@ -1133,7 +1212,18 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     const id = answer.handoff ?? answer.id;
     if (id === undefined)
       return yield* commandError("LibraOS Engine did not name the task it made.");
-    return { id, started: true, note: null, placement: "local" } satisfies AgentdStartTaskResult;
+    // Engine offers the continuation; only its own word says a worker took it.
+    if (answer.started === true)
+      return { id, started: true, note: null, placement: "local" } satisfies AgentdStartTaskResult;
+    return {
+      id,
+      started: false,
+      note:
+        answer.existing === true
+          ? `Task ${id} already continues this one on this machine. See it in Background tasks.`
+          : `LibraOS Engine offered task ${id} on this machine but didn’t say its worker started. See it in Background tasks.`,
+      placement: "local",
+    } satisfies AgentdStartTaskResult;
   });
 
   const directory = (folder: string | null) =>
@@ -1398,6 +1488,12 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         ),
       );
 
+  const checkProgram = (input: AgentdCheckProgramInput, projectRoots: ReadonlyArray<string>) =>
+    probeCheckProgram(input, projectRoots).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, pathService),
+    );
+
   const gitIdentity = Effect.fn("AgentdBridge.gitIdentity")(function* ({
     cwd,
   }: AgentdGitIdentityInput) {
@@ -1549,20 +1645,30 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaceAction: Effect.fn("AgentdBridge.workspaceAction")(function* (
       input: AgentdWorkspaceActionInput,
     ) {
-      const result = yield* workspaces.act(input);
-      if (input.action !== "open") return result;
+      const { action } = input;
+      if (action === "checkout")
+        return yield* workspaceCredentials.checkout(input.name, input.repo ?? "");
+      if (action === "renewKey") return yield* workspaces.renewKey(input.name);
+      const result = yield* workspaces.act({ ...input, action });
+      if (action !== "open") return result;
       return yield* workspaceCredentials.fillAfterOpen(result, input.copyGithub === true);
     }),
     workspaceAgentAccess: workspaces.agentAccess,
     workspaceAgentAccessDisclosure: workspaces.agentAccessDisclosure,
     workspaceListening: workspaces.ports,
     workspaceGatewayKey: workspaces.gatewayKey,
-    workspaceCredential: workspaceCredentials.credential,
+    workspaceGatewayHeld: workspaces.gatewayHeld,
+    workspaceGatewayChange: workspaces.gatewayChange,
+    workspaceCredential,
+    schedules: schedules.list,
+    scheduleAction: schedules.act,
     cloudReview,
     cloudConfigure: cloud.cloudConfigure,
+    cloudPlanSetup: cloud.cloudPlanSetup,
     cloudKeyFile,
     repairServices: repairAgentdServices,
     taskDefaults,
+    checkProgram,
     gitIdentity,
     setGitIdentity,
     taskOthers,
@@ -1577,6 +1683,15 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       yield* run(agentdArgs.foreground(minutes));
     }),
     eula,
+    acceptEula: Effect.fn("AgentdBridge.acceptEula")(function* ({ sha256 }) {
+      yield* run(agentdArgs.acceptEula(sha256)).pipe(
+        Effect.tapError(({ message }) =>
+          Effect.logWarning("LibraOS Engine did not record its agreement as accepted", message),
+        ),
+        // Engine's reason is for a terminal: it names its commands and digests.
+        Effect.mapError(() => commandError("LibraOS Engine didn’t record that you accept.")),
+      );
+    }),
     doctor: readDoctor.pipe(Effect.withSpan("AgentdBridge.doctor")),
     localSelfcheck: Effect.fn("AgentdBridge.localSelfcheck")(function* (logsDir, enabled) {
       if (!LocalSelfcheck.selfcheckAllowed(enabled, env)) return null;
@@ -1593,6 +1708,12 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         summary,
         report: LocalSelfcheck.buildSelfcheckReport(summary, packageJson.version).text,
       };
+    }),
+    sendSelfcheckReport: Effect.fn("AgentdBridge.sendSelfcheckReport")(function* (report) {
+      if (LocalSelfcheck.readSelfcheckReport(report) === null) {
+        return yield* commandError("That is not a self-check report this app wrote.");
+      }
+      yield* run(yield* args(() => agentdArgs.selfcheckSend(report)));
     }),
     knowledgeConnect: Effect.fn("AgentdBridge.knowledgeConnect")(function* (url, dryRun) {
       const argv = yield* args(() => agentdArgs.knowledgeConnect(url, dryRun));
@@ -1639,19 +1760,20 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
           Effect.map((stdout) => stdout.trim()),
           Effect.orElseSucceed(() => ""),
         );
-      const [help, claude, codex, opencode, pi] = yield* Effect.all(
+      const [help, claude, codex, opencode, pi, antigravity] = yield* Effect.all(
         [
           read(agentdArgs.configHelp()),
           read(agentdArgs.workerModel("claude")),
           read(agentdArgs.workerModel("codex")),
           read(agentdArgs.workerModel("opencode")),
           read(agentdArgs.workerModel("pi")),
+          read(agentdArgs.workerModel("antigravity")),
         ],
         { concurrency: 4 },
       );
       return {
         supported: help.includes("dispatch.claude_base_url"),
-        models: { claude, codex, opencode, pi },
+        models: { claude, codex, opencode, pi, antigravity },
       };
     }).pipe(Effect.withSpan("AgentdBridge.workerGateway")),
     // An Engine before `provider status` refuses the command: nothing to show, not a failure.

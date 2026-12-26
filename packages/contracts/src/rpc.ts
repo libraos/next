@@ -56,6 +56,7 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import {
   EnvironmentId,
   IsoDateTime,
+  MessageId,
   NonNegativeInt,
   ProjectId,
   ThreadId,
@@ -113,6 +114,10 @@ import {
   FilesystemGetMetadataInput,
   FilesystemGetMetadataResult,
   FilesystemBrowseInput,
+  FilesystemCreateFolderError,
+  FilesystemCreateFolderInput,
+  FilesystemCreateFolderResult,
+  FilesystemListDrivesResult,
   FilesystemBrowseResult,
   FilesystemBrowseError,
 } from "./filesystem.ts";
@@ -209,10 +214,14 @@ import {
   ProviderMcpSignInStartInput,
   ProviderMcpSignInStartResult,
   McpGatewayServerInput,
+  McpGatewaySignOutInput,
   McpGatewayServers,
+  McpGatewayServersInput,
   McpServerIcons,
   McpGatewaySignInCompleteInput,
   McpGatewaySignInStartResult,
+  McpSignInProgress,
+  McpSignInWatchInput,
   ProviderUploadFeedbackError,
   ProviderUploadFeedbackInput,
   ProviderUploadFeedbackResult,
@@ -235,6 +244,8 @@ import {
   IssueReactionInput,
   IssueScopeRef,
   IssueSetStateInput,
+  IssueSummariesInput,
+  IssueSummary,
   IssueTemplateList,
   IssueTrackerBindProjectInput,
   IssueTrackerConnectInput,
@@ -254,6 +265,8 @@ import { PullRequestReviewGuideResult } from "./pullRequestReviewGuide.ts";
 import {
   PullRequestActionInput,
   PullRequestActivity,
+  PullRequestArtifacts,
+  PullRequestArtifactsInput,
   PullRequestChangeBreakdown,
   PullRequestCommentInput,
   PullRequestCommentUpdateInput,
@@ -313,6 +326,7 @@ import {
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2RpcSchemas,
   OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2QuietMove,
   OrchestrationV2ThreadHandoff,
   OrchestrationV2ThreadLaunchError,
 } from "./orchestrationV2.ts";
@@ -462,6 +476,7 @@ import {
   AgentdPullTaskBranchResult,
   AgentdCloudModelSourceInput,
   AgentdTaskRow,
+  AgentdAcceptEulaInput,
   AgentdEula,
   AgentdWorkerGateway,
   AgentdWorkerGatewayInput,
@@ -485,6 +500,8 @@ import {
   AgentdWorkspaceSession,
   AgentdWorkspacePorts,
   AgentdWorkspacePortsInput,
+  AgentdWorkspaceMachine,
+  AgentdWorkspaceMachineInput,
   AgentdWorkspaceSessionInput,
   AgentdWorkspaceCredentialInput,
   AgentdWorkspaceCredential,
@@ -503,6 +520,8 @@ import {
   AgentdCloudEstimateInput,
   AgentdCloudConfigureInput,
   AgentdCloudConfigured,
+  AgentdCloudPlanSetupInput,
+  AgentdCloudPlanSetupResult,
   AgentdCloudKeyFileCheck,
   AgentdServicesRepairResult,
   AgentdServicesRepairInput,
@@ -511,9 +530,16 @@ import {
   AgentdCloudReviewInput,
   AgentdTaskDefaults,
   AgentdTaskDefaultsInput,
+  AgentdCheckProgram,
+  AgentdCheckProgramInput,
+  AgentdFolderGit,
+  AgentdFolderGitInput,
   AgentdGitIdentity,
   AgentdGitIdentityInput,
   AgentdSetGitIdentityInput,
+  AgentdSelfcheck,
+  AgentdSelfcheckSendInput,
+  AgentdSelfcheckSent,
   AgentdCloudTaskInput,
   AgentdTaskOther,
   AgentdTaskOthersInput,
@@ -571,6 +597,25 @@ import {
   AgentdHostedKnowledgeStatus,
 } from "./agentdHostedKnowledge.ts";
 import {
+  AgentdFolderSyncAnswerDeletionInput,
+  AgentdFolderSyncBroughtUpToDate,
+  AgentdFolderSyncCheck,
+  AgentdFolderSyncCheckInput,
+  AgentdFolderSyncDeletionAnswered,
+  AgentdFolderSyncError,
+  AgentdFolderSyncEvent,
+  AgentdFolderSyncFolderInput,
+  AgentdFolderSyncStarted,
+  AgentdFolderSyncStartInput,
+  AgentdFolderSyncUndoInput,
+  AgentdFolderSyncUndone,
+} from "./agentdFolderSync.ts";
+import {
+  AgentdScheduleActionInput,
+  AgentdScheduleActionResult,
+  AgentdSchedules,
+} from "./agentdSchedules.ts";
+import {
   LibraosGatewayCheckout,
   LibraosGatewayCheckoutInput,
   LibraosCloudRouteInput,
@@ -589,6 +634,24 @@ import {
   LibraosPlanResets,
   LibraosTeamUsage,
 } from "./libraosGateway.ts";
+import {
+  LibraosNewTeam,
+  LibraosNewTeamInput,
+  LibraosTeam,
+  LibraosTeamAccounts,
+  LibraosTeamBillingOnlyInput,
+  LibraosTeamBillingOnlyResult,
+  LibraosTeamIdInput,
+  LibraosTeamInviteByLinkInput,
+  LibraosTeamInviteByLinkResult,
+  LibraosTeamInviteInput,
+  LibraosTeamInviteResult,
+  LibraosTeamMemberLimitInput,
+  LibraosTeamMemberLimitResult,
+  LibraosTeamsSummary,
+  LibraosTeamSwitchInput,
+  LibraosTeamSwitchResult,
+} from "./libraosTeams.ts";
 import {
   RelayHostApproveInput,
   RelayHostError,
@@ -660,7 +723,21 @@ import {
   ScheduledTaskUpsertInput,
   ScheduledTaskMutationResult,
 } from "./scheduledTask.ts";
-import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
+import {
+  HomeWidgetApplyEditsInput,
+  HomeWidgetApplyEditsResult,
+  HomeWidgetDeleteInput,
+  HomeWidgetDeleteResult,
+  HomeWidgetError,
+  HomeWidgetListInput,
+  HomeWidgetListResult,
+} from "./homeWidget.ts";
+import {
+  SecretRequestAnswerInput,
+  SecretRequestError,
+  SecretStorePastedInput,
+  SecretStorePastedResult,
+} from "./secretRequest.ts";
 import { AgentFeedbackAnswerInput, AgentFeedbackRequestError } from "./agentFeedback.ts";
 import {
   ProjectCloneActionInput,
@@ -674,6 +751,8 @@ import {
   SourceControlCloneRepositoryInput,
   SourceControlCloneRepositoryResult,
   SourceControlDiscoveryResult,
+  SourceControlPublishHostInput,
+  SourceControlPublishHostResult,
   SourceControlPublishRepositoryInput,
   SourceControlPublishRepositoryResult,
   SourceControlRepositoryError,
@@ -706,6 +785,8 @@ export const WS_METHODS = {
   shellOpenInEditor: "shell.openInEditor",
 
   filesystemBrowse: "filesystem.browse",
+  filesystemListDrives: "filesystem.listDrives",
+  filesystemCreateFolder: "filesystem.createFolder",
   workspaceListFolders: "workspace.listFolders",
   workspaceScanFolders: "workspace.scanFolders",
   workspaceTaskFolder: "workspace.taskFolder",
@@ -732,6 +813,7 @@ export const WS_METHODS = {
   mcpGatewaySignInStart: "mcpGateway.signIn.start",
   mcpGatewaySignInComplete: "mcpGateway.signIn.complete",
   mcpGatewaySignOut: "mcpGateway.signOut",
+  mcpSignInWatch: "mcpGateway.signIn.watch",
   providerMcpSignInComplete: "provider.mcpSignIn.complete",
   providerAuthStart: "provider.auth.start",
   providerConsumeResetCredit: "provider.consumeResetCredit",
@@ -815,6 +897,7 @@ export const WS_METHODS = {
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
   threadHandoffOptions: "threadHandoff.options",
+  threadHandoffStays: "threadHandoff.stays",
   threadHandoffStart: "threadHandoff.start",
   threadHandoffCancel: "threadHandoff.cancel",
   threadHandoffAdopt: "threadHandoff.adopt",
@@ -867,12 +950,16 @@ export const WS_METHODS = {
   workflowsDeleteDefinition: "workflows.deleteDefinition",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
+  homeWidgetsSubscribe: "homeWidgets.subscribe",
+  homeWidgetsDelete: "homeWidgets.delete",
+  homeWidgetsApplyEdits: "homeWidgets.applyEdits",
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
   scheduledTasksDelete: "scheduledTasks.delete",
   scheduledTasksRunNow: "scheduledTasks.runNow",
   scheduledTasksRotateWebhookToken: "scheduledTasks.rotateWebhookToken",
   secretsAnswerRequest: "secrets.answerRequest",
+  secretsStorePasted: "secrets.storePasted",
   agentFeedbackAnswerRequest: "agentFeedback.answerRequest",
   guestShareCreate: "guestShare.create",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
@@ -893,6 +980,7 @@ export const WS_METHODS = {
   pullRequestsPreview: "pullRequests.preview",
   pullRequestsChecks: "pullRequests.checks",
   pullRequestsActivity: "pullRequests.activity",
+  pullRequestsArtifacts: "pullRequests.artifacts",
   pullRequestsReviewGuide: "pullRequests.reviewGuide",
   pullRequestsGenerateReviewGuide: "pullRequests.generateReviewGuide",
   pullRequestsThreadComments: "pullRequests.threadComments",
@@ -920,6 +1008,7 @@ export const WS_METHODS = {
   // Issue tracking methods
   issuesList: "issues.list",
   issuesDetail: "issues.detail",
+  issuesSummaries: "issues.summaries",
   issuesComments: "issues.comments",
   issuesTemplates: "issues.templates",
   issuesCandidates: "issues.candidates",
@@ -936,6 +1025,7 @@ export const WS_METHODS = {
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
   sourceControlPublishRepository: "sourceControl.publishRepository",
+  sourceControlPublishHost: "sourceControl.publishHost",
   sourceControlSignInStart: "sourceControl.signInStart",
   sourceControlSignInWait: "sourceControl.signInWait",
   sourceControlSignInCancel: "sourceControl.signInCancel",
@@ -999,20 +1089,29 @@ export const WS_METHODS = {
   agentdWorkspaceAgentAccessDisclosure: "agentd.workspaceAgentAccessDisclosure",
   agentdWorkspaceSession: "agentd.workspaceSession",
   agentdWorkspacePorts: "agentd.workspacePorts",
+  agentdWorkspaceMachine: "agentd.workspaceMachine",
   agentdWorkspaceCredential: "agentd.workspaceCredential",
+  agentdSchedules: "agentd.schedules",
+  agentdScheduleAction: "agentd.scheduleAction",
   agentdCloudReview: "agentd.cloudReview",
   agentdCloudConfigure: "agentd.cloudConfigure",
+  agentdCloudPlanSetup: "agentd.cloudPlanSetup",
   agentdCloudKeyFile: "agentd.cloudKeyFile",
   agentdCloudKeyFileFix: "agentd.cloudKeyFileFix",
   agentdRepairServices: "agentd.repairServices",
   agentdTaskDefaults: "agentd.taskDefaults",
+  agentdFolderGit: "agentd.folderGit",
   agentdGitIdentity: "agentd.gitIdentity",
+  agentdCheckProgram: "agentd.checkProgram",
   agentdSetGitIdentity: "agentd.setGitIdentity",
+  agentdSelfcheck: "agentd.selfcheck",
+  agentdSelfcheckSend: "agentd.selfcheckSend",
   agentdTaskOthers: "agentd.taskOthers",
   agentdSubscribeTeamNode: "agentd.subscribeTeamNode",
   agentdSetTeamNode: "agentd.setTeamNode",
   agentdTeamNodeForeground: "agentd.teamNodeForeground",
   agentdEula: "agentd.eula",
+  agentdAcceptEula: "agentd.acceptEula",
   agentdWorkerGateway: "agentd.workerGateway",
   agentdSetWorkerGateway: "agentd.setWorkerGateway",
   agentdWorkerProviders: "agentd.workerProviders",
@@ -1054,6 +1153,13 @@ export const WS_METHODS = {
   agentdHostedKnowledgePreview: "agentd.hostedKnowledgePreview",
   agentdHostedKnowledgeConnect: "agentd.hostedKnowledgeConnect",
   agentdHostedKnowledgeDisconnect: "agentd.hostedKnowledgeDisconnect",
+  agentdFolderSyncCheck: "agentd.folderSyncCheck",
+  agentdFolderSyncStart: "agentd.folderSyncStart",
+  agentdFolderSyncBringUpToDate: "agentd.folderSyncBringUpToDate",
+  agentdSubscribeFolderSync: "agentd.subscribeFolderSync",
+  agentdFolderSyncUndo: "agentd.folderSyncUndo",
+  agentdFolderSyncAnswerDeletion: "agentd.folderSyncAnswerDeletion",
+  agentdFolderSyncForget: "agentd.folderSyncForget",
 
   libraosGatewayStatus: "libraosGateway.status",
   libraosGatewayConnect: "libraosGateway.connect",
@@ -1076,6 +1182,17 @@ export const WS_METHODS = {
   libraosGatewayPlanResets: "libraosGateway.planResets",
   libraosGatewayTeamUsage: "libraosGateway.teamUsage",
   libraosGatewayUsePlanReset: "libraosGateway.usePlanReset",
+  libraosGatewayTeamAccounts: "libraosGateway.teamAccounts",
+  libraosGatewayTeamsSummary: "libraosGateway.teamsSummary",
+  libraosGatewayTeam: "libraosGateway.team",
+  libraosGatewayTeamInvite: "libraosGateway.teamInvite",
+  libraosGatewayTeamRevokeInvite: "libraosGateway.teamRevokeInvite",
+  libraosGatewayTeamRemoveMember: "libraosGateway.teamRemoveMember",
+  libraosGatewayTeamSetMemberLimit: "libraosGateway.teamSetMemberLimit",
+  libraosGatewayTeamSetBillingOnly: "libraosGateway.teamSetBillingOnly",
+  libraosGatewayTeamSetInviteByLink: "libraosGateway.teamSetInviteByLink",
+  libraosGatewaySwitchTeam: "libraosGateway.switchTeam",
+  libraosGatewayNewTeam: "libraosGateway.newTeam",
   relayHostStatus: "relayHost.status",
   relayHostRevokeDevice: "relayHost.revokeDevice",
   relayHostDisconnect: "relayHost.disconnect",
@@ -1340,7 +1457,34 @@ export type ThreadHandoffOption = typeof ThreadHandoffOption.Type;
 
 const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
   payload: Schema.Struct({ threadId: ThreadId }),
-  success: Schema.Struct({ options: Schema.Array(ThreadHandoffOption) }),
+  success: Schema.Struct({
+    options: Schema.Array(ThreadHandoffOption),
+    scratch: Schema.optionalKey(Schema.Boolean),
+  }),
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+const ThreadHandoffQueuedMessage = Schema.Struct({
+  messageId: MessageId,
+  text: Schema.String,
+  /** It has files, images or quotes, which its text alone doesn't hold. */
+  attached: Schema.Boolean,
+});
+export type ThreadHandoffQueuedMessage = typeof ThreadHandoffQueuedMessage.Type;
+
+/** What a move of the thread now would leave on this environment, for the user to know before it. */
+const WsThreadHandoffStaysRpc = Rpc.make(WS_METHODS.threadHandoffStays, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Struct({
+    /** The thread is longer than a move takes: only its newest messages go along. */
+    olderMessages: Schema.Boolean,
+    /** Some files of its messages can't go along; the messages name them instead. */
+    attachments: Schema.Boolean,
+    /** Its messages have files that go along, to a machine with `threadImportFiles`. */
+    files: Schema.optionalKey(Schema.Boolean),
+    /** Its messages not sent yet, in the order they would go out. */
+    queued: Schema.optionalKey(Schema.Array(ThreadHandoffQueuedMessage)),
+  }),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
 
@@ -1351,14 +1495,24 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
     projectId: Schema.optional(ProjectId),
     /** The agent's request this accepts, when the move answers one. */
     turnItemId: Schema.optional(TurnItemId),
+    /** Starts no turn there, and waits for one running here to end instead of refusing. */
+    quiet: Schema.optionalKey(OrchestrationV2QuietMove),
   }),
   success: OrchestrationV2ThreadHandoff,
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
 
 const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
-  /** With `turnItemId` it declines that request; without, it cancels a move waiting on its turn. */
-  payload: Schema.Struct({ threadId: ThreadId, turnItemId: Schema.optional(TurnItemId) }),
+  /**
+   * With `turnItemId` it declines that request; without, it cancels a move waiting on its turn
+   * or clears a failed one. `handoffId` limits it to that move, so a stale dismiss can't end a
+   * newer one.
+   */
+  payload: Schema.Struct({
+    threadId: ThreadId,
+    turnItemId: Schema.optional(TurnItemId),
+    handoffId: Schema.optional(TrimmedNonEmptyString),
+  }),
   success: Schema.Struct({}),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
@@ -1713,6 +1867,12 @@ const WsPullRequestsActivityRpc = Rpc.make(WS_METHODS.pullRequestsActivity, {
   error: PullRequestRpcError,
 });
 
+const WsPullRequestsArtifactsRpc = Rpc.make(WS_METHODS.pullRequestsArtifacts, {
+  payload: PullRequestArtifactsInput,
+  success: PullRequestArtifacts,
+  error: PullRequestRpcError,
+});
+
 const WsPullRequestsReviewGuideRpc = Rpc.make(WS_METHODS.pullRequestsReviewGuide, {
   payload: PullRequestRef,
   success: PullRequestReviewGuideResult,
@@ -1868,6 +2028,12 @@ const IssueRpcError = Schema.Union([
 const WsIssuesListRpc = Rpc.make(WS_METHODS.issuesList, {
   payload: IssueListInput,
   success: IssueListResult,
+  error: IssueRpcError,
+});
+
+const WsIssuesSummariesRpc = Rpc.make(WS_METHODS.issuesSummaries, {
+  payload: IssueSummariesInput,
+  success: Schema.Array(IssueSummary),
   error: IssueRpcError,
 });
 
@@ -2050,6 +2216,12 @@ const WsSourceControlPublishRepositoryRpc = Rpc.make(WS_METHODS.sourceControlPub
   error: Schema.Union([SourceControlRepositoryError, EnvironmentAuthorizationError]),
 });
 
+const WsSourceControlPublishHostRpc = Rpc.make(WS_METHODS.sourceControlPublishHost, {
+  payload: SourceControlPublishHostInput,
+  success: SourceControlPublishHostResult,
+  error: Schema.Union([SourceControlRepositoryError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsSearchEntriesRpc = Rpc.make(WS_METHODS.projectsSearchEntries, {
   payload: ProjectSearchEntriesInput,
   success: ProjectSearchEntriesResult,
@@ -2142,6 +2314,18 @@ const WsFilesystemBrowseRpc = Rpc.make(WS_METHODS.filesystemBrowse, {
   payload: FilesystemBrowseInput,
   success: FilesystemBrowseResult,
   error: Schema.Union([FilesystemBrowseError, EnvironmentAuthorizationError]),
+});
+
+const WsFilesystemListDrivesRpc = Rpc.make(WS_METHODS.filesystemListDrives, {
+  payload: Schema.Struct({}),
+  success: FilesystemListDrivesResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsFilesystemCreateFolderRpc = Rpc.make(WS_METHODS.filesystemCreateFolder, {
+  payload: FilesystemCreateFolderInput,
+  success: FilesystemCreateFolderResult,
+  error: Schema.Union([FilesystemCreateFolderError, EnvironmentAuthorizationError]),
 });
 
 const WsWorkspaceListFoldersRpc = Rpc.make(WS_METHODS.workspaceListFolders, {
@@ -2265,7 +2449,7 @@ const WsProviderMcpSignInCompleteRpc = Rpc.make(WS_METHODS.providerMcpSignInComp
 });
 
 const WsMcpGatewayServersRpc = Rpc.make(WS_METHODS.mcpGatewayServers, {
-  payload: Schema.Struct({}),
+  payload: McpGatewayServersInput,
   success: McpGatewayServers,
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
@@ -2289,9 +2473,16 @@ const WsMcpGatewaySignInCompleteRpc = Rpc.make(WS_METHODS.mcpGatewaySignInComple
 });
 
 const WsMcpGatewaySignOutRpc = Rpc.make(WS_METHODS.mcpGatewaySignOut, {
-  payload: McpGatewayServerInput,
+  payload: McpGatewaySignOutInput,
   success: Schema.Void,
   error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
+});
+
+const WsMcpSignInWatchRpc = Rpc.make(WS_METHODS.mcpSignInWatch, {
+  payload: McpSignInWatchInput,
+  success: McpSignInProgress,
+  error: EnvironmentAuthorizationError,
+  stream: true,
 });
 
 const WsSubscribeVcsBranchRpc = Rpc.make(WS_METHODS.subscribeVcsBranch, {
@@ -2732,7 +2923,11 @@ const WsOrchestrationV2GetTurnItemRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.get
 const WsOrchestrationV2LaunchThreadRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.launchThread, {
   payload: OrchestrationV2RpcSchemas.launchThread.input,
   success: OrchestrationV2RpcSchemas.launchThread.output,
-  error: Schema.Union([OrchestrationV2ThreadLaunchError, EnvironmentAuthorizationError]),
+  error: Schema.Union([
+    OrchestrationV2ThreadLaunchError,
+    AgentdBeforeSendError,
+    EnvironmentAuthorizationError,
+  ]),
 });
 
 export const WsOrchestrationV2SubscribeShellRpc = Rpc.make(
@@ -2817,6 +3012,12 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
     discoveryDeltas: Schema.optional(Schema.Boolean),
     /** Send checkedAt-only provider and usage-limit polls as `checkStampsUpdated`; older clients reject the event type. */
     checkStampDeltas: Schema.optional(Schema.Boolean),
+    /**
+     * Digest from `serverConfigSnapshotDigest` of the `ServerConfig` this client already holds.
+     * When it matches, the server replies with `snapshotUnchanged` instead of resending the
+     * snapshot; older servers ignore it and send the full snapshot.
+     */
+    knownConfigDigest: Schema.optional(TrimmedNonEmptyString),
   }),
   success: ServerConfigStreamEvent,
   error: Schema.Union([KeybindingsConfigError, ServerSettingsError, EnvironmentAuthorizationError]),
@@ -2929,6 +3130,25 @@ const WsScheduledTasksRotateWebhookTokenRpc = Rpc.make(
   },
 );
 
+const WsHomeWidgetsSubscribeRpc = Rpc.make(WS_METHODS.homeWidgetsSubscribe, {
+  payload: HomeWidgetListInput,
+  success: HomeWidgetListResult,
+  error: Schema.Union([HomeWidgetError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsHomeWidgetsDeleteRpc = Rpc.make(WS_METHODS.homeWidgetsDelete, {
+  payload: HomeWidgetDeleteInput,
+  success: HomeWidgetDeleteResult,
+  error: Schema.Union([HomeWidgetError, EnvironmentAuthorizationError]),
+});
+
+const WsHomeWidgetsApplyEditsRpc = Rpc.make(WS_METHODS.homeWidgetsApplyEdits, {
+  payload: HomeWidgetApplyEditsInput,
+  success: HomeWidgetApplyEditsResult,
+  error: Schema.Union([HomeWidgetError, EnvironmentAuthorizationError]),
+});
+
 const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   payload: GuestShareCreateInput,
   success: GuestShareCreateResult,
@@ -2937,6 +3157,12 @@ const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
 
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
+  error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsSecretsStorePastedRpc = Rpc.make(WS_METHODS.secretsStorePasted, {
+  payload: SecretStorePastedInput,
+  success: SecretStorePastedResult,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
 });
 
@@ -3212,15 +3438,40 @@ const WsAgentdWorkspacePortsRpc = Rpc.make(WS_METHODS.agentdWorkspacePorts, {
   error: AgentdRpcError,
 });
 
+const WsAgentdWorkspaceMachineRpc = Rpc.make(WS_METHODS.agentdWorkspaceMachine, {
+  payload: AgentdWorkspaceMachineInput,
+  success: AgentdWorkspaceMachine,
+  error: AgentdRpcError,
+});
+
 const WsAgentdWorkspaceCredentialRpc = Rpc.make(WS_METHODS.agentdWorkspaceCredential, {
   payload: AgentdWorkspaceCredentialInput,
   success: AgentdWorkspaceCredential,
   error: AgentdRpcError,
 });
 
+// Engine's schedules, file and Engine-kept, as `schedule list` gives them each time.
+const WsAgentdSchedulesRpc = Rpc.make(WS_METHODS.agentdSchedules, {
+  payload: Schema.Struct({}),
+  success: AgentdSchedules,
+  error: AgentdRpcError,
+});
+
+const WsAgentdScheduleActionRpc = Rpc.make(WS_METHODS.agentdScheduleAction, {
+  payload: AgentdScheduleActionInput,
+  success: AgentdScheduleActionResult,
+  error: AgentdRpcError,
+});
+
 const WsAgentdCloudConfigureRpc = Rpc.make(WS_METHODS.agentdCloudConfigure, {
   payload: AgentdCloudConfigureInput,
   success: AgentdCloudConfigured,
+  error: AgentdRpcError,
+});
+
+const WsAgentdCloudPlanSetupRpc = Rpc.make(WS_METHODS.agentdCloudPlanSetup, {
+  payload: AgentdCloudPlanSetupInput,
+  success: AgentdCloudPlanSetupResult,
   error: AgentdRpcError,
 });
 
@@ -3254,15 +3505,39 @@ const WsAgentdTaskDefaultsRpc = Rpc.make(WS_METHODS.agentdTaskDefaults, {
   error: AgentdRpcError,
 });
 
+const WsAgentdFolderGitRpc = Rpc.make(WS_METHODS.agentdFolderGit, {
+  payload: AgentdFolderGitInput,
+  success: AgentdFolderGit,
+  error: AgentdRpcError,
+});
+
 const WsAgentdGitIdentityRpc = Rpc.make(WS_METHODS.agentdGitIdentity, {
   payload: AgentdGitIdentityInput,
   success: AgentdGitIdentity,
   error: AgentdRpcError,
 });
 
+const WsAgentdCheckProgramRpc = Rpc.make(WS_METHODS.agentdCheckProgram, {
+  payload: AgentdCheckProgramInput,
+  success: AgentdCheckProgram,
+  error: AgentdRpcError,
+});
+
 const WsAgentdSetGitIdentityRpc = Rpc.make(WS_METHODS.agentdSetGitIdentity, {
   payload: AgentdSetGitIdentityInput,
   success: Schema.Struct({}),
+  error: AgentdRpcError,
+});
+
+const WsAgentdSelfcheckRpc = Rpc.make(WS_METHODS.agentdSelfcheck, {
+  payload: Schema.Struct({}),
+  success: AgentdSelfcheck,
+  error: AgentdRpcError,
+});
+
+const WsAgentdSelfcheckSendRpc = Rpc.make(WS_METHODS.agentdSelfcheckSend, {
+  payload: AgentdSelfcheckSendInput,
+  success: AgentdSelfcheckSent,
   error: AgentdRpcError,
 });
 
@@ -3294,6 +3569,12 @@ const WsAgentdTeamNodeForegroundRpc = Rpc.make(WS_METHODS.agentdTeamNodeForegrou
 const WsAgentdEulaRpc = Rpc.make(WS_METHODS.agentdEula, {
   payload: Schema.Struct({}),
   success: AgentdEula,
+  error: AgentdRpcError,
+});
+
+const WsAgentdAcceptEulaRpc = Rpc.make(WS_METHODS.agentdAcceptEula, {
+  payload: AgentdAcceptEulaInput,
+  success: Schema.Void,
   error: AgentdRpcError,
 });
 
@@ -3506,6 +3787,57 @@ const WsAgentdHostedKnowledgeDisconnectRpc = Rpc.make(WS_METHODS.agentdHostedKno
   payload: AgentdHostedKnowledgeDisconnectInput,
   success: AgentdHostedKnowledgeDisconnected,
   error: AgentdHostedKnowledgeRpcError,
+});
+
+const AgentdFolderSyncRpcError = Schema.Union([
+  AgentdFolderSyncError,
+  EnvironmentAuthorizationError,
+]);
+
+/** Whether a project's folder can be copied to a workspace, and what would go. */
+const WsAgentdFolderSyncCheckRpc = Rpc.make(WS_METHODS.agentdFolderSyncCheck, {
+  payload: AgentdFolderSyncCheckInput,
+  success: AgentdFolderSyncCheck,
+  error: AgentdFolderSyncRpcError,
+});
+
+/** Only after the person agreed: copies the folder, or finds the copy it has. */
+const WsAgentdFolderSyncStartRpc = Rpc.make(WS_METHODS.agentdFolderSyncStart, {
+  payload: AgentdFolderSyncStartInput,
+  success: AgentdFolderSyncStarted,
+  error: AgentdFolderSyncRpcError,
+});
+
+const WsAgentdFolderSyncBringUpToDateRpc = Rpc.make(WS_METHODS.agentdFolderSyncBringUpToDate, {
+  payload: AgentdFolderSyncFolderInput,
+  success: AgentdFolderSyncBroughtUpToDate,
+  error: AgentdFolderSyncRpcError,
+});
+
+const WsAgentdSubscribeFolderSyncRpc = Rpc.make(WS_METHODS.agentdSubscribeFolderSync, {
+  payload: Schema.Struct({}),
+  success: AgentdFolderSyncEvent,
+  error: AgentdFolderSyncRpcError,
+  stream: true,
+});
+
+const WsAgentdFolderSyncUndoRpc = Rpc.make(WS_METHODS.agentdFolderSyncUndo, {
+  payload: AgentdFolderSyncUndoInput,
+  success: AgentdFolderSyncUndone,
+  error: AgentdFolderSyncRpcError,
+});
+
+const WsAgentdFolderSyncAnswerDeletionRpc = Rpc.make(WS_METHODS.agentdFolderSyncAnswerDeletion, {
+  payload: AgentdFolderSyncAnswerDeletionInput,
+  success: AgentdFolderSyncDeletionAnswered,
+  error: AgentdFolderSyncRpcError,
+});
+
+/** Ends the sync. The folder here and the copy there both stay as they are. */
+const WsAgentdFolderSyncForgetRpc = Rpc.make(WS_METHODS.agentdFolderSyncForget, {
+  payload: AgentdFolderSyncFolderInput,
+  success: Schema.Struct({}),
+  error: AgentdFolderSyncRpcError,
 });
 
 /** Only a SKILL.md the provider's skill list named can be read. */
@@ -3756,6 +4088,85 @@ const WsLibraosGatewayUsePlanResetRpc = Rpc.make(WS_METHODS.libraosGatewayUsePla
   error: LibraosGatewayRpcError,
 });
 
+// The person's accounts and Teams (libraos/cloud#864). Null while no key is connected, or from a
+// Console without them (404/405), which leaves the app as it was.
+const WsLibraosGatewayTeamAccountsRpc = Rpc.make(WS_METHODS.libraosGatewayTeamAccounts, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(LibraosTeamAccounts),
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayTeamsSummaryRpc = Rpc.make(WS_METHODS.libraosGatewayTeamsSummary, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(LibraosTeamsSummary),
+  error: LibraosGatewayRpcError,
+});
+
+// The connected key's account as its owner or a Viewer sees it; null for a Member (owner_only).
+const WsLibraosGatewayTeamRpc = Rpc.make(WS_METHODS.libraosGatewayTeam, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(LibraosTeam),
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayTeamInviteRpc = Rpc.make(WS_METHODS.libraosGatewayTeamInvite, {
+  payload: LibraosTeamInviteInput,
+  success: LibraosTeamInviteResult,
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayTeamRevokeInviteRpc = Rpc.make(WS_METHODS.libraosGatewayTeamRevokeInvite, {
+  payload: LibraosTeamIdInput,
+  success: Schema.Struct({}),
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayTeamRemoveMemberRpc = Rpc.make(WS_METHODS.libraosGatewayTeamRemoveMember, {
+  payload: LibraosTeamIdInput,
+  success: Schema.Struct({}),
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayTeamSetMemberLimitRpc = Rpc.make(
+  WS_METHODS.libraosGatewayTeamSetMemberLimit,
+  {
+    payload: LibraosTeamMemberLimitInput,
+    success: LibraosTeamMemberLimitResult,
+    error: LibraosGatewayRpcError,
+  },
+);
+
+const WsLibraosGatewayTeamSetBillingOnlyRpc = Rpc.make(
+  WS_METHODS.libraosGatewayTeamSetBillingOnly,
+  {
+    payload: LibraosTeamBillingOnlyInput,
+    success: LibraosTeamBillingOnlyResult,
+    error: LibraosGatewayRpcError,
+  },
+);
+
+const WsLibraosGatewayTeamSetInviteByLinkRpc = Rpc.make(
+  WS_METHODS.libraosGatewayTeamSetInviteByLink,
+  {
+    payload: LibraosTeamInviteByLinkInput,
+    success: LibraosTeamInviteByLinkResult,
+    error: LibraosGatewayRpcError,
+  },
+);
+
+// Replaces the connected key with one for the chosen account; Console revokes the old one.
+const WsLibraosGatewaySwitchTeamRpc = Rpc.make(WS_METHODS.libraosGatewaySwitchTeam, {
+  payload: LibraosTeamSwitchInput,
+  success: LibraosTeamSwitchResult,
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayNewTeamRpc = Rpc.make(WS_METHODS.libraosGatewayNewTeam, {
+  payload: LibraosNewTeamInput,
+  success: LibraosNewTeam,
+  error: LibraosGatewayRpcError,
+});
+
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
   "t3/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
@@ -3763,6 +4174,7 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
 
 export const WsRpcGroup = RpcGroup.make(
   WsIssuesListRpc,
+  WsIssuesSummariesRpc,
   WsIssuesDetailRpc,
   WsIssuesCommentsRpc,
   WsIssuesTemplatesRpc,
@@ -3813,6 +4225,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
   WsThreadHandoffOptionsRpc,
+  WsThreadHandoffStaysRpc,
   WsThreadHandoffStartRpc,
   WsThreadHandoffCancelRpc,
   WsThreadHandoffAdoptRpc,
@@ -3861,12 +4274,16 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsSaveDefinitionRpc,
   WsWorkflowsDeleteDefinitionRpc,
   WsScheduledTasksSubscribeRpc,
+  WsHomeWidgetsSubscribeRpc,
+  WsHomeWidgetsDeleteRpc,
+  WsHomeWidgetsApplyEditsRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
   WsScheduledTasksRunNowRpc,
   WsScheduledTasksRotateWebhookTokenRpc,
   WsSecretsAnswerRequestRpc,
+  WsSecretsStorePastedRpc,
   WsAgentFeedbackAnswerRequestRpc,
   WsScheduledTasksListWebhookDeliveriesRpc,
   WsScheduledTasksGetWebhookDeliveryRpc,
@@ -3885,6 +4302,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPullRequestsPreviewRpc,
   WsPullRequestsChecksRpc,
   WsPullRequestsActivityRpc,
+  WsPullRequestsArtifactsRpc,
   WsPullRequestsReviewGuideRpc,
   WsPullRequestsGenerateReviewGuideRpc,
   WsPullRequestsThreadCommentsRpc,
@@ -3911,6 +4329,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsSourceControlLookupRepositoryRpc,
   WsSourceControlCloneRepositoryRpc,
   WsSourceControlPublishRepositoryRpc,
+  WsSourceControlPublishHostRpc,
   WsSourceControlSignInStartRpc,
   WsSourceControlSignInWaitRpc,
   WsSourceControlSignInCancelRpc,
@@ -3934,6 +4353,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
   WsFilesystemBrowseRpc,
+  WsFilesystemListDrivesRpc,
+  WsFilesystemCreateFolderRpc,
   WsWorkspaceListFoldersRpc,
   WsWorkspaceScanFoldersRpc,
   WsWorkspaceTaskFolderRpc,
@@ -3959,6 +4380,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsMcpGatewaySignInStartRpc,
   WsMcpGatewaySignInCompleteRpc,
   WsMcpGatewaySignOutRpc,
+  WsMcpSignInWatchRpc,
   WsSubscribeVcsStatusRpc,
   WsSubscribeVcsBranchRpc,
   WsVcsRefreshBranchRpc,
@@ -4050,20 +4472,29 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdWorkspaceAgentAccessDisclosureRpc,
   WsAgentdWorkspaceSessionRpc,
   WsAgentdWorkspacePortsRpc,
+  WsAgentdWorkspaceMachineRpc,
   WsAgentdWorkspaceCredentialRpc,
+  WsAgentdSchedulesRpc,
+  WsAgentdScheduleActionRpc,
   WsAgentdCloudReviewRpc,
   WsAgentdCloudConfigureRpc,
+  WsAgentdCloudPlanSetupRpc,
   WsAgentdCloudKeyFileRpc,
   WsAgentdCloudKeyFileFixRpc,
   WsAgentdRepairServicesRpc,
   WsAgentdTaskDefaultsRpc,
+  WsAgentdFolderGitRpc,
   WsAgentdGitIdentityRpc,
+  WsAgentdCheckProgramRpc,
   WsAgentdSetGitIdentityRpc,
+  WsAgentdSelfcheckRpc,
+  WsAgentdSelfcheckSendRpc,
   WsAgentdTaskOthersRpc,
   WsAgentdSubscribeTeamNodeRpc,
   WsAgentdSetTeamNodeRpc,
   WsAgentdTeamNodeForegroundRpc,
   WsAgentdEulaRpc,
+  WsAgentdAcceptEulaRpc,
   WsAgentdWorkerGatewayRpc,
   WsAgentdSetWorkerGatewayRpc,
   WsAgentdWorkerProvidersRpc,
@@ -4096,6 +4527,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdHostedKnowledgePreviewRpc,
   WsAgentdHostedKnowledgeConnectRpc,
   WsAgentdHostedKnowledgeDisconnectRpc,
+  WsAgentdFolderSyncCheckRpc,
+  WsAgentdFolderSyncStartRpc,
+  WsAgentdFolderSyncBringUpToDateRpc,
+  WsAgentdSubscribeFolderSyncRpc,
+  WsAgentdFolderSyncUndoRpc,
+  WsAgentdFolderSyncAnswerDeletionRpc,
+  WsAgentdFolderSyncForgetRpc,
   WsAgentdPluginsAddSourceRpc,
   WsAgentdPluginsRemoveSourceRpc,
   WsAgentdPluginsSetDeveloperModeRpc,
@@ -4126,6 +4564,17 @@ export const WsRpcGroup = RpcGroup.make(
   WsLibraosGatewayPlanResetsRpc,
   WsLibraosGatewayTeamUsageRpc,
   WsLibraosGatewayUsePlanResetRpc,
+  WsLibraosGatewayTeamAccountsRpc,
+  WsLibraosGatewayTeamsSummaryRpc,
+  WsLibraosGatewayTeamRpc,
+  WsLibraosGatewayTeamInviteRpc,
+  WsLibraosGatewayTeamRevokeInviteRpc,
+  WsLibraosGatewayTeamRemoveMemberRpc,
+  WsLibraosGatewayTeamSetMemberLimitRpc,
+  WsLibraosGatewayTeamSetBillingOnlyRpc,
+  WsLibraosGatewayTeamSetInviteByLinkRpc,
+  WsLibraosGatewaySwitchTeamRpc,
+  WsLibraosGatewayNewTeamRpc,
   WsRelayHostStatusRpc,
   WsRelayHostRevokeDeviceRpc,
   WsRelayHostDisconnectRpc,

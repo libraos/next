@@ -22,8 +22,10 @@ import rootPackageJson from "../package.json" with { type: "json" };
 import serverPackageJson from "../apps/server/package.json" with { type: "json" };
 
 import {
+  assertStagedPathWithinStageDir,
   createStagePatchedDependencies,
   createStageWorkspaceConfig,
+  pruneOnnxBindings,
   resolveFffNativeDependencies,
   STAGE_INSTALL_ARGS,
 } from "./build-desktop-artifact.ts";
@@ -47,6 +49,7 @@ const WorkspaceConfig = Schema.Struct({
 const decodeWorkspaceConfig = Schema.decodeEffect(fromYaml(WorkspaceConfig));
 const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const StageWorkspaceConfig = Schema.Struct({
+  enableGlobalVirtualStore: Schema.optional(Schema.Boolean),
   supportedArchitectures: Schema.Struct({
     os: Schema.Array(Schema.String),
     cpu: Schema.Array(Schema.String),
@@ -96,7 +99,7 @@ export function cliArchivePlatformKey(platform: BuildPlatform, arch: BuildArch):
 }
 
 export function cliArchiveStem(version: string, platform: BuildPlatform, arch: BuildArch): string {
-  return `t3-${version}-${cliArchivePlatformKey(platform, arch)}`;
+  return `libraos-next-${version}-${cliArchivePlatformKey(platform, arch)}`;
 }
 
 export function cliArchiveFileName(version: string, platform: BuildPlatform, arch: BuildArch) {
@@ -204,6 +207,7 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
     "vp install --prod (cli archive runtime externals)",
   );
 
+  yield* pruneOnnxBindings(input.stageDir, input.platform, input.arch);
   const platformKey = cliArchivePlatformKey(input.platform, input.arch);
   const prebuildsDir = path.join(input.stageDir, "node_modules/node-pty/prebuilds");
   const foreignPrebuilds = (yield* fs
@@ -211,6 +215,9 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
     .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))).filter(
     (entry) => entry !== platformKey,
   );
+  if (foreignPrebuilds.length > 0) {
+    yield* assertStagedPathWithinStageDir(input.stageDir, prebuildsDir, "prune node-pty prebuilds");
+  }
   for (const entry of [
     "package.json",
     "pnpm-workspace.yaml",
@@ -234,15 +241,21 @@ const removeNestedBinDirectories = Effect.fn("build-cli-archive.removeNestedBinD
     path: Path.Path,
     root: string,
   ): Effect.fn.Return<void, PlatformError.PlatformError> {
-    const entries = yield* fs.readDirectory(root).pipe(Effect.orElseSucceed(() => []));
-    for (const entry of entries) {
+    const entries = yield* fs.readDirectoryEntries(root).pipe(Effect.orElseSucceed(() => []));
+    for (const { name: entry, type } of entries) {
       const child = path.join(root, entry);
       if (entry === ".bin") {
         yield* fs.remove(child, { recursive: true, force: true });
         continue;
       }
-      const info = yield* fs.stat(child).pipe(Effect.option);
-      if (Option.isSome(info) && info.value.type === "Directory") {
+      const kind =
+        type === "Unknown"
+          ? yield* fs.lstat(child).pipe(
+              Effect.map((info) => info.type),
+              Effect.orElseSucceed(() => undefined),
+            )
+          : type;
+      if (kind === "Directory") {
         yield* removeNestedBinDirectories(fs, path, child);
       }
     }
@@ -326,6 +339,7 @@ const bundleLinuxLibatomic = Effect.fn("bundleLinuxLibatomic")(function* (input:
 
 const MacSigningConfig = Config.all({
   identity: Config.String("T3CODE_CLI_MAC_SIGN_IDENTITY").pipe(Config.option),
+  // oxlint-disable-next-line t3code/prefer-redacted-config -- not the key: notarytool's --key takes the path of the .p8 file
   appleApiKey: Config.String("APPLE_API_KEY").pipe(Config.option),
   appleApiKeyId: Config.String("APPLE_API_KEY_ID").pipe(Config.option),
   appleApiIssuer: Config.String("APPLE_API_ISSUER").pipe(Config.option),
@@ -432,7 +446,9 @@ export const signMacArchiveContents = Effect.fn("signMacArchiveContents")(functi
         entry.endsWith(".node") ||
         entry.endsWith(".dylib") ||
         entry.endsWith("spawn-helper") ||
-        entry.endsWith("t3-resource-monitor"),
+        entry.endsWith("t3-resource-monitor") ||
+        // Apple notarizes every executable in the archive, the engine included.
+        entry === path.join("engine", "libraos-engine"),
     )
     .map((entry) => path.join(input.contentDir, entry));
 
@@ -591,6 +607,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   readonly outputDir: string;
   readonly resourceMonitorDir: Option.Option<string>;
   readonly notarySubmissionFile: Option.Option<string>;
+  readonly engine: Option.Option<string>;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -643,6 +660,20 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     arch: input.arch,
     version: input.version,
   });
+
+  // The engine goes in as it was released; on macOS it is signed with the archive's identity
+  // below, since Apple notarizes every executable in it.
+  if (Option.isSome(input.engine)) {
+    yield* requireInput(input.engine.value, "Pass --engine the engine binary for this target.");
+    const engineDir = path.join(contentDir, "engine");
+    const enginePath = path.join(
+      engineDir,
+      input.platform === "win" ? "libraos-engine.exe" : "libraos-engine",
+    );
+    yield* fs.makeDirectory(engineDir, { recursive: true });
+    yield* fs.copyFile(input.engine.value, enginePath);
+    yield* fs.chmod(enginePath, 0o755);
+  }
 
   const executablePath = path.join(contentDir, executableName);
   if (input.platform === "linux") {
@@ -721,6 +752,12 @@ const command = Command.make(
     resourceMonitorDir: Flag.String("resource-monitor-dir").pipe(
       Flag.withDescription(
         "Directory laid out like dist/resource-monitor (defaults to apps/server/dist/resource-monitor).",
+      ),
+      Flag.optional,
+    ),
+    engine: Flag.String("engine").pipe(
+      Flag.withDescription(
+        "The LibraOS Engine binary for this platform and architecture, shipped as engine/libraos-engine. The host launcher names it as AGENTD_BIN.",
       ),
       Flag.optional,
     ),

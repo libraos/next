@@ -3,6 +3,7 @@ import { assert, it } from "@effect/vitest";
 import {
   type ProviderInstanceConfig,
   ProviderInstanceId,
+  ServerSettingsError,
   type ServerSettings,
 } from "@t3tools/contracts";
 import { CommandAvailability } from "@t3tools/shared/shell";
@@ -29,7 +30,7 @@ const instance = (settings: ServerSettings, id: string) =>
 
 function setup(
   /** An Error is what fetch throws when the request fails before any answer. */
-  answer: () => Response | Error,
+  answer: (url: string) => Response | Error,
   options: {
     /** Settings beside the user's own agents; the startup backfill then waits for the test. */
     readonly before?: Pick<ServerSettings, "customGateways" | "providerInstances">;
@@ -48,7 +49,7 @@ function setup(
   const http = HttpClient.make((request) =>
     Effect.suspend(() => {
       asked.push({ url: request.url, authorization: request.headers.authorization });
-      const answered = answer();
+      const answered = answer(request.url);
       return answered instanceof Error
         ? Effect.fail(
             new HttpClientError.HttpClientError({
@@ -209,13 +210,16 @@ it.effect("add names the gateway after its url's host", () => {
     assert.strictEqual(result.kind, "added");
     if (result.kind !== "added") return;
     assert.deepInclude(result.gateway, { name: HOST, url: URL, hasKey: true, modelCount: 1 });
-    assert.deepStrictEqual(asked, [{ url: `${URL}/v1/models`, authorization: "Bearer k1" }]);
+    assert.deepStrictEqual(asked, [
+      { url: `${URL}/v1/models`, authorization: "Bearer k1" },
+      { url: `${URL}/v1/coding-agents`, authorization: "Bearer k1" },
+    ]);
     const id = result.gateway.id;
     assert.match(id, /^[a-z0-9]{8}$/);
     assert.strictEqual(new TextDecoder().decode(secrets.get(`custom-gateway-key-${id}`)), "k1");
     const settings = yield* (yield* ServerSettingsService).getSettings;
     assert.deepStrictEqual(settings.customGateways, [
-      { id, name: HOST, url: URL, format: "openai" },
+      { id, name: HOST, url: URL, format: "openai", modelAgents: {} },
     ]);
     const instances = Object.keys(settings.providerInstances);
     assert.include(instances, `gw-${id}-codex`);
@@ -255,15 +259,134 @@ it.effect("add names the gateway after its url's host", () => {
   }).pipe(Effect.provide(layer));
 });
 
-it.effect("adding both formats reads one model list and saves one gateway with four agents", () => {
+it.effect("adding both formats reads one model list and saves one gateway with five agents", () => {
   const { asked, layer } = setup(served);
   return Effect.gen(function* () {
     const gateways = yield* CustomGateway.CustomGateway;
     const result = yield* gateways.add({ url: `${URL}/v1/`, format: "both", key: "k1" });
     if (result.kind !== "added") return assert.fail(result.message);
-    assert.deepStrictEqual(result.gateway.agents, ["claude", "codex", "opencode", "pi"]);
-    assert.deepStrictEqual(asked, [{ url: `${URL}/v1/models`, authorization: "Bearer k1" }]);
+    assert.deepStrictEqual(result.gateway.agents, [
+      "claude",
+      "codex",
+      "opencode",
+      "pi",
+      "antigravity",
+    ]);
+    // An endpoint without a coding agents read or a Gemini list gives every agent every model.
+    assert.deepStrictEqual(asked, [
+      { url: `${URL}/v1/models`, authorization: "Bearer k1" },
+      { url: `${URL}/v1/coding-agents`, authorization: "Bearer k1" },
+      { url: `${URL}/v1beta/models`, authorization: undefined },
+    ]);
     assert.deepStrictEqual(yield* gateways.list, { gateways: [result.gateway] });
+    const settings = yield* ServerSettingsService;
+    const antigravity = instance(
+      yield* settings.getSettings,
+      `gw-${result.gateway.id}-antigravity`,
+    );
+    assert.strictEqual(antigravity?.displayName, `Antigravity · ${HOST}`);
+    assert.deepStrictEqual(antigravity?.environment, [
+      { name: "GOOGLE_GEMINI_BASE_URL", value: URL, sensitive: false },
+    ]);
+    // The key is the secret `apiKey` setting only, never an environment variable.
+    assert.deepInclude(antigravity?.config, { authMethod: "gemini-api-key", apiKey: "k1" });
+    yield* gateways.remove(result.gateway.id);
+    assert.isUndefined(
+      instance(yield* settings.getSettings, `gw-${result.gateway.id}-antigravity`),
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a Computing Gateway's models reach only the agents it lets use them", () => {
+  const chat = { "/v1/chat/completions": "yes", "/v1/messages": "yes" };
+  const held = (model: string, agents: ReadonlyArray<string>) => ({
+    model,
+    subscription_login: agents.length > 0 ? "yes" : "no",
+    subscription_held_to: agents,
+    coding_agent_rule: "no",
+    coding_agent_rule_held_to: [],
+  });
+  const { layer } = setup((url) =>
+    url.endsWith("/v1/models")
+      ? Response.json({
+          data: [
+            { id: "acme/coder-35b", type: "chat", endpoints: chat },
+            { id: "acme/embedding-8b", type: "chat", endpoints: chat },
+            { id: "claude-sonnet-9-1", type: "chat", endpoints: chat },
+            { id: "gpt-9.2-sol", type: "chat", endpoints: chat },
+            {
+              id: "gemini-9-flash",
+              type: "chat",
+              endpoints: {
+                "/v1/chat/completions": "no",
+                "/v1beta/models/{model}:generateContent": "yes",
+              },
+            },
+          ],
+        })
+      : url.endsWith("/v1/coding-agents")
+        ? Response.json({
+            coding_agent_rule: { enabled: false, setting_read: true },
+            models: [
+              held("acme/coder-35b", []),
+              held("claude-sonnet-9-1", ["claude_code"]),
+              held("gpt-9.2-sol", ["codex"]),
+            ],
+          })
+        : new Response("not found", { status: 404 }),
+  );
+  return Effect.gen(function* () {
+    const gateways = yield* CustomGateway.CustomGateway;
+    const result = yield* gateways.add({ url: URL, format: "both", key: "k1", name: "GW" });
+    if (result.kind !== "added") return assert.fail(result.message);
+    const id = result.gateway.id;
+    assert.deepStrictEqual(result.gateway.mediaModels, [
+      { id: "acme/embedding-8b", kind: "other" },
+    ]);
+    const settings = yield* (yield* ServerSettingsService).getSettings;
+    assert.deepStrictEqual(settings.customGateways[0]?.modelAgents, {
+      "claude-sonnet-9-1": ["claude"],
+      "gpt-9.2-sol": ["codex"],
+      "gemini-9-flash": ["antigravity"],
+    });
+    const slugs = (agent: string) =>
+      (
+        instance(settings, `gw-${id}-${agent}`)?.config as
+          | { customModels?: ReadonlyArray<{ slug: string }> }
+          | undefined
+      )?.customModels?.map((model) => model.slug);
+    assert.deepStrictEqual(slugs("claude"), ["acme/coder-35b", "claude-sonnet-9-1"]);
+    assert.deepStrictEqual(slugs("codex"), ["acme/coder-35b", "gpt-9.2-sol"]);
+    assert.deepStrictEqual(slugs("antigravity"), ["gemini-9-flash"]);
+    // The list keeps every model its agents share among them.
+    assert.sameMembers(
+      [...(yield* gateways.list).gateways[0]!.models],
+      ["acme/coder-35b", "claude-sonnet-9-1", "gpt-9.2-sol", "gemini-9-flash"],
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a gateway in both formats leaves Antigravity out when it is unchecked", () => {
+  const { layer } = setup(served);
+  return Effect.gen(function* () {
+    const gateways = yield* CustomGateway.CustomGateway;
+    const result = yield* gateways.add({
+      url: URL,
+      format: "both",
+      key: "k1",
+      agents: ["claude", "codex", "opencode", "pi"],
+    });
+    if (result.kind !== "added") return assert.fail(result.message);
+    assert.deepStrictEqual(result.gateway.agents, ["claude", "codex", "opencode", "pi"]);
+    const instances = Object.keys(
+      (yield* (yield* ServerSettingsService).getSettings).providerInstances,
+    );
+    assert.notInclude(instances, `gw-${result.gateway.id}-antigravity`);
+    // One format alone serves no Gemini: Antigravity asked for there is refused.
+    const refused = yield* gateways
+      .add({ url: URL, format: "openai", key: "k1", agents: ["antigravity"] })
+      .pipe(Effect.flip);
+    assert.strictEqual(refused.message, "Pick at least one agent that works with this format.");
   }).pipe(Effect.provide(layer));
 });
 
@@ -724,6 +847,174 @@ it.effect(
       assert.deepStrictEqual(calls.slice(2), [`probe ${id} ${URL}/v1 k1`]);
       yield* gateways.remove(id);
       assert.deepStrictEqual(calls.slice(3), [`forget ${id}`]);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "a cloud workspace's own gateway is kept under one id, its agents given each new key in place (core#2138)",
+  () => {
+    let up = false;
+    const { layer, secrets, asked } = setup((url) =>
+      !up
+        ? new Response("busy", { status: 503 })
+        : url.endsWith("/v1/models")
+          ? Response.json({ data: [{ id: "claude-haiku-5-5" }, { id: "gpt-9.2-sol" }] })
+          : new Response("{}", { status: 404 }),
+    );
+    return Effect.gen(function* () {
+      const gateways = yield* CustomGateway.CustomGateway;
+      const settings = yield* ServerSettingsService;
+      // The person's own gateway, added by hand, which the workspace's never replaces.
+      up = true;
+      const mine = yield* gateways.add({ url: URL, format: "openai", key: "mine", name: "Mine" });
+      if (mine.kind !== "added") return assert.fail(mine.message);
+      up = false;
+      // An unreadable model list adds nothing; the next try does.
+      const first = yield* gateways.syncWorkspace({ url: URL, key: "cgwk-one" });
+      assert.strictEqual(first.kind, "modelsProblem");
+      assert.deepStrictEqual(
+        (yield* gateways.list).gateways.map((gateway) => gateway.id),
+        [mine.gateway.id],
+      );
+      up = true;
+      assert.deepStrictEqual(yield* gateways.syncWorkspace({ url: URL, key: "cgwk-one" }), {
+        kind: "added",
+      });
+      assert.deepStrictEqual(yield* gateways.syncWorkspace({ url: URL, key: "cgwk-one" }), {
+        kind: "unchanged",
+      });
+      const keyOf = (instanceId: string, name: string) =>
+        Effect.map(
+          settings.getSettings,
+          (current) =>
+            instance(current, instanceId)?.environment?.find((variable) => variable.name === name)
+              ?.value,
+        );
+      assert.strictEqual(yield* keyOf("gw-workspace-claude", "ANTHROPIC_API_KEY"), "cgwk-one");
+      // Engine replaced the key: the same agents send the new one, the old one nowhere.
+      assert.deepStrictEqual(yield* gateways.syncWorkspace({ url: URL, key: "cgwk-two" }), {
+        kind: "updated",
+      });
+      assert.strictEqual(yield* keyOf("gw-workspace-claude", "ANTHROPIC_API_KEY"), "cgwk-two");
+      assert.strictEqual(yield* keyOf("gw-workspace-codex", "CUSTOM_GATEWAY_API_KEY"), "cgwk-two");
+      const antigravity = instance(yield* settings.getSettings, "gw-workspace-antigravity");
+      assert.strictEqual(
+        (antigravity?.config as { apiKey?: string } | undefined)?.apiKey,
+        "cgwk-two",
+      );
+      assert.strictEqual(
+        new TextDecoder().decode(secrets.get("custom-gateway-key-workspace")),
+        "cgwk-two",
+      );
+      const listed = (yield* gateways.list).gateways;
+      assert.deepStrictEqual(
+        listed.map((gateway) => gateway.id),
+        [mine.gateway.id, CustomGateway.WORKSPACE_GATEWAY_ID],
+      );
+      assert.strictEqual(
+        yield* keyOf(`gw-${mine.gateway.id}-codex`, "CUSTOM_GATEWAY_API_KEY"),
+        "mine",
+      );
+      // Its models were read with the workspace's key, at its own gateway only.
+      assert.isTrue(asked.every(({ url }) => url.startsWith(URL)));
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "a rotated workspace key keeps what the person added, and a rotation that failed runs again (core#2143)",
+  () => {
+    const { layer, secrets } = setup((url) =>
+      url.endsWith("/v1/models")
+        ? Response.json({ data: [{ id: "claude-haiku-5-5" }, { id: "gpt-9.2-sol" }] })
+        : new Response("{}", { status: 404 }),
+    );
+    return Effect.gen(function* () {
+      const settings = yield* ServerSettingsService;
+      let failing = false;
+      const gateways = yield* CustomGateway.make().pipe(
+        Effect.provideService(
+          ServerSettingsService,
+          ServerSettingsService.of({
+            ...settings,
+            updateProviderInstances: (update, patch) =>
+              failing
+                ? Effect.fail(
+                    new ServerSettingsError({
+                      settingsPath: "settings.json",
+                      operation: "write-file",
+                    }),
+                  )
+                : settings.updateProviderInstances(update, patch),
+          }),
+        ),
+      );
+      const sync = (key: string) => gateways.syncWorkspace({ url: URL, key });
+      assert.deepStrictEqual(yield* sync("cgwk-one"), { kind: "added" });
+      const mine = { name: "MINE", value: "1", sensitive: false };
+      const added = `-c 'model_reasoning_effort="high"'`;
+      yield* settings.updateProviderInstances((current) =>
+        Object.fromEntries(
+          Object.entries(current).map(([id, entry]) => {
+            if (!id.startsWith("gw-workspace-")) return [id, entry];
+            const config = entry.config as { launchArgs?: string };
+            return [
+              id,
+              {
+                ...entry,
+                environment: [
+                  ...(entry.environment ?? []).map((variable) =>
+                    variable.name === "OPENCODE_CONFIG_CONTENT"
+                      ? {
+                          ...variable,
+                          value: JSON.stringify({
+                            ...JSON.parse(String(variable.value)),
+                            theme: "mine",
+                          }),
+                        }
+                      : variable,
+                  ),
+                  mine,
+                ],
+                config: id.endsWith("-codex")
+                  ? { ...config, launchArgs: `${config.launchArgs} ${added}` }
+                  : config,
+              },
+            ];
+          }),
+        ),
+      );
+      failing = true;
+      yield* Effect.flip(sync("cgwk-two"));
+      failing = false;
+      assert.deepStrictEqual(yield* sync("cgwk-two"), { kind: "updated" });
+      assert.strictEqual(
+        new TextDecoder().decode(secrets.get("custom-gateway-key-workspace")),
+        "cgwk-two",
+      );
+      // A refresh writes the Codex arguments too.
+      yield* gateways.refreshModels(CustomGateway.WORKSPACE_GATEWAY_ID);
+      const current = yield* settings.getSettings;
+      const valueOf = (agent: string, name: string) =>
+        instance(current, `gw-workspace-${agent}`)?.environment?.find(
+          (variable) => variable.name === name,
+        )?.value;
+      for (const agent of ["claude", "codex", "opencode", "pi", "antigravity"])
+        assert.strictEqual(valueOf(agent, "MINE"), "1", agent);
+      assert.strictEqual(valueOf("claude", "ANTHROPIC_API_KEY"), "cgwk-two");
+      for (const agent of ["codex", "opencode", "pi"])
+        assert.strictEqual(valueOf(agent, "CUSTOM_GATEWAY_API_KEY"), "cgwk-two", agent);
+      assert.strictEqual(
+        JSON.parse(String(valueOf("opencode", "OPENCODE_CONFIG_CONTENT"))).theme,
+        "mine",
+      );
+      const codex = instance(current, "gw-workspace-codex")?.config as
+        | { readonly launchArgs?: string }
+        | undefined;
+      const launchArgs = codex?.launchArgs ?? "";
+      assert.isTrue(launchArgs.endsWith(added));
+      assert.strictEqual(launchArgs.split("base_url").length, 2);
     }).pipe(Effect.provide(layer));
   },
 );

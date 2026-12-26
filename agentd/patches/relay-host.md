@@ -14,17 +14,17 @@ split over frames whose type byte has its top bit set while the message continue
 
 ## Upstream files changed
 
-- `apps/server/src/server.ts`: the relay host layer runs beside the other server application layers.
-- `apps/server/src/binCli.ts`: registers the `relay` command.
-- `apps/server/src/cli/pair.ts`: the pairing link carries the relay when this computer is connected
+- `apps/server/src/server.ts`: the relay host layer runs beside the other server application layers. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/binCli.ts`: registers the `relay` command. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/pair.ts`: the pairing link carries the relay when this computer is connected. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   to one; the loopback-only note is left out then.
-- `apps/server/src/auth/http.ts`: a device pairing credential comes back with the relay route.
-- `apps/server/src/feedback/FeedbackReport.ts`: the relay commands are feedback subjects.
-- `apps/server/package.json`: the session package, and `ws` for the in-process test relay.
+- `apps/server/src/auth/http.ts`: a device pairing credential comes back with the relay route. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/feedback/FeedbackReport.ts`: the relay commands are feedback subjects. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/package.json`: the session package, and `ws` for the in-process test relay. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/auth.ts`: optional `relay` route on the pairing credential result.
-- `apps/web/src/components/settings/AuthorizedClientsSettings.tsx`: shared links carry the relay route.
-- `apps/web/src/components/settings/AuthorizedClientsSettings.browser.test.tsx`: tests that.
-- `apps/web/src/components/settings/ConnectionsSettings.tsx`: keeps the whole created credential.
-- `apps/web/package.json`: the session package, for its route helper.
-- `pnpm-workspace.yaml`: `@noble/ciphers` in the catalog.
-- `docs/user/remote-access.md`: relay setup, pairing and revoking.
+- `apps/web/src/components/settings/AuthorizedClientsSettings.tsx`: shared links carry the relay route. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/AuthorizedClientsSettings.browser.test.tsx`: tests that. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ConnectionsSettings.tsx`: keeps the whole created credential. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/package.json`: the session package, for its route helper. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `pnpm-workspace.yaml`: `@noble/ciphers` in the catalog. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `docs/user/remote-access.md`: relay setup, pairing and revoking. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

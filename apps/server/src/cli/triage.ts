@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- hands the user's terminal to a spawned agent CLI and prompts through readline
 import { DesktopHomeConfig } from "@t3tools/shared/desktopIdentity";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeOS from "node:os";

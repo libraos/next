@@ -1,4 +1,8 @@
-import { EnvironmentId, type AgentdWorkspaceDefaults } from "@t3tools/contracts";
+import {
+  type AgentdWorkspaceDefaults,
+  EnvironmentId,
+  type LibraosCompanyGateway,
+} from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -11,6 +15,9 @@ const fake = vi.hoisted(() => ({
   keyRun: vi.fn(),
   libraos: null as { connected: boolean; account?: { email: string } | null } | null,
   gateways: [] as Array<{ id: string; name: string; url: string; hasKey: boolean }>,
+  setUp: undefined as LibraosCompanyGateway["setUp"],
+  ownChoice: undefined as LibraosCompanyGateway["ownChoice"],
+  creditsRefreshed: vi.fn(),
 }));
 
 vi.mock("~/lib/agentdState", () => ({
@@ -20,6 +27,10 @@ vi.mock("~/lib/agentdState", () => ({
 }));
 vi.mock("~/lib/libraosGatewayState", () => ({
   useLibraosGateway: () => ({ data: fake.libraos }),
+  useLibraosCredits: () => ({
+    data: { gateway: { setUp: fake.setUp, ownChoice: fake.ownChoice } },
+    refresh: fake.creditsRefreshed,
+  }),
   useLibraosSignIn: () => ({ canChange: true, view: null, start: () => {} }),
   useLibraosGatewayCommands: () => ({ canChange: true }),
   openLibraosSignInPage: () => {},
@@ -58,6 +69,9 @@ function setup(defaults: AgentdWorkspaceDefaults, gateways: typeof fake.gateways
   fake.gateways = gateways;
   fake.libraos = { connected: true, account: { email: "ana@example.com" } };
   fake.refreshed.mockReset();
+  fake.setUp = undefined;
+  fake.ownChoice = undefined;
+  fake.creditsRefreshed.mockReset();
   fake.keyRun.mockReset().mockResolvedValue({ _tag: "Success", value: { kind: "done" } });
   return render(<WorkspaceSourceSettings environmentId={here} />);
 }
@@ -124,4 +138,86 @@ it("names the gateway a saved key is for and removes the key", async () => {
     .toBeVisible();
   await page.getByRole("button", { name: "Remove key" }).click();
   expect(keysSent()).toEqual([{ action: "clear" }]);
+  // Nobody said that there is a company gateway to go to.
+  await expect.element(companyButton()).not.toBeInTheDocument();
+});
+
+const companyButton = () => page.getByRole("button", { name: "Use your company gateway" });
+
+it("after Remove key an account on a company gateway takes that back here, and is told when it can't (core#2211)", async () => {
+  const opening = setup(NONE);
+  fake.ownChoice = true;
+  fake.keyRun.mockResolvedValueOnce({
+    _tag: "Success",
+    value: { kind: "error", error: { code: "unreachable", message: "In English." } },
+  });
+  await using _screen = await opening;
+  await companyButton().click();
+  await expect
+    .element(
+      page.getByText(/^Your company gateway couldn’t be set up now, and nothing was changed/),
+    )
+    .toBeVisible();
+  await companyButton().click();
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  expect(keysSent()).toEqual([{ action: "company" }, { action: "company" }]);
+  // Where workspaces open is read again.
+  await expect.poll(() => fake.refreshed.mock.calls.length).toBe(2);
+  expect(fake.creditsRefreshed).toHaveBeenCalledTimes(2);
+});
+
+it("a key of the person's own is replaced by the company's only once they confirm it (core#2211)", async () => {
+  const opening = setup({
+    ...READ,
+    credential: "key_file",
+    gateway: "https://personal.example.com",
+  });
+  fake.ownChoice = true;
+  const first = { origin: "https://personal.example.com", change: "cfg-1" };
+  const later = { origin: "https://later.example.com", change: "cfg-2" };
+  const held = (key: typeof first) => ({ _tag: "Success", value: { kind: "held", key } });
+  fake.keyRun
+    .mockResolvedValueOnce(held(first))
+    .mockResolvedValueOnce(held(first))
+    // Another key was saved in a terminal while the question stood.
+    .mockResolvedValueOnce(held(later));
+  await using _screen = await opening;
+  await companyButton().click();
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog.getByText(/Your gateway at personal\.example\.com/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await companyButton().click();
+  await dialog.getByRole("button", { name: "Replace key" }).click();
+  await expect.element(dialog.getByText(/Your gateway at later\.example\.com/)).toBeVisible();
+  await expect.element(dialog.getByText(/so nothing was replaced/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Replace key" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  // Each yes names the key that was on the screen.
+  expect(keysSent()).toEqual([
+    { action: "company" },
+    { action: "company" },
+    { action: "company", replace: first },
+    { action: "company", replace: later },
+  ]);
+});
+
+it("says when the gateway comes with the LibraOS account, whose key can still be replaced (core#2155)", async () => {
+  const opening = setup({
+    ...READ,
+    provider: "gateway",
+    credential: "account",
+    gateway: "https://gateway.example.com",
+  });
+  fake.setUp = "here";
+  await using _screen = await opening;
+  await expect
+    .element(
+      page.getByText("Your company gateway at gateway.example.com, set by your LibraOS account."),
+    )
+    .toBeVisible();
+  await page.getByRole("button", { name: "Remove key" }).click();
+  expect(keysSent()).toEqual([{ action: "clear" }]);
+  // Read again, as it is the account's no more.
+  await expect.poll(() => fake.creditsRefreshed.mock.calls.length).toBe(1);
 });

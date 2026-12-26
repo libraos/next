@@ -1,31 +1,40 @@
 import {
+  type CustomGatewayAgent,
   type CustomGatewayMediaModel,
   type CustomModelSetting,
-  LIBRAOS_GATEWAY_ORIGIN,
+  libraosGatewayOrigin,
   type LibraosGatewayModel,
 } from "@t3tools/contracts";
 import type { EndpointKeyModels } from "@t3tools/provider-core/server/snapshotProbe";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Deferred from "effect/Deferred";
 import * as Ref from "effect/Ref";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ServerConfig from "../config.ts";
 import {
   type ClaudeModelCatalog,
   scopeClaudeModelCatalog,
 } from "../provider/ClaudeModelCatalog.ts";
 import {
+  enterpriseKeyModels,
   GATEWAY_KEY_SECRET,
   gatewayAgentModels,
   gatewayRefusal,
   isKeyRefusal,
+  parseCodingAgents,
   parseGatewayMediaModels,
   parseGatewayModels,
+  parseGeminiEndpoints,
+  parseGeminiModels,
 } from "./gatewaySetup.ts";
 import { certificateProblem } from "../agentd/systemCertificates.ts";
+import { isRelayToken, throughRelay } from "./relayRoute.ts";
 
 const CHECK_TIMEOUT = Duration.seconds(15);
 
@@ -35,6 +44,8 @@ export type GatewayModelsAnswer =
       readonly models: ReadonlyArray<LibraosGatewayModel>;
       /** Listed models that are not for chat: video, image, audio or vectors. */
       readonly media: ReadonlyArray<CustomGatewayMediaModel>;
+      /** Models the list says Gemini's own API serves, `only` there; empty without `endpoints`. */
+      readonly gemini: ReadonlyMap<string, { readonly only: boolean }>;
     }
   /** 401/403: the key is revoked, deleted or may not list models. */
   | { readonly kind: "refused"; readonly message: string }
@@ -107,7 +118,12 @@ export const askModels = Effect.fn("Gateway.askModels")(function* (gateway: {
             kind: "unavailable",
             message: `${gateway.name} answered with an unreadable model list.`,
           }
-        : { kind: "models", models, media: parseGatewayMediaModels(body) }
+        : {
+            kind: "models",
+            models,
+            media: parseGatewayMediaModels(body),
+            gemini: parseGeminiEndpoints(body),
+          }
     ) satisfies GatewayModelsAnswer;
   });
   // The deadline covers the body too: a gateway that stalls mid-answer must not hold a refresh.
@@ -117,9 +133,59 @@ export const askModels = Effect.fn("Gateway.askModels")(function* (gateway: {
   );
 });
 
+/** A gateway's JSON answer at `url`, or null for any failure: what it adds is a hint. */
+const askHint = Effect.fn("Gateway.askHint")(function* (
+  url: string,
+  key: (request: HttpClientRequest.HttpClientRequest) => HttpClientRequest.HttpClientRequest,
+) {
+  const http = yield* HttpClient.HttpClient;
+  const request = key(HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson));
+  return yield* http.execute(request).pipe(
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+    Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+    Effect.flatMap((response) =>
+      response.status >= 200 && response.status < 300 ? response.json : Effect.succeed(null),
+    ),
+    Effect.timeoutOption(CHECK_TIMEOUT),
+    Effect.map(Option.getOrNull),
+    Effect.orElseSucceed((): unknown => null),
+  );
+});
+
+/**
+ * The agents a Computing Gateway holds each of `key`'s models to (`<base>/coding-agents`); null
+ * when it does not say (an older gateway, or another kind of endpoint).
+ */
+export const askCodingAgents = Effect.fn("Gateway.askCodingAgents")(function* (gateway: {
+  readonly base: string;
+  readonly key: string | null;
+}): Effect.fn.Return<
+  ReadonlyMap<string, ReadonlyArray<CustomGatewayAgent>> | null,
+  never,
+  HttpClient.HttpClient
+> {
+  const { key } = gateway;
+  const body = yield* askHint(`${gateway.base}/coding-agents`, (request) =>
+    key === null ? request : HttpClientRequest.bearerToken(request, key),
+  );
+  return body === null ? null : parseCodingAgents(body);
+});
+
+/** The models a gateway serves on Gemini's own API (`<origin>/v1beta/models`); null if it does not say. */
+export const askGeminiModels = Effect.fn("Gateway.askGeminiModels")(function* (gateway: {
+  readonly origin: string;
+  readonly key: string | null;
+}): Effect.fn.Return<ReadonlyArray<string> | null, never, HttpClient.HttpClient> {
+  const { key } = gateway;
+  const body = yield* askHint(`${gateway.origin}/v1beta/models`, (request) =>
+    key === null ? request : HttpClientRequest.setHeader(request, "x-goog-api-key", key),
+  );
+  return body === null ? null : parseGeminiModels(body);
+});
+
 /** Asks LibraOS Gateway which models `key` allows. */
 export const askGatewayModels = (key: string) =>
-  askModels({ base: `${LIBRAOS_GATEWAY_ORIGIN}/v1`, name: "LibraOS Gateway", key });
+  askModels({ base: `${libraosGatewayOrigin()}/v1`, name: "LibraOS Gateway", key });
 
 /**
  * Reads, each time it runs, the key this app connected to the Gateway (a sign-in's model key or a
@@ -138,20 +204,61 @@ export const makeConnectedGatewayKey = Effect.gen(function* () {
   });
 });
 
+/** Marked while Console's plans last said Enterprise for the connected key's account. */
+export const enterpriseMarkerFile = (path: Path.Path, stateDir: string) =>
+  path.join(stateDir, "agentd", "libraos-gateway-enterprise");
+
+/** Reads, each time it runs, whether the connected key's account is on Enterprise. */
+const makeConnectedEnterprise = Effect.gen(function* () {
+  const config = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+  const fs = yield* Effect.serviceOption(FileSystem.FileSystem);
+  const path = yield* Effect.serviceOption(Path.Path);
+  if (Option.isNone(config) || Option.isNone(fs) || Option.isNone(path)) {
+    return Effect.succeed(false);
+  }
+  return fs.value
+    .exists(enterpriseMarkerFile(path.value, config.value.stateDir))
+    .pipe(Effect.orElseSucceed(() => false));
+});
+
 /**
  * Every model the key an agent sends to the Gateway allows (`family`'s own without the prefix, the
  * rest by full id); another endpoint is not asked. Down Gateway: the key's last answer (a refusal is empty),
- * else `known` only for the connected key it was stored from, else none.
+ * else `known` only for the connected key it was stored from, else none. On Enterprise the connected
+ * key's list is split by agent as the saved lists are, since the probes list it in their place.
  */
 export const makeGatewayKeyModels = Effect.fn("LibraosGateway.makeGatewayKeyModels")(function* (
   family?: "anthropic" | "openai",
 ) {
   const http = yield* HttpClient.HttpClient;
   const connectedKey = yield* makeConnectedGatewayKey;
+  const connectedEnterprise = yield* makeConnectedEnterprise;
+  // Kept before the Enterprise split, so a plan that changes later splits it as the plan is then.
   // In memory only, beside the environment the key was read from; never written or logged.
   const lastAllowed = new Map<string, ReadonlyArray<CustomModelSetting>>();
-  const keyModels: EndpointKeyModels = ({ endpoint, key, known }) => {
-    if (endpoint !== LIBRAOS_GATEWAY_ORIGIN) return Effect.undefined;
+  const forPlan = Effect.fn("LibraosGateway.keyModelsForPlan")(function* (
+    key: string,
+    models: ReadonlyArray<CustomModelSetting>,
+  ) {
+    if (models.length === 0 || !(yield* connectedEnterprise)) return models;
+    const connected = yield* connectedKey;
+    return Option.isSome(connected) && connected.value === key
+      ? enterpriseKeyModels(models, family)
+      : models;
+  });
+  const keyModels: EndpointKeyModels = ({ endpoint, key: sent, known }) => {
+    if (throughRelay(endpoint) !== libraosGatewayOrigin()) return Effect.undefined;
+    // An agent at the relay sends its token, which the relay swaps for the connected key.
+    if (isRelayToken(sent)) {
+      return connectedKey.pipe(
+        Effect.flatMap((key) =>
+          Option.isSome(key)
+            ? keyModels({ endpoint, key: key.value, ...(known === undefined ? {} : { known }) })
+            : Effect.succeed([]),
+        ),
+      );
+    }
+    const key = sent;
     if (!key) return Effect.succeed([]);
     return askGatewayModels(key).pipe(
       Effect.provideService(HttpClient.HttpClient, http),
@@ -178,6 +285,7 @@ export const makeGatewayKeyModels = Effect.fn("LibraosGateway.makeGatewayKeyMode
           ),
         );
       }),
+      Effect.flatMap((models) => forPlan(key, models)),
     );
   };
   return keyModels;

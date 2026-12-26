@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Tests use Node's glob matcher to verify electron-builder exclusions.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests use Node's glob matcher to verify electron-builder exclusions.
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 
@@ -23,14 +23,20 @@ import {
   DESKTOP_FILE_EXCLUSIONS,
   LINUX_REQUIRED_RESOURCE_EXECUTABLES,
   packWindowsServerAsar,
+  pruneOnnxBindings,
   renderMacPasskeyEntitlements,
   renderMacRuntimeEntitlements,
   resolveMacFileExclusions,
   resolveMacWebAuthnEntitlements,
   resolveMacPasskeySigningConfiguration,
   resolveMergedStageDependencies,
+  StagePackageMutationOutsideStageError,
   stageWslRuntimeArchive,
+  CodexStageError,
   stageAgentdCli,
+  PortableGitStageError,
+  stageCodex,
+  stagePortableGit,
   AgentdCliMissingError,
   AgentdCliStageError,
   validateLinuxPackagedPayload,
@@ -372,8 +378,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       assert.deepStrictEqual(release.publish, [
         {
           provider: "github",
-          owner: "pingdotgg",
-          repo: "t3code",
+          owner: "libraos",
+          repo: "next",
           releaseType: "release",
         },
       ]);
@@ -391,6 +397,27 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
       assert.notProperty(signedRelease.extraMetadata, "agentdUpdateInstall");
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "libraos/next" } }),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("omits the upstream update feed in a release build", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        "0.8.0",
+        true,
+        false,
+        undefined,
+        undefined,
+      );
+      assert.isNull(config.publish);
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
@@ -491,7 +518,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "pingdotgg/t3code" } }),
+          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "libraos/next" } }),
         ),
       ),
     ),
@@ -760,6 +787,77 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         "core",
       );
       assert.isFalse(yield* fs.exists(path.join(stageResourcesDir, "agentd/agentd.exe")));
+    }),
+  );
+
+  it.effect("bundles the target's pinned Codex only when its sha256 matches", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-stage-test-" });
+      const distDir = path.join(tempDir, "dist");
+      const stageResourcesDir = path.join(tempDir, "resources");
+      const staged = path.join(stageResourcesDir, "codex/codex-package.tar.gz");
+      yield* fs.makeDirectory(distDir, { recursive: true });
+      yield* fs.writeFileString(path.join(distDir, "codex-package-win.tar.gz"), "win");
+      yield* fs.writeFileString(path.join(distDir, "codex-package-linux.tar.gz"), "altered");
+      const asset = (target: string, text: string) => ({
+        target,
+        sha256: NodeCrypto.createHash("sha256").update(text).digest("hex"),
+        archiveBytes: text.length,
+      });
+      const stage = (
+        env: Record<string, string>,
+        platform: "win" | "linux" | "mac",
+        arch: "x64" | "universal" = "x64",
+      ) =>
+        stageCodex({
+          stageResourcesDir,
+          platform,
+          arch,
+          assets: { "win32-x64": asset("win", "win"), "linux-x64": asset("linux", "linux") },
+        }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env }))));
+
+      assert.instanceOf(yield* stage({}, "win").pipe(Effect.flip), CodexStageError);
+      yield* stage({ AGENTD_ALLOW_NO_BUNDLE: "1" }, "win");
+      assert.isFalse(yield* fs.exists(staged));
+
+      const env = { CODEX_DIST_DIR: distDir };
+      yield* stage(env, "win");
+      assert.equal(yield* fs.readFileString(staged), "win");
+      assert.instanceOf(yield* stage(env, "linux").pipe(Effect.flip), CodexStageError);
+      assert.isFalse(yield* fs.exists(staged));
+      assert.instanceOf(yield* stage(env, "mac", "universal").pipe(Effect.flip), CodexStageError);
+    }),
+  );
+
+  it.effect("bundles the pinned PortableGit in the Windows app only", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-git-stage-test-" });
+      const stageResourcesDir = path.join(tempDir, "resources");
+      const staged = path.join(stageResourcesDir, "git/portable-git.7z");
+      yield* fs.writeFileString(path.join(tempDir, "git.7z.exe"), "git");
+      const stage = (env: Record<string, string>, platform: "win" | "linux", text = "git") =>
+        stagePortableGit({
+          stageResourcesDir,
+          platform,
+          arch: "x64",
+          release: {
+            asset: "git.7z.exe",
+            sha256: NodeCrypto.createHash("sha256").update(text).digest("hex"),
+          },
+        }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env }))));
+      const env = { PORTABLE_GIT_DIST_DIR: tempDir };
+
+      yield* stage({}, "linux");
+      assert.isFalse(yield* fs.exists(staged));
+      assert.instanceOf(yield* stage({}, "win").pipe(Effect.flip), PortableGitStageError);
+      yield* stage(env, "win");
+      assert.equal(yield* fs.readFileString(staged), "git");
+      assert.instanceOf(yield* stage(env, "win", "other").pipe(Effect.flip), PortableGitStageError);
+      assert.isFalse(yield* fs.exists(staged));
     }),
   );
 
@@ -1287,7 +1385,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-wsl-runtime-stage-" });
         const sourceArchivePath = yield* makeLinuxCliArchiveFixture({
           root,
-          stem: "t3-1.2.3-linux-x64",
+          stem: "libraos-next-1.2.3-linux-x64",
         });
         const stageAppDir = path.join(root, "app");
         const archivePath = path.join(stageAppDir, WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE.from);
@@ -1302,6 +1400,111 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.deepStrictEqual(staged, source);
         const hash = yield* fs.readFileString(hashPath);
         assert.equal(hash, `${NodeCrypto.createHash("sha256").update(source).digest("hex")}\n`);
+      }),
+    ),
+  );
+
+  it.effect("refuses to prune onnxruntime-node bindings that resolve outside the stage", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-gvs-guard-" });
+        const externalStore = path.join(root, "global-virtual-store/onnxruntime-node");
+        const stageDir = path.join(root, "stage");
+
+        yield* fs.makeDirectory(path.join(externalStore, "bin/napi-v6/linux/x64"), {
+          recursive: true,
+        });
+        yield* fs.makeDirectory(path.join(externalStore, "bin/napi-v6/darwin/arm64"), {
+          recursive: true,
+        });
+        yield* fs.writeFileString(
+          path.join(externalStore, "bin/napi-v6/darwin/arm64/onnxruntime_binding.node"),
+          "darwin-binary",
+        );
+        yield* fs.makeDirectory(path.join(stageDir, "node_modules"), { recursive: true });
+
+        if (symlinksSupported) {
+          yield* fs.symlink(externalStore, path.join(stageDir, "node_modules/onnxruntime-node"));
+
+          const exit = yield* Effect.exit(pruneOnnxBindings(stageDir, "linux", "x64"));
+          assert.isTrue(Exit.isFailure(exit));
+          if (Exit.isFailure(exit)) {
+            const err = Cause.squash(exit.cause);
+            assert.instanceOf(err, StagePackageMutationOutsideStageError);
+          }
+          assert.isTrue(
+            yield* fs.exists(
+              path.join(externalStore, "bin/napi-v6/darwin/arm64/onnxruntime_binding.node"),
+            ),
+          );
+
+          yield* fs.remove(path.join(stageDir, "node_modules/onnxruntime-node"));
+        }
+
+        const localStore = path.join(
+          stageDir,
+          "node_modules/.pnpm/onnxruntime-node@1.0.0/node_modules/onnxruntime-node",
+        );
+        yield* fs.makeDirectory(path.join(localStore, "bin/napi-v6/linux/x64"), {
+          recursive: true,
+        });
+        yield* fs.makeDirectory(path.join(localStore, "bin/napi-v6/linux/arm64"), {
+          recursive: true,
+        });
+        yield* fs.makeDirectory(path.join(localStore, "bin/napi-v6/darwin/arm64"), {
+          recursive: true,
+        });
+        if (symlinksSupported) {
+          yield* fs.symlink(localStore, path.join(stageDir, "node_modules/onnxruntime-node"));
+        } else {
+          yield* fs.copy(localStore, path.join(stageDir, "node_modules/onnxruntime-node"));
+        }
+
+        yield* pruneOnnxBindings(stageDir, "linux", "x64");
+        assert.isTrue(
+          yield* fs.exists(
+            path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6/linux/x64"),
+          ),
+        );
+        assert.isFalse(
+          yield* fs.exists(
+            path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6/linux/arm64"),
+          ),
+        );
+        assert.isFalse(
+          yield* fs.exists(path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6/darwin")),
+        );
+      }),
+    ),
+  );
+
+  it.effect("keeps only the ONNX dylib the macOS binding loads", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const stageDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-onnx-dylib-" });
+        const machineDir = path.join(
+          stageDir,
+          "node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64",
+        );
+        yield* fs.makeDirectory(machineDir, { recursive: true });
+        for (const file of [
+          "onnxruntime_binding.node",
+          "libonnxruntime.1.dylib",
+          "libonnxruntime.1.31.1.dylib",
+        ]) {
+          yield* fs.writeFileString(path.join(machineDir, file), file);
+        }
+
+        yield* pruneOnnxBindings(stageDir, "mac", "arm64");
+
+        assert.deepStrictEqual((yield* fs.readDirectory(machineDir)).toSorted(), [
+          "libonnxruntime.1.dylib",
+          "onnxruntime_binding.node",
+        ]);
       }),
     ),
   );

@@ -3,8 +3,12 @@ import {
   deriveEffectiveComposerModelState,
   useComposerDraftModelState,
 } from "../../composerDraftStore";
-import { draftModelSelectionApplies } from "../../lib/chatThreadActions";
 import {
+  draftModelSelectionApplies,
+  hasExplicitComposerModelSelection,
+} from "../../lib/chatThreadActions";
+import {
+  isWorkspaceGatewayInstanceId,
   type ModelSelection,
   type ProjectId,
   ProviderDriverKind,
@@ -37,6 +41,8 @@ export function useComposerProviderModel(
     readonly projectModelSelection: ModelSelection | null | undefined;
     readonly promptInjectionState: ReturnType<typeof getComposerPromptInjectionState>;
     readonly threadStarted: boolean;
+    /** Shown in place of the draft's own model. */
+    readonly shownModelSelection?: ModelSelection | null;
   },
 ) {
   const {
@@ -51,8 +57,19 @@ export function useComposerProviderModel(
     lockedProvider,
     lockedInstanceId,
     threadStarted,
+    shownModelSelection,
   } = input;
-  const draftModelState = useComposerDraftModelState(threadRef);
+  const storedModelState = useComposerDraftModelState(threadRef);
+  const draftModelState = shownModelSelection
+    ? {
+        ...storedModelState,
+        activeProvider: shownModelSelection.instanceId,
+        modelSelectionByProvider: {
+          ...storedModelState.modelSelectionByProvider,
+          [shownModelSelection.instanceId]: shownModelSelection,
+        },
+      }
+    : storedModelState;
   const providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry> = providerInstanceEntriesFor(
     providerStatuses,
     settings,
@@ -68,9 +85,21 @@ export function useComposerProviderModel(
     ],
     lockedProvider,
     lockedInstanceId,
+    chosen:
+      draftModelSelectionApplies(draftModelState, threadStarted) &&
+      (hasExplicitComposerModelSelection(draftModelState) ||
+        (shownModelSelection != null &&
+          isWorkspaceGatewayInstanceId(shownModelSelection.instanceId))),
   });
+  // A choice this machine lacks stays shown, and unsendable, rather than another provider's model.
+  const missingSelection =
+    selection.missingInstanceId === undefined
+      ? undefined
+      : draftModelState.modelSelectionByProvider[selection.missingInstanceId];
   const selectedInstanceId =
-    selection.selectedProviderEntry?.instanceId ?? NO_PROVIDER_MODEL_SELECTION.instanceId;
+    selection.selectedProviderEntry?.instanceId ??
+    selection.missingInstanceId ??
+    NO_PROVIDER_MODEL_SELECTION.instanceId;
   const selectedProvider: ProviderDriverKind =
     selection.selectedProviderEntry?.driverKind ?? selection.requestedDriverKind;
   const modelState = deriveEffectiveComposerModelState({
@@ -85,13 +114,19 @@ export function useComposerProviderModel(
     settings,
   });
   const selectedProviderModels = selection.selectedProviderEntry?.models ?? NO_PROVIDER_MODELS;
-  const composerProviderState = getComposerProviderState({
+  const selectedModel = missingSelection?.model ?? modelState.selectedModel;
+  const providerState = getComposerProviderState({
     provider: selectedProvider,
-    model: modelState.selectedModel,
+    model: selectedModel,
     models: selectedProviderModels,
     promptInjectionState,
     modelOptions: modelState.modelOptions?.[selectedInstanceId],
   });
+  // No list here says which options the model has, so it keeps those it was picked with.
+  const composerProviderState =
+    missingSelection === undefined
+      ? providerState
+      : { ...providerState, modelOptionsForDispatch: missingSelection.options };
   return {
     providerInstanceEntries,
     ...selection,
@@ -99,7 +134,7 @@ export function useComposerProviderModel(
     selectedProvider,
     selectedProviderModels,
     composerModelOptions: modelState.modelOptions,
-    selectedModel: modelState.selectedModel,
+    selectedModel,
     composerProviderState,
   };
 }

@@ -12,12 +12,12 @@ The session token lives only in the sign-in's fiber: it is not stored, logged or
 
 ## Upstream files changed
 
-- `packages/contracts/src/rpc.ts`: Add the `libraosGateway.signInStart`, `.signInWait` and `.signInCancel` RPCs.
-- `packages/contracts/src/clientRpcPermissions.ts`: The three sign-in RPCs need the environment-maintain scope, as connect does.
-- `apps/server/src/observability/RpcInstrumentation.ts`: Name the three RPCs' span group.
-- `apps/server/src/ws.ts`: Route the three RPCs to the Gateway service.
+- `packages/contracts/src/rpc.ts`: Add the `libraosGateway.signInStart`, `.signInWait` and `.signInCancel` RPCs. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: The three sign-in RPCs need the environment-maintain scope, as connect does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: Name the three RPCs' span group. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: Route the three RPCs to the Gateway service. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/onboarding/ConnectEndpointScreen.tsx`: The Gateway panel's sign-in, waiting-for-approval and revoke views; the key form behind "Use an API key instead".
-- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx`: Sign-in is the first view; the key field opens from "Use an API key instead".
+- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx`: Sign-in is the first view; the key field opens from "Use an API key instead". See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Ours: `packages/contracts/src/libraosGateway.ts`, `apps/server/src/gateway/` (`deviceSignIn.ts` new, `LibraosGateway.ts` and its test), `apps/web/src/lib/libraosGatewayState.ts`.
 

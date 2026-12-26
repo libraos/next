@@ -1,4 +1,10 @@
-import { type AgentdCloudPlanUsage, EnvironmentId } from "@t3tools/contracts";
+import {
+  type AgentdCloudPlanUsage,
+  EnvironmentId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import { libraosLimitAccount } from "@t3tools/shared/usageLimits";
 import { libraosCopy } from "@t3tools/shared/usageLimitsCopy";
 import { expect, it } from "vite-plus/test";
@@ -70,4 +76,38 @@ it("shows allowance windows, worker minutes, or both as reported by LibraOS", as
   await screen.rerender(limits(minutes));
   await expect.element(allowance).not.toBeInTheDocument();
   await expect.element(screen.getByText("240 of 300 min left")).toBeVisible();
+});
+
+it("says a signed-in agent's limits are unavailable instead of leaving it out", async () => {
+  const pi = {
+    instanceId: ProviderInstanceId.make("pi"),
+    driver: ProviderDriverKind.make("pi"),
+    displayName: "Pi",
+    enabled: true,
+    installed: true,
+    version: null,
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt,
+    models: [],
+    slashCommands: [],
+    skills: [],
+  } satisfies ServerProvider;
+  const presentations = new Map([
+    [
+      EnvironmentId.make("desk"),
+      { entry: { target: { label: "Desk" } }, serverConfig: { providers: [pi] } },
+    ],
+  ]);
+  await using screen = await render(
+    <UsageLimitsPooled presentations={presentations} now={Date.parse(checkedAt)} />,
+  );
+  await expect
+    .element(screen.getByText("Pi: Usage limits unavailable. This agent does not report them."))
+    .toBeVisible();
+  await expect
+    .element(
+      screen.getByText("No provider on the selected environments reports subscription limits."),
+    )
+    .not.toBeInTheDocument();
 });

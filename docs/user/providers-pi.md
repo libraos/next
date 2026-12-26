@@ -4,9 +4,9 @@ Run your existing [Pi](https://pi.dev) (**0.84.3+**, Node.js **22.19+**) install
 
 ## Set up Pi
 
-1. Install Pi on the server machine (via Pi's installer or `npm install -g --ignore-scripts @earendil-works/pi-coding-agent`).
-2. Run `pi` and `/login` in a terminal on the server (over SSH for remote hosts, or set your model provider's API key in the Pi instance's environment variables).
-3. Open **Settings → Providers**, enable **Pi**, and refresh. Set **Binary path** if `pi` isn't on `PATH`.
+1. Install Pi on the server machine (via Pi's installer or `npm install -g --ignore-scripts @earendil-works/pi-coding-agent`). Optional: LibraOS Next ships Pi and uses it when no **Binary path** is set and no `pi` is on `PATH` (your own install wins).
+2. Sign Pi in to a model provider. With your own install, run `pi` and `/login` in a terminal on the server (over SSH for remote hosts). With the shipped Pi there is no `pi` command: set your model provider's API key in the Pi instance's environment variables, or connect Pi to the [LibraOS Gateway](./welcome-page.md#api-keys-and-gateways).
+3. Open **Settings → Providers**, enable **Pi**, and refresh. Optional: set **Binary path** to use a Pi that isn't on `PATH`.
 
 - In **Launch arguments**, `--provider` must be paired with `--model`. Flags that alter Pi's execution mode or session selection are rejected because LibraOS Next manages them.
 - Update installer-managed Pi with `pi update`, or via your package manager (e.g. `nix profile upgrade pi`).
@@ -14,6 +14,7 @@ Run your existing [Pi](https://pi.dev) (**0.84.3+**, Node.js **22.19+**) install
 ## Features and extensions
 
 - **Models, thinking & speed**: Discovers Pi models, thinking levels, and `serviceTiers` (exposed as a speed picker).
+- Anthropic's Claude Fable 5.2, Claude Mythos 5.2, and Claude Opus 5.5 get a Fast option without a custom Pi model definition. Fast on Anthropic's Messages API sends `speed`; other selected tiers send `service_tier`. Standard leaves the endpoint's default.
 - **Native sessions**: Resume, rollback, and same-instance forks use Pi's native session files; switching providers uses a [portable handoff](./portable-handoffs.md).
 - **Skills & extensions**: Pi user and trusted project skills appear in `$`. Extension `select`, `confirm`, `input`, and `editor` dialogs render in the composer, notifications appear in the activity log, and status text appears near the composer.
 - **Subagents**: Pi's example `subagent` extension displays task progress and results (read-only).
@@ -30,4 +31,5 @@ Run your existing [Pi](https://pi.dev) (**0.84.3+**, Node.js **22.19+**) install
 
 - **Untrusted project folder**: If Pi skips project extensions/skills/MCP, run `pi` in that folder on the server (with the same `PI_CODING_AGENT_DIR` if set), run `/trust`, and start a new thread in that worktree. Add `--no-approve` to launch arguments to keep project files disabled without the notice.
 - **Discovery fails**: LibraOS Next keeps Pi usable with `Pi default` so an interactive session can handle startup prompts.
+- **Session file missing**: If a thread's saved Pi session file has been deleted or is empty, your next message starts a new Pi session. That session gets the thread's history as a [portable handoff](./portable-handoffs.md), shown as **Recovered context**. Pi then works from that history, not from its original session.
 - **Context window**: Enable **Settings → Appearance → Thread details → Context window** (some model providers report usage only after the first reply completes).

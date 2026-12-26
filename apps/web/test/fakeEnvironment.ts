@@ -2,6 +2,7 @@
 // session that answers the shell, thread and config subscriptions from fixtures. Other RPCs
 // stay pending so nothing retries on timers. Everything above the wire is the app's own.
 import {
+  AgentdFolderSyncError,
   AuthStandardClientScopes,
   EnvironmentId,
   ExecutionEnvironmentDescriptor,
@@ -17,6 +18,8 @@ import {
   TurnItemId,
   WS_METHODS,
   WsRpcGroup,
+  type AgentdFolderSync,
+  type AgentdFolderSyncEvent,
   type VcsStatusStreamEvent,
   type ModelSelection,
   type OrchestrationProjectShell,
@@ -69,7 +72,9 @@ const descriptor = {
     repositoryIdentity: true,
     sideChats: true,
     freshContext: true,
+    worktreeLaunchWithoutBaseRef: true,
     fileAttachments: { maxUploadBytes: 10_000_000 },
+    threadStop: true,
   },
 };
 const auth = {
@@ -231,6 +236,7 @@ function run(
 }
 
 export interface FakeThread {
+  readonly busy?: boolean;
   /** Defaults to `PROJECT_ID`. */
   readonly projectId?: ProjectId;
   /** Makes this a side chat of that thread. */
@@ -254,6 +260,10 @@ export interface FakeThread {
   /** Makes this a thread a linked environment's agent started, delegated from that thread. */
   readonly linkOrigin?: OrchestrationV2ThreadShell["linkOrigin"];
   readonly delegatedFrom?: OrchestrationV2ThreadShell["delegatedFrom"];
+  /** Where the server says the thread's move to another machine stands. */
+  readonly handoff?: OrchestrationV2ThreadShell["handoff"];
+  /** Makes the last run one that failed with this code. */
+  readonly lastErrorCode?: string;
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
@@ -306,6 +316,11 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     ...(thread.pullRequests === undefined ? {} : { pullRequests: thread.pullRequests }),
     ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
     ...(thread.delegatedFrom === undefined ? {} : { delegatedFrom: thread.delegatedFrom }),
+    ...(thread.handoff === undefined ? {} : { handoff: thread.handoff }),
+    ...(thread.lastErrorCode === undefined
+      ? {}
+      : { lastError: "Refused.", lastErrorCode: thread.lastErrorCode }),
+    ...(thread.busy ? { pendingBackgroundTasks: [{ taskId: "task-1", kind: "command" }] } : {}),
     lineage: {
       rootThreadId: parentOf(thread) ?? thread.id,
       parentThreadId: parentOf(thread) ?? null,
@@ -318,7 +333,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     latestRunId: latest?.id ?? null,
     activeRunId: null,
     // Idle reads as waiting on the user, which shows a per-second duration in the sidebar.
-    status: latest ? "completed" : "idle",
+    status: latest ? (thread.lastErrorCode === undefined ? "completed" : "failed") : "idle",
     pendingRuntimeRequest: null,
     latestVisibleMessage: null,
     latestUserMessageAt: AT,
@@ -400,6 +415,8 @@ const json = (body: unknown, status = 200) =>
 const threadSubscribers = new Map<string, Queue.Queue<OrchestrationV2ThreadStreamItem>>();
 let terminalMetadataSubscriber: Queue.Queue<TerminalMetadataStreamEvent> | null = null;
 let shellSubscriber: Queue.Queue<OrchestrationV2ShellStreamItem> | null = null;
+// Every machine's, as each connection has a subscription of its own.
+const shellSubscribers = new Set<Queue.Queue<OrchestrationV2ShellStreamItem>>();
 let threads: ReadonlyArray<FakeThread> = [];
 let dispatched: OrchestrationV2Command[] = [];
 let acceptCommands = false;
@@ -425,15 +442,74 @@ const shellSnapshot = (): OrchestrationV2ShellStreamItem => ({
     archivedThreads: [],
   },
 });
+let unreadFolder: ProjectId | null = null;
+// As the server says where it looked for a Git remote: a project without one there has none.
+const lookedForRemotes = (
+  at = projects.filter((each) => each.id !== unreadFolder),
+): OrchestrationV2ShellStreamItem => ({
+  kind: "snapshot",
+  snapshot: {
+    schemaVersion: 1,
+    snapshotSequence: sequence,
+    projects: at,
+    threads: [],
+    archivedThreads: [],
+  },
+  resolvedRepositoryIdentityRoots: at.map((each) => each.workspaceRoot),
+});
+/** The server has now looked in the `unreadFolder`, and found this Git remote or none. */
+export function findRemote(repositoryIdentity: OrchestrationProjectShell["repositoryIdentity"]) {
+  const looked = (each: OrchestrationProjectShell) => each.id === unreadFolder;
+  projects = projects.map((each) => (looked(each) ? { ...each, repositoryIdentity } : each));
+  const item = lookedForRemotes(projects.filter(looked));
+  unreadFolder = null;
+  for (const subscriber of shellSubscribers) Effect.runSync(Queue.offer(subscriber, item));
+}
+/** The project was removed, and another added in its folder, where the server hasn't looked yet. */
+export function replaceProject(gone: ProjectId, added: ProjectId) {
+  const replaced = (each: OrchestrationProjectShell) => each.id === gone;
+  projects = projects.map((each) =>
+    replaced(each) ? { ...each, id: added, repositoryIdentity: null } : each,
+  );
+  unreadFolder = added;
+  publishSnapshots();
+}
 const publishSnapshots = () => {
   for (const subscriber of configSubscribers) {
     Effect.runSync(Queue.offer(subscriber, configSnapshot()));
   }
-  if (shellSubscriber !== null) {
-    sequence += 1;
-    Effect.runSync(Queue.offerAll(shellSubscriber, [shellSnapshot(), { kind: "synchronized" }]));
-  }
+  sequence += 1;
+  for (const subscriber of shellSubscribers)
+    Effect.runSync(
+      Queue.offerAll(subscriber, [shellSnapshot(), lookedForRemotes(), { kind: "synchronized" }]),
+    );
 };
+/** The server's news of a thread's move, which every client gets with the thread. */
+export function setThreadHandoff(id: ThreadId, handoff: FakeThread["handoff"]) {
+  changeThread(id, (thread) => {
+    const { handoff: _before, ...rest } = thread;
+    return handoff === undefined ? rest : { ...rest, handoff };
+  });
+}
+/** A command the thread's last turn left running. */
+export const setThreadBusy = (id: ThreadId, busy: boolean) =>
+  changeThread(id, (thread) => ({ ...thread, busy }));
+
+function changeThread(id: ThreadId, change: (thread: FakeThread) => FakeThread) {
+  threads = threads.map((thread) => (thread.id === id ? change(thread) : thread));
+  const moved = threads.find((thread) => thread.id === id);
+  if (moved === undefined) throw new Error(`No thread ${id}`);
+  sequence += 1;
+  for (const subscriber of shellSubscribers)
+    Effect.runSync(
+      Queue.offer(subscriber, {
+        kind: "thread.updated",
+        sequence,
+        location: "active",
+        thread: shellOf(moved),
+      }),
+    );
+}
 const configSubscribers = new Set<Queue.Queue<ReturnType<typeof configSnapshot>>>();
 const subscribeConfig = () =>
   subscribe([configSnapshot()], (queue) => {
@@ -457,19 +533,38 @@ const subscribe = <A>(first: ReadonlyArray<A>, register?: (queue: Queue.Queue<A>
     }),
   );
 
+let folderSyncs: ReadonlyArray<AgentdFolderSync> = [];
+const folderSyncSubscribers = new Set<Queue.Queue<AgentdFolderSyncEvent>>();
+/** The folders outside Git that have a copy, told to every client; see `fakeFolderSync.ts`. */
+export function publishFolderSyncs(next: ReadonlyArray<AgentdFolderSync>) {
+  folderSyncs = next;
+  for (const subscriber of folderSyncSubscribers)
+    Effect.runSync(Queue.offer(subscriber, { kind: "folders", folders: next }));
+}
+
 const handlers: Record<string, (input: never) => unknown> = {
+  // As a server that can't say; `fakeFolderSync.ts` answers for one that copies folders.
+  [WS_METHODS.agentdFolderSyncCheck]: () =>
+    Effect.fail(new AgentdFolderSyncError({ reason: "failed", message: "No answer." })),
+  [WS_METHODS.agentdSubscribeFolderSync]: () =>
+    subscribe<AgentdFolderSyncEvent>([{ kind: "folders", folders: folderSyncs }], (queue) => {
+      folderSyncSubscribers.add(queue);
+      return () => {
+        folderSyncSubscribers.delete(queue);
+      };
+    }),
   // Recorded, and accepted only when the scenario asks, since a pending command holds every
   // later command on its thread. Accepted commands' events never arrive.
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>
     Effect.suspend(() => {
       dispatched.push(command);
       if (acceptCommands && !holdCommand(command)) {
-        if (command.type !== "thread.fork" || !command.sideChat || shellSubscriber === null)
+        if (command.type !== "thread.fork" || shellSubscriber === null)
           return Effect.succeed({ sequence: sequence + 1 });
         const fork: FakeThread = {
           id: command.targetThreadId,
-          title: command.title ?? "Side chat",
-          sideChatOf: command.sourceThreadId,
+          title: command.title ?? (command.sideChat ? "Side chat" : "Fork"),
+          ...(command.sideChat ? { sideChatOf: command.sourceThreadId } : {}),
           runs: [],
           items: [],
         };
@@ -495,10 +590,12 @@ const handlers: Record<string, (input: never) => unknown> = {
     }),
   [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: () =>
     subscribe<OrchestrationV2ShellStreamItem>(
-      [shellSnapshot(), { kind: "synchronized" }],
+      [shellSnapshot(), lookedForRemotes(), { kind: "synchronized" }],
       (queue) => {
         shellSubscriber = queue;
+        shellSubscribers.add(queue);
         return () => {
+          shellSubscribers.delete(queue);
           if (shellSubscriber === queue) shellSubscriber = null;
         };
       },
@@ -531,6 +628,7 @@ const handlers: Record<string, (input: never) => unknown> = {
         : [],
     });
   },
+  [WS_METHODS.agentdFolderGit]: () => Effect.succeed({ needsGit: false }),
   [WS_METHODS.subscribeVcsStatus]: () =>
     subscribe<VcsStatusStreamEvent>([], (queue) => {
       vcsStatusSubscriber = queue;
@@ -587,19 +685,30 @@ export const fakeDriver = {
 };
 export type FakeDriver = typeof fakeDriver;
 
-const realFetch = globalThis.fetch;
-// The app polls for its environment from import, before a test installs one. Hold that
-// first discovery until then, so it neither asks the dev server nor waits for the next poll.
-let releaseFirstDiscovery = () => {};
-const firstInstall = new Promise<void>((resolve) => (releaseFirstDiscovery = resolve));
-globalThis.fetch = (input, init) =>
-  new URL(input instanceof Request ? input.url : String(input), window.location.href).pathname ===
-  "/.well-known/t3/environment"
-    ? firstInstall.then(() => globalThis.fetch(input, init))
-    : realFetch(input, init);
 const encodedDescriptor = Schema.encodeSync(ExecutionEnvironmentDescriptor)(
   Schema.decodeUnknownSync(ExecutionEnvironmentDescriptor)(descriptor),
 );
+const realFetch = globalThis.fetch;
+// The app polls for its environment from import and every few seconds after, between tests too.
+// The dev server answers that poll with index.html (or, under load, not within its timeout), and
+// one failed poll drops the environment until the next: so this file's origin is always the fake.
+globalThis.fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+  if (url.origin !== window.location.origin) return realFetch(input, init);
+  if (url.pathname === "/.well-known/t3/environment") return json(encodedDescriptor);
+  if (url.pathname === "/api/auth/session") {
+    return json({
+      authenticated: true,
+      auth,
+      scopes: AuthStandardClientScopes,
+      sessionMethod: "browser-session-cookie",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+    });
+  }
+  // Snapshot endpoints fall back to the socket, which serves the same fixtures.
+  if (/^\/(api|oauth|\.well-known)\//.test(url.pathname)) return json({}, 404);
+  return realFetch(input, init);
+};
 
 /** Serves the environment's HTTP API and these threads until disposed. */
 export function installFakeEnvironment(
@@ -608,11 +717,19 @@ export function installFakeEnvironment(
     readonly acceptCommands?: boolean;
     readonly keybindings?: ResolvedKeybindingsConfig;
     readonly extraProjects?: ReadonlyArray<Pick<OrchestrationProjectShell, "id" | "title">>;
+    /** The Git remote of `PROJECT_ID`, which has none otherwise. */
+    readonly repositoryIdentity?: OrchestrationProjectShell["repositoryIdentity"];
+    /** The project whose Git remote the server hasn't looked for yet, until `findRemote`. */
+    readonly unreadFolder?: ProjectId;
     /** Commands left unanswered even when accepting, until `rejectPendingCommand`. */
     readonly holdCommand?: (command: OrchestrationV2Command) => boolean;
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    /** What the server can open files with; `file-manager` for the system's own way. */
+    readonly availableEditors?: ServerConfig["availableEditors"];
+    /** More of what the server says it can do. */
+    readonly capabilities?: Partial<ServerConfig["environment"]["capabilities"]>;
   },
 ): Disposable {
   threads = fixtures;
@@ -624,6 +741,15 @@ export function installFakeEnvironment(
       options?.scratchWorkspaceRoot,
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
+    availableEditors: options?.availableEditors ?? [],
+    environment: {
+      ...baseServerConfig.environment,
+      capabilities: {
+        ...baseServerConfig.environment.capabilities,
+        issues: fixtures.some((thread) => (thread.issues?.length ?? 0) > 0),
+        ...options?.capabilities,
+      },
+    },
     ...(options?.scratchWorkspaceRoot
       ? { scratchWorkspaceRoot: options.scratchWorkspaceRoot }
       : {}),
@@ -631,41 +757,24 @@ export function installFakeEnvironment(
   dispatched = [];
   acceptCommands = options?.acceptCommands === true;
   projects = [
-    project,
+    { ...project, repositoryIdentity: options?.repositoryIdentity ?? null },
     ...(options?.extraProjects ?? []).map((extra) => ({
       ...project,
       ...extra,
       workspaceRoot: `/workspace/${extra.title}`,
     })),
   ];
+  unreadFolder = options?.unreadFolder ?? null;
   publishSnapshots();
   holdCommand = options?.holdCommand ?? (() => false);
-  globalThis.fetch = async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-    if (url.origin !== window.location.origin) return realFetch(input, init);
-    if (url.pathname === "/.well-known/t3/environment") return json(encodedDescriptor);
-    if (url.pathname === "/api/auth/session") {
-      return json({
-        authenticated: true,
-        auth,
-        scopes: AuthStandardClientScopes,
-        sessionMethod: "browser-session-cookie",
-        expiresAt: "2099-01-01T00:00:00.000Z",
-      });
-    }
-    // Snapshot endpoints fall back to the socket, which serves the same fixtures.
-    if (/^\/(api|oauth|\.well-known)\//.test(url.pathname)) return json({}, 404);
-    return realFetch(input, init);
-  };
-  releaseFirstDiscovery();
   return {
     [Symbol.dispose]: () => {
-      globalThis.fetch = realFetch;
       threads = [];
       baseServerConfig = makeServerConfig([CODEX_PROVIDER]);
       dispatched = [];
       acceptCommands = false;
       projects = [project];
+      unreadFolder = null;
       holdCommand = () => false;
       pendingDispatches = [];
       publishSnapshots();

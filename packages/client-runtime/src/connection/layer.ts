@@ -23,7 +23,7 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { pairAccountEnvironment } from "../account/accountConnections.ts";
 
-export const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscoveredCompatibility")(
+const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscoveredCompatibility")(
   function* () {
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
@@ -77,13 +77,59 @@ export const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscovere
 );
 
 /**
- * Saves every compatible environment the T3 Connect account lists, so a signed-in client
+ * Cuts a hosted relay environment's retry backoff short once a fresh discovery health check
+ * confirms the host is online again, such as when the user refocuses the app.
+ */
+const wakeBackedOffDiscoveredEnvironments = Effect.fn(
+  "connection.wakeBackedOffDiscoveredEnvironments",
+)(function* () {
+  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+  const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
+  const seenOnlineChecks = new Map<string, string>();
+  yield* SubscriptionRef.changes(discovery.state).pipe(
+    Stream.runForEach((current) =>
+      Effect.gen(function* () {
+        if (!current.refreshing) {
+          for (const environmentId of seenOnlineChecks.keys()) {
+            if (!current.environments.has(environmentId)) seenOnlineChecks.delete(environmentId);
+          }
+        }
+        const registered = yield* SubscriptionRef.get(registry.entries);
+        for (const entry of current.environments.values()) {
+          const environmentId = entry.environment.environmentId;
+          const status = Option.getOrNull(entry.status);
+          if (entry.availability !== "online" || status === null) continue;
+          if (seenOnlineChecks.get(environmentId) === status.checkedAt) continue;
+          seenOnlineChecks.set(environmentId, status.checkedAt);
+          const saved = registered.get(environmentId);
+          if (saved === undefined || !saved.enabled || !hasRelayRoute(saved)) continue;
+          if (
+            status.descriptor !== undefined &&
+            orchestrationProtocolCompatibilityError(status.descriptor) !== null
+          ) {
+            continue;
+          }
+          const connectionState = yield* registry.state(environmentId).pipe(
+            Effect.catchTags({
+              EnvironmentNotRegisteredError: () => Effect.undefined,
+            }),
+          );
+          if (connectionState?.phase === "backoff") {
+            yield* registry.retryNow(environmentId);
+          }
+        }
+      }),
+    ),
+  );
+});
+
+/**
+ * Saves every compatible environment the hosted relay account lists, so a signed-in client
  * connects to all of them. A listing saves only in the relay generation it started in, so a
  * listing still in memory does not undo the sign-out cleanup.
  */
-export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnvironments")(
+const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnvironments")(
   function* (options?: {
-    /** Pairs an online computer instead of saving a T3 Connect route (see `pairAccountEnvironment`). */
     readonly pair?: (input: {
       readonly environmentId: EnvironmentId;
       readonly adopt: number;
@@ -122,7 +168,7 @@ export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscovered
           const saved = yield* SubscriptionRef.get(registry.entries);
           for (const { environment, availability, status } of current.environments.values()) {
             const environmentId = environment.environmentId;
-            // A machine saved over another route gets no T3 Connect route. An incompatible host
+            // A machine saved over another route gets no hosted relay route. An incompatible host
             // is saved when a later health check accepts it.
             const descriptor = Option.getOrUndefined(status)?.descriptor;
             if (
@@ -169,7 +215,7 @@ export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscovered
   },
 );
 
-/** Startup adoption. Off with the hosted relay: this build asks no T3 Connect account for machines. */
+/** Startup adoption. Off with the hosted relay: this build asks no hosted relay account for machines. */
 export const startDiscoveredEnvironmentAdoption = (enabled: boolean = HOSTED_RELAY_ENABLED) =>
   enabled ? adoptDiscoveredEnvironments() : Effect.void;
 
@@ -213,8 +259,11 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       const platformSource = yield* PlatformConnectionSource.PlatformConnectionSource;
       yield* watchDiscoveredCompatibility().pipe(Effect.forkScoped);
       yield* registry.start;
+      if (HOSTED_RELAY_ENABLED || options.accountPairing) {
+        yield* wakeBackedOffDiscoveredEnvironments().pipe(Effect.forkScoped);
+      }
       // Platform environments are applied first, or this machine's own environment, which the
-      // account also lists, would be saved as a T3 Connect one. An empty scan is a local backend
+      // account also lists, would be saved as a hosted relay one. An empty scan is a local backend
       // that has not answered yet. The wait is bounded so a dead one does not block the rest.
       const platformApplied = yield* Deferred.make<void>();
       const markPlatformApplied = Deferred.succeed(platformApplied, undefined);
@@ -238,8 +287,10 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       );
     }).pipe(Effect.withSpan("clientRuntime.connection.application.start")),
   );
+  const layerServerConfigSubscription = Layer.succeed(RpcSession.ServerConfigSubscription, options);
   return layerConnectionStartup.pipe(
     Layer.provideMerge(layerConnectionServices),
+    Layer.provideMerge(layerServerConfigSubscription),
     Layer.provideMerge(
       RemoteEnvironmentAuthorization.layerWithOptions(
         options.directWebSocketHeaders === true ? { directWebSocketHeaders: true } : {},

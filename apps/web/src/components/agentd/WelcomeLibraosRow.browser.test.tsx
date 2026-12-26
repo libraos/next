@@ -81,6 +81,7 @@ const mount = (
   status: Status,
   credits: LibraosGatewayCredits | null = null,
   providers: ServerProvider[] = [],
+  chatOnly = false,
 ) => {
   state.gateway =
     status === "checking"
@@ -107,6 +108,7 @@ const mount = (
         <WelcomeLibraosRow
           environmentId={environmentId}
           gatewayLink={<a href="/welcome?screen=gateway" />}
+          chatOnly={chatOnly}
         />
       </ul>
     </RegistryContext.Provider>,
@@ -174,6 +176,22 @@ it("connected, says the Gateway's Pi is ready with nothing to install, and the b
     .toHaveAttribute("href", "/welcome?screen=gateway");
 });
 
+it("on the chat setup names only the bundled Pi, never a coding agent", async () => {
+  await using _screen = await mount(
+    { connected: true, refusal: null },
+    balance(5),
+    [
+      gatewayPi,
+      agent(LIBRAOS_GATEWAY_INSTANCE_IDS.claude, "claudeAgent", "Claude Code · LibraOS"),
+      agent("claudeAgent", "claudeAgent", "Claude Code"),
+    ],
+    true,
+  );
+  await expect.element(page.getByText("Pi · LibraOS ready, nothing to install")).toBeVisible();
+  await expect.element(page.getByText(/Claude/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/Agents you already use/)).not.toBeInTheDocument();
+});
+
 it("at zero says the credits are used up, with Buy credits for the owner", async () => {
   {
     await using _screen = await mount({ connected: true, refusal: null }, balance(0), [gatewayPi]);
@@ -191,4 +209,29 @@ it("at zero says the credits are used up, with Buy credits for the owner", async
 it("connected with no balance from Console, says only that it is connected", async () => {
   await using _screen = await mount({ connected: true, refusal: null }, null);
   await expect.element(page.getByText("Connected", { exact: true })).toBeVisible();
+});
+
+it("for a team member shows their limit, else the plan, never who pays", async () => {
+  const member = (memberLimit: { limitPercent: number; usedPercent: number } | null) =>
+    ({
+      member: true,
+      admin: { name: null, email: "owner@example.com" },
+      plan: {
+        name: "Team",
+        memberLimit: memberLimit === null ? null : { ...memberLimit, resetsAt: null },
+      },
+    }) satisfies LibraosGatewayCredits;
+  {
+    await using screen = await mount({ connected: true, refusal: null }, member(null));
+    await expect.element(page.getByText("Plan: Team", { exact: true })).toBeVisible();
+    expect(screen.container.textContent).not.toMatch(/paid by|owner@example\.com/i);
+  }
+  await using screen = await mount(
+    { connected: true, refusal: null },
+    member({ limitPercent: 25, usedPercent: 40 }),
+  );
+  await expect
+    .element(page.getByText("Your limit: 25% of the monthly allowance, 40% used", { exact: true }))
+    .toBeVisible();
+  expect(screen.container.textContent).not.toMatch(/paid by|Plan: Team/i);
 });

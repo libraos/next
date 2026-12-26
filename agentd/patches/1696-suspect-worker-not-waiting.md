@@ -6,4 +6,4 @@ Ours: `apps/web/src/components/agentd/backgroundTasks.logic.ts` (+ test), `apps/
 
 ## Upstream files changed
 
-- `apps/web/src/i18n/translations/*.json` — One new key, "Checking the worker…", in every locale.
+- `apps/web/src/i18n/translations/*.json` — One new key, "Checking the worker…", in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

@@ -15,9 +15,9 @@ Changed, ours:
 
 Upstream files changed (fewest lines):
 
-- `apps/desktop/src/ipc/channels.ts`: `AGENTD_INSTALL_CHANNEL`.
-- `apps/desktop/src/ipc/DesktopIpcHandlers.ts`: one import and one `ipc.handle(installAgentd)`.
-- `apps/desktop/src/preload.ts`: `installAgentd` on the bridge.
-- `packages/contracts/src/ipc.ts`: optional `installAgentd` on `DesktopBridge` (optional so an older desktop build's bridge still types).
+- `apps/desktop/src/ipc/channels.ts`: `AGENTD_INSTALL_CHANNEL`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/ipc/DesktopIpcHandlers.ts`: one import and one `ipc.handle(installAgentd)`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/preload.ts`: `installAgentd` on the bridge. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/ipc.ts`: optional `installAgentd` on `DesktopBridge` (optional so an older desktop build's bridge still types). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Windows: the pass is the same one #55 runs (paths from `USERPROFILE`/`LOCALAPPDATA`, PATH through PowerShell); this change only calls it earlier. Not run on Windows or in a packaged build here: the IPC call needs the bundle, which dev builds lack, so there the pass returns at once and init runs as before.

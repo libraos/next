@@ -16,11 +16,15 @@ const SELFCHECK_LOG_FILES = [
 
 export const SELFCHECK_SINCE = "7d";
 
-/** Per report: problems, samples per problem, characters per sample, bytes of the whole text. */
+/**
+ * Per report: problems, samples per problem, characters per sample, bytes of the whole text. A
+ * report is sent as `agentd feedback` text, which takes at most 5000 characters.
+ */
 export const REPORT_MAX_PROBLEMS = 20;
 const REPORT_MAX_SAMPLES = 3;
 export const REPORT_MAX_SAMPLE_CHARS = 300;
-export const REPORT_MAX_BYTES = 16 * 1024;
+export const REPORT_MAX_BYTES = 5000;
+const REPORT_MAX_VERSIONS = 10;
 /** Reports one install may send in a day, so one broken install cannot flood the server. */
 export const REPORTS_PER_DAY = 3;
 
@@ -151,13 +155,23 @@ export interface SelfcheckReport {
 }
 
 const VERSION = /^v?\d+\.\d+\.\d+[0-9A-Za-z.+-]*$/;
+const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 function version(value: string): string {
-  return VERSION.test(value) ? value : "unknown";
+  return VERSION.test(value) && value.length <= 64 ? value : "unknown";
 }
 
+function time(value: string): string {
+  return TIME.test(value) ? value : "unknown";
+}
+
+// No trailing newline: agentd trims feedback text, and what is sent must be what was shown.
 function reportText(report: SelfcheckReport): string {
-  return `${JSON.stringify(report, null, 2)}\n`;
+  return JSON.stringify(report, null, 2);
+}
+
+function reportBytes(text: string): number {
+  return new TextEncoder().encode(text).length;
 }
 
 /**
@@ -173,7 +187,7 @@ export function buildSelfcheckReport(
     fingerprint: p.fingerprint,
     kind: KIND.test(p.kind) ? p.kind : "other",
     count: p.count,
-    versions: [...new Set(p.versions.map(version))].slice(0, 10),
+    versions: [...new Set(p.versions.map(version))].slice(0, REPORT_MAX_VERSIONS),
     samples: p.samples.slice(0, REPORT_MAX_SAMPLES).map(scrubSample),
   }));
   let problems = all.slice(0, REPORT_MAX_PROBLEMS);
@@ -181,14 +195,14 @@ export function buildSelfcheckReport(
     selfcheck: 1,
     release: version(summary.release),
     app: version(appVersion),
-    since: summary.since,
-    until: summary.until,
+    since: time(summary.since),
+    until: time(summary.until),
     problems,
     omitted: all.length - problems.length,
   });
   let report = make();
   let text = reportText(report);
-  while (problems.length > 0 && new TextEncoder().encode(text).length > REPORT_MAX_BYTES) {
+  while (problems.length > 0 && reportBytes(text) > REPORT_MAX_BYTES) {
     problems = problems.slice(0, -1);
     report = make();
     text = reportText(report);
@@ -196,12 +210,74 @@ export function buildSelfcheckReport(
   return { report, text };
 }
 
+const ReportSchema = Schema.Struct({
+  selfcheck: Schema.Literal(1),
+  release: Schema.String,
+  app: Schema.String,
+  since: Schema.String,
+  until: Schema.String,
+  problems: Schema.Array(
+    Schema.Struct({
+      fingerprint: Schema.String,
+      kind: Schema.String,
+      count: Schema.Number,
+      versions: Schema.Array(Schema.String),
+      samples: Schema.Array(Schema.String),
+    }),
+  ),
+  omitted: Schema.Number,
+});
+const decodeReport = Schema.decodeUnknownOption(Schema.fromJsonString(ReportSchema));
+
+const count = (n: number) => Number.isInteger(n) && n >= 0;
+
+/**
+ * A report text as `buildSelfcheckReport` writes it, or null. A client sends back the text it
+ * showed; anything a report may not hold (another field, a sample not scrubbed, a time or version
+ * that is not one, a cap passed) is refused, so Send cannot carry other text off the machine.
+ */
+export function readSelfcheckReport(text: string): SelfcheckReport | null {
+  if (reportBytes(text) > REPORT_MAX_BYTES) return null;
+  const parsed = decodeReport(text);
+  if (parsed._tag === "None") return null;
+  const report: SelfcheckReport = parsed.value;
+  if (reportText(report) !== text) return null;
+  const valid =
+    version(report.release) === report.release &&
+    version(report.app) === report.app &&
+    time(report.since) === report.since &&
+    time(report.until) === report.until &&
+    count(report.omitted) &&
+    report.problems.length <= REPORT_MAX_PROBLEMS &&
+    new Set(report.problems.map((p) => p.fingerprint)).size === report.problems.length &&
+    report.problems.every(
+      (p) =>
+        FINGERPRINT.test(p.fingerprint) &&
+        KIND.test(p.kind) &&
+        count(p.count) &&
+        p.count > 0 &&
+        p.versions.length <= REPORT_MAX_VERSIONS &&
+        new Set(p.versions).size === p.versions.length &&
+        p.versions.every((v) => version(v) === v) &&
+        p.samples.length <= REPORT_MAX_SAMPLES &&
+        p.samples.every((s) => scrubSample(s) === s),
+    );
+  return valid ? report : null;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The send times that still count against today's cap. One up to a day ahead counts too, so
+ * setting the clock back does not free the cap; one further off does not block it for good.
+ */
+export function recentSends(sentAt: ReadonlyArray<number>, now: number): number[] {
+  return sentAt.filter((at) => Number.isFinite(at) && Math.abs(now - at) < DAY_MS);
+}
 
 /** How many reports may still be sent now, given when earlier ones were sent. */
 export function reportsLeftToday(sentAt: ReadonlyArray<number>, now: number): number {
-  const recent = sentAt.filter((at) => at <= now && now - at < DAY_MS).length;
-  return Math.max(0, REPORTS_PER_DAY - recent);
+  return Math.max(0, REPORTS_PER_DAY - recentSends(sentAt, now).length);
 }
 
 export interface LocalSelfcheckView {

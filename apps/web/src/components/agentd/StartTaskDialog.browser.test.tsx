@@ -13,6 +13,7 @@ import {
   type AgentdCloudSetup,
   type AgentdWorkspace,
   type AgentdStartTaskResult,
+  type AgentdCheckProgram,
   type AgentdTaskDefaults,
   type AgentdTaskOther,
   type CustomGatewaySummary,
@@ -94,6 +95,7 @@ const state = vi.hoisted(() => ({
   // Paths this connection may not check: it lacks filesystem read.
   keyFilesDenied: new Set<string>(),
   fixKeyFile: vi.fn(),
+  planSetup: vi.fn(),
   tasks: vi.fn(),
   // The synced task list, as its subscription last answered.
   rows: [] as Array<{
@@ -106,9 +108,16 @@ const state = vi.hoisted(() => ({
   // The thread is a draft not yet on the server.
   draft: false,
   identity: { name: "", email: "" },
+  // The server's probe of a check's program, by check; absent for one it can run.
+  probes: {} as Record<string, AgentdCheckProgram>,
+  probesAsked: [] as Array<{ cwd: string | null; check: string }>,
   setGitIdentity: vi.fn(),
   // Console's balance with its route block; null reads as no Console balance.
   credits: null as LibraosGatewayCredits | null,
+  creditsPending: false,
+  connectionPending: false,
+  // The LibraOS key lacks the budget scope, so Console refused the credits read.
+  missingScope: false,
   // More of the checkout's Git status: its local and unpushed changes.
   git: {} as Record<string, unknown>,
   // Engine's `cloud estimate` per tool; null for none (below its floor, older Engine, no answer).
@@ -123,6 +132,8 @@ const state = vi.hoisted(() => ({
   // The session's thread when not the default fixture, and the server's custom gateways.
   thread: null as typeof thread | null,
   gateways: [] as CustomGatewaySummary[],
+  // The task's server is a Cloud workspace connected as a machine.
+  onCloud: false,
 }));
 
 vi.mock("~/hooks/useSettings", async (importOriginal) => {
@@ -150,6 +161,7 @@ vi.mock("~/lib/agentdState", async () => {
       cloudGitHubConnect: { permissionAtom: () => allowed, label: "github-connect" },
       cloudGitHubWait: { label: "github-wait" },
       cloudKeyFileFix: { permissionAtom: () => allowed },
+      cloudPlanSetup: { permissionAtom: () => allowed },
       setGitIdentity: { permissionAtom: () => allowed },
       connectAgent: { permissionAtom: () => allowed },
     },
@@ -174,6 +186,10 @@ vi.mock("~/lib/agentdState", async () => {
     }),
     useAgentdTaskDefaults: () => ({ data: state.defaults }),
     useAgentdSshHosts: () => ({ data: state.ssh }),
+    useAgentdCheckProgram: (cwd: string | null, check: string) => {
+      if (cwd !== null && check !== "") state.probesAsked.push({ cwd, check });
+      return { data: cwd === null || check === "" ? null : (state.probes[check] ?? null) };
+    },
     useAgentdGitIdentity: (cwd: string | null) => {
       // A refresh reads the identity again, as the real query does.
       const [, refresh] = useReducer((n: number) => n + 1, 0);
@@ -235,6 +251,7 @@ vi.mock("~/lib/agentdState", async () => {
     },
     useAgentdCommands: () => ({
       cloudKeyFileFix: state.fixKeyFile,
+      cloudPlanSetup: state.planSetup,
       retryStart: state.retryStart,
       setGitIdentity: state.setGitIdentity,
     }),
@@ -262,8 +279,16 @@ vi.mock("~/lib/agentdState", async () => {
     },
   };
 });
+vi.mock("./cloudWorkers", () => ({
+  useCloudWorkspaceMachine: (environmentId: EnvironmentId | null) =>
+    state.onCloud && environmentId !== null
+      ? { engine: "engine", environmentId, name: "cloud" }
+      : null,
+  useCloudWorkers: () => ({ allowed: true, setup: null, run: async () => {} }),
+}));
 vi.mock("~/lib/libraosGatewayState", () => ({
   useLibraosGatewayConnected: () => state.gateway,
+  useGatewayEnvironment: () => null,
   useLibraosGateway: () => ({ data: { account: state.account } }),
   useLibraosGatewayCommands: () => ({
     canChange: true,
@@ -274,10 +299,12 @@ vi.mock("~/lib/libraosGatewayState", () => ({
   openLibraosSignInPage: state.openSignInPage,
   useLibraosCredits: () => ({
     environmentId: null,
-    connected: state.credits !== null,
+    connected: state.credits !== null || state.missingScope || state.creditsPending,
     data: state.credits,
-    error: null,
-    isPending: false,
+    missingScope: state.missingScope,
+    error: state.missingScope ? "no budget scope" : null,
+    isPending: state.creditsPending,
+    isConnectionPending: state.connectionPending,
     refresh: () => {},
   }),
   useLibraosPlans: () => ({ environmentId: null, connected: false, data: null }),
@@ -365,6 +392,7 @@ function setup(
   state.keyFiles = {};
   state.keyFilesDenied = new Set();
   state.fixKeyFile.mockReset();
+  state.planSetup.mockReset();
   state.tasks.mockReset();
   state.rows = [];
   state.rowListeners.clear();
@@ -372,11 +400,17 @@ function setup(
   state.maxWorkers = null;
   state.draft = false;
   state.identity = { name: "Ada Lovelace", email: "ada@example.com" };
+  state.probes = {};
+  state.probesAsked = [];
   state.credits = null;
+  state.creditsPending = false;
+  state.connectionPending = false;
+  state.missingScope = false;
   state.git = {};
   state.cloudEstimates = {};
   state.estimatesAsked = [];
   state.workspaces = [];
+  state.onCloud = false;
   state.modelSelection = null;
   state.providers = [];
   state.thread = null;
@@ -557,6 +591,31 @@ it("asks for a missing Git name or email, sets them, then allows Start", async (
     environmentId: thread.environmentId,
     input: { name: "Ada Lovelace", email: "ada@example.com" },
   });
+});
+
+it("starts no worker in a Cloud workspace that lacks a Git identity, optional as it is there", async () => {
+  setup("feature/export", drafted);
+  state.onCloud = true;
+  state.identity = { name: "", email: "" };
+  state.checks = [
+    {
+      id: "git",
+      status: "fail",
+      detail: "git has no user.name or user.email; a worker's commit would fail",
+      fix: "git config --global",
+    },
+  ];
+  await using _screen = await renderDialog();
+  await expect
+    .element(
+      page.getByText(
+        "Background workers in your cloud workspace need a Git name and email; chats don’t.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText("Still needed: Git name and email")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await expect.element(page.getByLabelText("Your name")).toBeVisible();
 });
 
 it("starts nothing while the worker is not signed in, and names the sign-in and its fix", async () => {
@@ -801,7 +860,13 @@ it("starts a workspace task past this machine's worker checks, without its local
   };
   state.worker = "claude";
   state.checks = [
-    { id: "pi-mcp", status: "fail", detail: "not registered", fix: "libraos-core connect pi" },
+    { id: "pi-mcp", status: "fail", detail: "pi not registered", fix: "libraos-core connect pi" },
+    {
+      id: "claude-mcp",
+      status: "fail",
+      detail: "not registered",
+      fix: "libraos-core connect claude",
+    },
     { id: "claude-login", status: "fail", detail: "not logged in", fix: "claude auth login" },
   ];
   state.dollarBudgets = false;
@@ -812,10 +877,11 @@ it("starts a workspace task past this machine's worker checks, without its local
   );
   await using _screen = await renderDialog();
   const start = page.getByRole("button", { name: "Start", exact: true });
-  // Here, the local check blocks and says so beside Start.
+  // Here, the Claude worker's own check blocks and says so beside Start; Pi's is not its concern.
   await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
   await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
-  await expect.element(page.getByText(/pi-mcp is failing/)).toBeVisible();
+  await expect.element(page.getByText(/claude-mcp is failing/)).toBeVisible();
+  await expect.element(page.getByText(/pi-mcp is failing/)).not.toBeInTheDocument();
   await expect
     .element(page.getByText("Still needed: a fix for LibraOS Engine’s “not registered”"))
     .toBeVisible();
@@ -827,6 +893,7 @@ it("starts a workspace task past this machine's worker checks, without its local
   await expect.element(page.getByText(/Runs in workspace dev/)).toBeVisible();
   await expect.element(start).toBeEnabled();
   for (const local of [
+    /claude-mcp is failing/,
     /pi-mcp is failing/,
     /not signed in/,
     /Still needed/,
@@ -1202,6 +1269,85 @@ it("fills where and with what budget a task runs from Settings → Workers", asy
     else await expect.element(choice).not.toBeChecked();
     await page.getByRole("button", { name: "Cancel" }).click();
   }
+});
+
+const cloudSetupWithCredit = {
+  supported: true,
+  project: "acme/app",
+  balanceUsd: 20,
+  balanceText: null,
+  defaultBudget: null,
+  problem: null,
+};
+
+it.each(["connectionPending", "creditsPending"] as const)(
+  "waits before using the saved Cloud Workers preference while %s",
+  async (pending) => {
+    setup("feature/export", drafted, { agentdRunTasksOn: "cloud" });
+    state[pending] = true;
+    state.cloud = cloudSetupWithCredit;
+    await using _screen = await renderDialog();
+    const start = page.getByRole("button", { name: "Start", exact: true });
+    await expect.element(start).toBeDisabled();
+    await expect.element(page.getByText("Checking your LibraOS account…")).toBeVisible();
+    await page.getByRole("button", { name: "Edit" }).click();
+    const option = page.getByRole("checkbox", { name: "Run in the cloud" });
+    await expect.element(option).not.toBeChecked();
+    await option.click();
+    await expect.element(start).toBeEnabled();
+  },
+);
+
+it("starts on this machine for a LibraOS key without the budget scope, whatever Settings keeps", async () => {
+  setup("feature/export", drafted, { agentdRunTasksOn: "cloud" });
+  state.missingScope = true;
+  state.cloud = cloudSetupWithCredit;
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-local", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: threadRef.environmentId,
+    input: expect.objectContaining({ goal: drafted.goal, worker: "opencode" }),
+  });
+  const input = state.start.mock.calls[0]?.[0]?.input;
+  expect(input).not.toHaveProperty("cloud");
+  expect(input).not.toHaveProperty("where");
+});
+
+it("takes an Engine key whose balance is withheld as signed in to LibraOS", async () => {
+  setup("feature/export", drafted);
+  state.cloud = {
+    supported: true,
+    project: "acme/app",
+    accountRead: true,
+    balanceUsd: null,
+    balanceText: null,
+    defaultBudget: null,
+    problem: null,
+  };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-cloud", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await expect
+    .element(page.getByRole("combobox", { name: "Model access" }))
+    .toHaveTextContent("LibraOS");
+  await expect
+    .element(
+      page.getByText("Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models."),
+    )
+    .not.toBeInTheDocument();
+  await expect.element(page.getByText(/Available LibraOS credit/)).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: threadRef.environmentId,
+    input: expect.objectContaining({ cloud: expect.objectContaining({ modelAccess: "libraos" }) }),
+  });
 });
 
 it("checks an unknown cloud outcome before retrying and can replace an earlier submission", async () => {
@@ -1737,6 +1883,126 @@ it("renders a drafted task as a card that starts it or opens the dialog with its
       budget: "60m,$5",
       issue: null,
     },
+  });
+});
+
+it("flags a check its local worker can't run beside the check, and starts without it on request", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  const path = "/usr/bin:/bin:/Users/me/.local/bin";
+  const refusal = `error: check command "vp run check:changed": "vp" is not a command on PATH, which the worker inherits (${path}); add its directory there`;
+  state.start
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ message: refusal, notSetUp: false })),
+      ),
+    )
+    .mockResolvedValueOnce(AsyncResult.success({ id: "hof-123abc", started: true, note: null }));
+  const fields = { ...drafted, check: "vp run check:changed" };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={fields} />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await card.getByRole("button", { name: "Start", exact: true }).click();
+  const flag = card.getByRole("alert");
+  await expect
+    .element(flag.getByText(/The check runs vp, which the worker on this machine can’t find/))
+    .toBeVisible();
+  // The PATH stays in the details, not in the sentence.
+  await expect.element(flag.getByText(path, { exact: false })).not.toBeVisible();
+  await expect.element(card.getByText(refusal, { exact: true })).not.toBeVisible();
+
+  // Edit opens the dialog with the draft kept, the flag beside its check.
+  await card.getByRole("button", { name: "Edit check" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByLabelText("Check command")).toHaveValue("vp run check:changed");
+  await expect.element(dialog.getByLabelText("Goal")).toHaveValue("Fix export");
+  await expect.element(dialog.getByText(/The check runs vp/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await card.getByRole("button", { name: "Start without a check" }).click();
+  await expect.element(card.getByText("Task hof-123abc is in Background tasks.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledTimes(2);
+  expect(state.start.mock.calls[1]?.[0]?.input).toMatchObject({
+    goal: "Fix export",
+    accept: ["Keeps the row order"],
+    check: null,
+    worker: "opencode",
+  });
+});
+
+it("lets a probe that finds the check's program override an earlier refusal, and shows the refusal itself", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  const refusal = `error: check command "vp run check:changed": "vp" is not a command on PATH, which the worker inherits (/usr/bin:/bin); add its directory there`;
+  state.probes["vp run check:changed"] = { command: "vp", kind: "available", message: "" };
+  state.start
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ message: refusal, notSetUp: false })),
+      ),
+    )
+    .mockResolvedValueOnce(AsyncResult.success({ id: "hof-123abc", started: true, note: null }));
+  const fields = { ...drafted, check: "vp run check:changed" };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={fields} />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await card.getByRole("button", { name: "Start", exact: true }).click();
+  // No flag renders, so the refusal is not hidden; the fixed PATH leaves Start open.
+  await expect.element(card.getByText(refusal, { exact: true })).toBeVisible();
+  expect(card.getByRole("alert").query()).toBeNull();
+  await card.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.element(card.getByText("Task hof-123abc is in Background tasks.")).toBeVisible();
+});
+
+it("flags a check its local worker can't run before the first Start", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  const path = "/usr/bin:/bin:/Users/me/.local/bin";
+  state.probes["vp run check:changed"] = {
+    command: "vp",
+    kind: "on-path",
+    message: `check command "vp run check:changed": "vp" is not a command on PATH, which the worker inherits (${path}); add its directory there`,
+  };
+  const fields = { ...drafted, check: "vp run check:changed" };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={fields} />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  const flag = card.getByRole("alert");
+  await expect
+    .element(flag.getByText(/The check runs vp, which the worker on this machine can’t find/))
+    .toBeVisible();
+  await expect.element(flag.getByText(path, { exact: false })).not.toBeVisible();
+  expect(state.start).not.toHaveBeenCalled();
+  expect(state.probesAsked).toContainEqual({
+    cwd: "/repo/worktrees/export",
+    check: "vp run check:changed",
   });
 });
 
@@ -2918,6 +3184,70 @@ it("says how to set up a plan with no credential, and starts with a chosen file"
   });
 });
 
+it("sets a plan up from the dialog: a pasted Claude token sent once, a ChatGPT sign-in found", async () => {
+  setup("feature/export");
+  const auth = "C:\\Users\\me\\.codex\\auth.json";
+  const token = `sk-ant-oat01-${"a".repeat(40)}`;
+  state.cloud = cloudReady({
+    subscription: {
+      claude: plan({ configured: false, valid: null }),
+      codex: plan({ configured: false, valid: null }),
+      // A Windows server that sets plans up.
+      setupUnavailable: true,
+      planSetup: true,
+      codexSignIn: auth,
+    },
+  });
+  const refusal = "error: cloud.claude_token_file must hold the token from claude setup-token";
+  state.planSetup
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ message: refusal, notSetUp: false })),
+      ),
+    )
+    .mockResolvedValue(AsyncResult.success({}));
+  await using _screen = await renderDialog();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await page.getByRole("combobox", { name: "Model access" }).click();
+  await page.getByRole("option", { name: "Your subscription" }).click();
+  await expect.element(page.getByText(/claude setup-token$/)).toBeVisible();
+  await expect.element(page.getByText(/isn’t available on Windows/)).not.toBeInTheDocument();
+  const paste = page.getByLabelText("Paste the token it prints");
+  await expect.element(paste).toHaveAttribute("type", "password");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect.element(save).toBeDisabled();
+  await userEvent.fill(paste, token);
+  await save.click();
+  // Cleared once sent, whatever agentd answers; its refusal is shown as said.
+  await expect.element(paste).toHaveValue("");
+  await expect.element(page.getByText(refusal)).toBeVisible();
+  expect(state.cloudRefresh).not.toHaveBeenCalled();
+  await userEvent.fill(paste, token);
+  await userEvent.keyboard("{Enter}");
+  await expect.element(paste).toHaveValue("");
+  expect(state.planSetup).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: { plan: "claude", token },
+  });
+  await expect.poll(() => state.cloudRefresh.mock.calls.length).toBeGreaterThan(0);
+  await expect.element(page.getByText(token)).not.toBeInTheDocument();
+
+  // ChatGPT: the sign-in Codex saved is offered in place of codex login, its path never sent.
+  await page.getByRole("combobox", { name: "Plan" }).click();
+  await page.getByRole("option", { name: "ChatGPT (Codex)" }).click();
+  await expect
+    .element(page.getByText(/^Codex has a sign-in saved on that machine, in /))
+    .toHaveTextContent(
+      `Codex has a sign-in saved on that machine, in ${auth}. LibraOS Engine checks that it’s a ChatGPT sign-in.`,
+    );
+  await expect.element(page.getByText(/codex login$/)).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Use this sign-in" }).click();
+  expect(state.planSetup).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: { plan: "codex" },
+  });
+});
+
 it("keeps each model access mode's key paths to itself and submits only the shown ones", async () => {
   setup("feature/export");
   state.cloud = cloudReady({
@@ -3388,6 +3718,92 @@ it("lets Engine place a task by default, needing no dollar budget, when the acco
   await expect.element(page.getByText("Runs on a Cloud Worker.")).toBeVisible();
 });
 
+it("repeats an automatic Start's key after a lost answer and follows a cloud offer Engine kept pending", async () => {
+  setupRouting();
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  state.start
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ notSetUp: false, message: "timed out" })),
+      ),
+    )
+    .mockResolvedValueOnce(
+      AsyncResult.success({ id: "hof-aabbcc", started: false, note: null, placement: "cloud" }),
+    );
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await start.click();
+  await expect.element(page.getByText("timed out")).toBeVisible();
+  await start.click();
+  const keys = state.start.mock.calls.map(([call]) => (call.input as { idem?: string }).idem);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toMatch(/^next-/);
+  expect(keys[1]).toBe(keys[0]);
+  // Engine owns the pending cloud offer: no local Retry it would refuse.
+  await expect
+    .element(
+      page.getByText(
+        "LibraOS Engine saved task hof-aabbcc, but it didn’t start in Cloud Workers. Check Background tasks for updates before trying again.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+});
+
+it("sends an unanswered automatic Start's own request again from a reopened dialog, and a new key once it can't make a second task", async () => {
+  setupRouting();
+  const failure = (message: string) =>
+    AsyncResult.failure(Cause.fail(new AgentdCommandError({ notSetUp: false, message })));
+  const inputs = () =>
+    state.start.mock.calls.map(
+      ([call]) => call.input as { idem?: string; budget?: string; push?: boolean },
+    );
+  const start = () => page.getByRole("button", { name: "Start", exact: true }).click();
+  const write = async (goal: string) => {
+    await userEvent.fill(page.getByLabelText("Goal"), goal);
+    await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  };
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 2 };
+  state.start.mockResolvedValueOnce(failure("timed out"));
+  {
+    await using _screen = await renderDialog();
+    await write("Fix the lost answer");
+    await page.getByRole("button", { name: "Push and run in cloud" }).click();
+    await expect.element(page.getByText("timed out")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  // The push went through, so nothing offers it now: Engine refuses the key without it.
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 0 };
+  openStartTaskDialog(threadRef);
+  await using _again = await renderDialog();
+  await write("Fix the lost answer");
+  // Engine cancelled the first one's task, so its key makes no other: the next goes on by itself.
+  state.start
+    .mockResolvedValueOnce(
+      failure("error: the task this --idem key made, hof-aabbcc, was cancelled (…); use a new key"),
+    )
+    .mockResolvedValueOnce(failure("timed out again"));
+  await start();
+  await expect.element(page.getByText("timed out again")).toBeVisible();
+  const [first, repeated, fresh] = inputs();
+  expect(first).toMatchObject({ where: "auto", push: true });
+  expect(repeated).toEqual(first);
+  expect(fresh?.idem).not.toBe(first?.idem);
+  state.start.mockResolvedValueOnce(failure("timed out"));
+  await write("Fix the lost answer twice");
+  await start();
+  await expect.poll(() => inputs().length).toBe(4);
+  expect(inputs()[3]?.idem).not.toBe(fresh?.idem);
+  state.start.mockResolvedValueOnce(
+    failure("error: idempotency key reused with different request"),
+  );
+  await start();
+  await expect
+    .element(page.getByText(/An earlier Start of this task reached LibraOS Engine/))
+    .toBeVisible();
+});
+
 it("says an automatic cloud task's cap from credits and what recent jobs on its worker's tool cost", async () => {
   setupRouting({ funding: "credits", availableNowPercent: null });
   state.defaults = { estimate: { ...estimate, low: 0.1, high: 0.2 }, check: null };
@@ -3397,6 +3813,10 @@ it("says an automatic cloud task's cap from credits and what recent jobs on its 
   };
   await using _screen = await renderDialog();
   await expect.element(page.getByText("Cloud Worker · credits")).toBeVisible();
+  // Credits have no plan to set the cap.
+  await expect
+    .element(page.getByText(/your account’s suggested budget sets its limit/))
+    .toBeVisible();
   await expect
     .element(page.getByText("Usually US$0.38–US$2.40 (median US$0.91, from 214 recent jobs)"))
     .toBeVisible();
@@ -3532,6 +3952,47 @@ it("keeps a used-up allowance's task here and asks once per window", async () =>
       .element(page.getByText("Runs on this machine: plan allowance used up."))
       .toBeVisible();
   }
+  openStartTaskDialog(threadRef);
+  await using _again = await renderDialog();
+  await expect.element(page.getByText("This machine · plan allowance used up")).toBeVisible();
+  await expect
+    .element(page.getByText("Your plan’s Cloud Workers allowance is used up."))
+    .not.toBeInTheDocument();
+});
+
+it("keeps the dialog open with the allowance prompt when Engine keeps a predicted cloud task here", async () => {
+  setupRouting();
+  {
+    await using _screen = await renderDialog();
+    await expect.element(page.getByText("Cloud Worker · plan allowance")).toBeVisible();
+    await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+    await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+    // Another task used the allowance after the preview.
+    state.start.mockResolvedValueOnce(
+      AsyncResult.success({
+        id: "hof-aabbcc",
+        started: true,
+        note: null,
+        placement: "local",
+        routeReason: "plan_limit_reached",
+      }),
+    );
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await expect.element(page.getByText("Started task hof-aabbcc on this machine.")).toBeVisible();
+    await expect
+      .element(page.getByText("Your plan’s Cloud Workers allowance is used up."))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Start", exact: true }))
+      .not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Close" }).first().click();
+  }
+  // Shown once in this window.
+  state.credits = {
+    ...CREDITS,
+    plan: { name: "Plus", overage: false },
+    route: { ...ROUTE, eligible: false, reason: "allowance_exhausted" } as LibraosCloudRoute,
+  };
   openStartTaskDialog(threadRef);
   await using _again = await renderDialog();
   await expect.element(page.getByText("This machine · plan allowance used up")).toBeVisible();

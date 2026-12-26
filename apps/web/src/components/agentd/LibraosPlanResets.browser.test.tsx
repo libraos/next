@@ -1,7 +1,10 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
+  LibraosGatewayError,
   WS_METHODS,
   type LibraosGatewayCredits,
+  type LibraosGatewaySignIn,
+  type LibraosGatewayStatus,
   type LibraosPlanResetUseInput,
   type LibraosPlanResetUseResult,
   type LibraosPlanResets,
@@ -14,9 +17,19 @@ import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
 import { AppRoot } from "~/AppRoot";
+// The _chat layout loads ChatView lazily; importing it here keeps its first transform out of the
+// test's timeout.
+import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { libraosGatewayQueries } from "~/lib/libraosGatewayState";
 import { getRouter } from "~/router";
-import { answerRpc, installFakeEnvironment, type FakeDriver } from "../../../test/fakeEnvironment";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import {
+  answerRpc,
+  ENVIRONMENT_ID,
+  installFakeEnvironment,
+  type FakeDriver,
+} from "../../../test/fakeEnvironment";
 import { render } from "../../../test/render";
 
 // The socket is the only fake layer.
@@ -31,11 +44,6 @@ vi.mock(
     return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
   },
 );
-
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
 
 const credits: LibraosGatewayCredits = {
   availableUsd: 44.48,
@@ -64,6 +72,11 @@ it("the plan's owner uses a reset in Settings, and the balance and resets are re
     history: [{ id: "rg_old", kind: "five_hour", state: "expired", at: "2026-11-01T12:00:00Z" }],
   };
   let creditReads = 0;
+  let budgetWithheld = false;
+  const missingBudget = new LibraosGatewayError({
+    message: "This key lacks the budget scope.",
+    reason: "missing_scope",
+  });
   const uses: LibraosPlanResetUseInput[] = [];
   using _status = answerRpc(WS_METHODS.libraosGatewayStatus, () =>
     Effect.succeed({
@@ -76,17 +89,19 @@ it("the plan's owner uses a reset in Settings, and the balance and resets are re
     }),
   );
   using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, () =>
-    Effect.sync(() => {
+    Effect.suspend(() => {
       creditReads += 1;
-      return credits;
+      return budgetWithheld ? Effect.fail(missingBudget) : Effect.succeed(credits);
     }),
   );
   using _plans = answerRpc(WS_METHODS.libraosGatewayPlans, () => Effect.succeed(null));
-  using _resets = answerRpc(WS_METHODS.libraosGatewayPlanResets, () => Effect.sync(() => resets));
+  using _resets = answerRpc(WS_METHODS.libraosGatewayPlanResets, () =>
+    Effect.suspend(() => (budgetWithheld ? Effect.fail(missingBudget) : Effect.succeed(resets))),
+  );
   using _use = answerRpc(WS_METHODS.libraosGatewayUsePlanReset, (input: LibraosPlanResetUseInput) =>
     Effect.sync((): LibraosPlanResetUseResult => {
       uses.push(input);
-      if (input.id === "rg_week") return { refused: "month_used_up" };
+      if (input.id === "rg_week" && !budgetWithheld) return { refused: "month_used_up" };
       resets = {
         ...resets,
         available: resets.available.filter((grant) => grant.id !== input.id),
@@ -145,4 +160,178 @@ it("the plan's owner uses a reset in Settings, and the balance and resets are re
     .toBeVisible();
   expect(uses).toEqual([{ id: "rg_full" }, { id: "rg_week" }]);
   await expect.element(page.getByText("Weekly reset")).toBeVisible();
+
+  // Using a reset still works with the narrowed key, but the follow-up reads refuse budget data.
+  budgetWithheld = true;
+  await page.getByRole("button", { name: "Use reset" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Use reset" }).click();
+  await expect.element(page.getByText(/This LibraOS key can't read usage/)).toBeVisible();
+  await expect
+    .element(page.getByRole("heading", { name: "Usage limit resets" }))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByText(/\$44\.48 available/)).not.toBeInTheDocument();
+  expect(uses).toEqual([{ id: "rg_full" }, { id: "rg_week" }, { id: "rg_week" }]);
+});
+
+// Each code is new: the app remembers the last one it saw end, across tests too.
+let codes = 0;
+
+/** The server's side of a connect sign-in: one code at a time, open until approved or cancelled. */
+function fakeSignIn(before: Partial<LibraosGatewayStatus> = {}) {
+  let status: LibraosGatewayStatus = {
+    connected: false,
+    models: [],
+    agentd: null,
+    account: null,
+    signIn: null,
+    notice: null,
+    ...before,
+  };
+  const opened = { close: vi.fn(), opener: null, location: { href: "" } };
+  const open = vi.spyOn(window, "open").mockReturnValue(opened as unknown as Window);
+  type Ended = Effect.Effect<LibraosGatewayStatus, LibraosGatewayError>;
+  let done = Promise.withResolvers<Ended>();
+  const server = {
+    refuseStart: null as string | null,
+    /** Holds back each status read until it is done. */
+    statusRead: Promise.resolve(),
+    cancels: 0,
+    opened,
+    approve: () => {
+      const { signInAgain: _kept, ...rest } = status;
+      status = {
+        ...rest,
+        connected: true,
+        account: { email: "ada@example.com", workspace: "Ada" },
+        signIn: null,
+      };
+      done.resolve(Effect.succeed(status));
+    },
+  };
+  const answers = [
+    answerRpc(WS_METHODS.libraosGatewayStatus, () =>
+      Effect.promise(() => server.statusRead).pipe(Effect.map(() => status)),
+    ),
+    answerRpc(WS_METHODS.libraosGatewayCredits, () => Effect.succeed(credits)),
+    answerRpc(WS_METHODS.libraosGatewayPlans, () => Effect.succeed(null)),
+    answerRpc(WS_METHODS.libraosGatewayPlanResets, () => Effect.succeed(null)),
+    answerRpc(WS_METHODS.libraosGatewaySignInStart, () =>
+      Effect.suspend(() => {
+        if (server.refuseStart !== null)
+          return Effect.fail(new LibraosGatewayError({ message: server.refuseStart }));
+        const userCode = `CODE-${++codes}`;
+        const signIn: LibraosGatewaySignIn = {
+          purpose: "connect",
+          userCode,
+          verificationUri: "https://console.libraos.com/device",
+          verificationUriComplete: `https://console.libraos.com/device?code=${userCode}`,
+          expiresAt: Date.parse("2099-01-01T00:00:00Z"),
+        };
+        done = Promise.withResolvers();
+        status = { ...status, signIn };
+        return Effect.succeed(signIn);
+      }),
+    ),
+    answerRpc(WS_METHODS.libraosGatewaySignInWait, () =>
+      Effect.flatten(Effect.promise(() => done.promise)),
+    ),
+    answerRpc(WS_METHODS.libraosGatewaySignInCancel, () =>
+      Effect.sync(() => {
+        server.cancels += 1;
+        status = { ...status, signIn: null };
+        done.resolve(Effect.fail(new LibraosGatewayError({ message: "Sign-in cancelled." })));
+        return status;
+      }),
+    ),
+  ];
+  return Object.assign(server, {
+    [Symbol.dispose]: () => {
+      for (const answer of answers) answer[Symbol.dispose]();
+      open.mockRestore();
+    },
+  });
+}
+
+async function openApp(path = "/settings/account") {
+  await page.viewport(1280, 800);
+  appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID));
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(createMemoryHistory({ initialEntries: [path] }));
+  await router.load();
+  return render(<AppRoot router={router} />, { router: false });
+}
+
+const card = () => page.getByRole("region", { name: "LibraOS", exact: true });
+const waiting = () => page.getByRole("region", { name: "Sign in to LibraOS", exact: true });
+const signedInMessage = () => page.getByText("Signed in to LibraOS", { exact: true });
+
+it("the LibraOS card's Sign in shows the code; Cancel, a failed start and an approval each end it", async () => {
+  using _environment = installFakeEnvironment([]);
+  using server = fakeSignIn();
+  await using _app = await openApp();
+  const signIn = card().getByRole("button", { name: "Sign in", exact: true });
+
+  await signIn.click();
+  await expect.element(waiting().getByText(`CODE-${codes}`)).toBeVisible();
+  await expect.element(waiting().getByText("Waiting for approval…")).toBeVisible();
+  await expect.element(waiting().getByRole("button", { name: "Open LibraOS again" })).toBeVisible();
+  expect(server.opened.location.href).toContain(`CODE-${codes}`);
+  expect(card().query()).toBeNull();
+  await waiting().getByRole("button", { name: "Cancel" }).click();
+  await expect.element(signIn).toBeVisible();
+  await vi.waitFor(() => expect(server.cancels).toBe(1));
+
+  server.refuseStart = "LibraOS could not start a sign-in.";
+  await signIn.click();
+  await expect.element(waiting().getByRole("alert")).toHaveTextContent(server.refuseStart);
+  expect(server.opened.close).toHaveBeenCalledOnce();
+
+  server.refuseStart = null;
+  await waiting().getByRole("button", { name: "Try again" }).click();
+  await expect.element(waiting().getByText(`CODE-${codes}`)).toBeVisible();
+  const read = Promise.withResolvers<void>();
+  server.statusRead = read.promise;
+  server.approve();
+  await expect.element(signedInMessage()).toBeVisible();
+  // The status read before the approval still says signed out: no second Sign in on its word.
+  await expect.element(card().getByText("Checking connection…")).toBeVisible();
+  expect(signIn.query()).toBeNull();
+  read.resolve();
+  await expect.element(card().getByText("ada@example.com")).toBeVisible();
+  expect(waiting().query()).toBeNull();
+});
+
+it("Sign in again on the card and Sign in in the account menu show the code there too", async () => {
+  using _environment = installFakeEnvironment([]);
+  {
+    using server = fakeSignIn({
+      connected: true,
+      account: { email: "ada@example.com", workspace: "Ada" },
+      signInAgain: true,
+    });
+    await using _app = await openApp();
+    await card().getByRole("button", { name: "Sign in again" }).click();
+    await expect.element(waiting().getByText(`CODE-${codes}`)).toBeVisible();
+    const read = Promise.withResolvers<void>();
+    server.statusRead = read.promise;
+    server.approve();
+    await expect.element(signedInMessage()).toBeVisible();
+    await expect.element(card().getByText("Checking connection…")).toBeVisible();
+    read.resolve();
+    await expect.element(card().getByText("ada@example.com")).toBeVisible();
+    await expect
+      .element(card().getByRole("button", { name: "Sign in again" }))
+      .not.toBeInTheDocument();
+  }
+  using _server = fakeSignIn();
+  // The menu starts it and opens Settings → Account.
+  await using _app = await openApp("/");
+  await page.getByTestId("sidebar-account-button").click();
+  await page.getByRole("menuitem", { name: "Sign in to LibraOS" }).click();
+  await expect.element(waiting().getByText(`CODE-${codes}`)).toBeVisible();
+  await waiting().getByRole("button", { name: "Cancel" }).click();
+  await expect.element(card().getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
 });

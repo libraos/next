@@ -1,8 +1,8 @@
 // agentd's Windows services are Task Scheduler tasks. These read their definitions as agentd writes
 // them (internal/agentd/schtasks.go), for the desktop app's install pass and the server's check.
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- A sync digest names the Windows tasks.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A sync digest names the Windows tasks.
 import * as NodeCrypto from "node:crypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- agentd cleans Windows roots as POSIX paths.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- agentd cleans Windows roots as POSIX paths.
 import * as NodePathPosix from "node:path/posix";
 
 import * as Effect from "effect/Effect";

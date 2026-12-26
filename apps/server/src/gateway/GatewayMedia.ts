@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Pure path checks must follow the host OS's rules, which the Effect Path layer does not by default.
+// oxlint-disable effecttsgo/node-builtin-import -- Pure path checks must follow the host OS's rules, which the Effect Path layer does not by default.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

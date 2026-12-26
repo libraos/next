@@ -3,7 +3,8 @@ import {
   defaultInstanceIdForDriver,
   isGatewayInstanceId,
   isLibraosGatewayInstanceId,
-  LIBRAOS_GATEWAY_ORIGIN,
+  isWorkspaceGatewayInstanceId,
+  libraosGatewayOrigin,
   type ServerProvider,
   type ServerProviderSubProvider,
 } from "@t3tools/contracts";
@@ -93,7 +94,7 @@ export function subProviderSectionTitle(name: string, gatewayName: string | null
  */
 function claudeLoginLabel(auth: ServerProvider["auth"]): string | undefined {
   if (auth.endpoint !== undefined) {
-    return URL.parse(auth.endpoint)?.origin === LIBRAOS_GATEWAY_ORIGIN
+    return URL.parse(auth.endpoint)?.origin === libraosGatewayOrigin()
       ? LIBRAOS_GATEWAY_NAME
       : undefined;
   }
@@ -126,14 +127,15 @@ export function isLibraosGatewaySource(provider: Pick<ServerProvider, "instanceI
   const { endpoint } = provider.auth;
   return (
     isLibraosGatewayInstanceId(provider.instanceId) ||
-    (endpoint !== undefined && URL.parse(endpoint)?.origin === LIBRAOS_GATEWAY_ORIGIN)
+    (endpoint !== undefined && URL.parse(endpoint)?.origin === libraosGatewayOrigin())
   );
 }
 
 /**
  * Who pays for a turn: the user's own plan ("subscription"), the LibraOS plan's allowance ("plan",
- * the Gateway's agents on a key the sign-in made), per token ("metered"), or whichever LibraOS
- * account owns a key the sign-in did not make ("gatewayKey"). Null when nobody can tell.
+ * the Gateway's agents on a key the sign-in made, or a company gateway Console counts), per token
+ * ("metered"), or whichever LibraOS account owns a key the sign-in did not make ("gatewayKey").
+ * Null when nobody can tell.
  */
 export type ProviderBillingRoute = "subscription" | "plan" | "metered" | "gatewayKey";
 
@@ -144,6 +146,11 @@ export type ProviderBillingRoute = "subscription" | "plan" | "metered" | "gatewa
 export interface LibraosSignInFacts {
   readonly plan: boolean | null;
   readonly keyFromSignIn: boolean | null;
+  /**
+   * The environment is a workspace on the account's company gateway, and Console counts that
+   * gateway's use on the plan (core#2159).
+   */
+  readonly companyPlan?: boolean;
 }
 
 export function providerBillingRoute(
@@ -156,6 +163,7 @@ export function providerBillingRoute(
     if (libraos.keyFromSignIn === null || libraos.plan === null) return null;
     return libraos.plan ? "plan" : "metered";
   }
+  if (libraos.companyPlan && isWorkspaceGatewayInstanceId(provider.instanceId)) return "plan";
   // A key typed into an agent or a custom gateway may be another LibraOS account's.
   if (isLibraosGatewaySource(provider)) return "gatewayKey";
   if (auth.endpoint !== undefined) return null;
@@ -164,6 +172,21 @@ export function providerBillingRoute(
   if (auth.type === "apiKey") return "metered";
   if (auth.type === "chatgpt" || /\bsubscription$/i.test(auth.label ?? "")) return "subscription";
   return null;
+}
+
+/**
+ * The subscription a source's turns are billed to, by its product name: "Claude Max" for a
+ * "Claude Max Subscription" sign-in, the label of a ChatGPT one. Null when the source bills no
+ * subscription or its sign-in names none.
+ */
+export function providerSubscriptionName(
+  provider: Pick<ServerProvider, "instanceId" | "auth">,
+): string | null {
+  // A subscription route never depends on the LibraOS sign-in.
+  if (providerBillingRoute(provider, { plan: null, keyFromSignIn: null }) !== "subscription") {
+    return null;
+  }
+  return provider.auth.label?.trim().replace(/\s*subscription$/i, "") || null;
 }
 
 /** Whose models a composer's selection uses; each client words it. Never the agent's name. */
@@ -199,6 +222,6 @@ export function composerModelSource(
   const route = providerBillingRoute(provider, { plan: null, keyFromSignIn: null });
   if (route === "metered") return { kind: "apiKey" };
   if (route !== "subscription") return { kind: "ownSignIn" };
-  const name = provider.auth.label?.trim().replace(/\s*subscription$/i, "");
+  const name = providerSubscriptionName(provider);
   return name ? { kind: "plan", name } : { kind: "subscription" };
 }

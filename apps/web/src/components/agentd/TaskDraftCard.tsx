@@ -10,6 +10,7 @@ import { useLibraosGatewayConnected } from "~/lib/libraosGatewayState";
 import { rightPanelHostRef, useRightPanelStore } from "~/rightPanelStore";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
+import { useReasonText } from "./amounts";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { BlockedTaskStart } from "./BlockedTaskStart";
 import { ProviderRefusedStart, providerRefusalOf } from "./ProviderRefusedStart";
@@ -20,7 +21,7 @@ import {
   useStartTaskGitHubRefusal,
 } from "./StartTaskCloud";
 import { OfferedCloudTask, openStartTaskDialog, replaceQuestion } from "./StartTaskDialog";
-import type { TaskFields } from "./startTask.logic";
+import { type TaskFields, unavailableCheckOf } from "./startTask.logic";
 import { startedPlacement } from "./taskStarted";
 import {
   TaskAcceptRepair,
@@ -29,6 +30,7 @@ import {
   type TaskStartRoute,
   useTaskDefaults,
   useTaskDirectory,
+  UnavailableCheckNotice,
   useTaskPlan,
 } from "./taskPlan";
 
@@ -42,6 +44,7 @@ export function TaskDraftCard({
 }) {
   const gt = useGT();
   const resolve = useMessages();
+  const reasonText = useReasonText();
   const { cwd, thread } = useTaskDirectory(threadRef);
   const defaults = useTaskDefaults(cwd, threadRef.environmentId, fields.size);
   const gatewayConnected = useLibraosGatewayConnected(threadRef.environmentId);
@@ -79,6 +82,12 @@ export function TaskDraftCard({
   const [blocking, setBlocking] = useState<AgentdBlockingTask | null>(null);
   const [providerRefusal, setProviderRefusal] = useState<AgentdProviderRefusal | null>(null);
 
+  // The flag beside the check says a refusal of that check; any other error stays visible.
+  const checkFlagged =
+    plan.unavailableCheck !== null &&
+    startedId === null &&
+    unavailableCheckOf(result)?.command === plan.unavailableCheck.command;
+
   function settle(outcome: TaskStartOutcome) {
     setBlocking(outcome.kind === "offered" ? (outcome.task.blocking ?? null) : null);
     setProviderRefusal(
@@ -101,8 +110,10 @@ export function TaskDraftCard({
         return;
       case "offered":
         setStartedId(outcome.task.id);
-        // An earlier submission's task agentd found is not this draft's to follow.
-        if (cloud.enabled && outcome.task.earlier !== true) setOffered(outcome.task.id);
+        // An earlier submission's task agentd found is not this draft's to follow; one Engine
+        // placed in Cloud Workers is, as an explicit cloud offer.
+        if ((cloud.enabled || outcome.task.placement === "cloud") && outcome.task.earlier !== true)
+          setOffered(outcome.task.id);
         if (outcome.task.cloudGitHubRefusal !== undefined) {
           githubRefusal.report(outcome.task.cloudGitHubRefusal, true);
         } else {
@@ -174,6 +185,15 @@ export function TaskDraftCard({
       {githubRefusal.reason === null && startedId === null ? (
         <StartTaskGitHubAccess cloud={cloud} />
       ) : null}
+      {plan.unavailableCheck !== null && startedId === null ? (
+        <UnavailableCheckNotice
+          check={plan.unavailableCheck}
+          starting={plan.starting}
+          canStartWithoutCheck={plan.readyWithoutCheck}
+          onEdit={() => openStartTaskDialog(threadRef, plan.editable)}
+          onStartWithoutCheck={() => void start(null, false, { noCheck: true })}
+        />
+      ) : null}
       <ClaudeTrustDialog
         folder={untrusted?.folder ?? null}
         onTrust={() => void start(null, true, untrusted?.route)}
@@ -210,10 +230,10 @@ export function TaskDraftCard({
             onConnected={cloud.refreshGitHub}
           />
         </OfferedCloudTask>
-      ) : result !== null ? (
+      ) : result !== null && !checkFlagged ? (
         <OfferedCloudTask environmentId={threadRef.environmentId} taskId={offered}>
           <p role="status" className="wrap-anywhere whitespace-pre-wrap text-xs">
-            {result}
+            {reasonText(result)}
           </p>
         </OfferedCloudTask>
       ) : null}

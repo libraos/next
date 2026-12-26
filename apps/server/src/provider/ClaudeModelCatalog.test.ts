@@ -170,6 +170,48 @@ describe("Claude model catalog", () => {
       ),
       "claude-fable-5-2",
     );
+    // Claude Code 2.1.353 lists neither Opus 5.6 nor Sonnet 5.6, so it gets the update prompt.
+    const before = resolveClaudeModelsForVersion(BUNDLED_CLAUDE_MODEL_CATALOG, "2.1.353").map(
+      (model) => model.slug,
+    );
+    assert.notInclude(before, "claude-opus-5-6");
+    assert.notInclude(before, "claude-sonnet-5-6");
+    assert.strictEqual(before[0], "claude-opus-5-5");
+    assert.deepStrictEqual(
+      resolveClaudeUpdateRequiredModels(BUNDLED_CLAUDE_MODEL_CATALOG, "2.1.353").map(
+        ({ slug, minVersion }) => `${slug}@${minVersion}`,
+      ),
+      ["claude-opus-5-6@2.1.354", "claude-sonnet-5-6@2.1.354"],
+    );
+  });
+
+  it("leads the bundled Claude list with Opus 5.6 and Sonnet 5.6 and keeps 5.5", () => {
+    const catalog = BUNDLED_CLAUDE_MODEL_CATALOG;
+    const listed = resolveClaudeModelsForVersion(catalog, "2.1.354");
+    assert.deepStrictEqual(
+      listed.slice(0, 4).map((model) => model.slug),
+      ["claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5"],
+    );
+    assert.isTrue(listed[0]?.isDefault);
+    assert.strictEqual(resolveClaudeModelSlug(catalog, "opus"), "claude-opus-5-6");
+    assert.strictEqual(resolveClaudeModelSlug(catalog, "sonnet"), "claude-sonnet-5-6");
+    assert.strictEqual(resolveClaudeModelSlug(catalog, "opus-5.5"), "claude-opus-5-5");
+    for (const slug of ["claude-opus-5-6", "claude-sonnet-5-6"]) {
+      // No Fast Mode: Claude Code 2.1.354 runs Opus 5.6 at standard speed under /fast.
+      assert.deepStrictEqual(
+        getClaudeCatalogModelCapabilities(catalog, slug).optionDescriptors?.map(({ id }) => id),
+        ["effort", "ultracode"],
+      );
+      assert.strictEqual(resolveClaudeCatalogEffort(catalog, slug, undefined), "medium");
+      assert.strictEqual(normalizeClaudeCatalogEffort(catalog, "ultracode", slug), "xhigh");
+      assert.strictEqual(
+        resolveClaudeCatalogContextWindowTokens(catalog, {
+          instanceId: ProviderInstanceId.make("claudeAgent"),
+          model: slug,
+        }),
+        1_000_000,
+      );
+    }
   });
 
   it("resolves aliases and declarative adapter mappings", () => {
@@ -249,6 +291,23 @@ describe("Claude model catalog", () => {
 
     assert.include(slugs, "codex-2/gpt-6-astra");
     assert.include(slugs, "codex-2/gpt-6.1-sol");
+  });
+
+  it("keeps the modelPicker label of a model the family aliases resolve to", () => {
+    // Claude Code 2.1.352 lists the alias rows first, then the labeled modelPicker row for the same id.
+    const reported = [
+      { value: "default", resolvedModel: "acme/route[1m]", displayName: "Default (recommended)" },
+      { value: "opus", resolvedModel: "acme/route[1m]", displayName: "acme/route[1m]" },
+      { value: "sonnet", resolvedModel: "acme/route[1m]", displayName: "acme/route[1m]" },
+      { value: "haiku", resolvedModel: "acme/route[1m]", displayName: "acme/route[1m]" },
+      { value: "acme/route[1m]", resolvedModel: "acme/route[1m]", displayName: "route · gateway" },
+    ].map((model) => ({ ...model, description: "" }));
+
+    const route = claudeReportedModels(BUNDLED_CLAUDE_MODEL_CATALOG, [], reported).models.find(
+      (model) => model.slug.startsWith("acme/route"),
+    );
+
+    assert.strictEqual(route?.name, "route · gateway");
   });
 
   it.each([

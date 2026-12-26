@@ -17,11 +17,11 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` — A 429 whose text is the Gateway's member limit keeps the Gateway's words instead of Claude's fixed rate-limit text.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` — That case.
-- `apps/web/src/components/CommandPalette.tsx` — "Buy LibraOS credits" and "See LibraOS plans" are not offered to a team member.
-- `apps/web/src/components/CommandPalette.composition.browser.test.tsx` — Stubs the LibraOS balance read, which its mocked environments cannot serve.
-- `apps/web/src/i18n/translations/*.json` — The new strings, translated in every locale.
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` — A 429 whose text is the Gateway's member limit keeps the Gateway's words instead of Claude's fixed rate-limit text. Paths moved to `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` — That case. The paths were removed in [the December 20 sync](sync-2026-12-20.md).
+- `apps/web/src/components/CommandPalette.tsx` — "Buy LibraOS credits" and "See LibraOS plans" are not offered to a team member. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/CommandPalette.composition.browser.test.tsx` — Stubs the LibraOS balance read, which its mocked environments cannot serve. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — The new strings, translated in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md` — What a team member sees and whom they ask.
 
 Each Gateway agent's member-limit refusal:

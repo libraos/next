@@ -26,10 +26,12 @@ import {
   type AgentdWorkspaceTaskInput,
   type AgentdWorkspaceTasks,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Option from "effect/Option";
-import type * as Duration from "effect/Duration";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import type { ProcessRunner } from "../processRunner.ts";
 import { agentdTask, agentdTaskRow } from "./agentdJson.ts";
@@ -75,6 +77,9 @@ export function lines(stdout: string): Array<Record<string, unknown>> {
   });
 }
 
+// Engine's form of a LibraOS Cloud workspace's Console id (workspaceCloudIDRE).
+const CONSOLE_ID = /^cws_[0-9a-f]{8,64}$/;
+
 function workspaceOf(value: unknown): AgentdWorkspace | null {
   const raw = record(value);
   if (raw === null || !isName(raw.name)) return null;
@@ -97,7 +102,43 @@ function workspaceOf(value: unknown): AgentdWorkspace | null {
     localKey: raw.local_key === true,
     ...(typeof raw.agent_access === "boolean" ? { agentAccess: raw.agent_access } : {}),
     ...(raw.opened_by === "person" || raw.opened_by === "agent" ? { openedBy: raw.opened_by } : {}),
+    ...(typeof raw.console_id === "string" && CONSOLE_ID.test(raw.console_id)
+      ? { consoleId: raw.console_id }
+      : {}),
+    ...ownGatewayOf(raw),
+    ...unmanagedOf(raw),
   };
+}
+
+// Engine's problem with a workspace whose gateway is no longer the one set names both of them.
+const OTHER_GATEWAY = /was started on the computing gateway (\S+), and \[gateway\] url now names /;
+
+/**
+ * The person's own gateway a workspace was opened on: a newer Engine's `model_gateway`, else
+ * `provider` `gateway` (Engine keeps the provider it opened with), with the address only when
+ * another gateway is set now. Nothing for LibraOS Cloud.
+ */
+function ownGatewayOf(raw: Record<string, unknown>): Pick<AgentdWorkspace, "ownGateway"> {
+  const given =
+    record(raw.model_gateway)?.url ??
+    raw.model_gateway ??
+    (typeof raw.problem === "string" ? OTHER_GATEWAY.exec(raw.problem)?.[1] : undefined);
+  const named = typeof given === "string" ? gatewayOriginOf(given) : null;
+  if (named !== null) return { ownGateway: { origin: named } };
+  return raw.provider === "gateway" ? { ownGateway: { origin: null } } : {};
+}
+
+// Engine's words for a workspace it holds no key for; any other problem can be an outage.
+const NO_KEY =
+  /\bso no (?:gateway )?workspace can be managed\b|\[gateway\] url now names |\bthis Engine is now signed in to /;
+
+/**
+ * Whether Engine can manage it with what it holds now (core#2181), by its answer alone: the owner
+ * it names is the one that opened it, whoever is signed in.
+ */
+function unmanagedOf(raw: Record<string, unknown>): Pick<AgentdWorkspace, "unmanaged"> {
+  if (raw.state_detail === "missing") return { unmanaged: "missing" };
+  return typeof raw.problem === "string" && NO_KEY.test(raw.problem) ? { unmanaged: "no_key" } : {};
 }
 
 export function workspaceErrorOf(value: unknown, fallback: string): AgentdWorkspaceError | null {
@@ -192,8 +233,30 @@ export function savedGatewayKeyInput(
   return { action: "set", url: saved.base, key: saved.key };
 }
 
+/** What Engine itself takes; the company gateway's key is got first (companyGatewayKey.ts). */
+export type GatewayKeyInput = Exclude<
+  AgentdWorkspaceGatewayKeyInput,
+  { readonly action: "company" }
+>;
+
+/** Engine's own answer to it. */
+type GatewayKeyAnswer = Exclude<AgentdWorkspaceGatewayKey, { readonly kind: "held" }>;
+
+export type GatewayKeyChanged = GatewayKeyAnswer & {
+  /** The id of an account key's own change in Engine's history, null when it can't be told. */
+  readonly change?: string | null;
+  /** The gateway's last change isn't the expected one, or isn't made yet: Engine was told nothing. */
+  readonly moved?: true;
+};
+
+/** A sign-in's key, which Engine then tells from one the person set. */
+export interface AccountKey {
+  /** The gateway's last change it may follow, as `gatewayChange` gave it: a later one can be theirs. */
+  readonly last: GatewayChange | null;
+}
+
 /** `workspace credential set|clear --json`: exit 0 is done; else Engine's reason, never the key. */
-function workspaceGatewayKeyOf(output: Output, secret: string): AgentdWorkspaceGatewayKey {
+function workspaceGatewayKeyOf(output: Output, secret: string): GatewayKeyAnswer {
   const refusal = lines(output.stdout)
     .map((line) => workspaceErrorOf(line.error, KEY_FAILED))
     .find((error) => error !== null);
@@ -210,12 +273,15 @@ export function workspaceDefaultsOf(output: Output): AgentdWorkspaceDefaults {
   const answer = lines(output.stdout).find((line) => record(line.credential) !== null);
   if (output.code !== 0 || answer === undefined) return { state: "unsupported" };
   const credential = record(answer.credential)?.state;
+  // Engine names LibraOS Cloud, and leaves the gateway out.
+  const provider = answer.provider ?? "gateway";
   const limit = record(answer.limit);
   const sizes = Array.isArray(answer.sizes) ? answer.sizes.map(record) : [];
   const size = sizes.find((entry) => entry?.name === answer.default_size) ?? sizes[0];
   const currency = answer.currency;
   return {
     state: "read",
+    ...(provider === "cloud" || provider === "gateway" ? { provider } : {}),
     credential: credential === "key_file" || credential === "account" ? credential : "none",
     gateway: text(record(answer.credential)?.gateway),
     agreementAccepted: record(answer.agreement)?.accepted === true,
@@ -227,6 +293,87 @@ export function workspaceDefaultsOf(output: Output): AgentdWorkspaceDefaults {
     canOpen: answer.can_open === true,
     reason: isCode(answer.reason) ? answer.reason : null,
   };
+}
+
+/** The key Engine holds for a gateway, for workspaces. */
+export interface HeldGatewayKey {
+  /** Null: Engine holds none. */
+  readonly origin: string | null;
+  /** Set as the account's (`--account`); null when Engine doesn't say. */
+  readonly account: boolean | null;
+  /** New workspaces open on LibraOS Cloud, not on this gateway. */
+  readonly opensCloud: boolean;
+}
+
+const jsonOf = (output: Output): unknown => {
+  if (output.code !== 0) return null;
+  try {
+    return JSON.parse(output.stdout);
+  } catch {
+    return null;
+  }
+};
+
+/** `config get`: the gateway set with a key, null for none; undefined when Engine doesn't answer. */
+function gatewaySettingOf(output: Output): string | null | undefined {
+  const settings = record(jsonOf(output));
+  if (settings === null) return undefined;
+  return settings["gateway.key_file"] === "configured" ? text(settings["gateway.url"]) : null;
+}
+
+/** The last change of Engine's gateway. */
+export interface GatewayChange {
+  /** Null: it never changed. */
+  readonly id: string | null;
+  /** The gateway a person or this app saved; null for a clear, and for `init --model-key`. */
+  readonly origin: string | null;
+  /** Engine is still at it, so it can hold the key from before or the new one. The id stays. */
+  readonly pending?: true;
+}
+
+// Engine shows its newest 50 changes.
+const HISTORY_SHOWN = 50;
+// Engine makes a change within seconds of naming it. One pending for longer was cut short: it stays
+// so for good, made or not.
+const PENDING_FOR = Duration.toMillis("5 minutes");
+
+/** `config history`, newest first; null when Engine doesn't say. */
+function settingsHistoryOf(output: Output) {
+  const history = jsonOf(output);
+  return Array.isArray(history) ? history.map(record) : null;
+}
+type SettingsHistory = ReturnType<typeof settingsHistoryOf>;
+
+const changedGateway = (change: Record<string, unknown> | null) =>
+  (change?.key === "gateway.url" || change?.key === "gateway+dispatch") &&
+  change.state !== "failed";
+
+/** The gateway's last change, null when Engine doesn't say, also not whether it was made. */
+function gatewayChangeOf(history: SettingsHistory, now: number): GatewayChange | null {
+  if (history === null) return null;
+  const last = history.find(changedGateway);
+  if (last === undefined) return history.length < HISTORY_SHOWN ? { id: null, origin: null } : null;
+  const id = text(last?.id);
+  const pending = last?.state === "pending";
+  if (pending && now - Date.parse(text(last.created) ?? "") > PENDING_FOR) return null;
+  // "https://gateway.example.com/v1 (key changed …)", "(cleared …)" or "init --model-key".
+  const [address = ""] = (text(last?.new_value) ?? "").split(" ");
+  if (id === null) return null;
+  return { id, origin: gatewayOriginOf(address), ...(pending ? { pending } : {}) };
+}
+
+/**
+ * The id of a change made between two reads of the history; null when it can't be told from
+ * another made in that time. The history doesn't say which of them put which key there.
+ */
+function onlyGatewayChange(before: SettingsHistory, after: SettingsHistory): string | null {
+  if (before === null || after === null) return null;
+  const known = new Set(before.map((change) => text(change?.id)));
+  const since = after.filter((change) => !known.has(text(change?.id)));
+  // More than Engine shows: another can be out of sight.
+  if (since.length >= HISTORY_SHOWN) return null;
+  const [only, ...others] = since.filter(changedGateway);
+  return others.length === 0 ? text(only?.id) : null;
 }
 
 /** open's and wake's `to_set`: an item or a place Engine doesn't name is left out; null for none. */
@@ -281,6 +428,28 @@ export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
       remains: Array.isArray(removed.remains) ? removed.remains.filter(isRemains) : [],
     };
   return failed;
+}
+
+const RENEW_FAILED = "LibraOS Engine didn’t say whether the workspace got a new key.";
+
+/** `workspace renew-key NAME --json`: whether a key was put in, never the key itself. */
+function workspaceKeyOf(output: Output): AgentdWorkspaceActionResult {
+  if (output.code !== 0 && (UNSUPPORTED.test(output.stderr) || UNSUPPORTED.test(output.stdout)))
+    return {
+      kind: "error",
+      error: {
+        code: "engine_older",
+        message:
+          "This LibraOS Engine can’t give a running workspace a new key. Update LibraOS Engine.",
+      },
+    };
+  const last = lines(output.stdout).at(-1);
+  const refusal = workspaceErrorOf(last?.error, RENEW_FAILED);
+  if (refusal !== null) return { kind: "error", error: refusal };
+  const renewed = record(last?.workspace_key)?.renewed;
+  return output.code === 0 && typeof renewed === "boolean"
+    ? { kind: "key", renewed }
+    : { kind: "error", error: { code: "failed", message: RENEW_FAILED } };
 }
 
 const ACCESS_FAILED = "LibraOS Engine didn’t say whether AI sessions may use the workspace.";
@@ -467,9 +636,38 @@ export const makeWorkspaces = ({
       ...(stdin === undefined ? {} : { stdin }),
     }).pipe(Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })));
   });
+  // An action bumps `acted`; until a refreshed read has caught up with it, a list read asks the
+  // gateway again instead of answering from Engine's cache, which can predate the action.
+  let acted = 0;
+  let refreshed = 0;
+  // One refresh at a time: a read that waited on another's refresh then reads the cache it wrote.
+  const refreshing = Semaphore.makeUnsafe(1);
+  const cachedList = () => engine(["workspace", "list", "--json"], "30 seconds");
   const list = Effect.fn("AgentdWorkspaces.list")(function* () {
-    return workspacesOf(yield* engine(["workspace", "list", "--json"], "30 seconds"));
+    if (refreshed === acted) return workspacesOf(yield* cachedList());
+    return yield* refreshing.withPermits(1)(
+      Effect.gen(function* () {
+        const wanted = acted;
+        if (refreshed >= wanted) return workspacesOf(yield* cachedList());
+        const fresh = yield* engine(["workspace", "list", "--json", "--refresh"], "30 seconds");
+        // An Engine without the flag refuses it; its list has no cache to skip.
+        const refused =
+          fresh.code !== 0 && (UNSUPPORTED.test(fresh.stderr) || UNSUPPORTED.test(fresh.stdout));
+        if (fresh.code === 0 || refused) refreshed = wanted;
+        return workspacesOf(refused ? yield* cachedList() : fresh);
+      }),
+    );
   });
+  const defaults = Effect.fn("AgentdWorkspaces.defaults")(function* (
+    timeout: Duration.Input = "30 seconds",
+  ) {
+    return workspaceDefaultsOf(yield* engine(["workspace", "defaults", "--json"], timeout));
+  });
+  const history = engine(["config", "history", "--json"], "30 seconds").pipe(
+    Effect.map(settingsHistoryOf),
+  );
+  const lastGatewayChange = (shown: SettingsHistory) =>
+    Clock.currentTimeMillis.pipe(Effect.map((now) => gatewayChangeOf(shown, now)));
   return {
     list,
     /** Every workspace this computer holds the key of; a saved one answers from Engine's record. */
@@ -500,13 +698,32 @@ export const makeWorkspaces = ({
     ) {
       return workspaceStartOf(name, yield* engine(args, "20 minutes"));
     }),
-    defaults: Effect.fn("AgentdWorkspaces.defaults")(function* () {
-      return workspaceDefaultsOf(yield* engine(["workspace", "defaults", "--json"], "30 seconds"));
-    }),
+    defaults,
+    /** Null when Engine doesn't answer. */
+    gatewayHeld: Effect.gen(function* () {
+      // Engine itself waits a minute for a gateway that doesn't answer.
+      const read = yield* defaults("75 seconds");
+      if (read.state !== "read") return null;
+      const named = read.provider === "cloud" ? null : read.gateway;
+      // It names no gateway while it opens on LibraOS Cloud, or can't use the key: its settings do.
+      const gateway =
+        named ?? gatewaySettingOf(yield* engine(["config", "get", "--json"], "30 seconds"));
+      if (gateway === undefined) return null;
+      const held: HeldGatewayKey = {
+        origin: gateway === null ? null : (gatewayOriginOf(gateway) ?? gateway),
+        // "none" beside a gateway is a key that gateway refuses, whoever set it.
+        account:
+          named === null || read.credential === "none" ? null : read.credential === "account",
+        opensCloud: read.provider === "cloud",
+      };
+      return held;
+    }).pipe(Effect.withSpan("AgentdWorkspaces.gatewayHeld")),
+    gatewayChange: history.pipe(Effect.flatMap(lastGatewayChange)),
     gatewayKey: Effect.fn("AgentdWorkspaces.gatewayKey")(function* (
-      input: AgentdWorkspaceGatewayKeyInput,
-    ) {
-      const refused = (message: string): AgentdWorkspaceGatewayKey => ({
+      input: GatewayKeyInput,
+      account?: AccountKey,
+    ): Effect.fn.Return<GatewayKeyChanged, AgentdError> {
+      const refused = (message: string): GatewayKeyAnswer => ({
         kind: "error",
         error: { code: "failed", message },
       });
@@ -522,14 +739,33 @@ export const makeWorkspaces = ({
       const secret = input.key.trim();
       if (secret === "" || /[\r\n\0]/.test(secret))
         return refused("Paste the gateway key on one line.");
-      return workspaceGatewayKeyOf(
+      const before = account === undefined ? null : yield* history;
+      // Engine has no compare-and-set, so this is the last look at what the key would replace.
+      const last = yield* lastGatewayChange(before);
+      if (account !== undefined && (last?.pending === true || last?.id !== account.last?.id))
+        return { ...refused("LibraOS Engine’s gateway key changed just now."), moved: true };
+      const answer = workspaceGatewayKeyOf(
         yield* engine(
-          ["workspace", "credential", "set", "--url", origin, "--json"],
+          [
+            "workspace",
+            "credential",
+            "set",
+            "--url",
+            origin,
+            ...(account === undefined ? [] : ["--account"]),
+            "--json",
+          ],
           "1 minute",
           `${secret}\n`,
         ),
         secret,
       );
+      if (account === undefined || answer.kind !== "done") return answer;
+      return { ...answer, change: onlyGatewayChange(before, yield* history) };
+    }),
+    /** Engine asks the gateway which keys still work, and goes inside only to put a new one in. */
+    renewKey: Effect.fn("AgentdWorkspaces.renewKey")(function* (name: string) {
+      return workspaceKeyOf(yield* engine(["workspace", "renew-key", name, "--json"], "2 minutes"));
     }),
     /** One connection to the workspace; called on a person's action only, never on a timer. */
     ports: Effect.fn("AgentdWorkspaces.ports")(function* (name: string) {
@@ -567,25 +803,26 @@ export const makeWorkspaces = ({
       name,
       action,
       limit,
+      limits = [],
       repo,
-    }: AgentdWorkspaceActionInput) {
+    }: AgentdWorkspaceActionInput & { readonly action: keyof typeof ACTION_TIMEOUT }) {
       // Only the form of an Engine with `workspace defaults` sends a limit, so the flag is known.
       // `--repo` is older: an Engine with `workspace open --json` takes it.
       const flags =
         action === "open"
           ? [
               ...(repo === undefined ? [] : ["--repo", repo]),
-              ...(limit === undefined
-                ? []
-                : [
-                    limit.per === "day" ? "--limit-per-day" : "--limit-per-month",
-                    String(limit.usd),
-                  ]),
+              ...[...(limit === undefined ? [] : [limit]), ...limits].flatMap((each) => [
+                each.per === "day" ? "--limit-per-day" : "--limit-per-month",
+                String(each.usd),
+              ]),
             ]
           : [];
-      return workspaceActionOf(
+      const answer = workspaceActionOf(
         yield* engine(["workspace", action, name, ...flags, "--json"], ACTION_TIMEOUT[action]),
       );
+      acted += 1;
+      return answer;
     }),
   };
 };

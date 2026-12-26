@@ -11,5 +11,5 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `apps/web/src/i18n/translations/*.json` — The new strings, translated in every locale.
+- `apps/web/src/i18n/translations/*.json` — The new strings, translated in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md` — Where to see the signed-in account.

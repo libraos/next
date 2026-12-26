@@ -27,5 +27,5 @@ cannot start a script by itself.
 - `apps/desktop/resources/agentd-uninstall.nsh`: removes `libraos-engine.exe` and its `.old`.
 - `apps/desktop/src/backend/agentdInstall.test.ts`: install pass tests for the second name.
 - `packages/contracts/src/agentdPlugins.ts`: optional `problem` on a plugin's MCP server.
-- `apps/web/src/components/settings/SourceControlAppSignInSettings.tsx`: the device-code panel
+- `apps/web/src/components/settings/SourceControlAppSignInSettings.tsx`: the device-code panel. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   and code wrap (`flex-wrap`) instead of a fixed two-column grid.

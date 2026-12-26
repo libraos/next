@@ -33,6 +33,6 @@ and `agentd`; the build still bundles `libraos-core-*` (no Engine release publis
 - `apps/server/src/gateway/LibraosGateway.ts`: suggested commands say `libraos-engine`.
 - `apps/server/src/gateway/LibraosGateway.test.ts`: follows.
 - `apps/mobile/src/features/engine/hostedKnowledge.ts`, `workspaces.ts` and their tests: suggested commands.
-- `apps/web/src/i18n/translations/*.json`: regenerated, translations carried over.
+- `apps/web/src/i18n/translations/*.json`: regenerated, translations carried over. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/install.md`: the command and the earlier names section.
 - `docs/user/welcome-page.md`, `docs/user/workers.md`: commands say `libraos-engine`.
