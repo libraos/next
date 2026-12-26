@@ -215,3 +215,42 @@ export const claudeSignedOutMessage = (input: {
       : "";
   return `Claude could not authenticate. Sign in to Claude Code in this provider's settings, or run \`claude auth login\` on this environment's machine${configuration}, then start a new thread. For API-key authentication, check this instance's configured credentials.`;
 };
+
+const decodeDefaultAccount = Schema.decodeEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      oauthAccount: Schema.optional(
+        Schema.Struct({ accountUuid: Schema.optional(Schema.Unknown) }),
+      ),
+    }),
+  ),
+);
+
+/**
+ * The account file of a sign-in Claude Code saved in its default location (`claude auth login`
+ * from a plain terminal), when this instance reads another config directory. Only whether
+ * `oauthAccount` names an account is read; no credential is, so the sign-in may since have expired.
+ */
+export const findDefaultClaudeSignIn = Effect.fn("findDefaultClaudeSignIn")(function* (
+  configDir: string,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const accountFile = path.join(yield* HostProcess.HomeDirectory, ".claude.json");
+  if (path.resolve(configDir, ".claude.json") === path.resolve(accountFile)) return undefined;
+  const signedIn = yield* fileSystem.readFileString(accountFile).pipe(
+    Effect.flatMap(decodeDefaultAccount),
+    Effect.map((config) => {
+      const account = config.oauthAccount?.accountUuid;
+      return typeof account === "string" && account.trim() !== "";
+    }),
+    Effect.orElseSucceed(() => false),
+  );
+  return signedIn ? accountFile : undefined;
+});
+
+export const claudeSignedInElsewhereMessage = (input: {
+  readonly configDir: string;
+  readonly accountFile: string;
+}): string =>
+  ` ${quotePath(input.accountFile)} records a Claude Code account, so a sign-in may have gone to the default location, but this provider reads ${quotePath(input.configDir)} and does not use it. Sign in from this provider's settings to sign in there.`;

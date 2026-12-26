@@ -57,7 +57,9 @@ import {
 } from "../gateway/claudeGatewayKey.ts";
 import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
 import {
+  claudeSignedInElsewhereMessage,
   claudeSignedOutMessage,
+  findDefaultClaudeSignIn,
   hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
 } from "./Drivers/ClaudeHome.ts";
@@ -1045,6 +1047,11 @@ const probeClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(functio
     const path = yield* Path.Path;
     const configDir = (yield* makeClaudeEnvironment(claudeSettings, resolvedEnvironment))
       .CLAUDE_CONFIG_DIR;
+    // A `claude auth login` from a plain terminal saves to the default home, which this one never reads.
+    const elsewhere =
+      configDir === undefined
+        ? undefined
+        : yield* findDefaultClaudeSignIn(path.resolve(cwd ?? ".", configDir));
     return buildServerProvider({
       presentation: CLAUDE_PRESENTATION,
       enabled: claudeSettings.enabled,
@@ -1061,7 +1068,13 @@ const probeClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(functio
         message:
           configDir === undefined
             ? "Claude Code is not signed in. Sign in to Claude Code in this provider's settings, or run `claude auth login`, then try again."
-            : claudeSignedOutMessage({ configDir, cwd: path.resolve(cwd ?? ".") }),
+            : claudeSignedOutMessage({ configDir, cwd: path.resolve(cwd ?? ".") }) +
+              (elsewhere === undefined
+                ? ""
+                : claudeSignedInElsewhereMessage({
+                    configDir: path.resolve(cwd ?? ".", configDir),
+                    accountFile: elsewhere,
+                  })),
       },
     });
   }
