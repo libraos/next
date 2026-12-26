@@ -10773,7 +10773,47 @@
   "aaa480f4e04acaa4": "Zuerst Cloud Workers, bezahlt mit Guthaben (sonst dieser Rechner)",
   "f6b0dbca5f75622f": "Zuerst Cloud Workers (sonst dieser Rechner)",
   "7231b7f601762805": "Cloud Workers",
+  "0dc29d7b6b4ba6d0": ["SSH-Host ", ["name"]],
   "e8083256fb86bfc1": "Welche Modelle eine Aufgabe nutzt, die LibraOS an einen Cloud Worker sendet. Wird auf diesem Rechner gespeichert.",
+  "eb1399cdb533a279": [
+    "SSH-Host ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4cc03878b3f7bbd5": "Nicht mehr verwenden",
+  "b7c26a66cf11fbf6": [
+    "SSH-Host ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ist nicht mehr in LibraOS Engine, daher laufen Aufgaben auf diesem Rechner."
+  ],
+  "33603915e891731a": [
+    "SSH-Host ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ist nicht erlaubt (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), daher laufen Aufgaben auf diesem Rechner."
+  ],
+  "6c2a3a13b64f8432": [
+    "Um Aufgaben über SSH auf einem deiner Computer auszuführen, füge ihn hinzu mit",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "libraos-engine env add ssh NAME user@host"
+    },
+    "."
+  ],
   "aa4d927f6e0f1df0": "Wo Hand to a worker eine Aufgabe startet. Dein LibraOS-Konto speichert das für alle deine Rechner, und du kannst es für jede Aufgabe ändern.",
   "ca21fb1712120910": "Ohne Plan werden Cloud Workers mit deinem LibraOS-Guthaben bezahlt.",
   "29aa62d2758f79f9": "Your team admin sets this.",
@@ -11542,7 +11582,10 @@
   "aaca5335bf8077d4": "Von einem anderen Computer oder einer anderen LibraOS Engine geöffnet. Verwalte ihn von dort aus.",
   "b2f970f09530bf4e": [
     "Er gehört zu einem anderen LibraOS-Konto, ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ". Melde dich mit diesem Konto an, um ihn zu nutzen."
   ],
   "43e8b203c685db50": "LibraOS Engine hat dafür derzeit keinen Schlüssel. Melde dich mit dem LibraOS-Konto an, das ihn geöffnet hat, oder lege sein Gateway unter Einstellungen → Workspaces erneut fest.",
@@ -16113,6 +16156,12 @@
   "b4469d4ea464e04c": ["Noch nötig: ", ["items"]],
   "1b79458818026bd9": "Der Origin dieses Checkouts konnte für Cloud Workers nicht gelesen werden. Versuche es erneut oder wähle „Bearbeiten“ und schalte „Run in the cloud“ aus, um diese Aufgabe hier auszuführen.",
   "0119bdbc7273f43f": "LibraOS Engine war für die Prüfung der Cloud Workers nicht erreichbar. Versuche es erneut oder wähle „Bearbeiten“ und schalte „Run in the cloud“ aus, um diese Aufgabe hier auszuführen.",
+  "dbb41da910244871": [
+    "Eine Aufgabe auf SSH-Host ",
+    ["name"],
+    " braucht einen Modellschlüssel, den LibraOS Engine senden kann: ",
+    ["fix"]
+  ],
   "a93d1e1c9e17a050": "This session has no project working directory.",
   "1b05396a572bf691": "There is not enough LibraOS credit for Cloud Workers.",
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",
@@ -16139,6 +16188,7 @@
   "9dc7d4462be0ac0b": "your Claude plan",
   "2d9c6820fc3f5728": ["dein Gateway ", ["name"]],
   "0c77d16224a4eecc": "your API key",
+  "581f8bf74ba0c3d5": "Kein Dollar-Limit: Eine Aufgabe auf einem SSH-Host zählt nur Minuten.",
   "c3d8479879fa77ef": "No dollar limit: the budget names only minutes.",
   "c9b62d965aad3c9b": [
     "Budget up to ",
@@ -16160,6 +16210,7 @@
     "."
   ],
   "fd6da7c7ce51cb47": "LibraOS Engine war für die Prüfung der Cloud Workers nicht erreichbar.",
+  "a01c908022d5966a": "Eine Aufgabe auf einem SSH-Host braucht ein Budget in Minuten, etwa 60m.",
   "ffd5d229a33df2a3": "Die Datei im Feld für den OpenAI-Schlüssel enthält einen Anthropic-Schlüssel, daher wurde nichts übermittelt. Lege jede Schlüsseldatei in das Feld ihres eigenen Anbieters.",
   "a33fbb8baa2525a7": "Die Datei im Feld für den Anthropic-Schlüssel enthält einen OpenAI-Schlüssel, daher wurde nichts übermittelt. Lege jede Schlüsseldatei in das Feld ihres eigenen Anbieters.",
   "d07abf927fb38ca3": [
@@ -20785,6 +20836,14 @@
     " ist kein Schlüssel gespeichert. Füge seinen Schlüssel unter Anbieter hinzu oder wähle einen anderen Modellzugang."
   ],
   "53e1067bfac18e44": "Das Gateway dieser Sitzung ist nicht mehr unter Anbieter. Wähle einen anderen Modellzugang.",
+  "edff2ca22a9d5fa4": [
+    "Läuft auf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine schickt ihm das Repository und bringt die Commits hierher zurück. Sein Budget zählt nur Minuten."
+  ],
   "4b4d32d22bdfc4ce": [
     "Läuft im Workspace ",
     {

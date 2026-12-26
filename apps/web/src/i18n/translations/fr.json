@@ -10775,7 +10775,47 @@
   "aaa480f4e04acaa4": "Cloud Workers d’abord, payés en crédits (sinon cette machine)",
   "f6b0dbca5f75622f": "Cloud Workers d’abord (sinon cette machine)",
   "7231b7f601762805": "Cloud Workers",
+  "0dc29d7b6b4ba6d0": ["Hôte SSH ", ["name"]],
   "e8083256fb86bfc1": "Les modèles qu’utilise une tâche que LibraOS envoie à un Cloud Worker. Enregistré sur cette machine.",
+  "eb1399cdb533a279": [
+    "Hôte SSH ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4cc03878b3f7bbd5": "Ne plus l'utiliser",
+  "b7c26a66cf11fbf6": [
+    "L'hôte SSH ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " n'est plus dans LibraOS Engine, les tâches s'exécutent donc sur cette machine."
+  ],
+  "33603915e891731a": [
+    "L'hôte SSH ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " n'est pas autorisé (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), les tâches s'exécutent donc sur cette machine."
+  ],
+  "6c2a3a13b64f8432": [
+    "Pour exécuter des tâches sur l'un de vos ordinateurs via SSH, ajoutez-le avec",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "libraos-engine env add ssh NAME user@host"
+    },
+    "."
+  ],
   "aa4d927f6e0f1df0": "Où Hand to a worker lance une tâche. Votre compte LibraOS le garde pour toutes vos machines, et vous pouvez le changer pour chaque tâche.",
   "ca21fb1712120910": "Sans forfait, les Cloud Workers sont payés avec vos crédits LibraOS.",
   "29aa62d2758f79f9": "Your team admin sets this.",
@@ -11540,7 +11580,10 @@
   "aaca5335bf8077d4": "Ouvert depuis un autre ordinateur ou un autre LibraOS Engine. Gère-le depuis là.",
   "b2f970f09530bf4e": [
     "Il appartient à un autre compte LibraOS, ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ". Connectez-vous à ce compte pour l’utiliser."
   ],
   "43e8b203c685db50": "LibraOS Engine n’a pas de clé pour lui en ce moment. Connectez-vous au compte LibraOS qui l’a ouvert, ou définissez à nouveau sa passerelle dans Paramètres → Espaces de travail.",
@@ -16109,6 +16152,12 @@
   "b4469d4ea464e04c": ["Encore requis : ", ["items"]],
   "1b79458818026bd9": "Impossible de lire l’origin de ce checkout pour Cloud Workers. Réessayez, ou choisissez « Modifier » et désactivez « Run in the cloud » pour exécuter cette tâche ici.",
   "0119bdbc7273f43f": "Impossible de joindre LibraOS Engine pour vérifier Cloud Workers. Réessayez, ou choisissez « Modifier » et désactivez « Run in the cloud » pour exécuter cette tâche ici.",
+  "dbb41da910244871": [
+    "Une tâche sur l'hôte SSH ",
+    ["name"],
+    " a besoin d'une clé de modèle que LibraOS Engine peut envoyer : ",
+    ["fix"]
+  ],
   "a93d1e1c9e17a050": "This session has no project working directory.",
   "1b05396a572bf691": "There is not enough LibraOS credit for Cloud Workers.",
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",
@@ -16135,6 +16184,7 @@
   "9dc7d4462be0ac0b": "your Claude plan",
   "2d9c6820fc3f5728": ["votre passerelle ", ["name"]],
   "0c77d16224a4eecc": "your API key",
+  "581f8bf74ba0c3d5": "Pas de limite en dollars : une tâche sur un hôte SSH ne compte que les minutes.",
   "c3d8479879fa77ef": "No dollar limit: the budget names only minutes.",
   "c9b62d965aad3c9b": [
     "Budget up to ",
@@ -16156,6 +16206,7 @@
     "."
   ],
   "fd6da7c7ce51cb47": "Impossible de joindre LibraOS Engine pour vérifier Cloud Workers.",
+  "a01c908022d5966a": "Une tâche sur un hôte SSH a besoin d'un budget en minutes, par exemple 60m.",
   "ffd5d229a33df2a3": "Le fichier du champ de clé OpenAI contient une clé Anthropic, rien n’a donc été envoyé. Placez chaque fichier de clé dans le champ de son propre fournisseur.",
   "a33fbb8baa2525a7": "Le fichier du champ de clé Anthropic contient une clé OpenAI, rien n’a donc été envoyé. Placez chaque fichier de clé dans le champ de son propre fournisseur.",
   "d07abf927fb38ca3": [
@@ -20847,6 +20898,14 @@
     " n’a pas de clé enregistrée. Ajoutez sa clé dans Fournisseurs, ou choisissez un autre accès aux modèles."
   ],
   "53e1067bfac18e44": "La passerelle de cette session n’est plus dans Fournisseurs. Choisissez un autre accès aux modèles.",
+  "edff2ca22a9d5fa4": [
+    "S'exécute sur ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine lui envoie le dépôt et rapporte les commits ici. Son budget ne compte que les minutes."
+  ],
   "4b4d32d22bdfc4ce": [
     "S’exécute dans l’espace de travail ",
     {

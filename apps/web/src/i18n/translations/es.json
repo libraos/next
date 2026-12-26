@@ -10681,7 +10681,47 @@
   "aaa480f4e04acaa4": "Primero Cloud Workers, pagados con créditos (si no, esta máquina)",
   "f6b0dbca5f75622f": "Primero Cloud Workers (si no, esta máquina)",
   "7231b7f601762805": "Cloud Workers",
+  "0dc29d7b6b4ba6d0": ["Host SSH ", ["name"]],
   "e8083256fb86bfc1": "Qué modelos usa una tarea que LibraOS envía a un Cloud Worker. Se guarda en esta máquina.",
+  "eb1399cdb533a279": [
+    "Host SSH ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4cc03878b3f7bbd5": "Dejar de usarlo",
+  "b7c26a66cf11fbf6": [
+    "El host SSH ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ya no está en LibraOS Engine, así que las tareas se ejecutan en esta máquina."
+  ],
+  "33603915e891731a": [
+    "El host SSH ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " no está permitido (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), así que las tareas se ejecutan en esta máquina."
+  ],
+  "6c2a3a13b64f8432": [
+    "Para ejecutar tareas en un ordenador tuyo por SSH, añádelo con",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "libraos-engine env add ssh NAME user@host"
+    },
+    "."
+  ],
   "aa4d927f6e0f1df0": "Dónde inicia una tarea Hand to a worker. Tu cuenta de LibraOS lo guarda para todas tus máquinas, y puedes cambiarlo en cada tarea.",
   "ca21fb1712120910": "Sin un plan, los Cloud Workers se pagan con tus créditos de LibraOS.",
   "29aa62d2758f79f9": "Your team admin sets this.",
@@ -11439,7 +11479,10 @@
   "aaca5335bf8077d4": "Abierto desde otro equipo o desde otro LibraOS Engine. Adminístralo desde allí.",
   "b2f970f09530bf4e": [
     "Pertenece a otra cuenta de LibraOS, ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ". Inicia sesión en esa cuenta para usarlo."
   ],
   "43e8b203c685db50": "LibraOS Engine no tiene ahora ninguna clave para él. Inicia sesión con la cuenta de LibraOS que lo abrió o vuelve a configurar su gateway en Ajustes → Espacios de trabajo.",
@@ -15993,6 +16036,12 @@
   "b4469d4ea464e04c": ["Aún falta: ", ["items"]],
   "1b79458818026bd9": "No se pudo leer el origin de este checkout para Cloud Workers. Reinténtalo o elige «Editar» y desactiva «Run in the cloud» para ejecutar esta tarea aquí.",
   "0119bdbc7273f43f": "No se pudo contactar con LibraOS Engine para comprobar Cloud Workers. Reinténtalo o elige «Editar» y desactiva «Run in the cloud» para ejecutar esta tarea aquí.",
+  "dbb41da910244871": [
+    "Una tarea en el host SSH ",
+    ["name"],
+    " necesita una clave de modelo que LibraOS Engine pueda enviar: ",
+    ["fix"]
+  ],
   "a93d1e1c9e17a050": "This session has no project working directory.",
   "1b05396a572bf691": "There is not enough LibraOS credit for Cloud Workers.",
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",
@@ -16019,6 +16068,7 @@
   "9dc7d4462be0ac0b": "your Claude plan",
   "2d9c6820fc3f5728": ["tu pasarela ", ["name"]],
   "0c77d16224a4eecc": "your API key",
+  "581f8bf74ba0c3d5": "Sin límite en dólares: una tarea en un host SSH cuenta solo minutos.",
   "c3d8479879fa77ef": "No dollar limit: the budget names only minutes.",
   "c9b62d965aad3c9b": [
     "Budget up to ",
@@ -16040,6 +16090,7 @@
     "."
   ],
   "fd6da7c7ce51cb47": "No se pudo contactar con LibraOS Engine para comprobar Cloud Workers.",
+  "a01c908022d5966a": "Una tarea en un host SSH necesita un presupuesto en minutos, como 60m.",
   "ffd5d229a33df2a3": "El archivo del campo de clave de OpenAI contiene una clave de Anthropic, así que no se envió nada. Pon cada archivo de clave en el campo de su propio proveedor.",
   "a33fbb8baa2525a7": "El archivo del campo de clave de Anthropic contiene una clave de OpenAI, así que no se envió nada. Pon cada archivo de clave en el campo de su propio proveedor.",
   "d07abf927fb38ca3": [
@@ -20714,6 +20765,14 @@
     " no tiene una clave guardada. Añade su clave en Proveedores o elige otro acceso a modelos."
   ],
   "53e1067bfac18e44": "La pasarela de esta sesión ya no está en Proveedores. Elige otro acceso a modelos.",
+  "edff2ca22a9d5fa4": [
+    "Se ejecuta en ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine le envía el repositorio y trae los commits de vuelta aquí. Su presupuesto cuenta solo minutos."
+  ],
   "4b4d32d22bdfc4ce": [
     "Se ejecuta en el espacio de trabajo ",
     {

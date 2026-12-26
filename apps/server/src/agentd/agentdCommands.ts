@@ -8,6 +8,7 @@ import {
   reserveRecord,
   submissionMarker,
 } from "./agentdCloudSubmissions.ts";
+import { agentdSshHostOfTarget } from "@t3tools/contracts";
 import type {
   AgentdCloudTaskInput,
   AgentdConnectAgentInput,
@@ -82,6 +83,14 @@ function scheduleDigest(value: string): string {
 }
 
 const APP_SESSION = "agentd-new";
+
+/** `--to ssh:NAME`, the name held to Engine's rule so nothing else reaches the flag. */
+function sshTarget(value: string): string {
+  const name = agentdSshHostOfTarget(value);
+  if (name === null)
+    throw new AgentdArgumentError({ message: "not an SSH host of LibraOS Engine" });
+  return `ssh:${name}`;
+}
 
 const AGE_RECIPIENT = /^age1[02-9ac-hj-np-z]{58}$/;
 
@@ -286,6 +295,7 @@ export const agentdArgs = {
   users: () => ["user", "list", "--json"],
   nodes: () => ["server", "nodes", "--json"],
   who: (target: string) => ["who", text("target", target), "--json"],
+  sshHosts: () => ["env", "list", "--json"],
   // agentd refuses a cancel with no session; the app's own is the sender of what it started, and
   // its person (or an owner) may cancel any other.
   cancel: (id: string, reason: string) => [
@@ -313,6 +323,8 @@ export const agentdArgs = {
     input.budget,
     "--cwd",
     input.cwd,
+    // On an SSH host Engine routes nothing elsewhere; dispatch then starts it there.
+    ...(input.target === undefined ? [] : ["--to", sshTarget(input.target)]),
     "--no-start",
   ],
   // No --where: the account's "Run tasks on" (or this machine's [cloud] route) decides, and with no

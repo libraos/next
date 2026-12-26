@@ -10159,7 +10159,46 @@
   "aaa480f4e04acaa4": "Cloud Workers を優先、クレジットで支払い（できなければこのマシン）",
   "f6b0dbca5f75622f": "Cloud Workers を優先（できなければこのマシン）",
   "7231b7f601762805": "Cloud Workers",
+  "0dc29d7b6b4ba6d0": ["SSH ホスト ", ["name"]],
   "e8083256fb86bfc1": "LibraOS が Cloud Worker に送るタスクが使うモデル。このマシンに保存されます。",
+  "eb1399cdb533a279": [
+    "SSH ホスト ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4cc03878b3f7bbd5": "使用をやめる",
+  "b7c26a66cf11fbf6": [
+    "SSH ホスト ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " は LibraOS Engine にもうありません。タスクはこのマシンで実行されます。"
+  ],
+  "33603915e891731a": [
+    "SSH ホスト ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " は許可されていません（",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "）。タスクはこのマシンで実行されます。"
+  ],
+  "6c2a3a13b64f8432": [
+    "SSH 経由で自分のコンピューターでタスクを実行するには、次のコマンドで追加します：",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "libraos-engine env add ssh NAME user@host"
+    }
+  ],
   "aa4d927f6e0f1df0": "Hand to a worker がタスクを開始する場所。LibraOS アカウントがすべてのマシンで共通に保存し、タスクごとに変更できます。",
   "ca21fb1712120910": "プランがない場合、Cloud Workers は LibraOS のクレジットで支払われます。",
   "29aa62d2758f79f9": "Your team admin sets this.",
@@ -10906,7 +10945,10 @@
   "aaca5335bf8077d4": "別のコンピューターまたは別の LibraOS Engine から開かれています。そちらで管理してください。",
   "b2f970f09530bf4e": [
     "別の LibraOS アカウント（",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     "）のものです。使うには、そのアカウントでサインインしてください。"
   ],
   "43e8b203c685db50": "LibraOS Engine には現在このワークスペースのキーがありません。これを開いた LibraOS アカウントでサインインするか、設定 → ワークスペースでゲートウェイを設定し直してください。",
@@ -15356,6 +15398,12 @@
   "b4469d4ea464e04c": ["まだ必要: ", ["items"]],
   "1b79458818026bd9": "Cloud Workers 用にこのチェックアウトの origin を読み取れませんでした。再試行するか、「編集」を選んで「Run in the cloud」をオフにし、このタスクをここで実行してください。",
   "0119bdbc7273f43f": "Cloud Workers を確認するために LibraOS Engine に接続できませんでした。再試行するか、「編集」を選んで「Run in the cloud」をオフにし、このタスクをここで実行してください。",
+  "dbb41da910244871": [
+    "SSH ホスト ",
+    ["name"],
+    " のタスクには、LibraOS Engine が送れるモデルキーが必要です：",
+    ["fix"]
+  ],
   "a93d1e1c9e17a050": "This session has no project working directory.",
   "1b05396a572bf691": "There is not enough LibraOS credit for Cloud Workers.",
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",
@@ -15382,6 +15430,7 @@
   "9dc7d4462be0ac0b": "your Claude plan",
   "2d9c6820fc3f5728": ["自分のゲートウェイ ", ["name"]],
   "0c77d16224a4eecc": "your API key",
+  "581f8bf74ba0c3d5": "ドル上限なし：SSH ホストのタスクは分数のみを数えます。",
   "c3d8479879fa77ef": "No dollar limit: the budget names only minutes.",
   "c9b62d965aad3c9b": [
     "Budget up to ",
@@ -15402,6 +15451,7 @@
     " から作成した新しいブランチで、専用のワークツリー内で実行します。"
   ],
   "fd6da7c7ce51cb47": "Cloud Workers を確認するために LibraOS Engine に接続できませんでした。",
+  "a01c908022d5966a": "SSH ホストのタスクには、60m のような分単位の予算が必要です。",
   "ffd5d229a33df2a3": "OpenAI キーの欄のファイルには Anthropic のキーが入っているため、何も送信されませんでした。各キーファイルはそれぞれのプロバイダーの欄に指定してください。",
   "a33fbb8baa2525a7": "Anthropic キーの欄のファイルには OpenAI のキーが入っているため、何も送信されませんでした。各キーファイルはそれぞれのプロバイダーの欄に指定してください。",
   "d07abf927fb38ca3": [
@@ -19797,6 +19847,13 @@
     " にはキーが保存されていません。プロバイダーでキーを追加するか、別のモデルアクセスを選んでください。"
   ],
   "53e1067bfac18e44": "このセッションのゲートウェイはプロバイダーにもうありません。別のモデルアクセスを選んでください。",
+  "edff2ca22a9d5fa4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " で実行します。LibraOS Engine がリポジトリを送り、コミットをここに持ち帰ります。予算は分数のみを数えます。"
+  ],
   "4b4d32d22bdfc4ce": [
     "ワークスペース ",
     {

@@ -10633,7 +10633,47 @@
   "aaa480f4e04acaa4": "Cloud Workers först, betalas med krediter (annars den här datorn)",
   "f6b0dbca5f75622f": "Cloud Workers först (annars den här datorn)",
   "7231b7f601762805": "Cloud Workers",
+  "0dc29d7b6b4ba6d0": ["SSH-värd ", ["name"]],
   "e8083256fb86bfc1": "Vilka modeller en uppgift som LibraOS skickar till en Cloud Worker använder. Sparas på den här datorn.",
+  "eb1399cdb533a279": [
+    "SSH-värd ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4cc03878b3f7bbd5": "Sluta använda den",
+  "b7c26a66cf11fbf6": [
+    "SSH-värden ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " finns inte längre i LibraOS Engine, så uppgifter körs på den här datorn."
+  ],
+  "33603915e891731a": [
+    "SSH-värden ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " är inte tillåten (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), så uppgifter körs på den här datorn."
+  ],
+  "6c2a3a13b64f8432": [
+    "Lägg till en egen dator med",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "libraos-engine env add ssh NAME user@host"
+    },
+    " för att köra uppgifter på den över SSH."
+  ],
   "aa4d927f6e0f1df0": "Var Hand to a worker startar en uppgift. Ditt LibraOS-konto sparar detta för alla dina datorer, och du kan ändra det för varje uppgift.",
   "ca21fb1712120910": "Utan en plan betalas Cloud Workers med dina LibraOS-krediter.",
   "29aa62d2758f79f9": "Your team admin sets this.",
@@ -11394,7 +11434,10 @@
   "aaca5335bf8077d4": "Öppnad från en annan dator eller en annan LibraOS Engine. Hantera den därifrån.",
   "b2f970f09530bf4e": [
     "Den tillhör ett annat LibraOS-konto, ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ". Logga in på det kontot för att använda den."
   ],
   "43e8b203c685db50": "LibraOS Engine har ingen nyckel för den just nu. Logga in på LibraOS-kontot som öppnade den, eller ange dess gateway igen i Inställningar → Arbetsytor.",
@@ -15916,6 +15959,12 @@
   "b4469d4ea464e04c": ["Behövs fortfarande: ", ["items"]],
   "1b79458818026bd9": "Det gick inte att läsa den här utcheckningens origin för Cloud Workers. Försök igen, eller välj ”Redigera” och stäng av ”Run in the cloud” för att köra uppgiften här.",
   "0119bdbc7273f43f": "Det gick inte att nå LibraOS Engine för att kontrollera Cloud Workers. Försök igen, eller välj ”Redigera” och stäng av ”Run in the cloud” för att köra uppgiften här.",
+  "dbb41da910244871": [
+    "En uppgift på SSH-värden ",
+    ["name"],
+    " behöver en modellnyckel som LibraOS Engine kan skicka: ",
+    ["fix"]
+  ],
   "a93d1e1c9e17a050": "This session has no project working directory.",
   "1b05396a572bf691": "There is not enough LibraOS credit for Cloud Workers.",
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",
@@ -15942,6 +15991,7 @@
   "9dc7d4462be0ac0b": "your Claude plan",
   "2d9c6820fc3f5728": ["din gateway ", ["name"]],
   "0c77d16224a4eecc": "your API key",
+  "581f8bf74ba0c3d5": "Ingen dollargräns: en uppgift på en SSH-värd räknar bara minuter.",
   "c3d8479879fa77ef": "No dollar limit: the budget names only minutes.",
   "c9b62d965aad3c9b": [
     "Budget up to ",
@@ -15959,6 +16009,7 @@
   ],
   "1b904cd1fc37fd3f": ["Körs på en ny gren i ett eget arbetsträd, utgående från ", ["branch"], "."],
   "fd6da7c7ce51cb47": "Det gick inte att nå LibraOS Engine för att kontrollera Cloud Workers.",
+  "a01c908022d5966a": "En uppgift på en SSH-värd behöver en budget i minuter, till exempel 60m.",
   "ffd5d229a33df2a3": "Filen i fältet för OpenAI-nyckeln innehåller en Anthropic-nyckel, så inget skickades. Lägg varje nyckelfil i sin egen leverantörs fält.",
   "a33fbb8baa2525a7": "Filen i fältet för Anthropic-nyckeln innehåller en OpenAI-nyckel, så inget skickades. Lägg varje nyckelfil i sin egen leverantörs fält.",
   "d07abf927fb38ca3": [
@@ -20615,6 +20666,14 @@
     " har ingen sparad nyckel. Lägg till nyckeln under Leverantörer, eller välj annan modellåtkomst."
   ],
   "53e1067bfac18e44": "Sessionens gateway finns inte längre under Leverantörer. Välj annan modellåtkomst.",
+  "edff2ca22a9d5fa4": [
+    "Körs på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine skickar repot dit och hämtar tillbaka commits hit. Dess budget räknar bara minuter."
+  ],
   "4b4d32d22bdfc4ce": [
     "Körs i arbetsytan ",
     {

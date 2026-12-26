@@ -1,4 +1,5 @@
 import { ReadAloudPreference } from "./readAloud.ts";
+import { AgentdRunTasksTarget } from "./agentdTarget.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import { CustomGatewaySetting } from "./customGateway.ts";
 import {
@@ -692,6 +693,11 @@ export const ClientSettingsSchema = Schema.Struct({
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   agentdSuggestWorkers: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   agentdRunTasksOn: AgentdRunTasksOn.pipe(Schema.withDecodingDefault(Effect.succeed("local"))),
+  // Per environment id, an SSH host of its Engine ("ssh:NAME") that Hand to a worker starts tasks
+  // on; none leaves it to Run tasks on. Kept here: a host is one Engine's entry, never the account's.
+  agentdRunTasksTargets: Schema.Record(Schema.String, AgentdRunTasksTarget).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
   agentdDefaultBudget: AgentdDefaultBudget.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_AGENTD_BUDGET)),
   ),
