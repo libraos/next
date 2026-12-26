@@ -56,9 +56,11 @@ const CLAUDE_AUTH_METHODS: ReadonlyArray<ProviderAuthMethod> = [
 
 const STATUS_TIMEOUT = "30 seconds";
 const OPENED_URL_FALLBACK_GRACE = "1 second";
-const BASH_CHECK_TIMEOUT = "10 seconds";
-const NO_GIT_BASH =
-  "Claude Code on Windows needs Git for Windows, and no working Git Bash was found on this computer. Install Git for Windows from https://git-scm.com/downloads/win with the default options, then start sign-in again.";
+const BASH_CHECK_TIMEOUT = "5 seconds";
+const BASH_SEARCH_TIMEOUT = "10 seconds";
+const INSTALL_GIT = "install Git for Windows from https://git-scm.com/downloads/win";
+const NO_GIT_BASH = `No working Git Bash was found, which may be the cause: older versions of Claude Code need it on Windows. If this keeps happening, ${INSTALL_GIT} with the default options, then start sign-in again.`;
+const LINK_TIMEOUT = "60 seconds";
 const CALLBACK_STALL_TIMEOUT = "90 seconds";
 const CALLBACK_STALLED =
   "The browser has not finished signing in. A firewall, proxy or antivirus may be blocking it.";
@@ -127,6 +129,8 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   readonly onChanged: Effect.Effect<void>;
   /** Ends when a same-machine sign-in has waited long enough for the localhost callback. */
   readonly callbackStalled?: Effect.Effect<void>;
+  /** Ends when the CLI has had long enough to show a sign-in link. */
+  readonly linkOverdue?: Effect.Effect<void>;
   /** The bash of the Git for Windows install a git.exe belongs to. */
   readonly locateGitBash?: (gitExecutable: string) => string | undefined;
 }) {
@@ -194,14 +198,10 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
       Effect.orElseSucceed(() => false),
     );
 
-  // Claude Code on Windows runs through Git for Windows' bash. Without a working one,
-  // `claude auth login` writes its config and then hangs with no way to finish.
-  // The bash that ran, which login gets as CLAUDE_CODE_GIT_BASH_PATH, or why there is none.
-  const findGitBash = Effect.fnUntraced(function* (): Effect.fn.Return<
-    { readonly bash: string } | { readonly missing: string }
-  > {
-    // The Git the Windows app ships is already on PATH while it unpacks.
-    yield* bundledGit.settled;
+  // Claude Code on Windows uses Git for Windows' bash when it finds one and PowerShell otherwise.
+  // Finds a bash that runs, so a git shim or broken install does not get picked instead.
+  const configuredBash = options.environment.CLAUDE_CODE_GIT_BASH_PATH?.trim();
+  const findGitBash = Effect.gen(function* () {
     // A name check passes git.exe renamed, an empty file or a broken install, and an exit code
     // passes any wrapper that ignores its arguments; only bash prints its own BASH_VERSION.
     const runs = Effect.fn("ClaudeAuth.checkGitBash")(
@@ -226,13 +226,9 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
       Effect.map((ran) => Option.getOrElse(ran, () => false)),
       Effect.orElseSucceed(() => false),
     );
-    const configured = options.environment.CLAUDE_CODE_GIT_BASH_PATH?.trim();
-    if (configured) {
-      if (yield* runs(configured)) return { bash: configured };
-      return {
-        missing: `Claude Code on Windows needs Git for Windows' bash. CLAUDE_CODE_GIT_BASH_PATH is set to ${configured}, but that does not run as bash. Correct that path or install Git for Windows from https://git-scm.com/downloads/win, then start sign-in again.`,
-      };
-    }
+    if (configuredBash) return (yield* runs(configuredBash)) ? configuredBash : undefined;
+    // The Git the Windows app ships is already on PATH while it unpacks.
+    yield* bundledGit.settled;
     const environmentValue = (name: string) =>
       Object.entries(options.environment).find(([key]) => key.toUpperCase() === name)?.[1];
     // Every git on PATH, in order: a shim (Scoop, a wrapper) can come before a real install. Then
@@ -256,19 +252,25 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
       const bash = git === undefined ? undefined : locateGitBash(git);
       if (bash === undefined || tried.has(bash.toLowerCase())) continue;
       tried.add(bash.toLowerCase());
-      if (yield* runs(bash)) return { bash };
+      if (yield* runs(bash)) return bash;
     }
-    return { missing: NO_GIT_BASH };
-  });
+    return undefined;
+  }).pipe(Effect.timeoutOption(BASH_SEARCH_TIMEOUT), Effect.map(Option.getOrUndefined));
 
   const authenticate = Effect.fn("ClaudeAuth.authenticate")(function* (
     methodId: string,
     context: ProviderAuthFlow.ProviderAuthFlowContext,
   ) {
-    const gitBash = platform === "win32" ? yield* findGitBash() : undefined;
-    if (gitBash !== undefined && "missing" in gitBash) {
-      return yield* failure("start", gitBash.missing);
-    }
+    const gitBash = platform === "win32" ? yield* findGitBash : undefined;
+    // Sign-in goes on without bash, so a missing one is only a possible cause when it fails.
+    const gitHint =
+      platform !== "win32" || gitBash !== undefined
+        ? ""
+        : configuredBash
+          ? ` CLAUDE_CODE_GIT_BASH_PATH is set to ${configuredBash}, which did not run as bash. That may be the cause: correct or remove it, or ${INSTALL_GIT}, then start sign-in again.`
+          : ` ${NO_GIT_BASH}`;
+    const loginFailure = (detail: string, cause?: unknown) =>
+      failure("start", `${detail}${gitHint}`, cause);
     // "server": the client's browser runs on this machine, so the CLI's localhost callback works.
     // Anything else gets claude.ai's code page, and the client pastes the code back.
     const sameMachine = context.callbackMode === "server";
@@ -287,7 +289,7 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
     // Left to itself the CLI can pick the git shim or broken install the check passed over.
     const claudeEnvironment: NodeJS.ProcessEnv = {
       ...options.environment,
-      ...(gitBash === undefined ? {} : { CLAUDE_CODE_GIT_BASH_PATH: gitBash.bash }),
+      ...(gitBash === undefined ? {} : { CLAUDE_CODE_GIT_BASH_PATH: gitBash }),
     };
     const env = { ...claudeEnvironment };
     const openedUrl = yield* Deferred.make<string>();
@@ -353,9 +355,7 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
     changePending = true;
     const exited = yield* child.exitCode.pipe(
       Effect.map(Number),
-      Effect.mapError((cause) =>
-        failure("start", "Claude Code sign-in stopped unexpectedly.", cause),
-      ),
+      Effect.mapError((cause) => loginFailure("Claude Code sign-in stopped unexpectedly.", cause)),
       Effect.forkScoped,
     );
     const stdin = yield* Queue.unbounded<string>();
@@ -382,8 +382,12 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
 
     const stoppedEarly = Fiber.join(exited).pipe(
       Effect.andThen(
-        Effect.fail(failure("start", "Claude Code stopped before it showed a sign-in link.")),
+        Effect.fail(loginFailure("Claude Code stopped before it showed a sign-in link.")),
       ),
+    );
+    // Failing closes the scope, which stops a CLI that hangs.
+    const linkOverdue = (options.linkOverdue ?? Effect.sleep(LINK_TIMEOUT)).pipe(
+      Effect.andThen(Effect.fail(loginFailure("Claude Code did not show a sign-in link in time."))),
     );
     const useOpenedUrl = sameMachine && capturing;
     // If Claude skips $BROWSER in server mode (e.g. headless/SSH), fall back to the printed link.
@@ -412,7 +416,7 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
         : Deferred.await(printedUrl).pipe(
             Effect.map((u): readonly [string, boolean] => [u, false]),
           ),
-      stoppedEarly,
+      Effect.raceFirst(stoppedEarly, linkOverdue),
     );
     const acceptsCodeCallback = !fromOpenedBrowser || !claudeSignInUsesLoopbackCallback(url);
     let submitted = false;
@@ -477,11 +481,10 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
     // The CLI may have changed the sign-in even when a check below fails.
     yield* reportChange;
     if (exitCode !== 0) {
-      return yield* failure("start", "Claude Code could not finish sign-in. Start sign-in again.");
+      return yield* loginFailure("Claude Code could not finish sign-in. Start sign-in again.");
     }
     if (!(yield* isSignedIn(claudeEnvironment))) {
-      return yield* failure(
-        "start",
+      return yield* loginFailure(
         "Claude Code did not report a signed-in account. Start sign-in again.",
       );
     }

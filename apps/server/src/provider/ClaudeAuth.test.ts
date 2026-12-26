@@ -51,6 +51,7 @@ case "$1 $2" in
   echo "$CLAUDE_CODE_GIT_BASH_PATH" >> "$dir/git-bash"
   echo "Opening browser to sign in…"
   ${options.skipBrowser ? ":" : `if [ -n "$BROWSER" ] && [ "$BROWSER" != true ]; then "$BROWSER" ${options.browserFlags ?? ""} '${options.openedUrl ?? OPENED_URL}'; fi`}
+  if [ -e "$dir/started" ]; then echo started > "$dir/started"; fi
   if [ -e "$dir/release" ]; then read -r go < "$dir/release"; fi
   echo "If the browser didn't open, visit:"
   printf '%s\\n' '${options.printedLine ?? PRINTED_URL}'
@@ -95,6 +96,7 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
     readonly printedLine?: string;
     readonly windows?: SimulatedWindows;
     readonly callbackStalled?: Effect.Effect<void>;
+    readonly linkOverdue?: (dir: string) => Effect.Effect<void>;
   } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -121,6 +123,7 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
     onChanged: Effect.sync(() => {
       changes++;
     }),
+    ...(options.linkOverdue ? { linkOverdue: options.linkOverdue(dir) } : {}),
     locateGitBash,
     ...(options.callbackStalled ? { callbackStalled: options.callbackStalled } : {}),
   }).pipe(Effect.provideService(HostProcess.HomeDirectory, dir), (effect) =>
@@ -273,94 +276,96 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
   // Exit 0 stands for a working Git Bash (the host's bash); anything else is a bash that fails.
   const fakeBash = (exitCode: number) =>
     exitCode === 0 ? `#!/bin/sh\nexec /bin/bash "$@"\n` : `#!/bin/sh\nexit ${exitCode}\n`;
-  const startAndFinish = Effect.fn("ClaudeAuth.test.startAndFinish")(function* (
-    harness: Effect.Success<ReturnType<typeof makeHarness>>,
-  ) {
-    yield* harness.controller.start(owner, Effect.void, "claudeai", undefined, "client");
-    return yield* harness.finished;
-  });
+  const wrongBash = { gitBashPath: (dir: string) => `${dir}/bash.exe` };
 
-  it.live("on Windows without Git, explains the prerequisite and never starts the CLI", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({ windows: {} });
-      const done = yield* startAndFinish(harness);
-      assert.strictEqual(done.phase, "failed");
-      assert.include(done.message, "needs Git for Windows");
-      assert.isFalse(yield* harness.fs.exists(`${harness.dir}/method`));
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
-
-  // A file named bash.exe passed the old check; only running it shows it is no bash.
+  // Without bash the CLI falls back to PowerShell, so sign-in goes on with the person's own value.
   it.live.each([
-    ["a file that cannot run", "", 0o644],
-    ["a bash that fails", fakeBash(1), 0o755],
-    ["a program that exits 0 but is not bash", '#!/bin/sh\necho "$@"\n', 0o755],
-  ] as const)("on Windows, rejects a CLAUDE_CODE_GIT_BASH_PATH that is %s", ([, content, mode]) =>
+    { label: "no Git", windows: {}, bash: undefined },
+    { label: "a configured file that cannot run", windows: wrongBash, bash: "" },
+    { label: "a configured bash that fails", windows: wrongBash, bash: fakeBash(1) },
+    {
+      label: "a configured program that is not bash",
+      windows: wrongBash,
+      bash: '#!/bin/sh\necho "$@"\n',
+    },
+  ])("on Windows with $label, sign-in starts and names Git only if it fails", (row) =>
     Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        windows: { gitBashPath: (dir) => `${dir}/bash.exe` },
+      const { fs, dir, controller, waiting, finished } = yield* makeHarness({
+        windows: row.windows,
       });
-      yield* harness.fs.writeFileString(`${harness.dir}/bash.exe`, content, { mode });
-      const done = yield* startAndFinish(harness);
-      assert.strictEqual(done.phase, "failed");
-      assert.include(done.message, "CLAUDE_CODE_GIT_BASH_PATH");
-      assert.isFalse(yield* harness.fs.exists(`${harness.dir}/method`));
+      if (row.bash !== undefined) {
+        yield* fs.writeFileString(`${dir}/bash.exe`, row.bash, { mode: row.bash ? 0o755 : 0o644 });
+      }
+      const signIn = Effect.fnUntraced(function* (code: string) {
+        yield* controller.start(owner, Effect.void, "claudeai", undefined, "client");
+        const prompt = yield* waiting;
+        yield* controller.complete(owner, { flowId: prompt.flowId!, callbackUrl: code });
+        return yield* finished;
+      });
+      const failed = yield* signIn("bad-code");
+      assert.strictEqual(failed.phase, "failed");
+      assert.include(
+        failed.message,
+        row.bash === undefined ? "No working Git Bash" : `is set to ${dir}/bash.exe`,
+      );
+      assert.include(failed.message, "may be the cause");
+      const own = row.bash === undefined ? "" : `${dir}/bash.exe`;
+      assert.strictEqual(yield* fs.readFileString(`${dir}/git-bash`), `${own}\n`);
+
+      assert.strictEqual((yield* signIn("good-code")).phase, "succeeded");
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 
-  it.live("on Windows, sign-in waits for the Git the app ships and then starts", () =>
+  it.live("on Windows without Git, a CLI that hangs before its link is stopped with the hint", () =>
     Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const fs = yield* FileSystem.FileSystem;
       const harness = yield* makeHarness({
-        windows: {
-          gitBashPath: (dir) => `${dir}/bash.exe`,
-          bundledGitSettles: (dir) =>
-            fs.writeFileString(`${dir}/bash.exe`, fakeBash(0), { mode: 0o755 }).pipe(Effect.orDie),
-        },
+        windows: {},
+        // Reads the FIFO the CLI writes once it runs.
+        linkOverdue: (dir) => fs.readFileString(`${dir}/started`).pipe(Effect.orDie, Effect.asVoid),
       });
+      // Nothing writes `release`, so the CLI hangs there.
+      yield* spawner.exitCode(
+        ChildProcess.make("mkfifo", [`${harness.dir}/started`, `${harness.dir}/release`]),
+      );
       yield* harness.controller.start(owner, Effect.void, "claudeai", undefined, "client");
-      const prompt = yield* harness.waiting;
-      assert.strictEqual((yield* fs.readFileString(`${harness.dir}/method`)).trim(), "--claudeai");
-      yield* harness.controller.cancel(owner, prompt.flowId!);
+      const done = yield* harness.finished;
+      assert.strictEqual(done.phase, "failed");
+      assert.include(done.message, "did not show a sign-in link in time");
+      assert.include(done.message, "No working Git Bash");
+      const pid = Number((yield* fs.readFileString(`${harness.dir}/pid`)).trim());
+      assert.throws(() => process.kill(pid, 0));
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 
-  // No override: bash is found beside the shipped git.exe (PortableGit's bin folder) once it has unpacked, and must run.
-  it.live.each([
-    ["starts once that bash runs", 0],
-    ["stops when that bash fails", 1],
-  ] as const)("on Windows, Git Bash beside git.exe on PATH: sign-in %s", ([, bashExit]) =>
+  it.live("on Windows, waits for the Git the app ships and hands login its bash", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       let unpacked = false;
       const harness = yield* makeHarness({
         windows: {
+          // PortableGit keeps git.exe and bash.exe in one bin folder.
           gitOnPath: (dir) => (unpacked ? `${dir}/Git/bin/git.exe` : undefined),
           bundledGitSettles: (dir) =>
             Effect.gen(function* () {
               yield* fs.makeDirectory(`${dir}/Git/bin`, { recursive: true });
-              yield* fs.writeFileString(`${dir}/Git/bin/bash.exe`, fakeBash(bashExit), {
-                mode: 0o755,
-              });
+              yield* fs.writeFileString(`${dir}/Git/bin/bash.exe`, fakeBash(0), { mode: 0o755 });
               unpacked = true;
             }).pipe(Effect.orDie),
         },
       });
       yield* harness.controller.start(owner, Effect.void, "claudeai", undefined, "client");
-      if (bashExit === 0) {
-        const prompt = yield* Effect.raceFirst(harness.waiting, harness.finished);
-        assert.strictEqual(prompt.phase, "waiting", prompt.message ?? undefined);
-        assert.strictEqual(
-          (yield* fs.readFileString(`${harness.dir}/method`)).trim(),
-          "--claudeai",
-        );
-        yield* harness.controller.cancel(owner, prompt.flowId!);
-      } else {
-        const done = yield* harness.finished;
-        assert.strictEqual(done.phase, "failed");
-        assert.include(done.message, "needs Git for Windows");
-        assert.isFalse(yield* fs.exists(`${harness.dir}/method`));
-      }
+      const prompt = yield* harness.waiting;
+      assert.strictEqual(
+        yield* fs.readFileString(`${harness.dir}/git-bash`),
+        `${harness.dir}/Git/bin/bash.exe\n`,
+      );
+      yield* harness.controller.complete(owner, {
+        flowId: prompt.flowId!,
+        callbackUrl: "bad-code",
+      });
+      assert.notInclude((yield* harness.finished).message ?? "", "Git");
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 

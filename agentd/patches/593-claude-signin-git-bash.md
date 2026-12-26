@@ -1,8 +1,12 @@
-# 593: Claude sign-in checks for a working Git Bash on Windows first
+# 593: Claude sign-in on Windows finds a working Git Bash, and goes on without one
 
-Claude Code on Windows runs through Git for Windows' bash; without one, `claude auth login` writes its config and then hangs. Since #603 the Windows app ships PortableGit for machines without Git (the fix #592 settled on), so the check waits for that Git to finish unpacking before it looks, and then finds its bash through `PATH` (`bin\git.exe` with `bin\bash.exe` beside it).
+Git for Windows is optional for Claude Code on Windows: without its bash, the CLI uses PowerShell. Older versions could write their config and then hang without it. So a missing bash never blocks sign-in; it is named as a possible cause only when sign-in fails.
 
-- `apps/server/src/provider/ClaudeAuth.ts`: on Windows, before starting `claude auth login`, wait for the shipped Git, find bash (`CLAUDE_CODE_GIT_BASH_PATH`, else next to each `git.exe` on `PATH` in order, so a shim before a real install does not hide it, then in Git's default install folders, so a Git installed after the app started is found without a restart) and run it with a 10s limit, requiring exit 0 and the `$BASH_VERSION` it prints (a wrapper that ignores its arguments does not pass); login and the `claude auth status` after it get the bash that ran as `CLAUDE_CODE_GIT_BASH_PATH`. A missing or failing bash stops sign-in with a plain install step; nothing is left running.
-- `apps/server/src/provider/ClaudeAuth.test.ts`: Windows simulated on POSIX: no Git, an override that cannot run, exits non-zero or is not bash, a bash that appears only once the shipped Git settles, bash found beside the shipped `git.exe` on `PATH` (PortableGit's layout) that must run before sign-in starts, and a shim plus a broken Git on `PATH` and a working install outside it, whose bash the CLI receives.
+- `apps/server/src/provider/ClaudeAuth.ts`:
+  - On Windows, before `claude auth login`, look for a bash: `CLAUDE_CODE_GIT_BASH_PATH` if set, else, once the Git the app ships (#603) has unpacked, the one next to each `git.exe` on `PATH` in order (a shim before a real install does not hide it), then in Git's default install folders (a Git installed after the app started is found without a restart). It must run and print its `$BASH_VERSION`. The search takes 10 seconds at most, the wait for the shipped Git included.
+  - A bash that ran is passed to login and to the `claude auth status` after it as `CLAUDE_CODE_GIT_BASH_PATH`. Otherwise the person's own value stays as it is.
+  - Without one, a failed sign-in adds the install step, or says the configured path did not run as bash.
+  - On every system, a CLI that shows no sign-in link within 60 seconds is stopped with a message, instead of waiting for the 5-minute expiry.
+- `apps/server/src/provider/ClaudeAuth.test.ts`: Windows simulated on POSIX: sign-in without a working bash (no Git, or a wrong configured path) succeeds, and names Git when it fails; a CLI that hangs before its link is stopped; the shipped Git's bash is awaited and used; a shim and a broken Git on `PATH` are passed over for a working install outside it.
 
 Not verified on a real Windows machine: the tests simulate win32, and the bash is a shell script.
