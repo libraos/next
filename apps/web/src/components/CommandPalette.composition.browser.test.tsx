@@ -294,6 +294,49 @@ it("keeps the project name when cancelling a folder selection and can restore th
   });
 });
 
+it("chooses a new project's folder in the system dialog on this computer", async () => {
+  setup();
+  const pickFolder = vi
+    .fn<() => Promise<string | null>>()
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce("/Volumes/Backup/Clients");
+  using _bridge = stubGlobal("desktopBridge", { pickFolder });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByRole("option", { name: /^New project/ }).click();
+  await page.getByRole("combobox").fill("Pinball Stats");
+  await page.getByRole("option", { name: /^Choose folder/ }).click();
+  await vi.waitFor(() => expect(pickFolder).toHaveBeenCalledTimes(1));
+  await expect
+    .element(page.getByText("Creates /managed/projects/pinball-stats", { exact: true }))
+    .toBeVisible();
+  await page.getByRole("option", { name: /^Choose folder/ }).click();
+  await expect
+    .element(page.getByText("Creates /Volumes/Backup/Clients/pinball-stats", { exact: true }))
+    .toBeVisible();
+  await expect.element(page.getByRole("combobox")).toHaveValue("Pinball Stats");
+  await page.getByRole("button", { name: /^Create \(/ }).click();
+  expect(scopes.createNewProject).toHaveBeenCalledWith({
+    environmentId: "local",
+    input: { name: "Pinball Stats", parentDirectory: "/Volumes/Backup/Clients" },
+  });
+});
+
+it("browses folders in the app when the project goes on another machine", async () => {
+  setup();
+  scopes.isRemote = true;
+  const pickFolder = vi.fn<() => Promise<string | null>>();
+  using _bridge = stubGlobal("desktopBridge", { pickFolder });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByRole("option", { name: /^New project/ }).click();
+  await page.getByRole("option", { name: /^Choose folder/ }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Use this folder", exact: true }))
+    .toBeVisible();
+  expect(pickFolder).not.toHaveBeenCalled();
+});
+
 async function submitProjectAdd(source: string, input: string, draftId?: DraftId) {
   await act(() => openCommandPalette({ open: "add-project", ...(draftId && { draftId }) }));
   await page.getByText(source, { exact: true }).click();
@@ -321,7 +364,6 @@ it.each([
     if (row.picked) {
       await act(() => openCommandPalette({ open: "add-project" }));
       await page.getByText("Local folder", { exact: true }).click();
-      await page.getByRole("button", { name: /^Open in / }).click();
     } else {
       await submitProjectAdd("Local folder", "/workspace/plain");
     }
@@ -370,9 +412,6 @@ it("rejects a picked POSIX folder whose name ends in a space instead of adding i
   using toast = vi.spyOn(toastManager, "add");
   await act(() => openCommandPalette({ open: "add-project" }));
   await page.getByText("Local folder", { exact: true }).click();
-  await act(() =>
-    (page.getByRole("button", { name: /Open in/ }).element() as HTMLButtonElement).click(),
-  );
 
   await vi.waitFor(() =>
     expect(toast).toHaveBeenCalledWith(

@@ -1310,6 +1310,37 @@ function OpenCommandPaletteDialog(props: {
     });
   };
 
+  /** The system folder dialog shows this computer's disks, so other machines are browsed in the app. */
+  const pickFolderOnThisComputer = async (
+    environmentId: EnvironmentId,
+    initialPath: string,
+  ): Promise<{ readonly path: string | null } | "unavailable"> => {
+    const platform = getEnvironmentBrowsePlatform(
+      environments.find((candidate) => candidate.environmentId === environmentId)?.serverConfig
+        ?.environment.platform.os,
+    );
+    const isWslBackend = isWindowsPlatform(navigator.platform) && platform === "Linux";
+    const api = readLocalApi();
+    if (
+      window.desktopBridge === undefined ||
+      environmentId !== primaryEnvironmentId ||
+      isWslBackend ||
+      !api
+    ) {
+      return "unavailable";
+    }
+    setIsPickingProjectFolder(true);
+    const picked = await settlePromise(() => api.dialogs.pickFolder({ initialPath }));
+    setIsPickingProjectFolder(false);
+    if (picked._tag === "Failure") return "unavailable";
+    const path = picked.value;
+    if (path !== null && isUnrepresentablePickedProjectPath(path, platform)) {
+      toastUnrepresentableFolder();
+      return { path: null };
+    }
+    return { path };
+  };
+
   const startAddProjectBrowse = async (
     environmentId: EnvironmentId,
     pendingItemValue: string,
@@ -1336,6 +1367,35 @@ function OpenCommandPaletteDialog(props: {
       },
     );
   };
+
+  const startAddLocalFolder = useStableCallback(
+    async (environmentId: EnvironmentId, pendingItemValue: string): Promise<void> => {
+      if (isPickingProjectFolder) return;
+      const closeProjectView = captureProjectViewClose();
+      const picked = await pickFolderOnThisComputer(
+        environmentId,
+        getAddProjectInitialQueryForEnvironment(environmentId),
+      );
+      if (picked === "unavailable") {
+        await startAddProjectBrowse(environmentId, pendingItemValue);
+        return;
+      }
+      if (picked.path === null) return;
+      await handleAddProjectForEnvironment(
+        {
+          environmentId,
+          rawCwd: picked.path,
+          platform: getEnvironmentBrowsePlatform(
+            environments.find((candidate) => candidate.environmentId === environmentId)
+              ?.serverConfig?.environment.platform.os,
+          ),
+          currentProjectCwd: null,
+          pathSource: "picked",
+        },
+        closeProjectView,
+      );
+    },
+  );
 
   const startAddProjectClone = (
     environmentId: EnvironmentId,
@@ -1411,7 +1471,7 @@ function OpenCommandPaletteDialog(props: {
             }),
         keepOpen: true,
         run: async () => {
-          await startAddProjectBrowse(environmentId, localFolderItemValue);
+          await startAddLocalFolder(environmentId, localFolderItemValue);
         },
       },
     ];
@@ -2490,22 +2550,26 @@ function OpenCommandPaletteDialog(props: {
   // would fail on the claimed folder and supersede the add that succeeds.
   const addProjectSubmission = useRef<AddProjectSubmission | null>(null);
   const pendingAddProjects = useRef(new Map<string, AddProjectSubmission>());
-  const handleAddProjectForEnvironment = async (
+  function toastUnrepresentableFolder(): void {
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`Failed to add project`,
+        description: gt`This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.`,
+      }),
+    );
+  }
+
+  async function handleAddProjectForEnvironment(
     input: AddProjectInput,
     closeProjectView = captureProjectViewClose(),
-  ) => {
+  ): Promise<void> {
     // The trimmed path would name the folder's sibling and open or create the wrong project.
     if (
       input.pathSource === "picked" &&
       isUnrepresentablePickedProjectPath(input.rawCwd, input.platform)
     ) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Failed to add project`,
-          description: gt`This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.`,
-        }),
-      );
+      toastUnrepresentableFolder();
       return;
     }
 
@@ -2543,7 +2607,7 @@ function OpenCommandPaletteDialog(props: {
       }
       if (isLatest()) addProjectSubmission.current = null;
     }
-  };
+  }
   const addProjectForEnvironment = async (
     input: AddProjectInput,
     closeProjectView: () => void,
@@ -3219,15 +3283,26 @@ function OpenCommandPaletteDialog(props: {
         disabled: isCreatingNewProject,
         keepOpen: true,
         run: async () => {
-          if (newProjectFlow === null) return;
+          if (newProjectFlow === null || isPickingProjectFolder) return;
+          const { environmentId, parentDirectory } = newProjectFlow;
+          const initialQuery =
+            parentDirectory === null
+              ? getAddProjectInitialQueryForEnvironment(environmentId)
+              : getAddProjectInitialQuery(parentDirectory);
+          const picked = await pickFolderOnThisComputer(environmentId, initialQuery);
+          if (picked !== "unavailable") {
+            const { path } = picked;
+            if (path === null) return;
+            setNewProjectFlow((flow) =>
+              flow?.environmentId === environmentId ? { ...flow, parentDirectory: path } : flow,
+            );
+            return;
+          }
           setIsChoosingNewProjectFolder(true);
           pushPaletteView({
             addonIcon: <FolderIcon className={ADDON_ICON_CLASS} />,
             groups: [],
-            initialQuery:
-              newProjectFlow.parentDirectory === null
-                ? getAddProjectInitialQueryForEnvironment(newProjectFlow.environmentId)
-                : getAddProjectInitialQuery(newProjectFlow.parentDirectory),
+            initialQuery,
           });
         },
       },
