@@ -26,6 +26,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
+import * as PeerRelay from "../agentd/relay/peerRelay.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -182,6 +183,37 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
         removed: true,
         endedThere: false,
       });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("unlinking has the relay drop the keys of the link's addresses", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveB(box);
+      const dropped: Array<string> = [];
+      const links = yield* layerLinkingEnvironment(laptop).pipe(
+        Layer.provide(
+          Layer.succeed(PeerRelay.PeerRelay, {
+            held: Effect.succeed([]),
+            admitted: () => Effect.succeed(false),
+            pair: () => Effect.void,
+            revoke: (url) => Effect.sync(() => void dropped.push(url)),
+            fetch: (fallback) => fallback,
+          }),
+        ),
+        Layer.build,
+        Effect.map((context) => Context.get(context, PeerLinks.PeerLinks)),
+      );
+      const pairing = yield* b.auth.issuePairingCredential({
+        access: "auto",
+        purpose: "peer-link",
+      });
+      yield* links.link({ url: b.url, pairingCode: pairing.credential, access: "auto" });
+      expect(dropped).toEqual([]);
+
+      yield* links.unlink(box.environmentId);
+      expect(dropped).toEqual([b.url]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
