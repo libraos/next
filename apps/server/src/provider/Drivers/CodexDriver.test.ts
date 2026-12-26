@@ -595,6 +595,69 @@ it.layer(layerTest)("CodexDriver", (it) => {
     }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn), Effect.scoped),
   );
 
+  // An upstream sync that rebuilds the driver has dropped Gateway lines like these unnoticed (core#2142).
+  it.effect(
+    "a gateway's shipped Codex is unpacked, explained while it is, and never offered an update",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-driver-" });
+        const installation = yield* CodexInstallation.CodexInstallation;
+        const idle = yield* installation.state;
+        let unpacking = false;
+        const instance = yield* CodexDriver.create({
+          instanceId: ProviderInstanceId.make(LIBRAOS_GATEWAY_INSTANCE_IDS.codex),
+          displayName: "Codex · LibraOS",
+          enabled: true,
+          // No `codex` of the person's own on this PATH.
+          environment: [{ name: "PATH", value: path.join(tempDir, "empty"), sensitive: false }],
+          config: {
+            ...CodexDriver.defaultConfig(),
+            setupMode: "existing",
+            homePath: path.join(tempDir, "codex home"),
+          },
+        }).pipe(
+          Effect.provideService(CodexInstallation.BundledCodexArchive, "/app/codex.tar.gz"),
+          Effect.provideService(CodexInstallation.CodexInstallation, {
+            ...installation,
+            agentBinDirectory: Effect.succeed(path.join(tempDir, "shipped", "bin")),
+            resolve: () =>
+              Effect.fail(
+                new CodexInstallation.CodexInstallationError({
+                  operation: "resolve",
+                  detail: "The fixture has not unpacked Codex",
+                }),
+              ),
+            start: Effect.sync(() => {
+              unpacking = true;
+              return idle;
+            }),
+            state: Effect.succeed({ ...idle, phase: "extracting" as const }),
+          }),
+          // The vendor installer's folder under the real home may hold a `codex`.
+          Effect.provideService(HostProcess.HomeDirectory, tempDir),
+          Effect.provideService(HostProcess.Environment, {}),
+          Effect.provideService(
+            ChildProcessSpawner.ChildProcessSpawner,
+            ChildProcessSpawner.make(() =>
+              PlatformError.badArgument({
+                module: "ChildProcessSpawner",
+                method: "spawn",
+                description: "The fixture has no Codex executable",
+              }),
+            ),
+          ),
+        );
+
+        expect(unpacking).toBe(true);
+        const checked = yield* instance.snapshot.refresh;
+        expect(checked.message).toBe("Setting up Codex. This can take a minute.");
+        // No package to compare versions with: the shipped Codex changes with the app.
+        expect((yield* instance.snapshot.resolveMaintenance()).packageName).toBeNull();
+      }),
+  );
+
   it.effect("uses each instance's environment CODEX_HOME for continuation", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
