@@ -9,6 +9,12 @@ import { describe, expect, it } from "@effect/vitest";
 const SERVER = "../server.ts";
 const WIRING: ReadonlyArray<readonly [file: string, block: string, wired: string, why: string]> = [
   [
+    "../provider/ProviderHostLive.ts",
+    "layer",
+    "...(endpointKeyModels ? { endpointKeyModels } : {}),",
+    "opencode and Pi list only the models a Gateway key serves",
+  ],
+  [
     "../provider/ProviderInstanceRegistryHydration.ts",
     "layer",
     "drivers: BUILT_IN_DRIVERS.map(withLibraosRelay),",
