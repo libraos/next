@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  LIBRAOS_GATEWAY_INSTANCE_IDS,
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderInstallState,
@@ -313,6 +314,20 @@ describe("provider installation routing", () => {
     { kind: "codex", config: {}, expected: "vendor-start:codex" },
     { kind: "codex", config: { setupMode: "existing" }, expected: "vendor-start:codex" },
     { kind: "codex", config: { setupMode: "managed" }, expected: "codex-start" },
+    // A gateway's Codex needs no ChatGPT sign-in, so it is the one the app ships (core#2142).
+    {
+      kind: "codex",
+      instanceId: LIBRAOS_GATEWAY_INSTANCE_IDS.codex,
+      config: { setupMode: "existing" },
+      shippedCodex: "/app/codex.tar.gz",
+      expected: "codex-start",
+    },
+    {
+      kind: "codex",
+      instanceId: LIBRAOS_GATEWAY_INSTANCE_IDS.codex,
+      config: { setupMode: "existing" },
+      expected: "vendor-start:codex",
+    },
     { kind: "antigravity", config: {}, expected: "vendor-start:antigravity" },
     // Settings' Update and Reinstall keep maintaining a managed runtime that is already there.
     { kind: "antigravity", config: {}, managedRuntime: true, expected: "start" },
@@ -328,9 +343,18 @@ describe("provider installation routing", () => {
     { kind: "antigravity", config: {}, agyOnPath: true, expected: "start" },
   ] as const)(
     "installs $kind with $config through $expected",
-    ({ kind, config, managedRuntime, agyOnPath, vendorPhase, expected }) =>
+    ({
+      kind,
+      instanceId,
+      config,
+      managedRuntime,
+      agyOnPath,
+      vendorPhase,
+      shippedCodex,
+      expected,
+    }) =>
       Effect.gen(function* () {
-        const id = ProviderInstanceId.make(kind);
+        const id = ProviderInstanceId.make(instanceId ?? kind);
         const harness = yield* makeHarness({
           managedRuntime: managedRuntime === true,
           agyOnPath: agyOnPath === true,
@@ -340,7 +364,9 @@ describe("provider installation routing", () => {
             providerInstances: { [id]: { driver: ProviderDriverKind.make(kind), config } },
           },
         });
-        yield* harness.router.start({ instanceId: id });
+        yield* harness.router
+          .start({ instanceId: id })
+          .pipe(Effect.provideService(CodexInstallation.BundledCodexArchive, shippedCodex ?? null));
         assert.deepEqual(harness.calls, [expected]);
         // Only Antigravity has a fallback, and it is the managed runtime.
         assert.strictEqual(

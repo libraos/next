@@ -1214,6 +1214,33 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
       }),
   );
 
+  it.effect("a custom gateway's Antigravity lists the models saved from that gateway", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const slugs = (instanceId: string) =>
+        AntigravityDriver.create({
+          instanceId: ProviderInstanceId.make(instanceId),
+          displayName: instanceId,
+          enabled: false,
+          config: {
+            ...AntigravityDriver.defaultConfig(),
+            customModels: [{ slug: "gemini-9-flash-lite" }],
+          },
+          environment: [],
+        }).pipe(
+          Effect.provideService(
+            AntigravityInstallation.AntigravityInstallation,
+            makeTestInstallation(config.stateDir),
+          ),
+          Effect.flatMap((instance) => instance.snapshot.getSnapshot),
+          Effect.map((snapshot) => snapshot.models.map((model) => model.slug)),
+        );
+      expect(yield* slugs("gw-a1-antigravity")).toEqual(["gemini-9-flash-lite"]);
+      // Google's own lists what a signed-in session reports, which a disabled one has not asked.
+      expect(yield* slugs("antigravity-own")).toEqual([]);
+    }),
+  );
+
   it.effect.skipIf(windowsHost)(
     "discovers thinking levels when the default model has no effort selector",
     () =>

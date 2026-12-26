@@ -107,7 +107,15 @@ const fakeClaudeCli = (capturePath: string) =>
     '  process.stdout.write("2.1.351 (Claude Code)\\n");',
     "  process.exit(0);",
     "}",
-    `fs.appendFileSync(${JSON.stringify(capturePath)}, JSON.stringify({ baseUrl: process.env.ANTHROPIC_BASE_URL ?? null, apiKey: process.env.ANTHROPIC_API_KEY ?? null }) + "\\n");`,
+    // As Claude Code does, the settings a launch passes win over the person's own, and both
+    // over its process environment.
+    "const own = `${process.env.CLAUDE_CONFIG_DIR}/settings.json`;",
+    'const ownEnv = fs.existsSync(own) ? (JSON.parse(fs.readFileSync(own, "utf8")).env ?? {}) : {};',
+    'const flag = process.argv.indexOf("--settings");',
+    'const given = flag < 0 ? "{}" : process.argv[flag + 1];',
+    'const settingsEnv = JSON.parse(given.startsWith("{") ? given : fs.readFileSync(given, "utf8")).env ?? {};',
+    "const sent = { ...process.env, ...ownEnv, ...settingsEnv };",
+    `fs.appendFileSync(${JSON.stringify(capturePath)}, JSON.stringify({ baseUrl: sent.ANTHROPIC_BASE_URL ?? null, apiKey: sent.ANTHROPIC_API_KEY ?? null }) + "\\n");`,
     'const reply = (message, response) => process.stdout.write(JSON.stringify({ type: "control_response", response: { request_id: message.request_id, ...response } }) + "\\n");',
     "const lines = readline.createInterface({ input: process.stdin });",
     'lines.on("line", (line) => {',
@@ -176,9 +184,14 @@ it.layer(layerTest)("ClaudeDriver", (it) => {
   );
 
   // libraos/core#2142: an upstream sync rebuilt the adapter call and dropped these lines unnoticed.
-  it.effect.each([{ relay: false }, { relay: true }])(
-    "a signed-in LibraOS Gateway Claude launches, probes and routes with the connected key (relay: $relay)",
-    ({ relay }) =>
+  it.effect.each([
+    { relay: false, ownKey: false },
+    { relay: true, ownKey: false },
+    // A key in the person's own Claude settings would win over the environment's.
+    { relay: false, ownKey: true },
+  ])(
+    "a signed-in LibraOS Gateway Claude launches, probes and routes with the connected key (relay: $relay, own key: $ownKey)",
+    ({ relay, ownKey }) =>
       Effect.gen(function* () {
         yield* withoutHostClaudeKeys;
         const fileSystem = yield* FileSystem.FileSystem;
@@ -192,6 +205,12 @@ it.layer(layerTest)("ClaudeDriver", (it) => {
         yield* fileSystem.chmod(binaryPath, 0o755);
         yield* fileSystem.makeDirectory(homePath);
         yield* fileSystem.makeDirectory(cwd);
+        if (ownKey) {
+          yield* fileSystem.writeFileString(
+            path.join(homePath, "settings.json"),
+            JSON.stringify({ env: { ANTHROPIC_API_KEY: "sk-the-persons-own-key" } }),
+          );
+        }
 
         const tokens = new RelayTokens();
         if (relay) {
@@ -209,7 +228,13 @@ it.layer(layerTest)("ClaudeDriver", (it) => {
               request,
               request.url === `${libraosGatewayOrigin()}/v1/models` &&
                 request.headers.authorization === `Bearer ${CONNECTED_KEY}`
-                ? Response.json({ data: [{ id: "opus" }, { id: "anthropic/claude-opus-5-5" }] })
+                ? Response.json({
+                    data: [
+                      { id: "opus" },
+                      { id: "anthropic/claude-opus-5-5" },
+                      { id: "openai/gpt-5.5" },
+                    ],
+                  })
                 : new Response(null, { status: 404 }),
             ),
           ),
@@ -248,9 +273,10 @@ it.layer(layerTest)("ClaudeDriver", (it) => {
               tokens.has(launch.apiKey ?? "")
             : launch.baseUrl === libraosGatewayOrigin() && launch.apiKey === CONNECTED_KEY;
         const options = fake.controller.latestOptions();
+        const flagSettings = typeof options?.settings === "object" ? options.settings : undefined;
         const chat = {
           baseUrl: options?.env?.ANTHROPIC_BASE_URL,
-          apiKey: options?.env?.ANTHROPIC_API_KEY,
+          apiKey: flagSettings?.env?.ANTHROPIC_API_KEY ?? options?.env?.ANTHROPIC_API_KEY,
         };
         expect(chat.apiKey, "chat launch key").toBeDefined();
         expect(sendsConnectedKey(chat), "chat launch sends the connected key").toBe(true);
@@ -258,8 +284,40 @@ it.layer(layerTest)("ClaudeDriver", (it) => {
         // Routed by the key's list: Claude Code sends the Gateway its `opus`, not the model its
         // own alias names.
         expect(options?.model).toBe("opus");
-        const settings = typeof options?.settings === "object" ? options.settings : undefined;
-        expect(settings?.env?.ANTHROPIC_DEFAULT_OPUS_MODEL).toBe("opus");
+        if (!ownKey) expect(flagSettings?.env?.ANTHROPIC_DEFAULT_OPUS_MODEL).toBe("opus");
+
+        // Every other way this agent starts Claude Code sends the same key: a folder's own
+        // snapshot, the usage check and a generated title.
+        const launches = fileSystem
+          .readFileString(capturePath)
+          .pipe(Effect.map((text) => text.trim().split("\n").length));
+        const otherFolder = path.join(dir, "other");
+        yield* fileSystem.makeDirectory(otherFolder);
+        for (const launch of [
+          Effect.exit(instance.snapshotForCwd!(otherFolder)),
+          Effect.exit(instance.snapshot.refreshUsage!({ fresh: true })),
+          Effect.exit(
+            instance.textGeneration.generateThreadTitle({
+              cwd,
+              message: "Hello",
+              modelSelection: { instanceId, model: "opus" },
+            }),
+          ),
+        ]) {
+          const before = yield* launches;
+          yield* launch;
+          expect(yield* launches).toBeGreaterThan(before);
+        }
+
+        // The picker lists what the key serves, another family's model included.
+        const listed = (yield* instance.snapshot.getSnapshot).models.map((model) => model.slug);
+        expect(listed).toEqual([
+          "claude-opus-5-5",
+          "anthropic/claude-opus-5-5",
+          "opus",
+          "openai/gpt-5.5",
+        ]);
+        expect(instance.skillSwitch).toMatchObject({ kind: "claudeSettings", configDir: homePath });
 
         const probes = (yield* fileSystem.readFileString(capturePath))
           .trim()

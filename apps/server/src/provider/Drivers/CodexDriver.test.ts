@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
   LIBRAOS_GATEWAY_INSTANCE_IDS,
+  libraosGatewayOrigin,
   ProviderInstanceId,
   ProviderSessionId,
   ThreadId,
@@ -129,6 +130,35 @@ const encodeCredentials = Schema.encodeEffect(Schema.fromJsonString(Schema.Unkno
 // debounce within the same adjust, however many fibers the watch pipeline hands it through.
 const fromTimer = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.delay("1 millis"), Effect.forkChild);
+
+// A Codex that answers the status check: signed in with a key, one model of its own, and a config
+// that names the Gateway only once `configReadable` exists.
+const fakeCodexCli = (configReadable: string, gateway: string) =>
+  [
+    "#!/usr/bin/env node",
+    'import * as fs from "node:fs";',
+    'import * as readline from "node:readline";',
+    'if (process.argv.includes("--version")) {',
+    '  process.stdout.write("codex-cli 0.1.0\\n");',
+    "  process.exit(0);",
+    "}",
+    'const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");',
+    'const model = { id: "gpt-codex-own", model: "gpt-codex-own", displayName: "Codex\'s own", description: "", hidden: false, isDefault: true, defaultReasoningEffort: "medium", supportedReasoningEfforts: [{ reasoningEffort: "medium", description: "" }], additionalSpeedTiers: [] };',
+    `const config = { model_provider: "libraos", model_providers: { libraos: { name: "LibraOS", base_url: ${JSON.stringify(`${gateway}/v1`)}, env_key: "LIBRAOS_API_KEY" } } };`,
+    "const answers = {",
+    '  initialize: () => ({ codexHome: process.env.CODEX_HOME ?? "/codex-home", platformFamily: "unix", platformOs: "linux", userAgent: "codex/0.1.0" }),',
+    '  "account/read": () => ({ account: { type: "apiKey" }, requiresOpenaiAuth: false }),',
+    '  "skills/list": () => ({ data: [] }),',
+    '  "model/list": () => ({ data: [model], nextCursor: null }),',
+    `  "config/read": () => (fs.existsSync(${JSON.stringify(configReadable)}) ? { config, origins: {} } : undefined),`,
+    "};",
+    'readline.createInterface({ input: process.stdin }).on("line", (line) => {',
+    "  const { id, method } = JSON.parse(line);",
+    "  if (id === undefined) return;",
+    "  const result = answers[method]?.();",
+    '  send(result === undefined ? { id, error: { code: -32601, message: "unsupported" } } : { id, result });',
+    "});",
+  ].join("\n");
 
 const silentParentWatcher = (_path: string, ready: Deferred.Deferred<void>) =>
   Stream.unwrap(Deferred.succeed(ready, undefined).pipe(Effect.as(Stream.never)));
@@ -593,6 +623,126 @@ it.layer(layerTest)("CodexDriver", (it) => {
       expect(launches).toHaveLength(1);
       expect(launches[0]!.environment.PATH?.split(pathDelimiter)).toContain(shippedBin);
     }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn), Effect.scoped),
+  );
+
+  // An upstream sync that rebuilds the driver has dropped Gateway lines like these unnoticed (core#2142).
+  it.effect(
+    "a gateway's shipped Codex is unpacked, explained while it is, and never offered an update",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-driver-" });
+        const installation = yield* CodexInstallation.CodexInstallation;
+        const idle = yield* installation.state;
+        let unpacking = false;
+        const instance = yield* CodexDriver.create({
+          instanceId: ProviderInstanceId.make(LIBRAOS_GATEWAY_INSTANCE_IDS.codex),
+          displayName: "Codex · LibraOS",
+          enabled: true,
+          // No `codex` of the person's own on this PATH.
+          environment: [{ name: "PATH", value: path.join(tempDir, "empty"), sensitive: false }],
+          config: {
+            ...CodexDriver.defaultConfig(),
+            setupMode: "existing",
+            homePath: path.join(tempDir, "codex home"),
+          },
+        }).pipe(
+          Effect.provideService(CodexInstallation.BundledCodexArchive, "/app/codex.tar.gz"),
+          Effect.provideService(CodexInstallation.CodexInstallation, {
+            ...installation,
+            agentBinDirectory: Effect.succeed(path.join(tempDir, "shipped", "bin")),
+            resolve: () =>
+              Effect.fail(
+                new CodexInstallation.CodexInstallationError({
+                  operation: "resolve",
+                  detail: "The fixture has not unpacked Codex",
+                }),
+              ),
+            start: Effect.sync(() => {
+              unpacking = true;
+              return idle;
+            }),
+            state: Effect.succeed({ ...idle, phase: "extracting" as const }),
+          }),
+          // The vendor installer's folder under the real home may hold a `codex`.
+          Effect.provideService(HostProcess.HomeDirectory, tempDir),
+          Effect.provideService(HostProcess.Environment, {}),
+          Effect.provideService(
+            ChildProcessSpawner.ChildProcessSpawner,
+            ChildProcessSpawner.make(() =>
+              PlatformError.badArgument({
+                module: "ChildProcessSpawner",
+                method: "spawn",
+                description: "The fixture has no Codex executable",
+              }),
+            ),
+          ),
+        );
+
+        expect(unpacking).toBe(true);
+        const checked = yield* instance.snapshot.refresh;
+        expect(checked.message).toBe("Setting up Codex. This can take a minute.");
+        // No package to compare versions with: the shipped Codex changes with the app.
+        expect((yield* instance.snapshot.resolveMaintenance()).packageName).toBeNull();
+      }),
+  );
+
+  it.effect.skipIf(windowsHost)(
+    "a Gateway Codex saved by an older build lists only what its key serves, even before Codex's config is read",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-driver-" });
+        const binaryPath = path.join(tempDir, "codex.mjs");
+        const configReadable = path.join(tempDir, "config-readable");
+        yield* fs.writeFileString(binaryPath, fakeCodexCli(configReadable, libraosGatewayOrigin()));
+        yield* fs.chmod(binaryPath, 0o755);
+        const asked: Array<string | undefined> = [];
+        const http = HttpClient.make((request) =>
+          Effect.sync(() => {
+            asked.push(request.headers.authorization);
+            return HttpClientResponse.fromWeb(
+              request,
+              request.url === `${libraosGatewayOrigin()}/v1/models`
+                ? Response.json({ data: [{ id: "gpt-key-only" }] })
+                : new Response(null, { status: 404 }),
+            );
+          }),
+        );
+        const instance = yield* CodexDriver.create({
+          instanceId: ProviderInstanceId.make(LIBRAOS_GATEWAY_INSTANCE_IDS.codex),
+          displayName: "Codex · LibraOS",
+          enabled: true,
+          environment: [{ name: "LIBRAOS_API_KEY", value: "lk_sent_by_codex", sensitive: true }],
+          // No `onlyCustomModels`, as an older build saved it.
+          config: {
+            ...CodexDriver.defaultConfig(),
+            binaryPath,
+            homePath: path.join(tempDir, "codex home"),
+            customModels: [{ slug: "gpt-saved-from-the-key" }],
+          },
+        }).pipe(Effect.provideService(HttpClient.HttpClient, http));
+        const slugs = instance.snapshot.refresh.pipe(
+          Effect.map((snapshot) => ({
+            models: snapshot.models.map((model) => model.slug),
+            updateRequired: snapshot.updateRequiredModels,
+          })),
+        );
+
+        // Codex's own catalog is not the Gateway's: nothing from it, and no "update Codex" for it.
+        expect(yield* slugs).toEqual({
+          models: ["gpt-saved-from-the-key"],
+          updateRequired: undefined,
+        });
+        expect(asked).toEqual([]);
+
+        // Once its config names the Gateway, the key Codex sends there decides.
+        yield* fs.writeFileString(configReadable, "");
+        expect(yield* slugs).toEqual({ models: ["gpt-key-only"], updateRequired: undefined });
+        expect(asked).toContain("Bearer lk_sent_by_codex");
+      }).pipe(Effect.scoped),
   );
 
   it.effect("uses each instance's environment CODEX_HOME for continuation", () =>

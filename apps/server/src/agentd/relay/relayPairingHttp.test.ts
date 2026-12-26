@@ -234,105 +234,152 @@ it.live.each([
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-it.live("revoking a phone's session in Settings revokes the relay key it paired", () =>
-  Effect.gen(function* () {
-    const requestContext = requestContextFor(yield* SecureRandom.SecureRandom);
-    return yield* Effect.acquireUseRelease(
-      Effect.promise(async () => {
-        const stateDir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "relay-revoke-"));
-        const testRelay = await startTestRelay();
-        await writeRelayConfig(stateDir, {
-          relayUrl: testRelay.url,
-          token: TEST_HOST_TOKEN,
-          hostId: TEST_HOST_ID,
-        });
-        const connected = testRelay.nextControl();
-        const host = startRelayHost({
-          stateDir,
-          target: { host: "127.0.0.1", port: 9 },
-          backoff: { initialMs: 10, maxMs: 50 },
-          pollMs: 50,
-        });
-        await connected;
-        return {
-          stateDir,
-          testRelay,
-          host,
-          environment: HttpRouter.toWebHandler(makeAuthRoutes(stateDir), { disableLogger: true }),
-        };
-      }),
-      ({ stateDir, testRelay, environment }) =>
+it.live.each([
+  { signIn: "token" as const, revoke: "its session" as const },
+  { signIn: "token" as const, revoke: "the other sessions" as const },
+  { signIn: "browser session" as const, revoke: "the other sessions" as const },
+  { signIn: "nothing yet" as const, revoke: "its link" as const },
+])(
+  "revoking $revoke in Settings revokes the relay key a phone paired ($signIn)",
+  ({ signIn, revoke: how }) =>
+    Effect.gen(function* () {
+      const requestContext = requestContextFor(yield* SecureRandom.SecureRandom);
+      return yield* Effect.acquireUseRelease(
         Effect.promise(async () => {
-          const browser = await environment.handler(
-            post("/api/auth/browser-session", {
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ credential: DEV_TOKEN }),
-            }),
-            requestContext,
-          );
-          const cookie = browser.headers
-            .getSetCookie()
-            .find((entry) => entry.startsWith("t3_dev_session_"))!
-            .split(";", 1)[0]!;
-          const created = await environment.handler(
-            post("/api/auth/pairing-token", {
-              headers: { "content-type": "application/json", cookie },
-              body: JSON.stringify({ label: "My phone" }),
-            }),
-            requestContext,
-          );
-          const issued = (await created.json()) as {
-            credential: string;
-            relay: { deviceToken: string; hostKey: string };
+          const stateDir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "relay-revoke-"));
+          const testRelay = await startTestRelay();
+          await writeRelayConfig(stateDir, {
+            relayUrl: testRelay.url,
+            token: TEST_HOST_TOKEN,
+            hostId: TEST_HOST_ID,
+          });
+          const connected = testRelay.nextControl();
+          const host = startRelayHost({
+            stateDir,
+            target: { host: "127.0.0.1", port: 9 },
+            backoff: { initialMs: 10, maxMs: 50 },
+            pollMs: 50,
+          });
+          await connected;
+          return {
+            stateDir,
+            testRelay,
+            host,
+            environment: HttpRouter.toWebHandler(makeAuthRoutes(stateDir), { disableLogger: true }),
           };
-
-          // The phone reaches the host through the relay with the link's token, then signs in.
-          const hostKey = new Uint8Array(Buffer.from(issued.relay.hostKey, "base64url"));
-          const deviceKeys = generateKeyPair();
-          const phone = await connectDevice({
-            relayUrl: testRelay.url,
-            deviceToken: issued.relay.deviceToken,
-            deviceKeys,
-            hostKey,
-            pairingCode: issued.credential,
-          });
-          await phone.mux.ping();
-          const [paired] = await listRelayDevices(stateDir);
-          const exchanged = await environment.handler(
-            tokenExchange(issued.credential),
-            requestContext,
-          );
-          const { access_token } = (await exchanged.json()) as { access_token: string };
-
-          const revoke = await environment.handler(
-            post("/api/auth/clients/revoke", {
-              headers: { "content-type": "application/json", cookie },
-              body: JSON.stringify({ sessionId: sessionIdOf(access_token) }),
-            }),
-            requestContext,
-          );
-          expect(revoke.status).toBe(200);
-          expect(await revoke.json()).toEqual({ revoked: true });
-
-          expect(await phone.closed).toBe(SessionCloseCode.NOT_AUTHORIZED);
-          expect(await listRelayDevices(stateDir)).toEqual([]);
-          expect(testRelay.revoked).toEqual([paired!.deviceId]);
-          // A relay that kept its token would still meet a host that no longer knows its key.
-          const again = await connectDevice({
-            relayUrl: testRelay.url,
-            deviceToken: testRelay.mintDevice(paired!.deviceId).deviceToken,
-            deviceKeys,
-            hostKey,
-          });
-          expect(await again.closed).toBe(SessionCloseCode.NOT_AUTHORIZED);
         }),
-      ({ stateDir, testRelay, host, environment }) =>
-        Effect.promise(async () => {
-          await host.stop();
-          await environment.dispose();
-          await testRelay.close();
-          await NodeFSP.rm(stateDir, { recursive: true, force: true });
-        }),
-    );
-  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+        ({ stateDir, testRelay, environment }) =>
+          Effect.promise(async () => {
+            const browser = await environment.handler(
+              post("/api/auth/browser-session", {
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ credential: DEV_TOKEN }),
+              }),
+              requestContext,
+            );
+            const cookie = browser.headers
+              .getSetCookie()
+              .find((entry) => entry.startsWith("t3_dev_session_"))!
+              .split(";", 1)[0]!;
+            const created = await environment.handler(
+              post("/api/auth/pairing-token", {
+                headers: { "content-type": "application/json", cookie },
+                body: JSON.stringify({ label: "My phone" }),
+              }),
+              requestContext,
+            );
+            const issued = (await created.json()) as {
+              id: string;
+              credential: string;
+              relay: { deviceToken: string; hostKey: string };
+            };
+
+            const hostKey = new Uint8Array(Buffer.from(issued.relay.hostKey, "base64url"));
+            const deviceKeys = generateKeyPair();
+            const settings = (path: string, body: unknown) =>
+              environment.handler(
+                post(path, {
+                  headers: { "content-type": "application/json", cookie },
+                  body: JSON.stringify(body),
+                }),
+                requestContext,
+              );
+            if (how === "its link") {
+              // A link revoked before anyone used it no longer pairs a device over the relay.
+              expect(
+                (await settings("/api/auth/pairing-links/revoke", { id: issued.id })).status,
+              ).toBe(200);
+              const late = await connectDevice({
+                relayUrl: testRelay.url,
+                deviceToken: issued.relay.deviceToken,
+                deviceKeys,
+                hostKey,
+                pairingCode: issued.credential,
+              });
+              const paired = late.mux.ping().then(
+                () => "paired" as const,
+                () => new Promise<never>(() => {}),
+              );
+              expect(await Promise.race([late.closed, paired])).toBe(
+                SessionCloseCode.NOT_AUTHORIZED,
+              );
+              expect(await listRelayDevices(stateDir)).toEqual([]);
+              return;
+            }
+            // The phone reaches the host through the relay with the link's token, then signs in.
+            const phone = await connectDevice({
+              relayUrl: testRelay.url,
+              deviceToken: issued.relay.deviceToken,
+              deviceKeys,
+              hostKey,
+              pairingCode: issued.credential,
+            });
+            await phone.mux.ping();
+            const [paired] = await listRelayDevices(stateDir);
+            const signedIn = await environment.handler(
+              signIn === "token"
+                ? tokenExchange(issued.credential)
+                : post("/api/auth/browser-session", {
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ credential: issued.credential }),
+                  }),
+              requestContext,
+            );
+            expect(signedIn.status).toBe(200);
+
+            if (how === "its session") {
+              const { access_token } = (await signedIn.json()) as { access_token: string };
+              const revoke = await settings("/api/auth/clients/revoke", {
+                sessionId: sessionIdOf(access_token),
+              });
+              expect(revoke.status).toBe(200);
+              expect(await revoke.json()).toEqual({ revoked: true });
+            } else {
+              const revoke = await settings("/api/auth/clients/revoke-others", {});
+              expect(revoke.status).toBe(200);
+              expect(await revoke.json()).toEqual({ revokedCount: 1 });
+            }
+
+            // The stored key first: a session that stays open would only time the test out.
+            expect(await listRelayDevices(stateDir)).toEqual([]);
+            expect(testRelay.revoked).toEqual([paired!.deviceId]);
+            expect(await phone.closed).toBe(SessionCloseCode.NOT_AUTHORIZED);
+            // A relay that kept its token would still meet a host that no longer knows its key.
+            const again = await connectDevice({
+              relayUrl: testRelay.url,
+              deviceToken: testRelay.mintDevice(paired!.deviceId).deviceToken,
+              deviceKeys,
+              hostKey,
+            });
+            expect(await again.closed).toBe(SessionCloseCode.NOT_AUTHORIZED);
+          }),
+        ({ stateDir, testRelay, host, environment }) =>
+          Effect.promise(async () => {
+            await host.stop();
+            await environment.dispose();
+            await testRelay.close();
+            await NodeFSP.rm(stateDir, { recursive: true, force: true });
+          }),
+      );
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );

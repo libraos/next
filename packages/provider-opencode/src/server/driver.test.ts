@@ -894,6 +894,35 @@ it.layer(Layer.mergeAll(layer, Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, op
       }),
     );
 
+    it.effect("lists only the Gateway key's models for the machine's own Gateway provider", () =>
+      Effect.gen(function* () {
+        const instance = yield* create({}, noHttp).pipe(
+          Effect.updateService(ProviderHost.ProviderHost, (host) => ({
+            ...host,
+            endpointKeyModels: () => Effect.succeed([{ slug: "openai/gpt-6-astra" }]),
+          })),
+          Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, {
+            ...openCode1Runtime,
+            loadOpenCodeInventory: () =>
+              Effect.succeed({
+                providerList: openCode1Providers(openCode1GatewayProject),
+                agents: [],
+                skills: [],
+              }),
+          } as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"]),
+        );
+        const ready = yield* instance.snapshot.streamChanges.pipe(
+          Stream.filter((snapshot) => snapshot.status === "ready"),
+          Stream.take(1),
+          Stream.runCollect,
+        );
+        assert.deepStrictEqual(
+          ready.flatMap((snapshot) => snapshot.models.map((model) => model.slug)).toSorted(),
+          ["libraos/openai/gpt-6-astra", "opencode/big-pickle"],
+        );
+      }),
+    );
+
     it.effect("a project's Gateway list the key emptied is final, not a cold start", () =>
       Effect.gen(function* () {
         let served: ReadonlyArray<{ readonly slug: string }> = [{ slug: "openai/gpt-6-astra" }];
