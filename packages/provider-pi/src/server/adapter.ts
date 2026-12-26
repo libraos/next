@@ -98,6 +98,7 @@ import {
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
+import { piWindowsShellToolArgs } from "./windowsShell.ts";
 import { PI_STANDARD_SERVICE_TIER } from "./modelCapabilities.ts";
 
 export const PI_PROVIDER = ProviderDriverKind.make("pi");
@@ -486,6 +487,14 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         const file = recordString(stateData, "sessionFile");
         return file === undefined ? undefined : path.resolve(cwd, file);
       };
+      const sessionLaunchArgs = [
+        ...resolvedLaunchArgs.args,
+        ...(yield* piWindowsShellToolArgs(resolvedLaunchArgs.args, options.environment).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        )),
+      ];
       // A workspace handoff restarts Pi in a new cwd, but the session header still names the old one.
       const sessionHeaderNamesCwd = Effect.fnUntraced(function* (sessionFile: string) {
         const header = yield* fileSystem.stream(sessionFile).pipe(
@@ -520,7 +529,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         const connectionScope = yield* Scope.fork(scope, "sequential");
         return yield* Effect.gen(function* () {
           const launch = buildPiRpcLaunch({
-            launchArgs: resolvedLaunchArgs.args,
+            launchArgs: sessionLaunchArgs,
             // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
             environment: {
               ...options.environment,
@@ -3343,7 +3352,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         readonly environment?: NodeJS.ProcessEnv;
       }) {
         const launch = buildPiRpcLaunch({
-          launchArgs: resolvedLaunchArgs.args,
+          launchArgs: sessionLaunchArgs,
           shortLived: true,
           ...(copyInput.liveLike === true
             ? {

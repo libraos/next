@@ -792,6 +792,19 @@ describe("PiAdapter", () => {
     }),
   );
 
+  it.effect("gives Pi the PowerShell tool on Windows without Git Bash", () =>
+    Effect.gen(function* () {
+      const { fake } = yield* openPiSession();
+      const { args } = fake.lastSpawn();
+      assert.equal(args[args.indexOf("--tools") + 1], "-bash,+powershell");
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(layerTest),
+      Effect.provideService(HostProcess.Platform, "win32"),
+      Effect.provideService(HostProcess.HomeDirectory, "/nonexistent-pi-home"),
+    ),
+  );
+
   piTest(
     "resumes a persisted session at spawn without replacing it or clearing model selection",
     Effect.gen(function* () {
