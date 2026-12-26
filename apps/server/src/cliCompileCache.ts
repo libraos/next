@@ -6,11 +6,23 @@ import { enableRuntimeCompileCache } from "../../../scripts/lib/compile-cache.ts
 
 export function enableCliCompileCache(): void {
   try {
+    const xdgCacheHome = process.env.XDG_CACHE_HOME;
     const cacheRoot =
+<<<<<<< HEAD
       process.env.XDG_CACHE_HOME ||
       // oxlint-disable-next-line t3code/no-global-process-runtime -- Runs before the CLI's Effect runtime loads.
       (process.platform === "linux" ? NodePath.join(NodeOS.homedir(), ".cache") : NodeOS.tmpdir());
     const directory = NodePath.join(cacheRoot, "agentd-desktop", "compile-cache");
+=======
+      // The XDG spec ignores relative paths.
+      xdgCacheHome && NodePath.isAbsolute(xdgCacheHome)
+        ? xdgCacheHome
+        : // oxlint-disable-next-line t3code/no-global-process-runtime -- Runs before the CLI's Effect runtime loads.
+          process.platform === "linux"
+          ? NodePath.join(NodeOS.homedir(), ".cache")
+          : NodeOS.tmpdir();
+    const directory = NodePath.join(cacheRoot, "t3code", "compile-cache");
+>>>>>>> upstream/main
     if (process.env.APPIMAGE) {
       // AppImage paths change each launch. Older shims cached anyway, filling Node's engine folders.
       for (const entry of NodeFS.readdirSync(directory, { withFileTypes: true })) {

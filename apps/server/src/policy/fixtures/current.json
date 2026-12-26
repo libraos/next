@@ -46,6 +46,7 @@
     "disabledAgentMcpServers": { "value": [], "locked": true },
     "disabledSkills": { "value": [], "locked": true },
     "dismissedMcpSignIns": { "value": [], "locked": true },
+    "eagerMcpServers": { "value": [], "locked": true },
     "easDeviceHosts": { "value": [], "locked": true },
     "enableAgentBrowserAccess": { "value": false, "locked": true },
     "enableAgentDeviceAccess": { "value": false, "locked": true },
@@ -57,6 +58,7 @@
     "environmentIcon": { "value": null, "locked": true },
     "environmentName": { "value": "", "locked": true },
     "fallbackModelSelection": { "value": null, "locked": true },
+    "deleteOldToolCalls": { "value": false, "locked": true },
     "fastWorktreeCheckout": { "value": false, "locked": true },
     "favorites": { "value": null, "locked": true },
     "ghqCloneLayout": { "value": false, "locked": true },
@@ -66,8 +68,11 @@
     "hideTaggedThreads": { "value": false, "locked": true },
     "idleCompaction": { "value": "off", "locked": true },
     "keepAwakeWhileAgentsWork": { "value": true, "locked": true },
+<<<<<<< HEAD
     "maxAutomaticContinuations": { "value": 3, "locked": true },
     "mcpGatewayEnabled": { "value": false, "locked": true },
+=======
+>>>>>>> upstream/main
     "mcpServers": { "value": {}, "locked": true },
     "newWorktreesStartFromOrigin": { "value": true, "locked": true },
     "offeredSourceControlProviders": { "value": {}, "locked": true },
@@ -90,7 +95,6 @@
     "sidebarAutoSettleKeepPullRequests": { "value": false, "locked": true },
     "sidebarAutoSettleOnMerge": { "value": true, "locked": true },
     "simlockDeviceHosts": { "value": [], "locked": true },
-    "simlockDeviceHostsEnabled": { "value": false, "locked": true },
     "snoozeLimitedThreads": { "value": false, "locked": true },
     "snoozePresets": {
       "value": [
@@ -166,7 +170,11 @@
     "previewTunnel": false,
     "worktreeLayoutCommands": false,
     "linkedEnvironments": false,
+<<<<<<< HEAD
     "skillCatalog": false,
+=======
+    "mcpGateway": false,
+>>>>>>> upstream/main
     "providers": {
       "allowedDrivers": [
         "codex",
@@ -178,6 +186,7 @@
         "kiro",
         "pi",
         "muse",
+        "githubCopilot",
         "acpRegistry"
       ],
       "instances": {

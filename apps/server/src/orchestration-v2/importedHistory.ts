@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import {
   EventId,
   MessageId,
@@ -8,6 +9,14 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
+=======
+import { EventId, MessageId, TurnItemId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+>>>>>>> upstream/main
 import * as DateTime from "effect/DateTime";
 
 /** One message of a conversation that happened before its thread ran here. */

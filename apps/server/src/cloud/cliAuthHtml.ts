@@ -1,3 +1,5 @@
+import { rawAsset } from "../rawAsset.ts";
+
 export type LoopbackAuthorizationStage = "dev" | "nightly" | "latest";
 
 declare const __T3CODE_BUILD_CHANNEL__: "nightly" | "latest" | undefined;
@@ -5,6 +7,8 @@ declare const __T3CODE_BUILD_CHANNEL__: "nightly" | "latest" | undefined;
 function resolveLoopbackAuthorizationStage(): LoopbackAuthorizationStage {
   return typeof __T3CODE_BUILD_CHANNEL__ === "undefined" ? "dev" : __T3CODE_BUILD_CHANNEL__;
 }
+
+const template = rawAsset("cloud/cliAuth.raw.html");
 
 const stageBrands = {
   dev: "LibraOS Next (Dev)",
@@ -17,6 +21,7 @@ export function renderLoopbackAuthorizationCompleteHtml(
 ): string {
   const stageBrand = stageBrands[stage];
 
+<<<<<<< HEAD
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -152,4 +157,7 @@ export function renderLoopbackAuthorizationCompleteHtml(
     </main>
   </body>
 </html>`;
+=======
+  return template.replaceAll("__stage__", stage).replace("__brand__", stageBrand);
+>>>>>>> upstream/main
 }

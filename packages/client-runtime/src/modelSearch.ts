@@ -1,9 +1,14 @@
-import { normalizeSearchQuery, scoreQueryMatch } from "@t3tools/shared/searchRanking";
+import { foldSearchText } from "@t3tools/shared/path";
+import { scoreQueryMatch, scoreSubsequenceMatch } from "@t3tools/shared/searchRanking";
 
+<<<<<<< HEAD
 import { readableModelName } from "./agentd/modelNames.ts";
 
 // Model names and typed queries can mix precomposed and decomposed accents.
 const normalizeModelSearchText = (value: string) => normalizeSearchQuery(value).normalize("NFC");
+=======
+const normalizeModelSearchText = (value: string) => foldSearchText(value.trim());
+>>>>>>> upstream/main
 
 export type ModelPickerSearchableModel = {
   driverKind: string;
@@ -17,7 +22,11 @@ export type ModelPickerSearchableModel = {
 
 const MODEL_PICKER_FAVORITE_SCORE_BOOST = 24;
 const MODEL_PICKER_EXACT_NAME_SCORE = -1000;
+const IGNORE_POSITION = { ignorePosition: true } as const;
 
+const normalizeOptionalField = (value?: string) => (value ? normalizeModelSearchText(value) : "");
+
+<<<<<<< HEAD
 /** The name the picker shows for a raw id (`claude-haiku-5-5` is "Claude Haiku 5.5"), if another. */
 function readableName(model: ModelPickerSearchableModel): string | undefined {
   const readable = readableModelName(model.name);
@@ -28,25 +37,35 @@ function readableName(model: ModelPickerSearchableModel): string | undefined {
 // readable name weighs as the name, so "Haiku 5.5" finds the row the picker shows by that name.
 function getModelPickerSearchFields(model: ModelPickerSearchableModel) {
   const readable = readableName(model);
+=======
+// Each field keeps its slot's weight even when an earlier optional field is missing.
+function getModelPickerSearchFields(
+  model: ModelPickerSearchableModel,
+  name: string,
+  shortName: string,
+  slug: string,
+) {
+>>>>>>> upstream/main
   return [
-    model.name,
-    model.shortName,
-    model.subProvider,
-    model.driverKind,
-    model.providerDisplayName,
+    name,
+    shortName,
+    normalizeOptionalField(model.subProvider),
+    normalizeOptionalField(model.driverKind),
+    normalizeOptionalField(model.providerDisplayName),
     buildModelPickerSearchText(model),
+<<<<<<< HEAD
     model.slug,
   ].flatMap((value, index) => [
     ...(value ? [[normalizeModelSearchText(value), index * 10] as const] : []),
     ...(index === 0 && readable ? [[normalizeModelSearchText(readable), 0] as const] : []),
   ]);
+=======
+    slug,
+  ];
+>>>>>>> upstream/main
 }
 
-function scoreModelPickerSearchToken(
-  field: string,
-  token: string,
-  fieldBase: number,
-): number | null {
+function scoreNonFuzzyQueryMatch(field: string, token: string, fieldBase: number): number | null {
   return scoreQueryMatch({
     value: field,
     query: token,
@@ -54,14 +73,11 @@ function scoreModelPickerSearchToken(
     prefixBase: fieldBase + 2,
     boundaryBase: fieldBase + 4,
     includesBase: fieldBase + 6,
-    ...(token.length >= 3 ? { fuzzyBase: fieldBase + 100 } : {}),
     ignorePosition: true,
   });
 }
 
-function normalizeModelName(name: string): string {
-  return normalizeModelSearchText(name).replace(/\s+/gu, " ");
-}
+const collapseSearchWhitespace = (value: string) => value.replace(/\s+/gu, " ");
 
 function buildModelPickerSearchText(model: ModelPickerSearchableModel): string {
   return normalizeModelSearchText(
@@ -117,6 +133,7 @@ export function scoreModelPickerSearch(
   query: string,
   agentPhrases: ReadonlyArray<string> = [],
 ): number | null {
+<<<<<<< HEAD
   return scoreModelPickerTokens(model, modelPickerQueryTokens(query, agentPhrases));
 }
 
@@ -133,20 +150,56 @@ function scoreModelPickerTokens(
     normalizedQuery === normalizeModelName(model.name) ||
     normalizedQuery === normalizeModelName(readableName(model) ?? "") ||
     normalizedQuery === normalizeModelName(model.shortName ?? "")
+=======
+  const parsed = parseModelPickerQuery(query);
+  return parsed === null ? 0 : scoreParsedModelPickerSearch(model, parsed);
+}
+
+function parseModelPickerQuery(query: string) {
+  const tokens = normalizeModelSearchText(query)
+    .split(/\s+/u)
+    .filter((token) => token.length > 0);
+  return tokens.length === 0 ? null : { tokens, normalizedQuery: tokens.join(" ") };
+}
+
+function scoreParsedModelPickerSearch(
+  model: ModelPickerSearchableModel,
+  parsed: { tokens: string[]; normalizedQuery: string },
+): number | null {
+  const name = normalizeOptionalField(model.name);
+  const shortName = normalizeOptionalField(model.shortName);
+  const slug = normalizeOptionalField(model.slug);
+  if (
+    parsed.normalizedQuery === collapseSearchWhitespace(name) ||
+    parsed.normalizedQuery === collapseSearchWhitespace(shortName) ||
+    parsed.normalizedQuery === collapseSearchWhitespace(slug)
+>>>>>>> upstream/main
   ) {
     return MODEL_PICKER_EXACT_NAME_SCORE;
   }
 
-  const fields = getModelPickerSearchFields(model);
+  const fields = getModelPickerSearchFields(model, name, shortName, slug);
   let score = 0;
 
-  for (const token of tokens) {
+  for (const token of parsed.tokens) {
     let best = Number.POSITIVE_INFINITY;
-    for (const [field, fieldBase] of fields) {
-      // A field never scores below its base and bases ascend, so no later field can win.
-      if (fieldBase >= best) break;
-      const fieldScore = scoreModelPickerSearchToken(field, token, fieldBase);
-      if (fieldScore !== null) best = Math.min(best, fieldScore);
+    // Direct hits score at most slot * 10 + 6 and fuzzy hits at least 100, so the first direct hit wins.
+    for (let slot = 0; slot < fields.length; slot += 1) {
+      const field = fields[slot];
+      if (!field) continue;
+      const hit = scoreNonFuzzyQueryMatch(field, token, slot * 10);
+      if (hit !== null) {
+        best = hit;
+        break;
+      }
+    }
+    if (best === Number.POSITIVE_INFINITY && token.length >= 3) {
+      for (let slot = 0; slot < fields.length && slot * 10 + 100 < best; slot += 1) {
+        const field = fields[slot];
+        if (!field) continue;
+        const fuzzy = scoreSubsequenceMatch(field, token, IGNORE_POSITION);
+        if (fuzzy !== null) best = Math.min(best, slot * 10 + 100 + fuzzy);
+      }
     }
     if (best === Number.POSITIVE_INFINITY) return null;
     score += best;
@@ -162,6 +215,7 @@ export function rankModelPickerSearch<T>(
   toSearchable: (item: T) => ModelPickerSearchableModel,
   agentPhrases?: ReadonlyArray<string>,
 ): T[] {
+  const parsed = parseModelPickerQuery(query);
   const ranked: Array<{
     item: T;
     score: number;
@@ -175,8 +229,13 @@ export function rankModelPickerSearch<T>(
       modelPickerAgentPhrases(new Set(searchables.map((model) => model.providerDisplayName))),
   );
   items.forEach((item, order) => {
+<<<<<<< HEAD
     const searchable = searchables[order]!;
     const score = scoreModelPickerTokens(searchable, tokens);
+=======
+    const searchable = toSearchable(item);
+    const score = parsed === null ? 0 : scoreParsedModelPickerSearch(searchable, parsed);
+>>>>>>> upstream/main
     if (score !== null) {
       ranked.push({
         item,

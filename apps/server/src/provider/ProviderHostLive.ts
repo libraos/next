@@ -7,8 +7,12 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { HttpClient } from "effect/http";
 
+<<<<<<< HEAD
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import { makeGatewayKeyModels } from "../gateway/gatewayKeyModels.ts";
+=======
+import { canReadThreadAttachment, resolveAttachmentPath } from "../attachmentStore.ts";
+>>>>>>> upstream/main
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
@@ -76,6 +80,7 @@ export const layer = Layer.effect(
       }),
       resolveAttachmentPath: (attachment) =>
         resolveAttachmentPath({ attachmentsDir: config.attachmentsDir, attachment }),
+      canReadThreadAttachment: canReadThreadAttachment(fileSystem, config.attachmentsDir),
       // DocumentText owns the path-resolution span.
       resolveExtractedTextPath: Effect.fnUntraced(
         function* (path) {

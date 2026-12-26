@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import type * as EffectAcpSchema from "effect-acp/compat";
-import type { OrchestrationV2ProviderFailure } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderFailure } from "@t3tools/contracts/orchestrationV2";
 
 import { watchAntigravityPromptOutcome } from "./AntigravityTurnOutcome.ts";
 
@@ -80,6 +80,7 @@ const INVALID_SIGNATURE_ERROR = errorPayload(
 const MEDIA_BUDGET_ERROR = errorPayload(
   "generating and executing: resolving message[47] media: mediaresolve: request inline media budget exceeded: request media exceeds limit 25165824",
 );
+<<<<<<< HEAD
 const ENTERPRISE_SAID =
   "On the Enterprise plan, Claude models run in Claude Code, GPT models in Codex, and Gemini models in Antigravity.";
 const CONSOLE_REFUSAL_ERROR = errorPayload(
@@ -87,6 +88,39 @@ const CONSOLE_REFUSAL_ERROR = errorPayload(
 );
 const GEMINI_SHAPED_REFUSAL_ERROR = errorPayload(
   `Error 403, Message: ${ENTERPRISE_SAID}, Status: PERMISSION_DENIED, Details: [map[@type:type.googleapis.com/google.rpc.ErrorInfo domain:computing-gateway reason:agent_not_allowed]]`,
+=======
+// Gemini rejects a saved empty, corrupted, or malformed media item on every later prompt.
+const INVALID_MEDIA_JSON_ERROR = errorPayload(
+  `Agent execution terminated due to error.\u0012INVALID_ARGUMENT (code 400): Request failed.\u001aHTTP 400 Bad Request\n\n${JSON.stringify(
+    {
+      error: {
+        code: 400,
+        details: [
+          {
+            "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+            domain: "cloudcode-pa.googleapis.com",
+            metadata: { error_number: "2011" },
+            reason: "INVALID_MEDIA",
+          },
+        ],
+        message: "Media input rejected.",
+        status: "INVALID_ARGUMENT",
+      },
+    },
+  )}\n`,
+);
+const INVALID_MEDIA_GO_MAP_ERROR = errorPayload(
+  "Error 400, Message: Media input rejected., Status: INVALID_ARGUMENT, Details: [map[@type:type.googleapis.com/google.rpc.ErrorInfo domain:cloudcode-pa.googleapis.com metadata:map[error_number:2011] reason:INVALID_MEDIA]]",
+);
+const INVALID_MEDIA_STATUS_ERROR = errorPayload(
+  "INVALID_ARGUMENT (code 400): Unable to process input: the file or media data is empty, corrupted, or malformed.",
+);
+const GENERIC_INVALID_ARGUMENT_ERROR = errorPayload(
+  "INVALID_ARGUMENT (code 400): Request contains an invalid argument.",
+);
+const EMPTY_DETAILS_QUOTING_INVALID_MEDIA = errorPayload(
+  "Error 400, Message: Unknown field reason:INVALID_MEDIA, Status: INVALID_ARGUMENT, Details: []",
+>>>>>>> upstream/main
 );
 const NOT_FOUND_ERROR = errorPayload(
   "Error 404, Message: Requested entity was not found., Status: NOT_FOUND, Details: []",
@@ -300,6 +334,7 @@ describe("watchAntigravityPromptOutcome", () => {
           retryable: true,
         },
       );
+<<<<<<< HEAD
       // A gateway's refusal shows its message, in either shape, not "stopped because of an error".
       assert.deepEqual(
         yield* turn([
@@ -322,6 +357,23 @@ describe("watchAntigravityPromptOutcome", () => {
           class: "provider_error",
           message: ENTERPRISE_SAID,
           code: "PERMISSION_DENIED",
+=======
+      // A gateway can return the HTTP code as the status. "D" is the protobuf length byte.
+      assert.deepEqual(
+        yield* turn([
+          [USER_INPUT, input],
+          [
+            ERROR_MESSAGE,
+            Buffer.from(
+              "\u0012D402 (code 402): insufficient credit balance, add credits to continue\u001a",
+            ),
+          ],
+        ]),
+        reusable({
+          class: "provider_error",
+          message: "insufficient credit balance, add credits to continue",
+          code: "402",
+>>>>>>> upstream/main
           retryable: false,
         }),
       );
@@ -537,6 +589,9 @@ describe("watchAntigravityPromptOutcome", () => {
         [MISSING_SIGNATURE_ERROR, "INVALID_THINKING_SIGNATURE"],
         [INVALID_SIGNATURE_ERROR, "INVALID_THINKING_SIGNATURE"],
         [MEDIA_BUDGET_ERROR, "INLINE_MEDIA_BUDGET_EXCEEDED"],
+        [INVALID_MEDIA_JSON_ERROR, "INVALID_MEDIA"],
+        [INVALID_MEDIA_GO_MAP_ERROR, "INVALID_MEDIA"],
+        [INVALID_MEDIA_STATUS_ERROR, "INVALID_MEDIA"],
       ] as const) {
         const outcome = yield* turn([
           [USER_INPUT, input],
@@ -544,6 +599,18 @@ describe("watchAntigravityPromptOutcome", () => {
         ]);
         assert.equal(outcome?.failure.code, code);
         assert.equal(outcome?.threadDisposition, "broken");
+      }
+      // Other 400s, including ones that only quote INVALID_MEDIA, stay reusable.
+      for (const [error, code] of [
+        [GENERIC_INVALID_ARGUMENT_ERROR, "INVALID_ARGUMENT"],
+        [EMPTY_DETAILS_QUOTING_INVALID_MEDIA, "INVALID_ARGUMENT"],
+      ] as const) {
+        const outcome = yield* turn([
+          [USER_INPUT, input],
+          [ERROR_MESSAGE, error],
+        ]);
+        assert.equal(outcome?.failure.code, code);
+        assert.equal(outcome?.threadDisposition, "reusable");
       }
       // A completed tool keeps its usage, and the turn still fails.
       assert.equal(
@@ -581,7 +648,7 @@ describe("watchAntigravityPromptOutcome", () => {
   );
 
   it.effect(
-    "marks a retired prompt completed only for a final DONE planner response without tool calls",
+    "marks a retired prompt completed only for a final DONE planner response without tool calls, and a blank reply failed",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -615,6 +682,7 @@ describe("watchAntigravityPromptOutcome", () => {
         const runRetired = (
           steps: ReadonlyArray<readonly [number, number, number, Uint8Array]>,
           steered = false,
+          retired = true,
         ) =>
           Effect.gen(function* () {
             const turnStart = steered
@@ -639,7 +707,7 @@ describe("watchAntigravityPromptOutcome", () => {
             } finally {
               database.close();
             }
-            return yield* check({ stopReason: "end_turn" }, { retired: true });
+            return yield* check({ stopReason: "end_turn" }, { retired });
           });
 
         assert.equal(
@@ -676,6 +744,35 @@ describe("watchAntigravityPromptOutcome", () => {
           ),
           "completed",
         );
+
+        // agy writes the reply to field 1. Only whitespace there is blank; a missing field is not.
+        const outcomeOf = (payload: Uint8Array, steered = false) =>
+          runRetired(
+            [
+              [USER_INPUT, 3, 0, Buffer.from("Continue")],
+              [PLANNER_RESPONSE, 3, 0, payload],
+            ],
+            steered,
+            false,
+          ).pipe(Effect.map(failureOf));
+        const blank = protoField(1, Buffer.from("\n"));
+        const thought = protoField(3, Buffer.from("Let me think."));
+        for (const steered of [false, true]) {
+          const outcome = yield* outcomeOf(
+            protoField(20, Buffer.concat([blank, thought])),
+            steered,
+          );
+          assert.equal(outcome?.failure.code, "EMPTY_RESPONSE");
+          assert.equal(outcome?.failure.retryable, true);
+          assert.equal(outcome?.threadDisposition, "reusable");
+        }
+        for (const payload of [
+          finalPlannerPayload,
+          protoField(20, Buffer.concat([blank, protoField(7, protoField(1, Buffer.from("call")))])),
+          protoField(20, thought),
+        ]) {
+          assert.isUndefined(yield* outcomeOf(payload));
+        }
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

@@ -3,6 +3,7 @@ import {
   deriveEffectiveComposerModelState,
   useComposerDraftModelState,
 } from "../../composerDraftStore";
+<<<<<<< HEAD
 import {
   draftModelSelectionApplies,
   hasExplicitComposerModelSelection,
@@ -15,6 +16,14 @@ import {
   type ScopedThreadRef,
   type ServerProvider,
 } from "@t3tools/contracts";
+=======
+import { draftModelSelectionApplies } from "../../lib/chatThreadActions";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+>>>>>>> upstream/main
 import {
   NO_PROVIDER_MODEL_SELECTION,
   providerInstanceEntriesFor,

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import type {
   EnvironmentId,
   OrchestrationV2ProviderFailureClass,
@@ -6,6 +7,12 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { libraosCreditsRefusal, libraosNoModelsRefusal } from "@t3tools/contracts";
+=======
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+>>>>>>> upstream/main
 import type { Dispatch, SetStateAction } from "react";
 import { LibraosCreditsThreadError } from "../agentd/LibraosCreditsThreadError";
 import { LibraosNoModelsThreadError } from "../agentd/LibraosNoModels";

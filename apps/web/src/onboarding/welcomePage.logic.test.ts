@@ -1,9 +1,14 @@
+<<<<<<< HEAD
 import {
   LIBRAOS_GATEWAY_INSTANCE_IDS,
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
+=======
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+>>>>>>> upstream/main
 import { describe, expect, it } from "vite-plus/test";
 
 import { groupWelcomeAgents } from "./welcomePage.logic";

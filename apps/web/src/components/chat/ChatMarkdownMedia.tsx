@@ -1,12 +1,16 @@
+<<<<<<< HEAD
 import { useRelayResourceUrl } from "../agentd/relay/relayResources";
+=======
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+>>>>>>> upstream/main
 import { mediaFileReference, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
 import type {
   AssetImageDimensions,
   AssetResource,
-  EnvironmentId,
-  ScopedThreadRef,
   SOURCE_CONTROL_MEDIA_ASSET,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   isWindowsAbsolutePath,
   normalizeProjectPathForComparison,
@@ -479,7 +483,10 @@ export function assetMediaActionsSource(input: {
             const target = { environmentId, threadId: resource.threadId };
             useRightPanelStore
               .getState()
-              .openFile(target, resolvePanelFilePath(target, relativePath, input.workspaceRoot));
+              .openFile(
+                target,
+                resolvePanelFilePath(target, projectPanelPath(relativePath), input.workspaceRoot),
+              );
           },
         }
       : {}),

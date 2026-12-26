@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import {
   ClaudeSettings,
   CodexSettings,
@@ -10,6 +11,12 @@ import {
   vendorCliInstallCommand,
   type VendorCliInstallDriver,
 } from "@t3tools/shared/vendorCliInstall";
+=======
+import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
+import type { ExecutionEnvironmentPlatformOs } from "@t3tools/contracts/environment";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { ClaudeSettings, CodexSettings, type ServerSettings } from "@t3tools/contracts/settings";
+>>>>>>> upstream/main
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -44,8 +51,7 @@ function quoteProviderBinary(
 export function getOnboardingProviderState(provider: ServerProvider | undefined) {
   if (provider === undefined) return "checking";
   if (!provider.enabled || provider.status === "disabled") return "disabled";
-  if (!provider.installed && provider.status === "warning" && provider.auth.status === "unknown")
-    return "checking";
+  if (isProviderCheckPending(provider)) return "checking";
   if (!provider.installed) return "install";
   if (provider.auth.status === "unauthenticated") return "signIn";
   if (provider.status === "ready") return "ready";

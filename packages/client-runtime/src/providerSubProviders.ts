@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import {
   customGatewayIdOfInstance,
   defaultInstanceIdForDriver,
@@ -8,6 +9,9 @@ import {
   type ServerProvider,
   type ServerProviderSubProvider,
 } from "@t3tools/contracts";
+=======
+import type { ServerProviderSubProvider } from "@t3tools/contracts/server";
+>>>>>>> upstream/main
 
 export interface SubProviderGroup<Model> {
   readonly subProvider: ServerProviderSubProvider;

@@ -3,8 +3,13 @@ import type {
   DesktopSshEnvironmentBootstrap,
   DesktopSshEnvironmentTarget,
   DesktopSshEnvironmentEnsureOptions,
+<<<<<<< HEAD
 } from "@t3tools/contracts";
 import { cliArchiveChecksumsFor, CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
+=======
+} from "@t3tools/contracts/ipc";
+import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
+>>>>>>> upstream/main
 import * as NetService from "@t3tools/shared/Net";
 import * as SshAuth from "@t3tools/ssh/auth";
 import { resolveSshTarget } from "@t3tools/ssh/command";

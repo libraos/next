@@ -1,5 +1,9 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+<<<<<<< HEAD
 import { type EnvironmentId, USAGE_HELD_CODE } from "@t3tools/contracts";
+=======
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+>>>>>>> upstream/main
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,

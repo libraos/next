@@ -3,6 +3,7 @@ import { mobileSettingsRouteAvailable } from "../../agentd/productProfile";
 /** Settings pages a Settings row opens. */
 const ALL_SETTINGS_PAGE_TARGETS = [
   "SettingsEnvironments",
+  "SettingsAccess",
   "SettingsNotifications",
   "SettingsThreads",
   "SettingsAbout",
@@ -22,6 +23,7 @@ const ALL_SETTINGS_PAGE_TARGETS = [
   "SettingsVoice",
   "SettingsFollowUp",
   "SettingsScheduledTasks",
+  "SettingsTools",
   "SettingsProjectGrouping",
   "SettingsClientStorage",
   "SettingsDiagnostics",

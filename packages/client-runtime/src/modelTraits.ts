@@ -1,9 +1,14 @@
+<<<<<<< HEAD
 import type { Msg } from "gt-i18n";
 import type {
   ModelSelection,
   ProviderOptionChoice,
   ProviderOptionDescriptor,
 } from "@t3tools/contracts";
+=======
+import type { ProviderOptionChoice, ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+>>>>>>> upstream/main
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentLabel,
@@ -13,6 +18,8 @@ import {
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+
+export { selectableProviderOptionChoices } from "@t3tools/shared/model";
 
 /** The model's reasoning control: a known effort id, or a select its agent marked as reasoning. */
 export function isReasoningControl(descriptor: ProviderOptionDescriptor): boolean {
@@ -60,6 +67,7 @@ export function getDescriptorStringValue(
   return typeof value === "string" ? value : null;
 }
 
+<<<<<<< HEAD
 // Option descriptions the server sends in English, keyed by that text. Codex's Ultra comes first.
 const PROVIDER_OPTION_DESCRIPTIONS: ReadonlyMap<string, string | Msg> = new Map([
   [
@@ -89,6 +97,8 @@ export function selectableProviderOptionChoices(
   );
 }
 
+=======
+>>>>>>> upstream/main
 export function getPromptControlledTraits(
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
   prompt: string,

@@ -2,9 +2,14 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
+<<<<<<< HEAD
   ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
+=======
+} from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+>>>>>>> upstream/main
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { assert, it } from "@effect/vitest";
 
@@ -97,6 +102,7 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
         checkedAt: cachedCodex.checkedAt,
         slashCommands: cachedCodex.slashCommands,
         skills: cachedCodex.skills,
+        modelsIncomplete: true,
         message: cachedCodex.message,
       },
     );

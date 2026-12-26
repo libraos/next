@@ -124,9 +124,15 @@ const wakeBackedOffDiscoveredEnvironments = Effect.fn(
 });
 
 /**
+<<<<<<< HEAD
  * Saves every compatible environment the hosted relay account lists, so a signed-in client
  * connects to all of them. A listing saves only in the relay generation it started in, so a
  * listing still in memory does not undo the sign-out cleanup.
+=======
+ * Saves every compatible environment the T3 Connect account lists, so a signed-in client
+ * connects to all of them. Each state carries the relay generation captured when its refresh
+ * started, so a listing queued across sign-out cannot re-adopt old environments.
+>>>>>>> upstream/main
  */
 const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnvironments")(
   function* (options?: {
@@ -137,33 +143,28 @@ const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnviron
   }) {
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
-    // Unset until a listing starts here: what discovery already holds may predate a sign-out.
-    let listingGeneration: number | undefined;
     let asked = false;
     // One pairing attempt per computer and listing; the next listing tries a refused one again.
     const attempted = new Set<string>();
     const scope = yield* Effect.scope;
     yield* SubscriptionRef.changes(discovery.state).pipe(
-      // Stamped ahead of the buffer, so a listing that waits behind a slow save keeps the
-      // generation it started in and a sign-out cleanup in between still rejects it.
-      Stream.mapEffect(
+      Stream.runForEach(
         Effect.fnUntraced(function* (current) {
           if (!asked) {
             // The first state replays what discovery holds. Discovery lists only on request, and
             // nothing else asks before a settings page opens, so ask once this subscription is live.
             asked = true;
             yield* discovery.refresh.pipe(Effect.forkIn(scope));
+<<<<<<< HEAD
           } else if (!current.listed && current.refreshing) {
             // Only a refresh that starts. A reset or an offline update is not a new listing.
             listingGeneration = yield* registry.relayGeneration;
             attempted.clear();
+=======
+            return;
+>>>>>>> upstream/main
           }
-          return { current, generation: listingGeneration };
-        }),
-      ),
-      Stream.buffer({ capacity: "unbounded" }),
-      Stream.runForEach(
-        Effect.fnUntraced(function* ({ current, generation }) {
+          const generation = current.relayGeneration;
           if (!current.listed || generation === undefined) return;
           const saved = yield* SubscriptionRef.get(registry.entries);
           for (const { environment, availability, status } of current.environments.values()) {
@@ -247,9 +248,18 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
   );
   const layerRegistry = EnvironmentRegistry.layer.pipe(Layer.provide(layerDriver));
   const layerOnboarding = ConnectionOnboarding.layer.pipe(Layer.provide(layerRegistry));
+  const layerDiscovery = Layer.effect(
+    RelayEnvironmentDiscovery.RelayEnvironmentDiscovery,
+    Effect.gen(function* () {
+      const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+      return yield* RelayEnvironmentDiscovery.make({
+        readRelayGeneration: registry.relayGeneration,
+      });
+    }),
+  ).pipe(Layer.provide(layerRegistry));
   const layerConnectionServices = Layer.mergeAll(
     layerRegistry,
-    RelayEnvironmentDiscovery.layer,
+    layerDiscovery,
     layerOnboarding,
     ConnectionResolver.layer,
   );

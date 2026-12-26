@@ -1,6 +1,11 @@
 // User-wide ~/.pi/agent state makes continuation identity use default instance grouping.
+<<<<<<< HEAD
 import { resolvePiBinaryPath } from "./binary.ts";
 import { ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
+=======
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+>>>>>>> upstream/main
 import { PiSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -35,6 +40,8 @@ import {
 } from "@t3tools/provider-core/server/driver";
 import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
+import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   makeCachedProviderMaintenanceResolution,
   resolveProviderMaintenanceCapabilitiesEffect,
@@ -110,12 +117,20 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
+<<<<<<< HEAD
     // Resolved once per build: a Pi installed later is picked up when the instance is rebuilt.
     const binaryPath = yield* resolvePiBinaryPath(config.binaryPath, processEnv).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, pathService),
     );
     const effectiveConfig = { ...config, binaryPath, enabled } satisfies PiSettings;
+=======
+    const effectiveConfig = {
+      ...config,
+      enabled,
+      binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
+    } satisfies PiSettings;
+>>>>>>> upstream/main
     const resolveMaintenance = yield* makeCachedProviderMaintenanceResolution(
       resolveProviderMaintenanceCapabilitiesEffect(PiMaintenanceResolver, {
         binaryPath: effectiveConfig.binaryPath,
@@ -141,7 +156,10 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
           accentColor,
           environment,
           enabled,
+<<<<<<< HEAD
           // Sessions run the Pi the status check found, the shipped one included.
+=======
+>>>>>>> upstream/main
           config: effectiveConfig,
         }),
     });

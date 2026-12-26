@@ -1,21 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useAuth } from "@clerk/react";
 import { findErrorTraceId, thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { AuthRelayReadScope, AuthRelayWriteScope, type EnvironmentId } from "@t3tools/contracts";
-import { ManagedRelay } from "@t3tools/client-runtime/relay";
-import {
-  isAtomCommandInterrupted,
-  settlePromise,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import * as Schema from "effect/Schema";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type CloudLinkDesiredState, reconcileCloudLink } from "@t3tools/client-runtime/cloud-link";
 import { useState } from "react";
 import { useMessages, msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";
 
 import { stackedThreadToast } from "../components/ui/toastHelpers";
-import { relayFailureReason } from "./relayFailureReason";
+import { relayFailureReason } from "@t3tools/client-runtime/relay";
 import { relayEnvironmentDiscovery } from "../state/relay";
 import {
   readEnvironmentCanConfigureRelay,
@@ -23,7 +17,6 @@ import {
   useEnvironmentCanConfigureRelay,
 } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
-import { isCloudEnvironmentLinkError } from "./linkEnvironment";
 import { refreshManagedTunnelUsage } from "./managedRelayState";
 import {
   linkEnvironment as linkEnvironmentAtom,
@@ -31,27 +24,11 @@ import {
   updateEnvironmentPreferences as updateEnvironmentPreferencesAtom,
 } from "./linkEnvironmentAtoms";
 import { readCachedCloudLinkState, useCloudLinkState } from "./cloudLinkState";
+import {
+  cloudChangeReplacesLink,
+  isManagedTunnelActive,
+} from "@t3tools/client-runtime/t3-connect-state";
 import { resolveRelayClerkTokenOptions } from "./publicConfig";
-import { cloudChangeReplacesLink, isManagedTunnelActive } from "./t3ConnectState";
-
-export interface CloudLinkDesiredState {
-  readonly managedTunnel: boolean;
-  readonly publish: boolean;
-  readonly holdWebhooksWhileOffline?: boolean;
-}
-
-const isManagedRelayRequestFailedError = Schema.is(ManagedRelay.ManagedRelayRequestFailedError);
-const isManagedRelayClientError = Schema.is(ManagedRelay.ManagedRelayClientError);
-
-/** The account's tunnel cap when the relay refused a new tunnel for being at it. */
-function tunnelLimitFromLinkFailure(cause: unknown): number | null {
-  if (!isCloudEnvironmentLinkError(cause)) return null;
-  const relayCause = cause.cause;
-  if (!isManagedRelayRequestFailedError(relayCause)) return null;
-  return relayCause.relayError?._tag === "RelayEnvironmentLinkLimitExceededError"
-    ? relayCause.relayError.maxTunnels
-    : null;
-}
 
 export function useCloudLinkController(environmentId: EnvironmentId | null) {
   const m = useMessages();
@@ -115,7 +92,11 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     linkData !== null &&
     cloudChangeReplacesLink(linkData, relayProviderKind, desired);
 
-  const reconcileCloudState = async (desired: CloudLinkDesiredState): Promise<boolean> => {
+  const reconcileCloudState = async (
+    desired: CloudLinkDesiredState,
+    /** This client is connected through the tunnel that `desired` removes. */
+    throughTunnel = false,
+  ): Promise<boolean> => {
     setOperationError(null);
     setTunnelLimit(null);
     const target = cloudLinkState.target;
@@ -123,6 +104,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       reportUpdateFailure(new Error(m(msg("Choose an environment first."))));
       return false;
     }
+<<<<<<< HEAD
     const environmentId = target.environmentId;
     const canManageLink = () => {
       if (
@@ -246,15 +228,30 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
         cloudLinkState.refresh();
         return false;
       }
+=======
+    const change = await reconcileCloudLink(
+      { environmentId: target.environmentId, desired, relayProviderKind, throughTunnel },
+      {
+        resolve: m,
+        hasScope: (scope) => readEnvironmentScope(target.environmentId, scope),
+        canConfigureRelay: () => readEnvironmentCanConfigureRelay(target.environmentId),
+        readState: () => readCachedCloudLinkState(target),
+        refreshState: cloudLinkState.refresh,
+        readClerkToken: () => getToken(resolveRelayClerkTokenOptions()),
+        link: linkEnvironment,
+        unlink: unlinkEnvironment,
+        updatePreferences: updateEnvironmentPreferences,
+        refreshRelayEnvironments,
+        onTunnelsChanged: refreshManagedTunnelUsage,
+      },
+    );
+    // The caller shows an upgrade prompt instead of an error.
+    if (change.kind === "tunnel-limit") setTunnelLimit(change.maxTunnels);
+    else if (change.kind === "failed") {
+      reportUpdateFailure(change.cause, change.reason === undefined ? undefined : m(change.reason));
+>>>>>>> upstream/main
     }
-
-    cloudLinkState.refresh();
-    const refreshResult = await refreshRelayEnvironments();
-    if (refreshResult._tag === "Failure" && !isAtomCommandInterrupted(refreshResult)) {
-      reportUpdateFailure(squashAtomCommandFailure(refreshResult));
-      return false;
-    }
-    return true;
+    return change.kind === "saved";
   };
 
   return {

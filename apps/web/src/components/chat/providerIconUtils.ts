@@ -1,5 +1,9 @@
+<<<<<<< HEAD
 import type { ProviderDriverKind } from "@t3tools/contracts";
 import { readableModelName } from "@t3tools/client-runtime/agentd/model-names";
+=======
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+>>>>>>> upstream/main
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 
 export type ModelEsque = {
@@ -11,6 +15,7 @@ export type ModelEsque = {
   isDefault?: boolean | undefined;
   badge?: "new" | undefined;
   isLegacy?: boolean | undefined;
+  notice?: string | undefined;
   isUnavailable?: boolean | undefined;
 };
 

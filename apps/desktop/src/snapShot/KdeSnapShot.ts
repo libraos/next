@@ -6,8 +6,12 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as Schema from "effect/Schema";
+<<<<<<< HEAD
 import type { DesktopCaptureHelperState } from "@t3tools/contracts";
 import { OS_NAME } from "@t3tools/shared/desktopIdentity";
+=======
+import type { DesktopCaptureHelperState } from "@t3tools/contracts/ipc";
+>>>>>>> upstream/main
 
 import { escapeDesktopEntryExecArgument } from "../app/DesktopLinuxUrlHandler.ts";
 import type { LinuxWindowSnapshot } from "./LinuxSnapShot.ts";

@@ -26,17 +26,18 @@ import { consoleCloudSession } from "@t3tools/client-runtime/account";
 import { managedRelayAccountChanges, managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
 import { HOSTED_RELAY_ENABLED } from "@t3tools/shared/hostedRelay";
 import { clearIssueCommentDraftsEnvironment } from "@t3tools/client-runtime/state/issues";
+import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthStandardClientScopes,
   type DesktopBridge,
   type DesktopEnvironmentBootstrap,
   type DesktopSshEnvironmentBootstrap,
   type DesktopSshEnvironmentTarget,
-  type EnvironmentId,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -44,11 +45,16 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { APP_VERSION } from "../branding";
+import { readRunningAppVersion } from "../state/desktopUpdate";
+import { getClientLabs, getClientTelemetryTier } from "../cloud/publicConfig";
+import { requestSessionStateEffect } from "../environments/primary/auth";
 import { readDesktopPrimaryBearerToken } from "../environments/primary/desktopAuth";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
+import { subscribePageReturn } from "../lib/documentActivity";
+import { primaryHttpLayer } from "../lib/runtime";
 import {
   readPrimaryEnvironmentTarget,
   type PrimaryEnvironmentTarget,
@@ -144,19 +150,12 @@ const layerWakeups = Layer.effect(
       ),
       Stream.callback<"application-active">((queue) =>
         Effect.acquireRelease(
-          Effect.sync(() => {
-            const listener = () => {
-              if (document.visibilityState === "visible") {
-                Queue.offerUnsafe(queue, "application-active");
-              }
-            };
-            document.addEventListener("visibilitychange", listener);
-            return listener;
-          }),
-          (listener) =>
-            Effect.sync(() => {
-              document.removeEventListener("visibilitychange", listener);
+          Effect.sync(() =>
+            subscribePageReturn(() => {
+              Queue.offerUnsafe(queue, "application-active");
             }),
+          ),
+          (unsubscribe) => Effect.sync(() => unsubscribe()),
         ).pipe(Effect.asVoid),
       ),
       // A window left visible beside another app never fires visibilitychange when refocused.
@@ -329,6 +328,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
   }
   const access = yield* Effect.tryPromise({
     try: () => bridge.bootstrapSshBearerSession(bootstrap.httpBaseUrl, pairingToken),
+<<<<<<< HEAD
     catch: (cause) => {
       const error = sshPreparationError(cause);
       // A reused remote server on another build can fail to decode the grant
@@ -348,6 +348,28 @@ const authenticateDesktopSshEnvironment = Effect.fn(
       });
     },
   });
+=======
+    catch: sshPreparationError,
+  }).pipe(
+    Effect.catch(
+      Effect.fnUntraced(function* (error) {
+        // A reused remote server on another build can fail to decode the grant
+        // the desktop's runner just minted, and answers 500 on every retry.
+        if (error._tag === "ConnectionBlockedError" || !error.detail.includes("[ssh_http:500]")) {
+          return yield* error;
+        }
+        const appVersion = yield* Effect.promise(() => readRunningAppVersion(bridge));
+        if (descriptor.serverVersion === appVersion) return yield* error;
+        return yield* new ConnectionBlockedError({
+          reason: "configuration",
+          detail: m(
+            msg`${{ label: descriptor.label }} runs T3 Code ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion }}, and that server could not accept its pairing. Restart the T3 server on ${{ label: descriptor.label }} so it runs ${{ appVersion }}, then retry.`,
+          ),
+        });
+      }),
+    ),
+  );
+>>>>>>> upstream/main
   return {
     environmentId: descriptor.environmentId,
     label: descriptor.label,
@@ -412,6 +434,11 @@ const ANALYTICS_DEVICE_ID_KEY = "t3code:analytics-device-id";
 
 // Lives as long as this browser profile's site data. Storage can be blocked, which only drops the id.
 const analyticsDevice = {
+  enabled: () => {
+    const tier = getClientTelemetryTier();
+    return tier !== null && tier !== "off";
+  },
+  labs: getClientLabs,
   id: Effect.sync(
     Option.liftThrowable(() => {
       const existing = window.localStorage.getItem(ANALYTICS_DEVICE_ID_KEY);
@@ -423,6 +450,7 @@ const analyticsDevice = {
   ),
 };
 
+<<<<<<< HEAD
 const RELAY_DEVICE_ID_KEY = "libraos:relay-device-id";
 
 // Console keeps one relay device per browser profile and sign-in, and refuses to connect without an id.
@@ -509,6 +537,80 @@ const layerCapabilities = Layer.effectContext(
           },
         ),
         prepare: Effect.fn("web.connectionPlatform.ssh.prepare")(function* (input) {
+=======
+const PRIMARY_SESSION_CHECK_TIMEOUT = Duration.seconds(3);
+
+export const resolveDesktopPrimaryBearerToken = Effect.fn(
+  "web.connectionPlatform.primaryAuth.bearerToken",
+)(function* () {
+  // Replaces a token the server no longer accepts. The attempt itself reports a server that is down,
+  // and building the client dies when the desktop app has no address for its server yet.
+  if (typeof window !== "undefined" && window.desktopBridge !== undefined) {
+    yield* requestSessionStateEffect.pipe(
+      Effect.provide(primaryHttpLayer),
+      Effect.timeoutOption(PRIMARY_SESSION_CHECK_TIMEOUT),
+      Effect.catchCause(() => Effect.void),
+    );
+  }
+  const token = yield* Effect.tryPromise({
+    try: () => readDesktopPrimaryBearerToken(),
+    catch: (cause) =>
+      new ConnectionTransientError({
+        reason: "remote-unavailable",
+        ...translatableDetail(
+          msg`Could not load the desktop primary credential: ${{ cause: String(cause) }}`,
+        ),
+      }),
+  });
+  return Option.fromNullishOr(token);
+});
+
+const layerCapabilities = Layer.effectContext(
+  Effect.sync(() => {
+    const presentation = ClientCapabilities.ClientPresentation.of({
+      metadata: currentClientMetadata(),
+    });
+    const cloudSession = ClientCapabilities.CloudSession.of({
+      identity: Effect.sync(() =>
+        Option.fromNullishOr(appAtomRegistry.get(managedRelaySessionAtom)),
+      ),
+      clerkToken: Effect.gen(function* () {
+        const m = yield* Effect.promise(() => getMessages());
+        const session = appAtomRegistry.get(managedRelaySessionAtom);
+        if (session === null) {
+          return yield* new ConnectionBlockedError({
+            reason: "authentication",
+            detail: m(msg("Sign in to T3 Connect to connect this environment.")),
+          });
+        }
+        const token = yield* session.readClerkToken().pipe(
+          Effect.mapError(
+            (error) =>
+              new ConnectionTransientError({
+                reason: "network",
+                detail: error.message,
+              }),
+          ),
+        );
+        if (token === null) {
+          return yield* new ConnectionBlockedError({
+            reason: "authentication",
+            detail: m(msg("The T3 Connect session is unavailable.")),
+          });
+        }
+        return token;
+      }),
+    });
+    const identity = ClientCapabilities.RelayDeviceIdentity.of({
+      deviceId: Effect.succeedNone,
+    });
+    const primaryAuth = ClientCapabilities.PrimaryEnvironmentAuth.of({
+      bearerToken: resolveDesktopPrimaryBearerToken(),
+    });
+    const ssh = ClientCapabilities.SshEnvironmentGateway.of({
+      provision: Effect.fn("web.connectionPlatform.ssh.provision")(
+        function* (target, expectedEnvironmentId) {
+>>>>>>> upstream/main
           const m = yield* Effect.promise(() => getMessages());
           const bridge = window.desktopBridge;
           if (bridge === undefined) {

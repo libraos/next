@@ -1,17 +1,17 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
+<<<<<<< HEAD
 import {
   buildHostedPairingUrl,
   hasHostedPairingRequest,
   markHostedPairingSubmitted,
   readHostedPairingRequest,
 } from "./hostedPairing";
+=======
+import { hasHostedPairingRequest, readHostedPairingRequest } from "./hostedPairing";
+>>>>>>> upstream/main
 
 describe("hostedPairing", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it("reads hosted pairing host and query token parameters", () => {
     const url = new URL("https://app.t3.codes/pair?host=100.64.1.2:3773&token=ABCD1234");
 
@@ -22,6 +22,7 @@ describe("hostedPairing", () => {
     });
     expect(hasHostedPairingRequest(url)).toBe(true);
   });
+<<<<<<< HEAD
 
   it("prefers hash tokens so generated hosted links do not put credentials in search params", () => {
     vi.stubEnv("VITE_HOSTED_APP_URL", "https://preview.t3.codes");
@@ -49,4 +50,6 @@ describe("hostedPairing", () => {
     markHostedPairingSubmitted();
     expect(hasHostedPairingRequest(stripped)).toBe(true);
   });
+=======
+>>>>>>> upstream/main
 });

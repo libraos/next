@@ -5,6 +5,7 @@ import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+<<<<<<< HEAD
 import {
   EnvironmentId,
   LIBRAOS_GATEWAY_INSTANCE_IDS,
@@ -13,6 +14,10 @@ import {
   ProviderSessionId,
   ThreadId,
 } from "@t3tools/contracts";
+=======
+import { EnvironmentId, ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+>>>>>>> upstream/main
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";

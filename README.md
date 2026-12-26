@@ -4,7 +4,38 @@ An IDE for working with coding agents. Chat with an agent, work on a project wit
 
 The app is free and bring-your-own-key: it includes no model access and uses the agent accounts and keys you already have. It runs on macOS, Windows and Linux.
 
+<<<<<<< HEAD
 ![A project thread with its branch, changes, background tasks and LibraOS Engine workers beside the conversation](agentd/design/shots/session-panel.png)
+=======
+<p align="center">
+  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
+  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
+  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
+  <a href="https://app.t3.codes">Web</a> ·
+  <a href="./docs/README.md">Docs</a> ·
+  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
+</p>
+
+<p align="center">
+  <a href="https://t3.codes">
+    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
+  </a>
+</p>
+
+T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
+
+It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+
+## What you get
+
+- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
+- **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
+- **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
+- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
+- **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
+- **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
+- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
+>>>>>>> upstream/main
 
 ## Install
 

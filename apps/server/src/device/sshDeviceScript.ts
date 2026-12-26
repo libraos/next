@@ -1,6 +1,7 @@
 import { DESKTOP_HOME_DIRECTORY_NAME } from "@t3tools/shared/desktopIdentity";
 import { deviceToolMaintenanceScript } from "./deviceToolMaintenance.ts";
 import { AGENT_DEVICE_VERSION, DEVICE_HUB_VERSION } from "./DeviceToolchain.ts";
+import { rawAsset } from "../rawAsset.ts";
 
 export const quoteRemoteArg = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;
 
@@ -19,6 +20,8 @@ fi
 if [ -n "$JAVA_HOME" ]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
 `;
 
+const sshDeviceSource = rawAsset("device/sshDevice.raw.cjs");
+
 /** Runs on the host and returns host-local paths. */
 export const remoteDeviceScript = (
   owner: string,
@@ -31,6 +34,7 @@ const hubVersion = ${JSON.stringify(DEVICE_HUB_VERSION)};
 const agentVersion = ${JSON.stringify(AGENT_DEVICE_VERSION)};
 ` +
   deviceToolMaintenanceScript +
+<<<<<<< HEAD
   String.raw`
 const fs = require('node:fs');
 const path = require('node:path');
@@ -279,3 +283,6 @@ async function install(name, version, entry) {
   } finally { releaseHost(); }
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
 `;
+=======
+  sshDeviceSource;
+>>>>>>> upstream/main

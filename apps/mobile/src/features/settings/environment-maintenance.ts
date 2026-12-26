@@ -2,12 +2,27 @@ import {
   AuthEnvironmentMaintainScope,
   sessionGrantsScope,
   type AuthSessionState,
+<<<<<<< HEAD
   type ExecutionEnvironmentCapabilities,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 
 import { m } from "../../i18n/messages";
+=======
+} from "@t3tools/contracts/auth";
+import type { ExecutionEnvironmentCapabilities } from "@t3tools/contracts/environment";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import {
+  CLI_RELEASES_PAGE_URL,
+  cliReleaseChannelOf,
+  cliReleaseIndexPageUrl,
+  newestCliReleaseVersion,
+} from "@t3tools/shared/cliRelease";
+import { compareSemverVersions } from "@t3tools/shared/semver";
+import { getMessages, msg } from "gt-react-native";
+import * as Schema from "effect/Schema";
+>>>>>>> upstream/main
 
 export function canMaintainEnvironment(session: AuthSessionState | null, connected: boolean) {
   return (

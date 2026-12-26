@@ -5,8 +5,12 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as Schema from "effect/Schema";
+<<<<<<< HEAD
 import type { DesktopCaptureHelperState } from "@t3tools/contracts";
 import { OS_NAME } from "@t3tools/shared/desktopIdentity";
+=======
+import type { DesktopCaptureHelperState } from "@t3tools/contracts/ipc";
+>>>>>>> upstream/main
 import type { LinuxWindowSnapshot } from "./LinuxSnapShot.ts";
 import { CaptureSetupRequiredError, readPortalPng } from "./linuxCaptureSession.ts";
 import { startNativeCaptureFeedback } from "./NativeCaptureFeedback.ts";

@@ -1,6 +1,8 @@
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
+<<<<<<< HEAD
   ANTIGRAVITY_DEFAULT_MODEL,
   type ProviderInstanceId,
   type EnvironmentId,
@@ -14,6 +16,13 @@ import {
   isProviderDriverOffered,
   LIBRAOS_GATEWAY_DRIVERS,
 } from "@t3tools/contracts";
+=======
+  type ResolvedKeybindingsConfig,
+  MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
+} from "@t3tools/contracts/keybindings";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+>>>>>>> upstream/main
 import { resolveSelectableModel } from "@t3tools/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -102,7 +111,11 @@ import {
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
+<<<<<<< HEAD
 import { providerModelKey } from "../../modelOrdering";
+=======
+import { providerModelKey, sortProviderModelItems } from "@t3tools/client-runtime/model-ordering";
+>>>>>>> upstream/main
 import { hasRuntimeModelCatalog } from "../../providerModels";
 import {
   readExpandedModelPickerSections,
@@ -133,6 +146,7 @@ type ModelPickerItem = {
   acpRegistryIconUrl?: string | undefined;
   continuationGroupKey?: string | undefined;
   isLegacy?: boolean | undefined;
+  notice?: string;
   isUnavailable?: boolean | undefined;
   /** The agent this source needs and this computer lacks: shown, never picked. */
   needsAgent?: string | undefined;
@@ -779,6 +793,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           ...(model.subProvider ? { subProvider: model.subProvider } : {}),
           ...(model.badge ? { badge: model.badge } : {}),
           ...(model.isLegacy ? { isLegacy: true } : {}),
+          ...(model.notice ? { notice: model.notice } : {}),
           ...(model.isUnavailable ? { isUnavailable: true } : {}),
           instanceId,
           driverKind: entry.driverKind,
@@ -1445,6 +1460,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           inline
           items={allItemKeys}
           filteredItems={filteredItemKeys}
+          inputValue={searchQuery}
           filter={null}
           autoHighlight
           open
@@ -1619,6 +1635,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                         </ComboboxItem>
                       );
                     }
+<<<<<<< HEAD
                     const vendorHeader = layout.vendorHeaderByKey.get(modelKey);
                     if (vendorHeader !== undefined) {
                       return (
@@ -1845,6 +1862,17 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     kind={libraosNoModels.kind}
                     team={libraosNoModels.team}
                     onRequestClose={onRequestClose}
+=======
+                    favoriteStarOnHover={selectedInstanceId === "favorites" && !isSearching}
+                    showInstanceBadge={badgedInstanceIds.has(model.instanceId)}
+                    providerBadgeText={badgeTextByInstanceId.get(model.instanceId)}
+                    showNewBadge={model.badge === "new"}
+                    unavailable={model.isUnavailable === true}
+                    notice={model.notice}
+                    jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
+                    disabledReason={disabledReason}
+                    onToggleFavorite={toggleFavorite}
+>>>>>>> upstream/main
                   />
                 ) : null}
                 {props.listFooter}

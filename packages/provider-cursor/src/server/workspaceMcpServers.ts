@@ -103,7 +103,10 @@ export const cursorWorkspaceMcpServers = Effect.fn("cursorWorkspaceMcpServers")(
     );
 
   const hostEnvironment = yield* HostProcess.Environment;
+<<<<<<< HEAD
   // agentd: on a Mac without Git, bare `git` opens Apple's installer window (core#2187).
+=======
+>>>>>>> upstream/main
   const git = yield* resolveSpawnCommand("git", ["rev-parse", "--show-toplevel"]);
   const root = yield* spawnAndCollect(
     "git",

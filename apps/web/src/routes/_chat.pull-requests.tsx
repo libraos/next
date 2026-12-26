@@ -1,5 +1,10 @@
+<<<<<<< HEAD
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+=======
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { createFileRoute } from "@tanstack/react-router";
+>>>>>>> upstream/main
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

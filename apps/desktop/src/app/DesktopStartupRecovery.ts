@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -19,6 +19,8 @@ import type { BackendStartupFailure } from "../backend/DesktopBackendManager.ts"
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
 import * as DesktopState from "./DesktopState.ts";
+import { escapeHtml, renderHtml } from "../DesktopHtml.ts";
+import recoveryTemplate from "./startupRecovery.html?raw";
 
 const RELEASES_URL = "https://github.com/libraos/next/releases";
 // Buttons are plain links to this host; will-navigate cancels them and runs the action.
@@ -74,13 +76,6 @@ export function resolveStartupRecoveryOffer(
   return { _tag: "Releases" };
 }
 
-const escapeHtml = (value: string) =>
-  value.replace(
-    /[&<>"']/g,
-    (char) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char,
-  );
-
 const actionLink = (action: StartupRecoveryAction, label: string, primary = false) =>
   `<a class="button${primary ? " primary" : ""}" href="${ACTION_ORIGIN}/${action}">${escapeHtml(label)}</a>`;
 
@@ -134,6 +129,7 @@ function buildStartupRecoveryHtml(input: {
       : m(
           msg`Version ${{ version: input.appVersion }}. LibraOS Next tries again in the background. Logs: ${{ logDir: input.logDir }}`,
         );
+<<<<<<< HEAD
   const title = escapeHtml(m(msg("LibraOS Next could not start")));
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${title}</title><style>
 :root{color-scheme:light dark;--bg:#fff;--fg:#111;--muted:#666;--line:#ddd;--code:#f4f4f4}
@@ -153,6 +149,19 @@ pre{flex:1;min-height:60px;margin:0;overflow:auto;background:var(--code);border:
 <pre>${escapeHtml(output.length > 0 ? output : m(msg("The server wrote no output.")))}</pre>
 <p class="muted">${escapeHtml(footer)}</p>
 </body></html>`;
+=======
+  const title = escapeHtml(m(msg("T3 Code could not start")));
+  return renderHtml(recoveryTemplate, {
+    title,
+    reason: escapeHtml(input.failure.reason),
+    description: escapeHtml(offer.text),
+    action: offer.action,
+    copy: actionLink("copy", m(msg("Copy details"))),
+    quit: actionLink("quit", m(msg({ context: "button, quits the app" })`Quit`)),
+    output: escapeHtml(output.length > 0 ? output : m(msg("The server wrote no output."))),
+    footer: escapeHtml(footer),
+  });
+>>>>>>> upstream/main
 }
 
 /** Shows a self-contained error window while the primary backend fails to start, so a broken release still opens. */

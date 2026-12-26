@@ -6,7 +6,6 @@ import {
   getSettingsSearchTargetScope,
   isSettingsSearchScopeAvailable,
   searchSettings,
-  settingsNavGroups,
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
   type SettingsSearchItem,
@@ -82,6 +81,7 @@ describe("searchSettings", () => {
     }
   });
 
+<<<<<<< HEAD
   it("shows Tools in navigation and finds server sign-in through settings search", () => {
     const navPaths = settingsNavGroups(false).flatMap((group) => group.paths);
     const searchPaths = searchSettings(
@@ -126,6 +126,8 @@ describe("searchSettings", () => {
     }
   });
 
+=======
+>>>>>>> upstream/main
   it("finds settings by the section heading they sit under", () => {
     const ids = (query: string) => searchSettings(query).map((item) => item.id);
     expect(ids("creation")).toEqual(
@@ -138,6 +140,11 @@ describe("searchSettings", () => {
     expect(ids("confirmations")).toEqual(
       expect.arrayContaining(["unpin-confirmation", "terminal-close-confirmation"]),
     );
+    expect(ids("display")).toEqual(
+      expect.arrayContaining(["usage-limits-show-used", "language", "time-format"]),
+    );
+    expect(ids("opening threads")).toEqual(["open-threads-at-last-user-message"]);
+    expect(ids("checkouts")).toContain("project-overview");
   });
 
   it("matches query words across fields and ranks the strongest result first", () => {
