@@ -315,6 +315,7 @@ import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import { agentdBackupsDir } from "./agentd/agentdBackup.ts";
 import { makeFolderGit } from "./agentd/folderGit.ts";
+import * as HostFolders from "./agentd/hostFolders.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdSelfcheckReports from "./agentd/AgentdSelfcheckReports.ts";
 import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
@@ -2492,6 +2493,7 @@ export const layerServerConfigWsRpc = (options: {
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
           newProjectsRoot: managedFolders.namedProjectsRoot,
+          folderPicker: true,
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
         };
@@ -5127,6 +5129,8 @@ const layerWsRpc = (
                   }),
               ),
             ),
+          [WS_METHODS.filesystemListDrives]: () => HostFolders.listDrives(),
+          [WS_METHODS.filesystemCreateFolder]: (input) => HostFolders.createFolder(input),
           [WS_METHODS.workspaceListFolders]: (input) => workspaceFolders.list(input),
           [WS_METHODS.workspaceScanFolders]: (input) => workspaceFolders.scan(input),
           [WS_METHODS.workspaceTaskFolder]: (input) =>

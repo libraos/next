@@ -4,7 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, type FilesystemBrowseEntry, ProjectId } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { act, render, stubGlobal } from "../../test/render";
@@ -42,6 +42,8 @@ const scopes = vi.hoisted(() => ({
         readonly input: { readonly projectId: ProjectId; readonly workspaceRoot: string };
       }) => Promise<{ _tag: "Success"; value: Partial<EnvironmentProject> }>
     >(),
+  drives: null as ReadonlyArray<FilesystemBrowseEntry> | null,
+  createFolder: vi.fn<() => Promise<{ _tag: "Success"; value: { fullPath: string } }>>(),
   waitForProject: vi.fn<() => Promise<EnvironmentProject | undefined>>(),
   readFolderStatus: vi.fn<() => Promise<{ _tag: "Success"; value: { isRepo: boolean } }>>(),
 }));
@@ -50,6 +52,8 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.isRemote = false;
   scopes.sourceControl = sourceControl;
   scopes.hasRemote = false;
+  scopes.drives = null;
+  scopes.createFolder.mockReset();
   scopes.projects = [];
   scopes.browse.mockClear();
   scopes.moveWorkspace.mockClear();
@@ -120,7 +124,9 @@ vi.mock("../state/use-atom-command", () => ({
           ? scopes.moveWorkspace
           : command === vcsEnvironment.refreshLocalStatusForPicker
             ? scopes.readFolderStatus
-            : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+            : command === filesystemEnvironment.createFolder
+              ? scopes.createFolder
+              : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   // Doubles as the add-project folder scan, which finds nothing to track.
@@ -153,6 +159,7 @@ vi.mock("../state/environments", async (original) => ({
           },
           settings: { addProjectBaseDirectory: "/workspace/" },
           newProjectsRoot: "/managed/projects/",
+          ...(scopes.drives ? { folderPicker: true } : {}),
         },
       },
       ...(scopes.hasRemote
@@ -212,6 +219,13 @@ vi.mock("../state/query", async (original) => ({
         environmentId: EnvironmentId.make("remote"),
         input: { partialPath },
       });
+    if (
+      scopes.drives &&
+      atom ===
+        filesystemEnvironment.listDrives({ environmentId: EnvironmentId.make("remote"), input: {} })
+    ) {
+      return { data: { drives: scopes.drives }, isLoading: false, isPending: false };
+    }
     const data =
       scopes.hasRemote && atom === remoteBrowse("/remote/")
         ? { parentPath: "/remote", entries: [{ name: "app", fullPath: "/remote/app" }] }
@@ -335,6 +349,40 @@ it("browses folders in the app when the project goes on another machine", async 
     .element(page.getByRole("button", { name: "Use this folder", exact: true }))
     .toBeVisible();
   expect(pickFolder).not.toHaveBeenCalled();
+});
+
+it("opens another drive and makes a folder for a project on another machine", async () => {
+  setup(undefined, {
+    versionControlSystems: [],
+    sourceControlProviders: [],
+    parentPath: "/media/ana/Backup",
+    entries: [{ name: "photos", fullPath: "/media/ana/Backup/photos" }],
+  });
+  scopes.isRemote = true;
+  scopes.drives = [{ name: "Backup", fullPath: "/media/ana/Backup" }];
+  scopes.createFolder.mockResolvedValue({
+    _tag: "Success",
+    value: { fullPath: "/media/ana/Backup/Clients" },
+  });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByRole("option", { name: /^New project/ }).click();
+  await page.getByRole("option", { name: /^Choose folder/ }).click();
+  await page.getByRole("option", { name: /^Backup/ }).click();
+  await expect.element(page.getByRole("combobox")).toHaveValue("/media/ana/Backup/");
+  await expect.element(page.getByRole("option", { name: /^Backup/ })).not.toBeInTheDocument();
+
+  await page.getByRole("option", { name: "New folder", exact: true }).click();
+  await expect.element(page.getByRole("combobox")).toHaveValue("/media/ana/Backup/New folder");
+  await userEvent.keyboard("Clients");
+  await expect.element(page.getByRole("combobox")).toHaveValue("/media/ana/Backup/Clients");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("combobox")).toHaveValue("/media/ana/Backup/Clients/");
+  expect(scopes.createFolder).toHaveBeenCalledExactlyOnceWith({
+    environmentId: "remote",
+    input: { parentPath: "/media/ana/Backup", name: "Clients" },
+  });
+  expect(scopes.createNewProject).not.toHaveBeenCalled();
 });
 
 async function submitProjectAdd(source: string, input: string, draftId?: DraftId) {

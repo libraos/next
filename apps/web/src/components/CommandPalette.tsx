@@ -50,6 +50,9 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
+  AuthFilesystemWriteScope,
+  type FilesystemBrowseEntry,
+  FilesystemCreateFolderError,
   type DesktopWslState,
   type EnvironmentId,
   type FilesystemBrowseResult,
@@ -62,6 +65,7 @@ import {
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import * as Schema from "effect/Schema";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   AppWindowIcon,
@@ -79,6 +83,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  HardDriveIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -188,6 +193,7 @@ import {
 } from "../lib/chatThreadActions";
 import {
   appendBrowsePathSegment,
+  ensureBrowseDirectoryPath,
   findProjectByPath,
   getBrowseDirectoryPath,
   hasTrailingPathSeparator,
@@ -233,6 +239,7 @@ import {
   resolveCommandPaletteProject,
   ADDON_ICON_CLASS,
   browseInputEndPaddingClass,
+  BROWSE_NEW_FOLDER_VALUE,
   buildBrowseGroups,
   buildRootGroups,
   buildLinkedThreadActionItems,
@@ -329,6 +336,7 @@ import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
+const isCreateFolderError = Schema.is(FilesystemCreateFolderError);
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const ADD_PROJECT_ENTRY_GROUP = "add-project";
 const NEW_THREAD_IN_GROUP = "projects";
@@ -698,6 +706,7 @@ function OpenCommandPaletteDialog(props: {
     }
   }
   const [browseGeneration, setBrowseGeneration] = useState(0);
+  const [newFolderParent, setNewFolderParent] = useState<string | null>(null);
   const [browseNavigation] = useState(createBrowseNavigationCoordinator);
   const [pendingBrowseItemValue, setPendingBrowseItemValue] = useState<string | null>(null);
   const [addProjectEnvironmentId, setAddProjectEnvironmentId] = useState<EnvironmentId | null>(
@@ -1033,6 +1042,18 @@ function OpenCommandPaletteDialog(props: {
       : null,
   );
   const browseResult = browseQuery.data;
+  const hasFolderPicker =
+    environments.find((candidate) => candidate.environmentId === browseEnvironmentId)?.serverConfig
+      ?.folderPicker === true;
+  const drivesQuery = useEnvironmentQuery(
+    browseAccess.canReadFiles && hasBrowseTarget && hasFolderPicker
+      ? filesystemEnvironment.listDrives({ environmentId: browseEnvironmentId, input: {} })
+      : null,
+  );
+  const canWriteFolders = useEnvironmentScope(browseEnvironmentId, AuthFilesystemWriteScope);
+  const createFolder = useAtomCommand(filesystemEnvironment.createFolder, {
+    reportFailure: false,
+  });
   const isBrowsePending = hasBrowseTarget && (browseAccess.isPending || browseQuery.isPending);
   const browseAccessError =
     hasBrowseTarget && !browseAccess.isPending && !browseAccess.canReadFiles
@@ -3168,6 +3189,85 @@ function OpenCommandPaletteDialog(props: {
 
   const canBrowseUp = !relativePathNeedsActiveProject && browsePath.canBrowseUp;
 
+  // A clone makes its own folder, which the path already names.
+  const canCreateFolder =
+    hasFolderPicker &&
+    canWriteFolders &&
+    !pinnedCloneDirectoryName &&
+    browseResult !== null &&
+    !isBrowsePending;
+  const typedFolderName = browsePath.filterQuery.trim();
+  const newFolderName =
+    canCreateFolder && typedFolderName.length > 0 && exactBrowseEntry === null
+      ? typedFolderName
+      : null;
+  const isNamingNewFolder = newFolderName !== null && newFolderParent === browsePath.directoryPath;
+
+  const openDrive = async (drive: FilesystemBrowseEntry): Promise<void> => {
+    const directoryPath = ensureBrowseDirectoryPath(drive.fullPath);
+    await runBrowseNavigation(
+      `browse:drive:${drive.fullPath}`,
+      () => prefetchBrowsePath(directoryPath),
+      () => {
+        setHighlightedItemValue(null);
+        setQuery(getCloneDestinationPath(directoryPath, pinnedCloneDirectoryName));
+        setBrowseGeneration((generation) => generation + 1);
+      },
+    );
+  };
+
+  // Offers a name in the path itself, selected so typing replaces it.
+  const startNamingNewFolder = useStableCallback((): void => {
+    const taken = new Set(browseEntries.map((entry) => entry.name.toLowerCase()));
+    const base = gt`New folder`;
+    let name = base;
+    for (let count = 2; taken.has(name.toLowerCase()); count += 1) name = `${base} ${count}`;
+    const nextQuery = `${browsePath.directoryPath}${name}`;
+    remountSelectionRef.current = {
+      value: nextQuery,
+      start: browsePath.directoryPath.length,
+      end: nextQuery.length,
+      direction: null,
+    };
+    setNewFolderParent(browsePath.directoryPath);
+    setHighlightedItemValue(null);
+    setQuery(nextQuery);
+    setBrowseGeneration((generation) => generation + 1);
+  });
+
+  const submitNewFolder = useStableCallback(async (): Promise<void> => {
+    if (newFolderName === null || !browseEnvironmentId || !browseResult) return;
+    if (pendingBrowseItemValue === BROWSE_NEW_FOLDER_VALUE) return;
+    const isCurrent = captureProjectViewCurrent();
+    setPendingBrowseItemValue(BROWSE_NEW_FOLDER_VALUE);
+    const result = await createFolder({
+      environmentId: browseEnvironmentId,
+      input: { parentPath: browseResult.parentPath, name: newFolderName },
+    });
+    if (!isCurrent()) return;
+    if (result._tag === "Failure") {
+      setPendingBrowseItemValue(null);
+      const error = squashAtomCommandFailure(result);
+      const failure = isCreateFolderError(error) ? error.failure : null;
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Could not create the folder`,
+          description:
+            failure === "already_exists"
+              ? gt`Something with this name already exists here.`
+              : failure === "invalid_name"
+                ? gt`This name cannot be used for a folder.`
+                : failure === "not_permitted"
+                  ? gt`You do not have permission to create a folder here.`
+                  : (thrownErrorMessage(error, messages) ?? gt`An unexpected error occurred.`),
+        }),
+      );
+      return;
+    }
+    await browseTo(newFolderName);
+  });
+
   const browseGroups = buildBrowseGroups(
     {
       browseEntries: visibleBrowseEntries,
@@ -3177,6 +3277,22 @@ function OpenCommandPaletteDialog(props: {
       directoryIcon: <FolderIcon className={ITEM_ICON_CLASS} />,
       browseUp,
       browseTo,
+      drives:
+        relativePathNeedsActiveProject || typedFolderName.length > 0
+          ? []
+          : (drivesQuery.data?.drives ?? []).filter(
+              (drive) => ensureBrowseDirectoryPath(drive.fullPath) !== browsePath.directoryPath,
+            ),
+      driveIcon: <HardDriveIcon className={ITEM_ICON_CLASS} />,
+      openDrive,
+      newFolder:
+        canCreateFolder && (typedFolderName.length === 0 || newFolderName !== null)
+          ? {
+              name: newFolderName,
+              icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
+              run: newFolderName === null ? startNamingNewFolder : submitNewFolder,
+            }
+          : null,
     },
     messages,
   );
@@ -3418,7 +3534,8 @@ function OpenCommandPaletteDialog(props: {
     return true;
   });
   useImperativeHandle(props.submenuEscapeRef, () => handleSubmenuEscape, [handleSubmenuEscape]);
-  const hasHighlightedBrowseItem = highlightedItemValue?.startsWith("browse:") ?? false;
+  const hasHighlightedBrowseItem =
+    isNamingNewFolder || (highlightedItemValue?.startsWith("browse:") ?? false);
   const canWriteSourceControl = useEnvironmentScope(
     addProjectCloneFlow?.environmentId ?? null,
     AuthSourceControlWriteScope,
@@ -3606,6 +3723,19 @@ function OpenCommandPaletteDialog(props: {
       (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
       event.preventDefault();
       void submitNewProject();
+      return;
+    }
+
+    if (
+      isNamingNewFolder &&
+      event.key === "Enter" &&
+      highlightedItemValue === null &&
+      !isPrimaryModifierPressed(event) &&
+      !event.nativeEvent.isComposing &&
+      event.keyCode !== 229
+    ) {
+      event.preventDefault();
+      void submitNewFolder();
       return;
     }
 

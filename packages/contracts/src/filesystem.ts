@@ -45,6 +45,42 @@ export const FilesystemBrowseResult = Schema.Struct({
 });
 export type FilesystemBrowseResult = typeof FilesystemBrowseResult.Type;
 
+export const FilesystemListDrivesResult = Schema.Struct({
+  drives: Schema.Array(FilesystemBrowseEntry),
+});
+export type FilesystemListDrivesResult = typeof FilesystemListDrivesResult.Type;
+
+export const FilesystemCreateFolderInput = Schema.Struct({
+  parentPath: NonBlankString.check(Schema.isMaxLength(FILESYSTEM_BROWSE_PATH_MAX_LENGTH)),
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+});
+export type FilesystemCreateFolderInput = typeof FilesystemCreateFolderInput.Type;
+
+export const FilesystemCreateFolderResult = Schema.Struct({ fullPath: NonBlankString });
+export type FilesystemCreateFolderResult = typeof FilesystemCreateFolderResult.Type;
+
+export const FilesystemCreateFolderFailure = Schema.Literals([
+  "invalid_name",
+  "already_exists",
+  "not_permitted",
+  "create_failed",
+]);
+export type FilesystemCreateFolderFailure = typeof FilesystemCreateFolderFailure.Type;
+
+export class FilesystemCreateFolderError extends Schema.TaggedError<FilesystemCreateFolderError>()(
+  "FilesystemCreateFolderError",
+  {
+    parentPath: Schema.String,
+    folderName: Schema.String,
+    failure: FilesystemCreateFolderFailure,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return `Could not create folder '${this.folderName}' in '${this.parentPath}' (${this.failure}).`;
+  }
+}
+
 export const FilesystemBrowseFailure = Schema.Literals([
   "windows_path_unsupported",
   "current_project_required",
