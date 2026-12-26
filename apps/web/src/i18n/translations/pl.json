@@ -25474,7 +25474,7 @@
   "92a25b63cc3bf98d": "Środowisko serwera",
   "3273d954445bbc67": "Nie udało się przeskanować środowiska serwera",
   "af28cc71f5d384a9": "Jeszcze nic nie wykryto",
-  "e66ec0ee0c0d48bf": "Zainstaluj Git na serwerze, dodaj opcjonalne integracje hostingowe lub poświadczenia, których potrzebuje Twój workspace, a następnie przeskanuj ponownie.",
+  "c6429d78fcc413f0": "Git jest opcjonalny i potrzebny do projektów kodu i wtyczek. Dodaj integracje hostingowe lub poświadczenia, których potrzebuje Twój workspace, a następnie przeskanuj ponownie.",
   "9f34376031ff77dd": "Przeskanuj ponownie środowisko serwera",
   "3de25d9875977472": "Dostawcy kontroli wersji",
   "b1341a2ae07d83d1": [
@@ -25485,6 +25485,7 @@
     },
     " pojawi się wkrótce."
   ],
+  "6730559daa3f842e": "Opcjonalny, potrzebny do projektów kodu i wtyczek.",
   "1cb64331fcb2f890": [
     "Niedostępne na tym serwerze: ",
     {

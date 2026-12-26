@@ -23668,7 +23668,7 @@
   "92a25b63cc3bf98d": "Server environment",
   "3273d954445bbc67": "Could not scan the server environment",
   "af28cc71f5d384a9": "Nothing detected yet",
-  "e66ec0ee0c0d48bf": "Install Git on the server, add optional hosting integrations or credentials your workspace needs, then rescan.",
+  "c6429d78fcc413f0": "Git is optional, needed for code projects and plugins. Add the hosting integrations or credentials your workspace needs, then rescan.",
   "9f34376031ff77dd": "Rescan server environment",
   "3de25d9875977472": "Source control providers",
   "b1341a2ae07d83d1": [
@@ -23679,6 +23679,7 @@
     },
     " is coming soon."
   ],
+  "6730559daa3f842e": "Optional, needed for code projects and plugins.",
   "1cb64331fcb2f890": [
     "Not available on this server: ",
     {

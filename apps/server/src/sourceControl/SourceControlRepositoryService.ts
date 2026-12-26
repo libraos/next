@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import * as PlatformError from "effect/PlatformError";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
@@ -27,6 +26,7 @@ import {
 } from "@t3tools/contracts";
 
 import { BundledGit } from "../agentd/BundledGit.ts";
+import { gitNotInstalledDetail, isGitExecutableMissing } from "../agentd/gitNotInstalled.ts";
 import * as ServerConfig from "../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
@@ -221,22 +221,7 @@ function fallbackClone(
 
 // A spawn ENOENT means git never started; the clone's parent directory exists by then.
 function isGitNotInstalled(cause: unknown): boolean {
-  if (!isGitCommandError(cause) || !(cause.cause instanceof PlatformError.PlatformError)) {
-    return false;
-  }
-  const reason = cause.cause.reason;
-  return reason._tag === "NotFound" && reason.method === "spawn";
-}
-
-function gitNotInstalledDetail(platform: NodeJS.Platform): string {
-  switch (platform) {
-    case "win32":
-      return "Git is not installed. Install it with `winget install --id Git.Git`, then try again.";
-    case "darwin":
-      return "Git is not installed. Install it with `xcode-select --install`, then try again.";
-    default:
-      return "Git is not installed. Install the git package from your distribution, for example `sudo apt install git` or `sudo dnf install git`, then try again.";
-  }
+  return isGitCommandError(cause) && isGitExecutableMissing(cause.cause);
 }
 
 const isSshRejection = (error: SourceControlRepositoryError) =>

@@ -585,6 +585,32 @@ it.effect("keeps a named project and reports why when Git cannot commit", () =>
   ),
 );
 
+it.effect("creates a named project as a plain folder when Git is not installed", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const projects = yield* ProjectService.ProjectService;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const emptyPath = path.join(baseDir, "no-git-bin");
+      yield* fileSystem.makeDirectory(emptyPath);
+      const hostEnv = yield* HostProcess.Environment;
+      const result = yield* folders.createNamedProject({ name: "Contract Review" }).pipe(
+        Effect.provideService(HostProcess.Environment, {
+          ...hostEnv,
+          PATH: emptyPath,
+          Path: emptyPath,
+        }),
+      );
+
+      assert.isUndefined(result.commitError);
+      assert.isTrue(Option.isSome(yield* projects.getById(result.projectId)));
+      assert.isTrue(yield* fileSystem.exists(path.join(result.workspaceRoot, "README.md")));
+      assert.isFalse(yield* fileSystem.exists(path.join(result.workspaceRoot, ".git")));
+    }),
+  ),
+);
+
 it.effect(
   "removes an unowned named project folder on interrupt before commit so retry reuses the slug",
   () =>

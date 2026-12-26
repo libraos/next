@@ -23962,7 +23962,7 @@
   "92a25b63cc3bf98d": "Server-Umgebung",
   "3273d954445bbc67": "Server-Umgebung konnte nicht gescannt werden",
   "af28cc71f5d384a9": "Noch nichts erkannt",
-  "e66ec0ee0c0d48bf": "Installiere Git auf dem Server, füge optionale Hosting-Integrationen oder Anmeldedaten hinzu, die dein Arbeitsbereich braucht, und scanne dann erneut.",
+  "c6429d78fcc413f0": "Git ist optional und wird für Code-Projekte und Plugins gebraucht. Füge die Hosting-Integrationen oder Anmeldedaten hinzu, die dein Arbeitsbereich braucht, und scanne dann erneut.",
   "9f34376031ff77dd": "Server-Umgebung erneut scannen",
   "3de25d9875977472": "Versionskontrollanbieter",
   "b1341a2ae07d83d1": [
@@ -23973,6 +23973,7 @@
     },
     " kommt bald."
   ],
+  "6730559daa3f842e": "Optional, nötig für Code-Projekte und Plugins.",
   "1cb64331fcb2f890": [
     "Auf diesem Server nicht verfügbar: ",
     {

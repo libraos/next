@@ -118,7 +118,8 @@ function itemStatusDot(item: VcsDiscoveryItem | SourceControlProviderDiscoveryIt
       ? "bg-success"
       : "bg-muted-foreground/35";
   }
-  if (item.status !== "available") return "bg-warning";
+  // Git is optional: chats and plain folders work without it.
+  if (item.status !== "available") return "bg-muted-foreground/35";
   return "bg-success";
 }
 
@@ -181,6 +182,13 @@ function itemSummary({
   }
 
   if (item.status !== "available") {
+    if (!isProviderDiscoveryItem(item)) {
+      return (
+        <span>
+          <T>Optional, needed for code projects and plugins.</T>
+        </span>
+      );
+    }
     return (
       <span>
         <T>
@@ -444,7 +452,7 @@ function EmptySourceControlDiscovery({
           <EmptyDescription>
             {hasError
               ? error
-              : gt`Install Git on the server, add optional hosting integrations or credentials your workspace needs, then rescan.`}
+              : gt`Git is optional, needed for code projects and plugins. Add the hosting integrations or credentials your workspace needs, then rescan.`}
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>

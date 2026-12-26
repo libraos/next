@@ -1,6 +1,5 @@
 import {
   CommandId,
-  GitCommandError,
   type GitManagerServiceError,
   ProjectId,
   type ProjectScript,
@@ -25,6 +24,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
 import { BundledGit } from "../agentd/BundledGit.ts";
+import { isGitExecutableMissing } from "../agentd/gitNotInstalled.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -75,14 +75,6 @@ export const scratchFolderRoot = (baseDir: string, path: Path.Path) =>
 
 export type ScratchError = ScratchUnavailableError | ScratchFolderError | ScratchProjectError;
 
-// The spawner checks cwd before spawning, so NotFound from spawn itself means a missing executable.
-const isMissingExecutable = (cause: unknown) =>
-  PlatformError.isPlatformError(cause) &&
-  cause.reason._tag === "NotFound" &&
-  cause.reason.method === "spawn";
-
-const isGitCommandError = Schema.is(GitCommandError);
-
 export class NamedProjectFolderError extends Schema.TaggedError<NamedProjectFolderError>()(
   "NamedProjectFolderError",
   {
@@ -91,9 +83,6 @@ export class NamedProjectFolderError extends Schema.TaggedError<NamedProjectFold
   },
 ) {
   override get message(): string {
-    if (isGitCommandError(this.cause) && isMissingExecutable(this.cause.cause)) {
-      return "Git isn't installed on this machine. Install Git to create a project.";
-    }
     if (PlatformError.isPlatformError(this.cause)) {
       switch (this.cause.reason._tag) {
         case "NotFound":
@@ -510,18 +499,28 @@ const make = Effect.gen(function* () {
       (yield* git
         .readConfigValue(cwd, "init.defaultBranch")
         .pipe(Effect.orElseSucceed(() => null))) ?? "main";
-    yield* git.execute({
-      operation: "ManagedProjectFolders.init",
-      cwd,
-      args: ["init", `--initial-branch=${branch}`],
-      timeoutMs: 10_000,
-    });
+    // A project does not need Git: without it the folder stays plain.
+    const initialized = yield* git
+      .execute({
+        operation: "ManagedProjectFolders.init",
+        cwd,
+        args: ["init", `--initial-branch=${branch}`],
+        timeoutMs: 10_000,
+      })
+      .pipe(
+        Effect.as(true),
+        Effect.catchIf(
+          (error) => isGitExecutableMissing(error.cause),
+          () => Effect.succeed(false),
+        ),
+      );
     yield* fileSystem.writeFileString(path.join(cwd, "README.md"), namedProjectReadme(name));
     yield* fileSystem.makeDirectory(path.join(cwd, "assets"));
     yield* fileSystem.writeFileString(
       path.join(cwd, "assets", "icon.svg"),
       namedProjectIconSvg(name),
     );
+    if (!initialized) return undefined;
     // Force explicit filenames so global ignore rules cannot drop them, and keep
     // core.safecrlf=true from refusing the LF files under CRLF conversion.
     yield* git.execute({
