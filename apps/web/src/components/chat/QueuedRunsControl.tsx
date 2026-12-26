@@ -730,22 +730,7 @@ function QueuedMessage(props: {
       <div className="flex items-center gap-0.5 pe-1 text-xs text-muted-foreground">
         {props.message ? (
           <span className="me-1 flex items-center gap-2 px-1 opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
-<<<<<<< HEAD
-            {attribution === "agent" &&
-            senderRef &&
-            // Only an environment this client is connected to can open the sender's thread there.
-            (props.message?.linkedSender === undefined || linkedSenderEnvironment !== null) ? (
-              <InlineButton
-                tone="muted"
-                onClick={() => props.onOpenThread(senderRef.threadId, senderRef.environmentId)}
-              >
-                <T>Open thread</T>
-              </InlineButton>
-            ) : null}
             {productProfile.scheduledTasks && scheduledTaskId ? (
-=======
-            {scheduledTaskId ? (
->>>>>>> upstream/main
               <InlineButton
                 tone="muted"
                 render={

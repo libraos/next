@@ -2,39 +2,26 @@ import "~/index.css";
 
 import { RegistryContext } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-<<<<<<< HEAD
 import {
   type AgentdApproval,
   AgentdNotFoundError,
-  CheckpointRef,
-  AuthSourceControlWriteScope,
-  EnvironmentId,
-  ProjectId,
-  RunId,
-  ThreadId,
   type AgentdTask,
   type AgentdTaskRow,
-  type RepositoryIdentity,
-  type AuthSessionState,
-  type ScopedThreadRef,
-  ThreadIssueLink,
-  type ThreadPullRequestLink,
-  type VcsRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import { CheckpointRef, RunId } from "@t3tools/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
 import {
   deriveLatestContextWindowSnapshot,
   type ContextWindowSnapshot,
 } from "@t3tools/client-runtime/state/context-window";
-=======
 import { AuthSourceControlWriteScope, type AuthSessionState } from "@t3tools/contracts/auth";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { VcsRef } from "@t3tools/contracts/git";
 import { ThreadIssueLink } from "@t3tools/contracts/issue";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
->>>>>>> upstream/main
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -297,11 +284,7 @@ import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-<<<<<<< HEAD
-=======
-import { useRightPanelStore } from "../../rightPanelStore";
 import { GitActionsControl } from "../GitActionsControl";
->>>>>>> upstream/main
 import { PopoverCreateHandle } from "../ui/popover";
 import { toastManager } from "../ui/toast";
 import { ChatCanvasContext } from "./ChatCanvasContext";
@@ -400,11 +383,7 @@ function setup(input: {
         }),
       )
     : null;
-<<<<<<< HEAD
-=======
   state.commitHook = Promise.withResolvers();
-  useRightPanelStore.setState({ threadPanelVisibilityByThreadKey: {} });
->>>>>>> upstream/main
   const anchor = document.createElement("div");
   document.body.append(anchor);
   return {

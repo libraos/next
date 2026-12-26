@@ -1,15 +1,10 @@
 import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
-<<<<<<< HEAD
 import { productProfile } from "~/productProfile";
-import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
-import type { EnvironmentId } from "@t3tools/contracts";
-=======
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts/keybindings";
 import { languageSearchTerms } from "@t3tools/client-runtime/locales";
->>>>>>> upstream/main
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import {
   sourceControlClients,
@@ -116,13 +111,9 @@ export interface SettingsSearchAvailability {
   readonly hasSecretProvidersEnvironment?: boolean;
 }
 
-<<<<<<< HEAD
-export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
+export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
   "/settings/account": msg("Account"),
   "/settings/team": msg("Teams"),
-=======
-export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
->>>>>>> upstream/main
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
@@ -226,19 +217,13 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
 ];
 
-<<<<<<< HEAD
-=======
 /** Built once, so the sidebar gets a stable list. */
->>>>>>> upstream/main
 const NAV_GROUPS_WITHOUT_SECRETS = ALL_SETTINGS_NAV_GROUPS.map((group) => ({
   ...group,
   paths: group.paths.filter((path) => path !== "/settings/secrets"),
 }));
 
-<<<<<<< HEAD
-=======
 /** Sidebar groups. Secrets shows only when some environment's server enables secret providers. */
->>>>>>> upstream/main
 export function settingsNavGroups(hasSecretProvidersEnvironment: boolean) {
   return hasSecretProvidersEnvironment ? ALL_SETTINGS_NAV_GROUPS : NAV_GROUPS_WITHOUT_SECRETS;
 }
@@ -958,7 +943,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "host-request-notifications",
-    title: msg("T3 Connect join requests"),
+    title: msg("Hosted relay join requests"),
     to: "/settings/general",
     desktopOnly: true,
     searchTerms: [msg("Notifications"), msg("Add machine")],
@@ -1519,10 +1504,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("MCP servers"),
     to: "/settings/tools",
     scope: "environment",
-<<<<<<< HEAD
     environmentOnly: true,
-=======
->>>>>>> upstream/main
     // One entry: Found in your agents is hidden from connections that can't add servers.
     searchTerms: [
       msg("Found in your agents"),

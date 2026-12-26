@@ -395,14 +395,11 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
     filePaths?.filePath != null && labelNamesFile(props.rowLabel ?? "", filePaths.filePath);
   const fileSearchFailure = item.type === "file_search" ? fileSearchFailureText(item) : null;
   const outputState = fetched.output;
-<<<<<<< HEAD
+  const showsOutputStatus =
+    outputState.pending || outputState.unavailable || outputState.error !== null;
   const amountsHidden = useAmountsHidden();
   const summary = item.type === "notification" && outputState.empty ? item.summary : null;
   const note = outputState.output ?? summary;
-=======
-  const showsOutputStatus =
-    outputState.pending || outputState.unavailable || outputState.error !== null;
->>>>>>> upstream/main
   return (
     <div
       className={cn("space-y-2 text-xs", item.type === "command_execution" && "pt-1")}

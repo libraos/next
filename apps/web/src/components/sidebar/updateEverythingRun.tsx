@@ -489,11 +489,7 @@ export function startDesktopUpdateLaunchNotice(m: M = mSource): () => void {
           type: "error",
           title: m(msg("Update did not apply")),
           description: m(
-<<<<<<< HEAD
-            msg`LibraOS Next is still on ${{ current: APP_VERSION }}. Install ${{ version: notAppliedVersion }} again from the update button.`,
-=======
-            msg`T3 Code is still on ${{ current: state.currentVersion }}. Install ${{ version: notAppliedVersion }} again from the update button.`,
->>>>>>> upstream/main
+            msg`LibraOS Next is still on ${{ current: state.currentVersion }}. Install ${{ version: notAppliedVersion }} again from the update button.`,
           ),
         }),
       );

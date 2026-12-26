@@ -300,25 +300,13 @@ export function AttachmentFilePreview(props: {
           return;
         }
       }
-<<<<<<< HEAD
-      const response = file
-        ? { ok: true, body: file.stream() }
-        : await relayFetch(url, {
-            signal: controller.signal,
-            ...(props.sizeBytes > 0
-              ? { headers: { Range: `bytes=0-${FILE_TEXT_PREVIEW_MAX_BYTES}` } }
-              : {}),
-            cache: revision === 0 ? "default" : "reload",
-          });
-      const result = await readFilePreviewResponse(response, controller.signal);
-=======
       const { signal } = controller;
       const result = file
         ? await readFilePreviewResponse({ ok: true, body: file.stream() }, signal)
         : await downloadWithRetry(
             async (_, isRetry) =>
               readFilePreviewResponse(
-                await fetch(url, {
+                await relayFetch(url, {
                   signal,
                   ...(props.sizeBytes > 0
                     ? { headers: { Range: `bytes=0-${FILE_TEXT_PREVIEW_MAX_BYTES}` } }
@@ -329,7 +317,6 @@ export function AttachmentFilePreview(props: {
               ),
             { signal },
           );
->>>>>>> upstream/main
       if (!controller.signal.aborted) setContent(result);
     })().catch((cause: unknown) => {
       if (!controller.signal.aborted)

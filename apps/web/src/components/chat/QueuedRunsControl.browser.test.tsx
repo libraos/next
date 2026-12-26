@@ -1,11 +1,10 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { EnvironmentThreadState } from "@t3tools/client-runtime/state/threads";
-<<<<<<< HEAD
-import { RunId } from "@t3tools/contracts";
+import {
+  type EnvironmentThreadState,
+  EMPTY_ENVIRONMENT_THREAD_STATE,
+} from "@t3tools/client-runtime/state/threads";
 import * as DateTime from "effect/DateTime";
-=======
 import { RunId } from "@t3tools/contracts/baseSchemas";
->>>>>>> upstream/main
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
@@ -108,7 +107,6 @@ vi.mock(import("../../assets/assetUrls"), async (importOriginal) => ({
 }));
 
 import "~/index.css";
-import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
 
 import { act, render as renderUi } from "../../../test/render";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";

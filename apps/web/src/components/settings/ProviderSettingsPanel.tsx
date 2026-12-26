@@ -9,8 +9,11 @@ import {
   AuthOrchestrationReadScope,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { isGatewayInstanceId } from "@t3tools/contracts/customGateway";
+import { isProviderDriverOffered } from "@t3tools/contracts/managedPolicy";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import {
+  defaultInstanceIdForDriver,
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
@@ -38,12 +41,7 @@ import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import { providerAccountStatus } from "@t3tools/client-runtime/provider-sign-in";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-<<<<<<< HEAD
-import { Link, useNavigate } from "@tanstack/react-router";
-import { connectionErrorText, connectionStatusTitle } from "@t3tools/client-runtime/connection";
-=======
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
->>>>>>> upstream/main
 import {
   buildProviderInstanceOverridePatch,
   canManageProviderAccount,
@@ -71,33 +69,13 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
-<<<<<<< HEAD
-  defaultInstanceIdForDriver,
-  type EnvironmentId,
-  type AcpRegistryUrlAuthAction,
-  PROVIDER_DISPLAY_NAMES,
-  ProviderDriverKind,
-  type ProjectId,
-  type ProviderInstanceConfig,
-  type ProviderInstanceId,
-  type ServerProvider,
-  isGatewayInstanceId,
-  isProviderDriverOffered,
-  resolveEnvironmentMachineKind,
-  resolveProjectProviderInstanceEnabled,
-  resolveProviderInstanceEnabled,
-} from "@t3tools/contracts";
-import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@t3tools/contracts/settings";
-import {
-=======
->>>>>>> upstream/main
   getBackgroundActivityPresetSettings,
   resolveServerBackgroundActivitySettings,
 } from "@t3tools/shared/backgroundActivitySettings";
 import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Result from "effect/Result";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { InfoIcon, PlusIcon } from "lucide-react";
 import { type ComponentProps, useContext, useRef, useState, type ReactNode } from "react";
 import { getMessages, plural, T, useGT, useMessages, Var } from "gt-react";
@@ -126,15 +104,12 @@ import { useProjects } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { ProviderUpdatesAction } from "../ProviderUpdatesAction";
-<<<<<<< HEAD
 import { ConnectEndpointScreen } from "../onboarding/ConnectEndpointScreen";
 import { HostedKnowledgeRow } from "../agentd/HostedKnowledgeRow";
 import { LibraosSignInGate } from "../agentd/LibraosSignIn";
 import { CustomGatewayList } from "../onboarding/CustomGatewayList";
 import { useGatewayEnvironment } from "../../lib/libraosGatewayState";
-=======
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
->>>>>>> upstream/main
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import {
@@ -226,26 +201,6 @@ function ProviderLastChecked({
   );
 }
 
-<<<<<<< HEAD
-const T3_CONNECT_NAME = "Hosted relay";
-
-function providerEnvironmentDetail(
-  environment: EnvironmentPresentation,
-  resolve: MessageResolver,
-): string {
-  if (environment.entry.target._tag === "PrimaryConnectionTarget")
-    return resolve(msg("Primary device"));
-  if (environment.relayManaged) return T3_CONNECT_NAME;
-  if (environment.entry.target._tag === "SshConnectionTarget") return "SSH";
-  if (isDesktopLocalConnectionTarget(environment.entry.target)) return resolve(msg("Local device"));
-  return environment.displayUrl ?? resolve(msg("Remote device"));
-}
-
-const providerCardHeightClassName =
-  "@min-[48rem]/providers:h-[min(44rem,calc(100dvh-11rem))] @min-[48rem]/providers:min-h-[32rem]";
-
-=======
->>>>>>> upstream/main
 function ProviderSettingsPlaceholder({
   icon,
   title,
@@ -303,36 +258,47 @@ function EnvironmentUnavailablePlaceholder({
   );
 }
 
-<<<<<<< HEAD
-interface ProviderSettingsTarget {
-  readonly environmentId?: EnvironmentId;
-  readonly instanceId?: ProviderInstanceId;
-  readonly scoped?: boolean;
-  readonly environmentIds?: readonly EnvironmentId[];
-  readonly projectIds?: readonly ProjectId[];
+export function ProviderSettingsPanel({
+  environmentId,
+  setupEndpoint,
+  instanceId,
+  projectIds,
+}: {
+  readonly environmentId: EnvironmentId;
   /** Opens the connect screen: true with Custom endpoint chosen, "gateway" with LibraOS. */
   readonly setupEndpoint?: boolean | "gateway";
-}
-
-export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
-  const navigate = useNavigate();
+  /** The open provider, or undefined for the first one. */
+  readonly instanceId: ProviderInstanceId | undefined;
+  readonly projectIds: readonly ProjectId[];
+}) {
+  const gt = useGT();
+  const navigate = useNavigate({ from: "/settings/providers" });
+  const { environments, isReady } = useEnvironments();
+  const environment = environments.find((entry) => entry.environmentId === environmentId);
+  const router = useRouter();
+  const openInstance = (next: ProviderInstanceId | null) => {
+    // A save can finish after the user left for another page.
+    if (router.state.location.pathname !== "/settings/providers") return;
+    void navigate({
+      search: (previous) => ({ ...previous, instanceId: next ?? undefined }),
+      replace: true,
+      resetScroll: false,
+    });
+  };
   return (
-    <SettingsPageContainer className="@container/providers gap-8">
+    <SettingsPageContainer key={environmentId} className="@container/providers">
       <LibraosSignInGate
-        environmentId={target.environmentId}
+        environmentId={environmentId}
         onFinished={() =>
-          void navigate({
-            to: "/settings/providers",
-            search: ({ setupEndpoint: _closed, ...search }) => search,
-          })
+          void navigate({ search: ({ setupEndpoint: _closed, ...search }) => search })
         }
       >
-        {target.setupEndpoint ? (
+        {setupEndpoint ? (
           <ConnectEndpointScreen
-            key={String(target.setupEndpoint)}
-            gatewayChosen={target.setupEndpoint === "gateway"}
-            customChosen={target.setupEndpoint === true}
-            environmentId={target.environmentId}
+            key={String(setupEndpoint)}
+            gatewayChosen={setupEndpoint === "gateway"}
+            customChosen={setupEndpoint === true}
+            environmentId={environmentId}
             back={
               <Link
                 to="/settings/providers"
@@ -344,11 +310,25 @@ export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
           />
         ) : (
           <>
-            <GatewaysSection environmentId={target.environmentId} />
-            <ProviderSettingsPanelContent
-              key={`${target.environmentId ?? ""}:${target.instanceId ?? ""}`}
-              {...target}
-            />
+            <GatewaysSection environmentId={environmentId} />
+            {environment ? (
+              <AccessGatedProviderSettings
+                environment={environment}
+                openInstanceId={instanceId}
+                onOpenInstance={openInstance}
+                projectIds={projectIds}
+              />
+            ) : (
+              <ProviderSettingsPlaceholder
+                icon={<EnvironmentMachineIcon kind={resolveEnvironmentMachineKind(null)} />}
+                title={isReady ? gt`Device unavailable` : gt`Loading devices`}
+                description={
+                  isReady
+                    ? gt`Reconnect this device to set up its provider, or select another device.`
+                    : gt`Reading connected execution environments.`
+                }
+              />
+            )}
           </>
         )}
       </LibraosSignInGate>
@@ -360,7 +340,7 @@ export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
 function GatewaysSection({
   environmentId,
 }: {
-  readonly environmentId: EnvironmentId | null | undefined;
+  readonly environmentId: EnvironmentId;
 }) {
   const gatewayEnvironment = useGatewayEnvironment(environmentId);
   return (
@@ -401,58 +381,6 @@ function GatewaysSection({
         <CustomGatewayList environmentId={gatewayEnvironment} heading={false} />
       )}
     </section>
-  );
-}
-
-function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
-  const searchableSetting = useSearchableSetting();
-=======
-export function ProviderSettingsPanel({
-  environmentId,
-  instanceId,
-  projectIds,
-}: {
-  readonly environmentId: EnvironmentId;
-  /** The open provider, or undefined for the first one. */
-  readonly instanceId: ProviderInstanceId | undefined;
-  readonly projectIds: readonly ProjectId[];
-}) {
->>>>>>> upstream/main
-  const gt = useGT();
-  const navigate = useNavigate({ from: "/settings/providers" });
-  const { environments, isReady } = useEnvironments();
-  const environment = environments.find((entry) => entry.environmentId === environmentId);
-  const router = useRouter();
-  const openInstance = (next: ProviderInstanceId | null) => {
-    // A save can finish after the user left for another page.
-    if (router.state.location.pathname !== "/settings/providers") return;
-    void navigate({
-      search: (previous) => ({ ...previous, instanceId: next ?? undefined }),
-      replace: true,
-      resetScroll: false,
-    });
-  };
-  return (
-    <SettingsPageContainer key={environmentId} className="@container/providers">
-      {environment ? (
-        <AccessGatedProviderSettings
-          environment={environment}
-          openInstanceId={instanceId}
-          onOpenInstance={openInstance}
-          projectIds={projectIds}
-        />
-      ) : (
-        <ProviderSettingsPlaceholder
-          icon={<EnvironmentMachineIcon kind={resolveEnvironmentMachineKind(null)} />}
-          title={isReady ? gt`Device unavailable` : gt`Loading devices`}
-          description={
-            isReady
-              ? gt`Reconnect this device to set up its provider, or select another device.`
-              : gt`Reading connected execution environments.`
-          }
-        />
-      )}
-    </SettingsPageContainer>
   );
 }
 
@@ -594,16 +522,6 @@ export function EnvironmentProviderSettings({
     },
   );
 
-<<<<<<< HEAD
-  const isOffered = (driver: ProviderDriverKind) =>
-    isProviderDriverOffered(managedPolicy, settings.showOtherAgents, driver);
-  const visibleProviderSettings = PROVIDER_SETTINGS.filter(
-    (providerSettings) =>
-      isOffered(providerSettings.provider) ||
-      defaultInstanceIdForDriver(providerSettings.provider) === targetInstanceId,
-  );
-=======
->>>>>>> upstream/main
   const resolvedBackgroundActivity = resolveServerBackgroundActivitySettings(settings);
   const providerHealthPreset = getBackgroundActivityPresetSettings(
     resolvedBackgroundActivity.profile,
@@ -692,132 +610,33 @@ export function EnvironmentProviderSettings({
     },
   );
 
-<<<<<<< HEAD
-  interface InstanceRow {
-    readonly instanceId: ProviderInstanceId;
-    /** Undefined for a default slot the user never configured. */
-    readonly explicitInstance: ProviderInstanceConfig | undefined;
-    readonly driver: ProviderDriverKind;
-    readonly isDefault: boolean;
-    readonly isDirty?: boolean;
-  }
-
-  const instancesByDriver = new Map<
-    ProviderDriverKind,
-    Array<[ProviderInstanceId, ProviderInstanceConfig]>
-  >();
-  for (const [rawId, instance] of Object.entries(settings.providerInstances ?? {})) {
-    const driver = instance.driver;
-    if (rawId !== targetInstanceId && !isOffered(driver) && !isGatewayInstanceId(rawId)) continue;
-    const list = instancesByDriver.get(driver) ?? [];
-    list.push([rawId as ProviderInstanceId, instance]);
-    instancesByDriver.set(driver, list);
-  }
-
-  const rows: InstanceRow[] = [];
-  const visibleDriverKinds = new Set<ProviderDriverKind>(
-    visibleProviderSettings.map((providerSettings) => providerSettings.provider),
+  // Hidden other agents are not listed, but a gateway's instances and an open link always are.
+  const isOffered = (driver: ProviderDriverKind) =>
+    isProviderDriverOffered(managedPolicy, settings.showOtherAgents, driver);
+  const listedRows = deriveProviderInstanceRows(settings, serverProviders, openInstanceId).filter(
+    (row) =>
+      row.instanceId === openInstanceId ||
+      isGatewayInstanceId(row.instanceId) ||
+      isOffered(row.driver),
   );
-
-  for (const providerSettings of visibleProviderSettings) {
-    const driver = providerSettings.provider;
-    const defaultInstanceId = defaultInstanceIdForDriver(driver);
-    const explicitInstance = settings.providerInstances?.[defaultInstanceId];
-    // An instance of another driver can own this id; it is listed under its own driver.
-    const slotTakenByOtherDriver =
-      explicitInstance !== undefined && explicitInstance.driver !== driver;
-    const isDirty = explicitInstance !== undefined;
-    const hasDefaultSlot = providerSettings.hasDefaultInstance || explicitInstance !== undefined;
-    if (hasDefaultSlot && !slotTakenByOtherDriver) {
-      rows.push({
-        instanceId: defaultInstanceId,
-        explicitInstance,
-        driver,
-        isDefault: true,
-        isDirty,
-      });
-    }
-    for (const [id, instance] of instancesByDriver.get(providerSettings.provider) ?? []) {
-      if (id === defaultInstanceId) continue;
-      rows.push({
-        instanceId: id,
-        explicitInstance: instance,
-        driver: instance.driver,
-        isDefault: false,
-      });
-    }
-  }
-  for (const [driver, list] of instancesByDriver) {
-    if (visibleDriverKinds.has(driver)) continue;
-    for (const [id, instance] of list) {
-      rows.push({
-        instanceId: id,
-        explicitInstance: instance,
-        driver: instance.driver,
-        isDefault: id === defaultInstanceIdForDriver(driver),
-      });
-    }
-  }
-
-  const targetInstanceMissing =
-    targetInstanceId !== undefined &&
-    selectedInstanceId === targetInstanceId &&
-    !rows.some((row) => row.instanceId === targetInstanceId);
-  const selectedRow =
-    rows.find((row) => row.instanceId === selectedInstanceId) ??
-    (targetInstanceMissing ? null : (rows[0] ?? null));
-
-  const persistInstance = async (
-    instanceId: ProviderInstanceId,
-    next: ProviderInstanceConfig,
-    textGenerationModelSelection?: Parameters<
-      typeof buildProviderInstanceUpdatePatch
-    >[0]["textGenerationModelSelection"],
-  ) => {
-    const { providerInstances: _providerInstances, ...patch } = buildProviderInstanceUpdatePatch({
-      settings,
-      instanceId,
-      instance: next,
-      textGenerationModelSelection,
-    });
-    const result = await persistProviderInstance(
-      { operation: "upsert", instanceId, instance: next },
-      patch,
-    );
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      toastManager.add({
-        type: "error",
-        title: gt`Could not update provider instance`,
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, resolveNow) ?? error.message)
-            : gt`The settings update failed.`,
-      });
-      return false;
-    }
-    if (
-      result._tag === "Success" &&
-      providerInstanceFieldsDropped(next, result.value.providerInstances?.[instanceId])
-    ) {
-      toastManager.add({
-        type: "error",
-        title: gt`Could not update provider instance`,
-        description: gt`This environment does not support this setting. Update LibraOS Next on it.`,
-      });
-      return false;
-    }
-    return result._tag !== "Failure";
-  };
-
-=======
-  const rows = deriveProviderInstanceRows(settings, serverProviders, openInstanceId);
+  // An offered agent keeps its default slot while it is off, so it can be turned on from here.
+  const offeredSlots = providerClients.definitions.flatMap(
+    ({ driverKind: driver, hasDefaultInstance }): ProviderInstanceRowModel[] => {
+      const instanceId = defaultInstanceIdForDriver(driver);
+      return hasDefaultInstance === false ||
+        !isOffered(driver) ||
+        settings.providerInstances?.[instanceId] !== undefined ||
+        listedRows.some((row) => row.instanceId === instanceId)
+        ? []
+        : [{ instanceId, explicitInstance: undefined, driver, isDefault: true }];
+    },
+  );
+  const rows = [...listedRows, ...offeredSlots];
   // A provider that was asked for but is gone is not swapped for another account.
   const openRow = rows.find(
     (row) => openInstanceId === undefined || row.instanceId === openInstanceId,
   );
 
->>>>>>> upstream/main
   const updateInstance = useStableCallback(
     async (
       instanceId: ProviderInstanceId,
@@ -1044,40 +863,6 @@ export function EnvironmentProviderSettings({
           </div>
         }
       >
-<<<<<<< HEAD
-        {deviceTabs ? (
-          <div className="flex min-h-11 min-w-0 items-center gap-2 px-3 sm:px-4">{deviceTabs}</div>
-        ) : null}
-        {readOnly ? (
-          <SettingsGroup divided={false} className="overflow-hidden">
-            <SettingsRow
-              title={gt`Limited permissions`}
-              description={gt`This session can view ${{ environment: environmentLabel }}'s providers but can't change their settings.`}
-            />
-          </SettingsGroup>
-        ) : null}
-        {managedDriverList === undefined ? (
-          <SettingsGroup>
-            <SettingsRow
-              title={gt`Show other agents`}
-              description={gt`Offer more agents in the model picker and when adding a provider.`}
-              control={
-                <Switch
-                  aria-label={gt`Show other agents`}
-                  checked={settings.showOtherAgents}
-                  disabled={
-                    readOnly ||
-                    !canWriteSettings ||
-                    managedPolicy?.lockedSettings.includes("showOtherAgents") === true
-                  }
-                  onCheckedChange={(showOtherAgents) => updateSettings({ showOtherAgents })}
-                />
-              }
-            />
-          </SettingsGroup>
-        ) : null}
-=======
->>>>>>> upstream/main
         <SettingsGroup
           divided={false}
           className="overflow-hidden @min-[48rem]/providers:grid @min-[48rem]/providers:h-[min(48rem,calc(100dvh-16.5rem))] @min-[48rem]/providers:min-h-[28rem] @min-[48rem]/providers:grid-cols-[15rem_minmax(0,1fr)]"
@@ -1126,7 +911,7 @@ export function EnvironmentProviderSettings({
       />
 
       {/* The server drops text generators under a provider allow-list. */}
-      {managedPolicy?.limits?.providers?.allowedDrivers === undefined ? (
+      {managedDriverList === undefined ? (
         <TextGeneratorsSettings
           key={`text-generators:${environmentId}`}
           environmentId={environmentId}
@@ -1137,6 +922,24 @@ export function EnvironmentProviderSettings({
       ) : null}
 
       <SettingsSection title={gt`Advanced`}>
+        {managedDriverList === undefined ? (
+          <SettingsRow
+            title={gt`Show other agents`}
+            description={gt`Offer more agents in the model picker and when adding a provider.`}
+            control={
+              <Switch
+                aria-label={gt`Show other agents`}
+                checked={settings.showOtherAgents}
+                disabled={
+                  readOnly ||
+                  !canWriteSettings ||
+                  managedPolicy?.lockedSettings.includes("showOtherAgents") === true
+                }
+                onCheckedChange={(showOtherAgents) => updateSettings({ showOtherAgents })}
+              />
+            }
+          />
+        ) : null}
         <SettingsRow
           {...searchableSetting("provider-auto-update")}
           settingKeys={["autoUpdateProviders"]}
@@ -1338,7 +1141,7 @@ function ProviderInstanceEntry({
         effectiveEnabled: projectOverrideEffectiveEnabled,
         disabled: projectOverrideDisabled,
         denial: projectOverrideDenied
-          ? gt`This environment does not support this setting. Update T3 Code on it.`
+          ? gt`This environment does not support this setting. Update LibraOS Next on it.`
           : undefined,
         onChange: (next: boolean) => actions.writeProjectOverride(instanceId, next),
         onReset: () => actions.writeProjectOverride(instanceId, undefined),

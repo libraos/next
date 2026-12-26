@@ -1,29 +1,10 @@
-<<<<<<< HEAD
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
-
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
-=======
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ChartNoAxesColumnIcon,
-  SettingsIcon,
-  GiftIcon,
-} from "lucide-react";
-import type { ReactNode } from "react";
-import { T, useGT } from "gt-react";
-import { memo } from "react";
-import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-
-import { useAtomValue } from "@effect/atom-react";
-import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
-import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { isHomeDraftOpen } from "../../homeDraft";
->>>>>>> upstream/main
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
   navigateHistory,
@@ -32,7 +13,6 @@ import {
 } from "../../navigationHistory";
 
 import { primaryServerKeybindingsAtom } from "../../state/server";
-import { useWrappedUnopened } from "../../state/wrappedNotice";
 import { cn } from "../../lib/utils";
 import { AgentDWordmark } from "../T3Wordmark";
 import { AgentdIndicator } from "../agentd/AgentdIndicator";
@@ -218,79 +198,12 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
   );
 }
 
-<<<<<<< HEAD
-=======
-function SidebarUtilityItem({
-  icon,
-  label,
-  onClick,
-}: {
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    // Shrinks only when the footer row runs out of room.
-    <SidebarMenuItem className="min-w-0 *:max-w-full">
-      <SharedTooltipTrigger
-        render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
-            {icon}
-          </SidebarMenuButton>
-        }
-        label={label}
-      />
-    </SidebarMenuItem>
-  );
-}
-
->>>>>>> upstream/main
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigateToMainApp = useNavigateToMainApp();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
-<<<<<<< HEAD
-=======
-  const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
-  const isWrappedUnopened = useWrappedUnopened();
-  const pullRequestsSupported = usePullRequestsSupported();
-  const issuesSupported = useIssuesSupported();
-  const [hiddenEntries] = useHiddenNavigationEntries();
-  const closeMobileSidebar = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-  };
-  const handlePullRequestsClick = () => {
-    closeMobileSidebar();
-    void navigate({
-      to: "/pull-requests",
-      search: readPullRequestListPreferences(),
-    });
-  };
-  const handleIssuesClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/issues", search: readIssueListPreferences() });
-  };
-  const handleSettingsClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/settings" });
-  };
-
-  const handleUsageClick = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-    void navigate({ to: "/usage" });
-  };
->>>>>>> upstream/main
-
-  const handleWrappedClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/wrapped" });
-  };
 
   const handleBackClick = () => {
     if (isMobile) setOpenMobile(false);
@@ -309,66 +222,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             </span>
           </SidebarMenuButton>
         </SidebarMenuItem>
-<<<<<<< HEAD
       ) : null}
       <SidebarAccountMenu />
-=======
-      ) : (
-        <>
-          <SidebarUtilityItem
-            icon={
-              <>
-                <SettingsIcon />
-                {hasMcpFailures ? (
-                  <span
-                    aria-hidden
-                    className="absolute right-1 top-1 size-2 rounded-full bg-warning ring-2 ring-sidebar"
-                  />
-                ) : null}
-              </>
-            }
-            label={gt`Settings`}
-            onClick={handleSettingsClick}
-          />
-          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
-            <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt`Pull requests`}
-              onClick={handlePullRequestsClick}
-            />
-          ) : null}
-          {issuesSupported && !hiddenEntries.includes("issues") ? (
-            <SidebarUtilityItem
-              icon={<IssueGlyph.issue />}
-              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-              onClick={handleIssuesClick}
-            />
-          ) : null}
-          {!hiddenEntries.includes("usage") ? (
-            <SidebarUtilityItem
-              icon={<ChartNoAxesColumnIcon />}
-              label={gt`Usage`}
-              onClick={handleUsageClick}
-            />
-          ) : null}
-          <SidebarUtilityItem
-            icon={
-              <>
-                <GiftIcon />
-                {isWrappedUnopened ? (
-                  <span
-                    aria-hidden
-                    className="absolute right-1 top-1 size-2 rounded-full bg-primary ring-2 ring-sidebar"
-                  />
-                ) : null}
-              </>
-            }
-            label={gt`Wrapped 2026`}
-            onClick={handleWrappedClick}
-          />
-        </>
-      )}
->>>>>>> upstream/main
       <SidebarThreadUndoNotice />
       <SidebarHostPressureWarning />
       <SidebarUpdatePill />

@@ -4,14 +4,8 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   managedCapabilityDenial,
   type ManagedPolicySummary,
-<<<<<<< HEAD
-} from "@t3tools/contracts";
-import type { Atom } from "effect/reactivity";
-import * as DateTime from "effect/DateTime";
-=======
 } from "@t3tools/contracts/managedPolicy";
 import type * as Atom from "effect/reactivity/Atom";
->>>>>>> upstream/main
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -137,28 +131,9 @@ describe("PairingLinkListRow", () => {
       endpointUrl={options.endpointUrl}
       endpoints={[]}
       defaultEndpointKey={null}
-<<<<<<< HEAD
-      isLoading={false}
-      pairingLinks={[pairingLink]}
-      createdPairingCredentials={
-        new Map([
-          [
-            pairingLink.id,
-            {
-              id: pairingLink.id,
-              credential: "PAIRCODE",
-              expiresAt: DateTime.makeUnsafe(pairingLink.expiresAt),
-            },
-          ],
-        ])
-      }
-      sharedPairingLinkId={options.shareOpen ? pairingLink.id : null}
-      clientSessions={[]}
-=======
       pairingLink={pairingLink}
       credential="PAIRCODE"
       defaultShareOpen={options.shareOpen}
->>>>>>> upstream/main
       revokingPairingLinkId={null}
       onRevoke={() => {}}
       canRevoke

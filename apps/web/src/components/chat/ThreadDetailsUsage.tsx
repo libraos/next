@@ -405,7 +405,6 @@ function ContextUsageRow({ usage }: { readonly usage: ContextWindowSnapshot }) {
       className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs"
       data-thread-details-compact-rows
     >
-<<<<<<< HEAD
       <UsageRow
         label={gt({ context: "context window row label" })`Context`}
         fill={used}
@@ -418,6 +417,7 @@ function ContextUsageRow({ usage }: { readonly usage: ContextWindowSnapshot }) {
             : usedTokens
         }
         ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
+        description={description}
         tooltip={
           <>
             <span className="text-foreground">
@@ -428,28 +428,6 @@ function ContextUsageRow({ usage }: { readonly usage: ContextWindowSnapshot }) {
             {maxTokens !== null ? (
               <span className="text-muted-foreground">
                 {gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}
-=======
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
-        <UsageRow
-          label={gt({ context: "context window row label" })`Context`}
-          fill={used}
-          tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
-          tick={tick}
-          muted
-          value={
-            maxTokens !== null
-              ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, locale)}`
-              : usedTokens
-          }
-          ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
-          description={description}
-          tooltip={
-            <>
-              <span className="text-foreground">
-                {used !== null
-                  ? gt`Context: ${{ used }}% used`
-                  : gt`Context: ${{ usedTokens }} tokens used`}
->>>>>>> upstream/main
               </span>
             ) : null}
             {inputTokens !== null ? (

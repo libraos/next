@@ -21,15 +21,11 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
+import { isProviderDriverOffered } from "@t3tools/contracts/managedPolicy";
 import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderInstanceEnvironmentVariable,
-<<<<<<< HEAD
-  isProviderDriverOffered,
-} from "@t3tools/contracts";
-=======
 } from "@t3tools/contracts/providerInstance";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 import * as Schema from "effect/Schema";
@@ -37,7 +33,6 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import { CheckIcon, ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
->>>>>>> upstream/main
 
 import {
   useEnvironmentSettings,
@@ -205,7 +200,7 @@ function CodexAccountChoice({
     {
       value: "chatgpt",
       title: gt`ChatGPT account`,
-      description: gt`T3 Code installs its own copy of Codex and signs it in with your browser.`,
+      description: gt`LibraOS Next installs its own copy of Codex and signs it in with your browser.`,
     },
   ] as const;
   return (
@@ -304,44 +299,13 @@ export function AddProviderInstanceDialog({
   const secretSources = useSecretSources(environmentId);
   const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-<<<<<<< HEAD
-
-  const [wizardStep, setWizardStep] = useState(0);
-  const [addingChatGptAccount, setAddingChatGptAccount] = useState(false);
+  const serverProviders = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
   const managedPolicy = useManagedPolicy(environmentId);
+  // Neither drivers the administrator's policy leaves out nor hidden other agents are offered.
   const isOffered = (kind: ProviderDriverKind) =>
     isProviderDriverOffered(managedPolicy, settings.showOtherAgents, kind);
-  const featuredDriverOptions = FEATURED_DRIVER_OPTIONS.filter((option) =>
-    isOffered(option.driverKind),
-  );
-  const moreDriverOptions = MORE_DRIVER_OPTIONS.filter((option) => isOffered(option.driverKind));
-  const acpRegistryAllowed = isOffered(ACP_REGISTRY_DRIVER_KIND);
-  const defaultDriver =
-    (featuredDriverOptions[0] ?? moreDriverOptions[0])?.driverKind ??
-    (acpRegistryAllowed ? ACP_REGISTRY_DRIVER_KIND : DEFAULT_DRIVER_KIND);
-  const [selectedDriver, setDriver] = useState(defaultDriver);
-  const driver = wizardStep === 0 && !isOffered(selectedDriver) ? defaultDriver : selectedDriver;
-  const [identityByDriver, setIdentityByDriver] = useState<Record<string, ProviderIdentityDraft>>(
-    {},
-  );
-  const [selectedAcp, setSelectedAcp] = useState<AcpRegistrySearchAgent | null>(null);
-  const [localEnvironment, setLocalEnvironment] = useState<
-    ReadonlyArray<ProviderInstanceEnvironmentVariable>
-  >([]);
-  const [isManualAcpConfiguration, setIsManualAcpConfiguration] = useState(false);
-  const [showMoreProviders, setShowMoreProviders] = useState(
-    initialShowMoreProviders || featuredDriverOptions.length === 0,
-  );
-  const [configByDriver, setConfigByDriver] = useState<Record<string, Record<string, unknown>>>({});
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
-=======
-  const serverProviders = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
-  // Drivers the administrator's policy leaves out are not offered at all.
-  const managedPolicy = useManagedPolicy(environmentId);
-  const options = PROVIDER_OPTIONS.filter((option) =>
-    isManagedDriverAllowed(managedPolicy, option.driverKind),
-  );
-  const agentsAllowed = isManagedDriverAllowed(managedPolicy, ACP_DRIVER_KIND);
+  const options = PROVIDER_OPTIONS.filter((option) => isOffered(option.driverKind));
+  const agentsAllowed = isOffered(ACP_DRIVER_KIND);
   const addedDrivers = new Set<string>(
     deriveProviderInstanceRows(settings, serverProviders).map((row) => row.driver),
   );
@@ -354,15 +318,17 @@ export function AddProviderInstanceDialog({
       CODEX_DRIVER_KIND,
   }));
   // The tile Back returns to after an agent was opened from the list below the tiles.
-  const [selectedDriver, setSelectedDriver] = useState(
+  const [chosenDriver, setSelectedDriver] = useState(
     choice.kind === "provider" ? choice.driver : CODEX_DRIVER_KIND,
   );
+  const selectedDriver = isOffered(chosenDriver)
+    ? chosenDriver
+    : (options[0]?.driverKind ?? chosenDriver);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [codexAccount, setCodexAccount] = useState<"cli" | "chatgpt">("cli");
   const [addingChatGptAccount, setAddingChatGptAccount] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
->>>>>>> upstream/main
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [created, setCreated] = useState<{
@@ -377,48 +343,11 @@ export function AddProviderInstanceDialog({
   // Closing doesn't stop a save on its way, so its result then goes to a toast.
   const closed = useRef(false);
 
-<<<<<<< HEAD
-  const driverOption = providerClients.get(driver) ?? DEFAULT_DRIVER_OPTION;
-  const isAcpRegistry = driver === ACP_REGISTRY_DRIVER_KIND;
-  const showRegistrySearch =
-    open &&
-    acpRegistryAllowed &&
-    showMoreProviders &&
-    !createdInstanceId &&
-    !addingChatGptAccount &&
-    wizardStep === 0 &&
-    !(isAcpRegistry && isManualAcpConfiguration);
-  const registry = useAcpRegistrySearch(environmentId, showRegistrySearch);
-  const isPreparingRegistryAgent = registry.preparingId !== null;
-  const defaultIdentity: ProviderIdentityDraft = {
-    label: driverOption.label,
-    accentColor: "",
-    instanceIdOverride: null,
-  };
-  const { label, accentColor, instanceIdOverride } = identityByDriver[driver] ?? defaultIdentity;
-  const instanceId =
-    instanceIdOverride ??
-    deriveAvailableInstanceId(
-      (candidateLabel) => {
-        const fallback = isAcpRegistry ? `${driver}_custom` : driver;
-        if (candidateLabel === driverOption.label) return fallback;
-        return deriveInstanceId(driver, candidateLabel) || fallback;
-      },
-      label,
-      existingIds,
-    );
-  const driverSettingsFields = deriveProviderSettingsFields(driverOption, undefined, m);
-  const instanceIdError = validateInstanceId(instanceId, existingIds, m);
-  const showInstanceIdError = hasAttemptedSubmit && instanceIdError !== null;
-  const identityStep = 1;
-  const previewLabel = label.trim() || gt`${{ provider: driverOption.label }} Workspace`;
-=======
   const registry = useAcpRegistrySearch(
     environmentId,
-    agentsAllowed && step === 0 && !addingChatGptAccount,
+    open && agentsAllowed && step === 0 && !addingChatGptAccount,
   );
   const isPreparingAgent = registry.preparingId !== null;
->>>>>>> upstream/main
 
   const key = choiceKey(choice);
   const driver = choice.kind === "provider" ? choice.driver : ACP_DRIVER_KIND;
@@ -432,104 +361,6 @@ export function AddProviderInstanceDialog({
     }));
   };
 
-<<<<<<< HEAD
-  const applyWizardNavigation = (navigation: WizardNavigation) => {
-    if (isSaving || isPreparingRegistryAgent || createdInstanceId || !isOffered(driver)) return;
-    setDriver(driver);
-    if (navigation.kind === "blocked") {
-      setHasAttemptedSubmit(true);
-    }
-    if (isAcpRegistry && !isLocalAcp && navigation.kind === "navigate" && navigation.step === 2) {
-      void handleSave();
-      return;
-    }
-    setWizardStep(navigation.step);
-  };
-
-  const navigateToStep = (requestedStep: number) => {
-    applyWizardNavigation(
-      isAcpRegistry
-        ? isLocalAcp
-          ? resolveWizardNavigation(wizardStep, requestedStep, LOCAL_ACP_WIZARD_STEPS.length, {
-              instanceIdError,
-              prerequisite: { step: 0, error: acpSelectionError },
-            })
-          : resolveAcpRegistryWizardNavigation(wizardStep, requestedStep, {
-              instanceIdError,
-              selectionError: acpSelectionError,
-            })
-        : resolveWizardNavigation(wizardStep, requestedStep, ADD_PROVIDER_WIZARD_STEPS.length, {
-            instanceIdError,
-          }),
-    );
-  };
-
-  const handleAcpPrepared = (agent: AcpRegistrySearchAgent) => {
-    if (!acpRegistryAllowed) return;
-    setDriver(ACP_REGISTRY_DRIVER_KIND);
-    const nextLabel = agent.name;
-    const registryIconUrl = resolveOfficialAcpRegistryIconUrl(agent.icon);
-    const nextInstanceId = deriveAvailableInstanceId(
-      (candidateLabel) => deriveInstanceId(ACP_REGISTRY_DRIVER_KIND, candidateLabel),
-      nextLabel,
-      existingIds,
-    );
-    setSelectedAcp(agent);
-    setIsManualAcpConfiguration(false);
-    setIdentityByDriver((existing) =>
-      updateProviderIdentityDraft(existing, ACP_REGISTRY_DRIVER_KIND, {
-        label: nextLabel,
-        instanceIdOverride: nextInstanceId,
-      }),
-    );
-    setConfigByDriver((existing) => ({
-      ...existing,
-      [ACP_REGISTRY_DRIVER_KIND]: {
-        agentId: agent.id,
-        distribution: "auto",
-        ...(registryIconUrl ? { registryIconUrl } : {}),
-      },
-    }));
-    setHasAttemptedSubmit(false);
-    setWizardStep(1);
-  };
-
-  const handleManualAcpConfiguration = () => {
-    setDriver(ACP_REGISTRY_DRIVER_KIND);
-    setSelectedAcp(null);
-    setIsManualAcpConfiguration(true);
-    setConfigByDriver((existing) => {
-      const next = { ...existing };
-      delete next[ACP_REGISTRY_DRIVER_KIND];
-      return next;
-    });
-    setIdentityByDriver((existing) =>
-      updateProviderIdentityDraft(existing, ACP_REGISTRY_DRIVER_KIND, {
-        label: "",
-        instanceIdOverride: null,
-      }),
-    );
-    setHasAttemptedSubmit(false);
-  };
-
-  const handleLocalAcpConfiguration = () => {
-    setDriver(ACP_REGISTRY_DRIVER_KIND);
-    setSelectedAcp(null);
-    setIsManualAcpConfiguration(true);
-    setConfigByDriver((existing) => ({
-      ...existing,
-      [ACP_REGISTRY_DRIVER_KIND]: { source: "local", commandArgs: [] },
-    }));
-    setIdentityByDriver((existing) =>
-      updateProviderIdentityDraft(existing, ACP_REGISTRY_DRIVER_KIND, {
-        label: gt`Local ACP`,
-        instanceIdOverride: null,
-      }),
-    );
-    setLocalEnvironment([]);
-    setHasAttemptedSubmit(false);
-  };
-=======
   const taken = takenProviderInstanceIds(settings);
   const suggestedLabel =
     choice.kind === "provider"
@@ -564,7 +395,6 @@ export function AddProviderInstanceDialog({
           ? gt`Enter the command that starts the agent.`
           : gt`Enter the agent's ID as the ACP Registry lists it, such as ${{ example: "devin" }}.`
       : null;
->>>>>>> upstream/main
 
   // A policy that owns this driver's launch settings also rules out ChatGPT's own runtime.
   const driverLocks = managedInstanceLocks(managedPolicy, driver, m);
@@ -574,69 +404,13 @@ export function AddProviderInstanceDialog({
     !driverLocks?.configKeys.has("setupMode");
   const usesChatGpt = choosesCodexAccount && codexAccount === "chatgpt";
 
-<<<<<<< HEAD
-  // `signIn` moves on to the new instance's sign-in instead of closing, as Sign in to Codex does.
-  const handleSave = async ({ signIn = false } = {}) => {
-    if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
-    if (isSaving || createdInstanceId || !isOffered(driver)) return;
-    setHasAttemptedSubmit(true);
-    if (instanceIdError !== null || (isAcpRegistry && acpSelectionError !== null)) return;
-
-    const config =
-      driver === "codex"
-        ? { ...configByDriver[driver], setupMode: "existing" }
-        : (configByDriver[driver] ?? {});
-    const hasConfig = Object.keys(config).length > 0;
-    const normalizedAccentColor = normalizeProviderAccentColor(accentColor);
-
-    const nextInstance: ProviderInstanceConfig = {
-      driver,
-      enabled: true,
-      ...(label.trim().length > 0 ? { displayName: label.trim() } : {}),
-      ...(normalizedAccentColor ? { accentColor: normalizedAccentColor } : {}),
-      ...(hasConfig ? { config } : {}),
-      ...(isLocalAcp && localEnvironment.length > 0 ? { environment: localEnvironment } : {}),
-    };
-    const brandedId = ProviderInstanceId.make(instanceId);
-    setIsSaving(true);
-    const result = await persistProviderInstance({
-      operation: "create",
-      instanceId: brandedId,
-      instance: nextInstance,
-    });
-    if (result._tag === "Failure") {
-      const error = squashAtomCommandFailure(result);
-      setIsSaving(false);
-      toastManager.add({
-        type: "error",
-        title: gt`Could not add provider instance`,
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`The settings update failed.`,
-      });
-      return;
-    }
-    onCreated?.(brandedId, driver);
-    if (signIn || (isAcpRegistry && !isLocalAcp)) {
-      setCreatedInstanceId(brandedId);
-      setIsSaving(false);
-      setWizardStep(2);
-      return;
-    }
-    toastManager.add({
-      type: "success",
-      title: gt`Provider instance added`,
-      description: gt`${{ provider: driverOption.label }} instance '${{ instanceId }}' was added.`,
-    });
-=======
   const close = () => {
     closed.current = true;
->>>>>>> upstream/main
     onOpenChange(false);
   };
 
   const openDetails = (next: Choice) => {
+    if (!isOffered(next.kind === "provider" ? next.driver : ACP_DRIVER_KIND)) return;
     // Rendered before focusing: the name field exists only once the step shows.
     flushSync(() => {
       setChoice(next);
@@ -660,7 +434,7 @@ export function AddProviderInstanceDialog({
 
   const handleSave = async () => {
     if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
-    if (isSaving || created) return;
+    if (isSaving || created || !isOffered(driver)) return;
     if (usesChatGpt) {
       setAddingChatGptAccount(true);
       return;
@@ -1069,60 +843,13 @@ export function AddProviderInstanceDialog({
               >
                 {step === 0 ? gt`Cancel` : gt`Back`}
               </Button>
-<<<<<<< HEAD
-              {wizardStep === 0 && driver === "codex" ? (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!isOffered(driver)}
-                    onClick={() => navigateToStep(1)}
-                  >
-                    <T>Configure manually</T>
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={
-                      isSaving ||
-                      !canManageProviders ||
-                      instanceIdError !== null ||
-                      !isOffered(driver)
-                    }
-                    onClick={() => void handleSave({ signIn: true })}
-                  >
-                    {isSaving ? gt`Adding...` : gt`Sign in to Codex`}
-                  </Button>
-                </>
-              ) : wizardStep < (isAcpRegistry ? 1 : 2) ? (
-=======
               {step === 1 ? (
->>>>>>> upstream/main
                 <Button
                   key="add"
                   type="submit"
                   form={formId}
                   size="sm"
-<<<<<<< HEAD
-                  disabled={isPreparingRegistryAgent || !isOffered(driver)}
-                  onClick={() => navigateToStep(wizardStep + 1)}
-                >
-                  <T>Next</T>
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
                   disabled={isSaving || !canManageProviders || !isOffered(driver)}
-                  onClick={() => void handleSave()}
-                >
-                  {isSaving
-                    ? gt`Adding...`
-                    : isAcpRegistry && !isLocalAcp
-                      ? gt`Continue to sign-in`
-                      : gt`Add instance`}
-                </Button>
-              )}
-=======
-                  disabled={isSaving || !canManageProviders}
                 >
                   {isSaving ? (
                     <>
@@ -1145,7 +872,6 @@ export function AddProviderInstanceDialog({
                   <T>Next</T>
                 </Button>
               ) : null}
->>>>>>> upstream/main
             </WizardFooter>
           </>
         )}

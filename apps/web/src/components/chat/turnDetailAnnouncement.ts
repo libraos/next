@@ -1,11 +1,7 @@
-<<<<<<< HEAD
 import { APP_BASE_NAME } from "../../branding";
-import type { RunId, ScreenReaderAnnouncements } from "@t3tools/contracts";
-=======
 import { graphemePrefixByCodePoints } from "@t3tools/shared/graphemes";
 import type { RunId } from "@t3tools/contracts/baseSchemas";
 import type { ScreenReaderAnnouncements } from "@t3tools/contracts/settings";
->>>>>>> upstream/main
 import * as DateTime from "effect/DateTime";
 import { workEntryFileAction } from "@t3tools/client-runtime/work-log/presentation";
 import { searchToolLabelParts } from "@t3tools/shared/toolActivity";

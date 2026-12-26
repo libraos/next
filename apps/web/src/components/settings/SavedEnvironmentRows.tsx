@@ -14,15 +14,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { AuthRelayWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import {
-<<<<<<< HEAD
-  AuthRelayWriteScope,
-  type EnvironmentId,
-=======
-  connectReachabilityHelpUrl,
->>>>>>> upstream/main
-  formatConnectReachable,
-} from "@t3tools/contracts/environmentHttp";
+import { formatConnectReachable } from "@t3tools/contracts/environmentHttp";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import {
   connectionRoutes,
@@ -69,11 +61,6 @@ import { accessSettingTarget, tunnelOffQuestion } from "@t3tools/client-runtime/
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useAccessSettingsEnvironment } from "./AccessSettingsSection";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
-<<<<<<< HEAD
-=======
-import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
-import { t3ConnectMcpUrl } from "@t3tools/client-runtime/t3-connect-state";
->>>>>>> upstream/main
 import { useManagedTunnelUsage } from "~/cloud/managedRelayState";
 import { useT3ConnectAccountPage } from "../clerk/T3ConnectAccountPages";
 import { TunnelLimitAlert, TunnelUsageMeter, TunnelUsageMeterSkeleton } from "../cloud/TunnelUsage";

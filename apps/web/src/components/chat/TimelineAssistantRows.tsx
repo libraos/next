@@ -1,8 +1,5 @@
-<<<<<<< HEAD
 import { APP_BASE_NAME } from "~/branding";
-=======
 import { htmlRenderCitation } from "@t3tools/client-runtime/html-render-citation";
->>>>>>> upstream/main
 import { ReadAloudButton, toastReadAloudError } from "./ReadAloudButton";
 import {
   clearReadAloudHover,
@@ -71,6 +68,32 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
         )
       : null;
   const restored = useRestoredMarkdown(ctx.threadRef, messageText);
+  // Built outside the draft branch: inside it, React Compiler rebuilds this with each streamed
+  // delta, which re-renders every finished markdown block.
+  const agentDirectories = () => {
+    const { threadRef, markdownCwd } = ctx;
+    const reply = row.projectedItem;
+    if (!threadRef || !reply || !markdownCwd) return { worked: [] };
+    const items = readThreadTurnItems(threadRef);
+    const visited = agentWorkingDirectories(items, reply, markdownCwd);
+    return {
+      git: () =>
+        agentGitDirectories(items, reply, markdownCwd, [markdownCwd, ...visited]),
+      worked: [
+        () => visited,
+        async () =>
+          agentDelegateWorktrees(
+            items,
+            reply,
+            [markdownCwd, ...visited],
+            await readEnvironmentThreadsWithFamily(
+              threadRef.environmentId,
+              reply.sourceThreadId,
+            ),
+          ),
+      ],
+    };
+  };
 
   return (
     <>
@@ -94,7 +117,6 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             request={ctx.citationRequest}
             listRef={ctx.listRef}
           >
-<<<<<<< HEAD
             {taskDraft !== null && ctx.threadRef ? (
               <TaskDraftCard threadRef={ctx.threadRef} fields={taskDraft} />
             ) : (
@@ -105,46 +127,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
                 renderInsights
                 previewMarkdownFences
                 cwd={ctx.markdownCwd}
-                agentDirectories={() => {
-                  const { threadRef, markdownCwd } = ctx;
-                  const reply = row.projectedItem;
-                  if (!threadRef || !reply || !markdownCwd) return [];
-                  const items = readThreadTurnItems(threadRef);
-                  const visited = agentWorkingDirectories(items, reply, markdownCwd);
-                  return [
-=======
-            <ChatMarkdown
-              text={messageText}
-              // Adding offsets only at completion replaces static list HTML and clears selections.
-              speechOffsets={ctx.readAloudEnabled && !emptyResponse}
-              renderInsights
-              previewMarkdownFences
-              cwd={ctx.markdownCwd}
-              agentDirectories={() => {
-                const { threadRef, markdownCwd } = ctx;
-                const reply = row.projectedItem;
-                if (!threadRef || !reply || !markdownCwd) return { worked: [] };
-                const items = readThreadTurnItems(threadRef);
-                const visited = agentWorkingDirectories(items, reply, markdownCwd);
-                return {
-                  git: () =>
-                    agentGitDirectories(items, reply, markdownCwd, [markdownCwd, ...visited]),
-                  worked: [
->>>>>>> upstream/main
-                    () => visited,
-                    async () =>
-                      agentDelegateWorktrees(
-                        items,
-                        reply,
-                        [markdownCwd, ...visited],
-                        await readEnvironmentThreadsWithFamily(
-                          threadRef.environmentId,
-                          reply.sourceThreadId,
-                        ),
-                      ),
-<<<<<<< HEAD
-                  ];
-                }}
+                agentDirectories={agentDirectories}
                 threadRef={ctx.threadRef ?? undefined}
                 isStreaming={Boolean(row.message.streaming)}
                 streamingId={row.message.id}
@@ -158,22 +141,6 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
                 {...restored.markdownProps}
               />
             )}
-=======
-                  ],
-                };
-              }}
-              threadRef={ctx.threadRef ?? undefined}
-              isStreaming={Boolean(row.message.streaming)}
-              streamingId={row.message.id}
-              lineBreaks={shouldPreserveAssistantLineBreaks(messageText)}
-              skills={ctx.skills}
-              headingLevelOffset={MESSAGE_HEADING_LEVEL}
-              onUseArtifactTemplate={ctx.onUseArtifactTemplate}
-              onRunShellCommand={ctx.onRunShellCommand}
-              onImageExpand={ctx.onImageExpand}
-              mediaSizes={row.message.mediaSizes}
-            />
->>>>>>> upstream/main
           </AssistantCitationSource>
           {restored.restoring && taskDraft === null ? <RestoredPlaceholdersNote /> : null}
         </div>

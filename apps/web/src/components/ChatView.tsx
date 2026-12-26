@@ -84,38 +84,10 @@ import {
 } from "./chat/threadSubagentsPanel.logic";
 import { subagentRequest } from "@t3tools/client-runtime/state/threads";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
-<<<<<<< HEAD
-=======
 import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
->>>>>>> upstream/main
 import { resolveWorktreeRepositorySelection } from "@t3tools/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
-import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
-  AuthPreviewOperateScope,
-  AuthTerminalOperateScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
-import type {
-  ResponseContextRecord,
-  ThreadContextRecord,
-} from "@t3tools/contracts/composerContext";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import {
-  missingWorkspacePath,
-  WORKSPACE_MISSING_ERROR_CODE,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { UsageLimitSourceSnapshots } from "@t3tools/contracts/providerUsageLimits";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { resolveIdleCompaction } from "@t3tools/contracts/settings";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
@@ -154,9 +126,7 @@ import { useFolderOnSend } from "./agentd/useFolderOnSend";
 import { useFolderChatEnd, useFolderNotBack } from "./agentd/FolderSyncLines";
 import { useFolderHere, useFolderOfCopy } from "./agentd/folderSync";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
-<<<<<<< HEAD
-import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
-=======
+import type { ChatShortcutCommands } from "./chat/useChatShortcuts";
 import {
   runStateSelector,
   selectCompactionRows,
@@ -171,44 +141,39 @@ import {
   selectThreadStartCheckpointInPagedHistory,
 } from "./chat/threadSelections";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
->>>>>>> upstream/main
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import {
-<<<<<<< HEAD
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
-  missingWorkspacePath,
-  sideChatContextThreadId,
-  WORKSPACE_MISSING_ERROR_CODE,
-  type AssistantCitation,
-  type ResponseContextRecord,
-  type ChatFileAttachment,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type PreviewAnnotationPayload,
-  ProviderInstanceId,
-  type ServerProvider,
-  type OrchestrationV2ProjectedTurnItem,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-  type ThreadId,
-  isWorkspaceGatewayInstanceId,
-  libraosCreditsRefusal,
-  ProviderInteractionMode,
-  resolveIdleCompaction,
-  RuntimeMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
+import type {
+  ResponseContextRecord,
+  ThreadContextRecord,
+} from "@t3tools/contracts/composerContext";
+import { isWorkspaceGatewayInstanceId } from "@t3tools/contracts/customGateway";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
+import { libraosCreditsRefusal } from "@t3tools/contracts/libraosGateway";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-=======
->>>>>>> upstream/main
+  missingWorkspacePath,
+  WORKSPACE_MISSING_ERROR_CODE,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { resolveIdleCompaction } from "@t3tools/contracts/settings";
+import {
   canResumeThread,
   deriveProviderExtensionStatuses,
   deriveReportedModelSelection,
@@ -1274,78 +1239,9 @@ export default function ChatView(props: ChatViewProps) {
           lineage: activeThread.lineage,
           forkedFrom: activeThread.forkedFrom,
           delegatedFrom,
-          workflowRun: activeThread.workflowRun,
+          workflowRun: productProfile.workflows ? activeThread.workflowRun : null,
           launchedFrom: serverProjection?.thread.launchedFrom ?? null,
         },
-<<<<<<< HEAD
-      };
-    }
-    if (parentSubagentThreadRef !== null) {
-      const title = parentSubagentTitle ?? gt`Parent thread`;
-      // Embedded in its parent's panel, the parent is the view around it.
-      if (
-        parentPanel !== undefined &&
-        scopedThreadKey(parentPanel.hostRef) === scopedThreadKey(parentSubagentThreadRef)
-      ) {
-        return { title };
-      }
-      return {
-        title,
-        open: (): void => {
-          void navigate({
-            to: "/$environmentId/$threadId",
-            params: buildThreadRouteParams(
-              resolveThreadOpenRoute(
-                parentSubagentThreadRef,
-                readThreadShell(parentSubagentThreadRef),
-                view !== window,
-              ),
-            ),
-          });
-        },
-      };
-    }
-    // An agent step of a workflow run leads back to the run, which is where its work is read.
-    const workflowRun = productProfile.workflows ? (activeThread?.workflowRun ?? null) : null;
-    if (workflowRun !== null) {
-      return {
-        title: `${workflowRun.workflow} · ${workflowRun.step}`,
-        relation: { label: gt`Step of the workflow run`, actionLabel: gt`Open run` },
-        open: (): void => {
-          void navigate({
-            to: "/workflows",
-            search: { env: workflowRun.environmentId, run: workflowRun.runId },
-          });
-        },
-      };
-    }
-    if (delegatedFrom === null || delegatedFromRef === null) return null;
-    const parentRef = delegatedFromRef;
-    return {
-      title: delegatedFromTitle ?? delegatedFrom.title,
-      environmentLabel: delegatedFromEnvironment?.label ?? activeThread?.linkOrigin?.label ?? "",
-      // Only an environment this client is connected to can open the parent.
-      ...(delegatedFromEnvironment === null
-        ? {}
-        : {
-            open: (): void => {
-              void navigate({
-                to: "/$environmentId/$threadId",
-                params: buildThreadRouteParams(parentRef),
-              });
-            },
-          }),
-    };
-  })();
-  // The header's breadcrumb opens a parent in this environment only.
-  const headerParentThreadLink =
-    parentSubagentThreadRef === null
-      ? null
-      : {
-          threadId: parentSubagentThreadRef.threadId,
-          title: parentSubagentTitle ?? gt`Parent thread`,
-        };
-=======
         environmentId,
       )
     : null;
@@ -1358,7 +1254,6 @@ export default function ChatView(props: ChatViewProps) {
       ? originRef.environmentId
       : null);
   const originEnvironmentLabel = useEnvironmentLabel(originEnvironmentId);
->>>>>>> upstream/main
   const { threadError, sessionDismissal: threadErrorSessionDismissal } = resolveThreadErrorBanner({
     isServerThread,
     localServerError,
@@ -2410,22 +2305,6 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-<<<<<<< HEAD
-  const showComposerContextStrip =
-    !embedded &&
-    shouldShowComposerContextStrip({
-      isDraftHeroState,
-      persistInActiveThreads: settings.persistComposerContextStrip,
-      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    });
-  // On such a chat the button shows whatever that setting says, on its own when the strip doesn't.
-  const offersContinueInCloud = useCanContinueInCloud(
-    isServerThread && !embedded && !showComposerContextStrip ? activeThreadRef : null,
-  );
-=======
->>>>>>> upstream/main
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -3011,6 +2890,10 @@ export default function ChatView(props: ChatViewProps) {
       workspaceModesOffered,
       showEnvironmentIndicator: showComposerEnvironmentIndicator,
     });
+  // On such a chat the button shows whatever that setting says, on its own when the strip doesn't.
+  const offersContinueInCloud = useCanContinueInCloud(
+    isServerThread && !embedded && !showComposerContextStrip ? activeThreadRef : null,
+  );
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
   const sendEnvMode = resolveSendEnvMode({
     requestedEnvMode: envMode,
@@ -4438,11 +4321,8 @@ export default function ChatView(props: ChatViewProps) {
   // its lifecycle status, guest messages awaiting you, then your queued messages.
   const folderChatEnd = useFolderChatEnd(isServerThread ? activeThreadRef : null);
   const timelineFooter =
-<<<<<<< HEAD
     folderChatEnd === null &&
-=======
     !mergeBackPending &&
->>>>>>> upstream/main
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
@@ -4971,7 +4851,6 @@ export default function ChatView(props: ChatViewProps) {
                         "in-data-[mobile-composer-route-transition=true]:[view-transition-name:t3-mobile-composer]",
                     )}
                   >
-<<<<<<< HEAD
                     <AgentdThreadNudges
                       threadRef={isServerThread ? activeThreadRef : null}
                       codeThread={showCodeSurfaces}
@@ -4980,13 +4859,10 @@ export default function ChatView(props: ChatViewProps) {
                       workspaceRoot={activeProject?.workspaceRoot ?? null}
                       gitStatus={gitStatusQuery.data ?? null}
                     />
-                    <ChildThreadApprovals threadRef={activeThreadRef} />
-=======
                     <ChildThreadApprovals
                       threadRef={activeThreadRef}
                       onOpenThread={onOpenRelatedThreadStable}
                     />
->>>>>>> upstream/main
                     <div className="relative">
                       <ComposerSurface.Shell
                         contextRow={showComposerContextStrip || offersContinueInCloud}
@@ -5080,29 +4956,21 @@ export default function ChatView(props: ChatViewProps) {
                                           ? gt`Rewinding conversation`
                                           : feedbackUploading
                                             ? gt`Sending feedback`
-<<<<<<< HEAD
-                                            : threadDetailLoading
-                                              ? gt`Messages loading`
-                                              : worktreeSetupBlocksSend
-                                                ? gt`Preparing worktree`
-                                                : (projectCloneSendBlockReason ??
-                                                  (companyModels.missing !== null
-                                                    ? gt`Your company gateway doesn’t have ${{ models: companyModels.missing }}. Choose another model.`
-                                                    : loadingModel !== null
-                                                      ? gt`The model you chose isn’t ready yet. Retry in a moment, or choose another model.`
-                                                      : ownGatewayLacking === "libraos" &&
-                                                          !runsOnCompanyCloud
-                                                        ? gt`LibraOS models don’t run on this workspace. Choose another model.`
-                                                        : null))))
-=======
                                             : threadLoadError !== null
                                               ? gt`Could not load conversation`
                                               : threadDetailLoading
                                                 ? gt`Messages loading`
                                                 : worktreeSetupBlocksSend
                                                   ? gt`Preparing worktree`
-                                                  : projectCloneSendBlockReason))
->>>>>>> upstream/main
+                                                  : (projectCloneSendBlockReason ??
+                                                    (companyModels.missing !== null
+                                                      ? gt`Your company gateway doesn’t have ${{ models: companyModels.missing }}. Choose another model.`
+                                                      : loadingModel !== null
+                                                        ? gt`The model you chose isn’t ready yet. Retry in a moment, or choose another model.`
+                                                        : ownGatewayLacking === "libraos" &&
+                                                            !runsOnCompanyCloud
+                                                          ? gt`LibraOS models don’t run on this workspace. Choose another model.`
+                                                          : null))))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}
@@ -5180,14 +5048,10 @@ export default function ChatView(props: ChatViewProps) {
                                 onSend={onComposerSendStable}
                                 onWakeForSend={wakeOnSend.sendWakes ? onWakeForSend : undefined}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
-<<<<<<< HEAD
+                                threadOwesWork={threadOwesWorkStable}
                                 {...(runsOnCompanyCloud
                                   ? {}
                                   : { captureDetachedSend: captureDetachedSendStable })}
-=======
-                                threadOwesWork={threadOwesWorkStable}
-                                captureDetachedSend={captureDetachedSend}
->>>>>>> upstream/main
                                 onResume={onComposerResumeStable}
                                 onInterrupt={onInterruptStable}
                                 onSelectActivePendingUserInputOption={
@@ -5347,9 +5211,8 @@ export default function ChatView(props: ChatViewProps) {
                   onConfirm={handleSwitchCheckoutToThreadStable}
                 />
 
-<<<<<<< HEAD
                 {showCodeSurfaces ? (
-                  <ThreadDetailsPanel
+                  <ThreadDetailsPanelHost
                     anchor={threadPanelPopoverAnchorRef}
                     handle={threadPanelPopoverHandle}
                     forceNewWorktree={multipleModelSelections !== null}
@@ -5379,7 +5242,7 @@ export default function ChatView(props: ChatViewProps) {
                       )
                     }
                     gitCwd={gitCwd}
-                    workspaceMutationId={workspaceRevision.revision}
+                    workspace={threadWorkspace}
                     isGitRepo={isGitRepo}
                     offersWorkspaceModes={workspaceModesOffered}
                     envLocked={workspaceLocked}
@@ -5425,80 +5288,6 @@ export default function ChatView(props: ChatViewProps) {
                     taskList={detailsTaskList}
                   />
                 ) : null}
-=======
-                <ThreadDetailsPanelHost
-                  anchor={threadPanelPopoverAnchorRef}
-                  handle={threadPanelPopoverHandle}
-                  forceNewWorktree={multipleModelSelections !== null}
-                  environmentId={detailsEnvironmentId}
-                  threadId={detailsThreadId}
-                  projectId={detailsProjectId}
-                  worktreePath={detailsWorktreePath}
-                  isServerThread={isServerThread}
-                  {...(draftId ? { draftId } : {})}
-                  composerDraftTarget={composerDraftTarget}
-                  activeProjectName={activeProject?.title}
-                  activeProjectScripts={activeProject ? activeProjectScripts : undefined}
-                  preferredScriptId={
-                    activeProject ? (lastInvokedScriptByProjectId[activeProject.id] ?? null) : null
-                  }
-                  keybindings={keybindings}
-                  availableEditors={availableEditors}
-                  showOpenInPicker={showOpenInPicker}
-                  openInShortcutEnabled={
-                    !(
-                      rightPanelOpen &&
-                      renderedRightPanelSurface?.kind === "file" &&
-                      renderedRightPanelSurface.attachment === undefined
-                    )
-                  }
-                  gitCwd={gitCwd}
-                  workspace={threadWorkspace}
-                  isGitRepo={isGitRepo}
-                  offersWorkspaceModes={workspaceModesOffered}
-                  envLocked={workspaceLocked}
-                  machineLocked={machineLocked}
-                  availableEnvironments={logicalProjectEnvironments}
-                  autoEnvironmentLabel={autoEnvironmentLabel}
-                  onAutoEnvironment={
-                    draftId &&
-                    !machineLocked &&
-                    canAutoBalanceEnvironments &&
-                    loadBalancingSettings.loadBalancingEnabled
-                      ? onAutoEnvironmentStable
-                      : undefined
-                  }
-                  {...(canChangeEnvironment
-                    ? { onEnvironmentChange: onEnvironmentChangeStable }
-                    : {})}
-                  onEnvModeChange={onEnvModeChangeStable}
-                  envMode={envMode}
-                  {...(canOverrideServerThreadEnvMode
-                    ? {
-                        activeThreadBranchOverride: activeThreadBranch,
-                        onActiveThreadBranchOverrideChange: setPendingServerThreadBranch,
-                      }
-                    : {})}
-                  startFromOrigin={startFromOrigin}
-                  onStartFromOriginChange={onStartFromOriginChange}
-                  {...(canCheckoutPullRequestIntoThread
-                    ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
-                    : {})}
-                  onComposerFocusRequest={scheduleComposerFocusStable}
-                  {...(isGitRepo ? { onOpenChanges: openChangesFromThreadPanelStable } : {})}
-                  onRunProjectScript={runProjectScriptStable}
-                  onAddProjectScript={saveProjectScriptStable}
-                  onUpdateProjectScript={updateProjectScriptStable}
-                  onDeleteProjectScript={deleteProjectScriptStable}
-                  usage={{
-                    providerInstanceId: activeProviderInstanceId,
-                    model: activeUsageModel,
-                    sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
-                    contextWindow: activeContextWindow,
-                  }}
-                  taskList={detailsTaskList}
-                />
->>>>>>> upstream/main
 
                 <PullRequestThreadDialogHost
                   threadKey={activeThreadKey}

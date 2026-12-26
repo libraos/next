@@ -31,21 +31,21 @@ describe("resolveEffortGlyph", () => {
     }
   });
 
-<<<<<<< HEAD
-  it("names Codex's Ultra instead of drawing a level", () => {
-    expect(resolveEffortGlyph(codex, "ultra")).toEqual({
-      count: 4,
-      filled: 4,
-      special: "Ultra",
-      label: "Ultra",
-=======
   it("names Auto instead of filling a bar for it", () => {
     expect(resolveEffortGlyph(fx, "auto")).toEqual({
       count: 4,
       filled: 4,
       special: "Auto",
       label: "Auto",
->>>>>>> upstream/main
+    });
+  });
+
+  it("names Codex's Ultra instead of drawing a level", () => {
+    expect(resolveEffortGlyph(codex, "ultra")).toEqual({
+      count: 4,
+      filled: 4,
+      special: "Ultra",
+      label: "Ultra",
     });
   });
 });

@@ -1,12 +1,5 @@
-<<<<<<< HEAD
-import {
-  ClientSettingsSchema,
-  type ClientSettings,
-  withStoredCloudKeyFiles,
-} from "@t3tools/contracts";
-=======
+import { withStoredCloudKeyFiles } from "@t3tools/contracts/agentd";
 import { ClientSettingsSchema, type ClientSettings } from "@t3tools/contracts/settings";
->>>>>>> upstream/main
 
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
 

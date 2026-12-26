@@ -1,5 +1,7 @@
 import { resolveTextGenerationProvider } from "@t3tools/client-runtime/provider-instance-settings";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { isEndpointDecidedModel } from "@t3tools/contracts/customGateway";
+import { isLibraosGatewayInstanceId, libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 import {
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
@@ -7,14 +9,6 @@ import {
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   defaultInstanceIdForDriver,
-<<<<<<< HEAD
-  isEndpointDecidedModel,
-  isLibraosGatewayInstanceId,
-  libraosGatewayOrigin,
-  type ModelSelection,
-  type ProjectId,
-=======
->>>>>>> upstream/main
   ProviderDriverKind,
   ProviderInstanceId,
 } from "@t3tools/contracts/providerInstance";

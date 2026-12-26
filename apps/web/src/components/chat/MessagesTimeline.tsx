@@ -125,11 +125,8 @@ import {
   liveAnswerPreview,
   type MessagesTimelineRow,
   type TimelineLatestRun,
-<<<<<<< HEAD
   rowsWithFolderSaves,
-=======
   timelineEntryRunId,
->>>>>>> upstream/main
 } from "./MessagesTimeline.logic";
 import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";

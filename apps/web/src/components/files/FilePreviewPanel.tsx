@@ -72,13 +72,9 @@ import {
 } from "react";
 
 import { isBrowserPreviewFile, openFileInPreview } from "~/browser/openFileInPreview";
-<<<<<<< HEAD
 import { downloadAssetFile } from "~/assets/assetFileDownload";
-import { useAssetUrlRefresh, useAssetUrlState } from "~/assets/assetUrls";
-=======
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { useOpenAssetUrlState } from "~/assets/openAssetUrl";
->>>>>>> upstream/main
 import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
 import { dismissChatOverlaysIn } from "~/components/chat/dismissChatOverlaysIn";
 import { OpenInPicker } from "~/components/chat/OpenInPicker";
@@ -193,7 +189,6 @@ import {
   setProjectFileQueryData,
   useProjectFileQuery,
 } from "./projectFilesQueryState";
-import { relayFetch } from "~/components/agentd/relay/relayResources";
 
 const NO_FILE_REVISION_ATOM = Atom.make(null);
 
@@ -458,13 +453,6 @@ export function WorkspaceBrowserPreview(props: {
       isLocalFile={isLocalFile}
       threadRef={props.threadRef}
       pdfActions={
-<<<<<<< HEAD
-        <WorkspaceFileSaveAction
-          environmentId={props.environmentId}
-          resource={resource}
-          name={props.title}
-        />
-=======
         props.hideSave ? null : (
           <WorkspaceFileSaveAction
             environmentId={props.environmentId}
@@ -472,7 +460,6 @@ export function WorkspaceBrowserPreview(props: {
             name={props.title}
           />
         )
->>>>>>> upstream/main
       }
     />
   );
@@ -1729,13 +1716,8 @@ function FilePreviewPanelContent({
     attachmentOpen: attachment !== undefined,
   });
   const [renderMarkdownPreferred, setRenderMarkdownPreferred] = useLocalStorage(
-<<<<<<< HEAD
-    RENDER_MARKDOWN_STORAGE_KEY,
-    true,
-=======
     dialog ? RENDER_MARKDOWN_IN_DIALOG_STORAGE_KEY : RENDER_MARKDOWN_STORAGE_KEY,
-    dialog,
->>>>>>> upstream/main
+    true,
     Schema.Boolean,
   );
   const [renderBrowserFilePreferred, setRenderBrowserFilePreferred] = useLocalStorage(
@@ -2601,31 +2583,6 @@ function LargeFileActions(props: {
       >
         {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
       </FileSurfaceAction>
-<<<<<<< HEAD
-      <FileSurfaceAction
-        label={saving ? gt`Preparing file…` : gt`Save file`}
-        disabled={saving}
-        onPress={() => {
-          setSaving(true);
-          void (async () => {
-            const url = await refreshAssetUrl();
-            if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
-            const response = await relayFetch(url);
-            if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
-            const downloadUrl = URL.createObjectURL(await response.blob());
-            setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
-            const anchor = document.createElement("a");
-            anchor.href = downloadUrl;
-            anchor.download = props.name.split(/[\\/]/).at(-1) || props.name;
-            anchor.click();
-          })()
-            .catch(showError)
-            .finally(() => setSaving(false));
-        }}
-      >
-        <DownloadIcon className="size-3.5" />
-      </FileSurfaceAction>
-=======
       {props.hideSave ? null : (
         <WorkspaceFileSaveAction
           environmentId={props.environmentId}
@@ -2633,7 +2590,6 @@ function LargeFileActions(props: {
           name={props.name}
         />
       )}
->>>>>>> upstream/main
     </>
   );
 }

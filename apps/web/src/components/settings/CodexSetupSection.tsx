@@ -538,28 +538,6 @@ function ManagedCodexSetup({
     };
   }, [clientCallback, url]);
 
-<<<<<<< HEAD
-  const runtimeDescription =
-    installation?.phase === "downloading"
-      ? installation.totalBytes === null
-        ? gt`Downloading ${{ downloaded: megabytes.format(installation.downloadedBytes / 1_000_000) }} MB.`
-        : gt`Downloading ${{ downloaded: megabytes.format(installation.downloadedBytes / 1_000_000) }} of ${{ total: megabytes.format(installation.totalBytes / 1_000_000) }} MB.`
-      : installation?.phase === "extracting"
-        ? gt`Installing Codex.`
-        : installation?.phase === "verifying"
-          ? gt`Checking Codex.`
-          : installed
-            ? installation?.installedVersion
-              ? installation?.source === "local"
-                ? gt`Using your installed Codex · v${{ version: installation.installedVersion }}.`
-                : gt`Managed by LibraOS Next · v${{ version: installation.installedVersion }}.`
-              : installation?.source === "local"
-                ? gt`Using your installed Codex.`
-                : gt`Managed by LibraOS Next.`
-            : (installation?.message ?? gt`LibraOS Next downloads and manages Codex for you.`);
-  const accountDescription = finishingSignIn ? (
-    gt`Finishing sign-in...`
-=======
   const chooseAccount = () => {
     if (hasSavedAccount) setAccountPickerOpen(true);
     else void setup(authenticated ? OTHER_CHATGPT_ACCOUNT_METHOD : CHATGPT_METHOD);
@@ -603,7 +581,6 @@ function ManagedCodexSetup({
             ? gt`Waiting for you to finish in your browser…`
             : (auth?.message ?? gt`Starting sign-in…`)}
     </SignInStatus>
->>>>>>> upstream/main
   ) : installActive ? (
     <SignInStatus busy>
       <span className="tabular-nums">
@@ -698,20 +675,9 @@ function ManagedCodexSetup({
           </Button>
         </form>
         {handoffUrl ? (
-<<<<<<< HEAD
-          <details>
-            <summary className="cursor-pointer">
-              <T>Other ways to connect</T>
-            </summary>
-            <Button className="mt-2" size="sm" variant="outline" render={<a href={handoffUrl} />}>
-              <T>Use LibraOS Next for automatic return</T>
-            </Button>
-          </details>
-=======
           <Button size="sm" variant="outline" render={<a href={handoffUrl} />}>
-            <T>Use T3 desktop for automatic return</T>
+            <T>Use LibraOS Next for automatic return</T>
           </Button>
->>>>>>> upstream/main
         ) : null}
       </div>
     ) : null;
@@ -974,28 +940,11 @@ export function CodexManagedRuntimeFields({
   const paths = provider?.runtimePaths;
   return (
     <>
-<<<<<<< HEAD
-      <SettingsRow
-        title={gt`Binary path`}
-        description={gt`Selected by LibraOS Next.`}
-        control={
-          <div className="w-full sm:w-80">
-            <Input
-              aria-label={gt`Codex binary path`}
-              value={executablePath}
-              title={executablePath}
-              placeholder={installation.error ? gt`Could not read runtime path` : gt`Not installed`}
-              disabled
-            />
-          </div>
-        }
-=======
       <ManagedPathRow
         title={gt`Command`}
-        description={gt`The copy of Codex that T3 Code installed.`}
+        description={gt`The copy of Codex that LibraOS Next installed.`}
         path={installation.data?.executablePath}
         missing={installation.error ? gt`Could not read runtime path` : gt`Not installed`}
->>>>>>> upstream/main
       />
       <ManagedPathRow
         title={gt`Config folder`}
@@ -1015,7 +964,7 @@ export function CodexManagedRuntimeFields({
   );
 }
 
-/** A path T3 Code picks, shown to be read and copied, not edited. */
+/** A path LibraOS Next picks, shown to be read and copied, not edited. */
 function ManagedPathRow({
   title,
   description,

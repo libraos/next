@@ -890,13 +890,9 @@ export function UsageLimitsPooled({
   extraAccounts = [],
   now,
 }: {
-<<<<<<< HEAD
-  readonly presentations: Parameters<typeof collectLimitAccounts>[0];
+  readonly presentations: LimitPresentations;
   /** Accounts that are not a provider's, such as LibraOS. */
   readonly extraAccounts?: readonly LimitAccount[];
-=======
-  readonly presentations: LimitPresentations;
->>>>>>> upstream/main
   readonly now: number;
 }) {
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);

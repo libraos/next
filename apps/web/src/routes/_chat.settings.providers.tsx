@@ -38,12 +38,8 @@ function SettingsProvidersRoute() {
   return (
     <ProviderSettingsPanel
       environmentId={environment.environmentId}
-<<<<<<< HEAD
       {...(target.setupEndpoint ? { setupEndpoint: target.setupEndpoint } : {})}
-      {...(target.instanceId ? { instanceId: target.instanceId } : {})}
-=======
       instanceId={target.instanceId}
->>>>>>> upstream/main
       projectIds={
         scope.kind === "project" || scope.kind === "checkout"
           ? scope.members

@@ -2024,10 +2024,6 @@ function chatHast(tree: Root, walk: Walk): Root {
   if (walk.mathEntries.length > 0) populateMathSearchText(walk);
   preserveImageSourceMeta(tree as never);
   normalizeLocalFileLinks(tree as never);
-<<<<<<< HEAD
-  const hast = sanitizeChatHast(tree);
-  if (extensions.placeholders) restorePlaceholdersInHast(hast, extensions.placeholders);
-=======
   return sanitizeChatHast(tree);
 }
 
@@ -2039,7 +2035,7 @@ export function wordsHast(markdown: string, options: WordsHastOptions): Root {
   const source = insights?.source ?? text;
   const walk = walks(source, options, renderOptions, insights?.marker)();
   const hast = chatHast(insights?.tree ?? parse(source, renderOptions), walk);
->>>>>>> upstream/main
+  if (extensions.placeholders) restorePlaceholdersInHast(hast, extensions.placeholders);
   if (insights) {
     restorePositions(hast, insights.toOriginal);
     // Stashed math sits outside the tree, and its wrapper copies the offsets when restored.

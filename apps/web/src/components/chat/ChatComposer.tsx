@@ -294,15 +294,12 @@ import {
   type ComposerStopHandle,
 } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
-<<<<<<< HEAD
 import { BeforeSendControls } from "../agentd/BeforeSendControls";
 import { useEnterpriseDraftModelBlock } from "../agentd/useEnterpriseDraftModelBlock";
 import { refusedModelRun } from "../agentd/modelNotOffered.logic";
 import { useModelNotOffered } from "../agentd/useModelNotOffered";
-=======
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
->>>>>>> upstream/main
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";

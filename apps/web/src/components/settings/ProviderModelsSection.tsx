@@ -4,15 +4,6 @@ import { memo, useEffect, useId, useRef, useState } from "react";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderModel } from "@t3tools/contracts/server";
 import {
-<<<<<<< HEAD
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
-import { isReasoningControl } from "@t3tools/client-runtime/model-traits";
-import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
-import { type CustomModelDefinition, normalizeCustomModelSlug } from "@t3tools/shared/model";
-=======
   customModelPlaceholder,
   customModelSlugProblem,
   supportsCustomModels,
@@ -26,8 +17,8 @@ import {
   moveProviderModel,
   providerModelCounts,
 } from "@t3tools/client-runtime/provider-models";
+import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
 import type { CustomModelDefinition } from "@t3tools/shared/model";
->>>>>>> upstream/main
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn } from "../../lib/utils";
@@ -610,22 +601,16 @@ const ProviderModelRow = memo(function ProviderModelRow({
           >
             {model.name}
           </span>
+          {model.subProvider ? (
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {subProviderDisplayName(model.subProvider)}
+            </span>
+          ) : null}
           {model.isCustom ? (
             <span className="shrink-0 text-xs text-muted-foreground">
               {gt({ context: "badge, user-added model" })`custom`}
             </span>
           ) : null}
-<<<<<<< HEAD
-        </SharedTooltipTrigger>
-        {model.subProvider ? (
-          <span className="shrink-0 text-2xs text-muted-foreground/70">
-            {subProviderDisplayName(model.subProvider)}
-          </span>
-        ) : null}
-        {model.isCustom ? (
-          <span className="shrink-0 text-2xs text-muted-foreground/70">
-            {gt({ context: "badge, user-added model" })`custom`}
-=======
         </span>
         {/* A narrow row wraps the slug. A wide one cuts it before the name: the tooltip has it. */}
         {slugRepeatsName(model) ? null : (
@@ -636,7 +621,6 @@ const ProviderModelRow = memo(function ProviderModelRow({
         {capLabels.length > 0 ? (
           <span className="hidden shrink-0 text-xs text-muted-foreground @min-[28rem]/models:inline">
             {capLabels.join(" · ")}
->>>>>>> upstream/main
           </span>
         ) : null}
       </SharedTooltipTrigger>

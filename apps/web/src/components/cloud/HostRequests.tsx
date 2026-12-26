@@ -69,7 +69,7 @@ function HostRequestDetails({ request }: { readonly request: RelayHostRequest })
     <>
       <p>
         <T>
-          Reported: <Var>{platform}</Var> <Var>{arch}</Var>, T3 Code{" "}
+          Reported: <Var>{platform}</Var> <Var>{arch}</Var>, LibraOS Next{" "}
           <Var>{request.reported.version}</Var>
         </T>
       </p>
@@ -102,9 +102,9 @@ function HostRequestWatcher({ accountId }: { readonly accountId: string }) {
   const requestId = toast?.requestId;
   const onReview = useEffectEvent(() => review(toast));
   const onDismiss = useEffectEvent(mute);
-  const title = gt`Add machine to T3 Connect?`;
+  const title = gt`Add machine to the hosted relay?`;
   const reviewLabel = gt({
-    context: "verb, review a machine's request to join T3 Connect",
+    context: "verb, review a machine's request to join the hosted relay",
   })`Review`;
   const nameLabel = gt`Reported name`;
 
@@ -228,25 +228,9 @@ export function T3ConnectHostRequests() {
               <div className="flex items-start gap-4">
                 <div className="min-w-0 flex-1 text-xs leading-4.5 text-muted-foreground">
                   <h4 className="truncate text-sm font-medium text-foreground">{hostName}</h4>
-<<<<<<< HEAD
-                  <p className="mt-1">
-                    <T>
-                      Reported: <Var>{platform}</Var> <Var>{arch}</Var>, LibraOS Next{" "}
-                      <Var>{version}</Var>
-                    </T>
-                  </p>
-                  {observed ? (
-                    <p>
-                      <T>
-                        Seen from <Var>{observed}</Var>
-                      </T>
-                    </p>
-                  ) : null}
-=======
                   <div className="mt-1">
                     <HostRequestDetails request={request} />
                   </div>
->>>>>>> upstream/main
                   <p>
                     <T>
                       Requested <Var>{formatRelativeTimeLabel(request.createdAt, m, now)}</Var>

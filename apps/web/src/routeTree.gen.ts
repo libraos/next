@@ -369,11 +369,8 @@ export interface FileRoutesByFullPath {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
-<<<<<<< HEAD
-  '/agentd': typeof ChatAgentdRoute
-=======
   '/wrapped': typeof WrappedRoute
->>>>>>> upstream/main
+  '/agentd': typeof ChatAgentdRoute
   '/issues': typeof ChatIssuesRoute
   '/machines': typeof ChatMachinesRoute
   '/new': typeof ChatNewRoute
@@ -429,11 +426,8 @@ export interface FileRoutesByTo {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
-<<<<<<< HEAD
-  '/agentd': typeof ChatAgentdRoute
-=======
   '/wrapped': typeof WrappedRoute
->>>>>>> upstream/main
+  '/agentd': typeof ChatAgentdRoute
   '/issues': typeof ChatIssuesRoute
   '/machines': typeof ChatMachinesRoute
   '/new': typeof ChatNewRoute
@@ -492,11 +486,8 @@ export interface FileRoutesById {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
-<<<<<<< HEAD
-  '/_chat/agentd': typeof ChatAgentdRoute
-=======
   '/wrapped': typeof WrappedRoute
->>>>>>> upstream/main
+  '/_chat/agentd': typeof ChatAgentdRoute
   '/_chat/issues': typeof ChatIssuesRoute
   '/_chat/machines': typeof ChatMachinesRoute
   '/_chat/new': typeof ChatNewRoute
@@ -556,11 +547,8 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
-<<<<<<< HEAD
-    | '/agentd'
-=======
     | '/wrapped'
->>>>>>> upstream/main
+    | '/agentd'
     | '/issues'
     | '/machines'
     | '/new'
@@ -616,11 +604,8 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
-<<<<<<< HEAD
-    | '/agentd'
-=======
     | '/wrapped'
->>>>>>> upstream/main
+    | '/agentd'
     | '/issues'
     | '/machines'
     | '/new'
@@ -678,11 +663,8 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
-<<<<<<< HEAD
-    | '/_chat/agentd'
-=======
     | '/wrapped'
->>>>>>> upstream/main
+    | '/_chat/agentd'
     | '/_chat/issues'
     | '/_chat/machines'
     | '/_chat/new'
