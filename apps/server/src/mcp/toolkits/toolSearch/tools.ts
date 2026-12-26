@@ -1,9 +1,5 @@
-<<<<<<< HEAD
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
-import { automationProductProfile } from "@t3tools/shared/agentdProductProfile";
-=======
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
->>>>>>> upstream/main
+import { automationProductProfile } from "@t3tools/shared/agentdProductProfile";
 import * as Schema from "effect/Schema";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";

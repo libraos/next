@@ -344,10 +344,7 @@ it.effect("send answers the question a thread waits on instead of queuing behind
     let questions: ReadonlyArray<Record<string, unknown>> = [];
     const withSession = provideToolSession((tool, args) => {
       calls.push({ tool, args });
-<<<<<<< HEAD
-      if (tool !== "pending_request") return Effect.die(`unexpected ${tool} call`);
-=======
-      if (tool === "t3_thread_send") {
+      if (tool === "thread_send") {
         return Effect.succeed({
           structuredContent: {
             threadId,
@@ -358,8 +355,7 @@ it.effect("send answers the question a thread waits on instead of queuing behind
           },
         });
       }
-      if (tool !== "t3_pending_request") return Effect.die(`unexpected ${tool} call`);
->>>>>>> upstream/main
+      if (tool !== "pending_request") return Effect.die(`unexpected ${tool} call`);
       const action = (args as { readonly action: string }).action;
       return Effect.succeed({
         structuredContent:
@@ -453,7 +449,7 @@ it.effect("send answers the question a thread waits on instead of queuing behind
     requestIds = [];
     yield* send("Start over", "--fresh");
     assert.deepStrictEqual(calls.at(-1), {
-      tool: "t3_thread_send",
+      tool: "thread_send",
       args: { threadId, message: "Start over", mode: "queue", freshContext: true },
     });
   }).pipe(
@@ -915,7 +911,7 @@ it.effect("start --local asks for the project folder and rejects worktree flags"
         baseDir,
       ]).pipe(
         provideToolSession((tool, args) => {
-          if (tool === "t3_project_list") {
+          if (tool === "project_list") {
             return Effect.succeed({
               structuredContent: {
                 projects: [{ id: projectId, title: "Sample", workspaceRoot: baseDir }],
@@ -923,7 +919,7 @@ it.effect("start --local asks for the project folder and rejects worktree flags"
               },
             });
           }
-          if (tool !== "t3_thread_launch") return Effect.die(`unexpected ${tool} call`);
+          if (tool !== "thread_launch") return Effect.die(`unexpected ${tool} call`);
           strategies.push(args.workspaceStrategy);
           return Effect.succeed({ structuredContent: { threadId, projectId, runId } });
         }),
@@ -1044,7 +1040,7 @@ it.effect("settle and unsettle organize the named thread and report its new stat
     const calls: Array<unknown> = [];
     const run = Command.runWith(threadCommand, { version: "0.0.0" });
     const toolSession = provideToolSession((tool, args) => {
-      if (tool !== "t3_thread_organize") return Effect.die(`unexpected ${tool} call`);
+      if (tool !== "thread_organize") return Effect.die(`unexpected ${tool} call`);
       calls.push(args);
       return Effect.succeed({ structuredContent: { sequence: calls.length } });
     });

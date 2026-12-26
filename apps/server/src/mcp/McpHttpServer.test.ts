@@ -1828,7 +1828,48 @@ it.effect(
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-<<<<<<< HEAD
+it.effect("tool_search for pull_request finds the tools that create and merge one", () =>
+  Effect.gen(function* () {
+    // Registration order in PullRequestsToolkit.
+    const registered = [
+      "link_pull_request",
+      "link_pull_requests",
+      "unlink_pull_request",
+      "unlink_pull_requests",
+      "list_thread_pull_requests",
+      "watch_pull_request",
+      "unwatch_pull_request",
+      "write_pull_request_guides",
+      "read_pull_request_guide",
+      "pull_request_read",
+      "pull_request_list",
+      "pull_request_create",
+      "pull_request_update",
+      "pull_request_respond",
+      "pull_request_review",
+      "pull_request_merge",
+    ].map((name) => ({ name, description: name, inputSchema: { type: "object" } }));
+    const exposure = McpToolExposure.make(
+      () => registered,
+      () => Effect.void,
+    );
+    const found = yield* exposure.search("session", "pull_request", { mode: "deferred-proxy" });
+    expect(found.tools.map((tool) => tool.name)).toEqual(
+      expect.arrayContaining(["pull_request_create", "pull_request_merge"]),
+    );
+    expect(found.notice).toContain("6 omitted");
+  }),
+);
+
+// regression: #64624 Qwen Code's own tool_search answers for T3's and only finds listed tools.
+it("lists submit_output to a proxying client before any search", () => {
+  const exposure = McpToolExposure.make(
+    () => [],
+    () => Effect.void,
+  );
+  expect(exposure.isListed("session", "submit_output", "deferred-proxy")).toBe(true);
+});
+
 it.effect("lists the media tools to a chat without the task tools", () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -1946,51 +1987,6 @@ it.effect("lists the media tools to a chat without the task tools", () =>
 );
 
 const deferredToolsTest = (productProfile: boolean) =>
-=======
-it.effect("tool_search for pull_request finds the tools that create and merge one", () =>
-  Effect.gen(function* () {
-    // Registration order in PullRequestsToolkit.
-    const registered = [
-      "link_pull_request",
-      "link_pull_requests",
-      "unlink_pull_request",
-      "unlink_pull_requests",
-      "list_thread_pull_requests",
-      "watch_pull_request",
-      "unwatch_pull_request",
-      "write_pull_request_guides",
-      "read_pull_request_guide",
-      "pull_request_read",
-      "pull_request_list",
-      "pull_request_create",
-      "pull_request_update",
-      "pull_request_respond",
-      "pull_request_review",
-      "pull_request_merge",
-    ].map((name) => ({ name, description: name, inputSchema: { type: "object" } }));
-    const exposure = McpToolExposure.make(
-      () => registered,
-      () => Effect.void,
-    );
-    const found = yield* exposure.search("session", "pull_request", { mode: "deferred-proxy" });
-    expect(found.tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(["pull_request_create", "pull_request_merge"]),
-    );
-    expect(found.notice).toContain("6 omitted");
-  }),
-);
-
-// regression: #64624 Qwen Code's own tool_search answers for T3's and only finds listed tools.
-it("lists t3_submit_output to a proxying client before any search", () => {
-  const exposure = McpToolExposure.make(
-    () => [],
-    () => Effect.void,
-  );
-  expect(exposure.isListed("session", "t3_submit_output", "deferred-proxy")).toBe(true);
-});
-
-it.effect("lists optional tools to a deferring client only after tool_search loads them", () =>
->>>>>>> upstream/main
   Effect.scoped(
     Effect.gen(function* () {
       const registryContext = yield* Layer.build(layerSessionRegistry);

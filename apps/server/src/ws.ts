@@ -1,14 +1,12 @@
 import * as ManagedProviders from "./policy/managedProviders.ts";
 import {
-<<<<<<< HEAD
-  AgentdBeforeSendError,
-  AgentToolsListError,
-=======
   AcpRegistryOperationError,
   type AcpRegistryDisableProviderInput,
   type AcpRegistryListProvidersInput,
   type AcpRegistrySetProviderInput,
 } from "@t3tools/contracts/acpRegistry";
+import { AgentdCommandError } from "@t3tools/contracts/agentd";
+import { AgentdBeforeSendError } from "@t3tools/contracts/agentdPlugins";
 import { AgentToolsListError } from "@t3tools/contracts/agentTools";
 import type { ApplicationStoredEvent } from "@t3tools/contracts/applicationEvent";
 import {
@@ -19,6 +17,7 @@ import {
 import {
   authScopeResponse,
   AuthAccessStreamError,
+  AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
@@ -48,6 +47,7 @@ import {
   OrchestrationGetFullThreadDiffError,
   OrchestrationGetTurnDiffError,
 } from "@t3tools/contracts/checkpointDiff";
+import { customGatewayIdOfInstance } from "@t3tools/contracts/customGateway";
 import type { EditorId, FileManagerRevealKind } from "@t3tools/contracts/editor";
 import {
   type ExecutionEnvironmentCapabilities,
@@ -59,7 +59,6 @@ import {
 } from "@t3tools/contracts/environment";
 import { type FilesystemBrowseFailure, FilesystemBrowseError } from "@t3tools/contracts/filesystem";
 import {
->>>>>>> upstream/main
   GitCommandError,
   type GitActionProgressEvent,
   type GitManagerServiceError,
@@ -67,6 +66,7 @@ import {
   type GitRunStackedActionResult,
 } from "@t3tools/contracts/git";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import {
@@ -174,123 +174,6 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
-<<<<<<< HEAD
-import {
-  AcpRegistryOperationError,
-  CommandId,
-  authScopeResponse,
-  AuthAccessStreamError,
-  type AuthAccessStreamEvent,
-  AuthOrchestrationOperateScope,
-  AuthFilesystemReadScope,
-  AuthTerminalOperateScope,
-  AuthProvidersManageScope,
-  isLibraosGatewayInstanceId,
-  customGatewayIdOfInstance,
-  AuthSettingsWriteScope,
-  type AuthEnvironmentScope,
-  ProviderDriverKind,
-  type RpcScopeAuthorization,
-  type ScheduledTaskListResult,
-  WorkflowRequestError,
-  AuthSessionId,
-  ClientConnectionMethod,
-  ClientDeviceType,
-  ClientOs,
-  ClientSurface,
-  ClientWebDeployment,
-  type DiscoveredLocalServerList,
-  type EditorId,
-  type ExecutionEnvironmentCapabilities,
-  type FileManagerRevealKind,
-  type OrchestrationV2Command,
-  type GitActionProgressEvent,
-  type GitManagerServiceError,
-  type GitRunStackedActionInput,
-  type GitRunStackedActionResult,
-  type MessageId,
-  type AcpRegistryDisableProviderInput,
-  type AcpRegistryListProvidersInput,
-  type AcpRegistrySetProviderInput,
-  OrchestrationGetFullThreadDiffError,
-  OrchestrationSearchThreadsError,
-  OrchestrationV2SearchThreadError,
-  type OrchestrationV2SearchThreadInput,
-  type OrchestrationV2ThreadProjection,
-  OrchestrationGetTurnDiffError,
-  ORCHESTRATION_V2_WS_METHODS,
-  ORCHESTRATION_PROTOCOL_QUERY_PARAM,
-  CLIENT_CAPABILITIES_QUERY_PARAM,
-  HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
-  SETTINGS_SECRET_REFERENCES_CAPABILITY,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
-  OrchestrationV2DispatchCommandError,
-  OrchestrationV2GetShellSnapshotError,
-  OrchestrationV2GetThreadProjectionError,
-  OrchestrationV2ThreadLaunchError,
-  type OrchestrationProjectShell,
-  type OrchestrationV2GetArchivedShellSnapshotInput,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ShellStreamItem,
-  type OrchestrationV2ThreadStreamItem,
-  type ApplicationStoredEvent,
-  type ProjectEntriesFailure,
-  type ProjectFileFailure,
-  type ProjectFileOperation,
-  type ProjectMutation,
-  ProjectListEntriesError,
-  ProjectReadFileError,
-  ProjectSearchContentsError,
-  ProjectSearchEntriesError,
-  ProjectWriteFileError,
-  ProjectMutationError,
-  ProviderUploadFeedbackError,
-  ProviderSetupError,
-  RelayClientInstallFailedError,
-  type RelayClientInstallProgressEvent,
-  type CompactServerConfig,
-  type ResolvedKeybindingsConfig,
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
-  type ServerConfig as ClientServerConfig,
-  AgentdCommandError,
-  type ServerConfigStreamEvent,
-  type ServerDirectEndpoint,
-  type ServerLifecycleStreamEvent,
-  type ServerProvider,
-  type ServerSettings as ContractServerSettings,
-  compactProviderModelCapabilities,
-  diffServerSettingsWire,
-  encodeSparseServerSettings,
-  serverConfigSnapshotDigest,
-  serverConfigSnapshotUnchangedEvent,
-  serverProviderCheckStamps,
-  serverProviderDeltas,
-  type UsageLimitSourceSnapshot,
-  usageLimitSourceCheckStamps,
-  type FilesystemBrowseFailure,
-  FilesystemBrowseError,
-  AssetWorkspaceContextNotFoundError,
-  AssetWorkspaceContextResolutionError,
-  SOURCE_CONTROL_MEDIA_ASSET,
-  ChatAttachmentId,
-  PersistChatAttachmentsError,
-  RpcClientId,
-  EnvironmentAuthorizationError,
-  ThreadId,
-  type TerminalMetadataStreamEvent,
-  type PullRequestRef,
-  WS_METHODS,
-  WsRpcGroup,
-} from "@t3tools/contracts";
-import {
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerRespondable,
-  HttpServerResponse,
-} from "effect/http";
-import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
-=======
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
@@ -298,7 +181,6 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as RpcServer from "effect/rpc/RpcServer";
->>>>>>> upstream/main
 
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";

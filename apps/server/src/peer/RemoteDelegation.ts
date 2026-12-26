@@ -231,16 +231,9 @@ const make = Effect.gen(function* () {
         {
           cursor,
           limit: 100,
-<<<<<<< HEAD
         },
       );
-      matches.push(
-        ...listed.projects.filter((project) => project.repositoryIdentity?.canonicalKey === key),
-      );
-=======
-        });
       rows.push(...listed.projects);
->>>>>>> upstream/main
       cursor = listed.nextCursor;
     }
     const matches = projectsWithRepository(rows, key);

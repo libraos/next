@@ -2,18 +2,13 @@ import {
   ServerNpmReleaseError,
   ServerNpmReleaseInput,
   type ServerNpmRelease,
-<<<<<<< HEAD
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   CLI_RELEASE_BASE_URL_ENV,
   npmReleaseDatabaseMigration,
   UPDATES_NOT_CONFIGURED_REASON,
 } from "@t3tools/shared/cliRelease";
-=======
-} from "@t3tools/contracts/server";
-import { npmReleaseDatabaseMigration } from "@t3tools/shared/cliRelease";
->>>>>>> upstream/main
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";

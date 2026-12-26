@@ -128,14 +128,7 @@ const make = Effect.gen(function* () {
 
     const threadId = input.threadId ?? scope.thread?.threadId;
     if (threadId === undefined) {
-<<<<<<< HEAD
-      return yield* failure(
-        "target_required",
-        "Pass threadId: this MCP client is not running inside a LibraOS Next thread.",
-      );
-=======
       return yield* targetRequired(scope, "threadId");
->>>>>>> upstream/main
     }
     const shell = yield* threadManagement
       .getThreadShell(threadId)

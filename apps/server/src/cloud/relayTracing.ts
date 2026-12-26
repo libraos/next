@@ -31,10 +31,6 @@ export const allowedFor = (
   env.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING !== "1" &&
   isRelayTracingEnabled(env, { configuredTier });
 
-<<<<<<< HEAD
-/** Relay traces leave the machine for the hosted relay, so a policy with `telemetry: false` stops them. */
-export const relayLayer = (
-=======
 /** Gives `set` the saved tier now and after each settings change. Unreadable settings read `off`. */
 const followSavedTier = Effect.fn("RelayTracing.followSavedTier")(function* (
   set: (tier: TelemetryTier) => void,
@@ -57,9 +53,8 @@ const followSavedTier = Effect.fn("RelayTracing.followSavedTier")(function* (
 const readSavedTier = (set: (tier: TelemetryTier) => void) =>
   Effect.map(ServerSettings.readServerSettingsFromDisk, (saved) => set(saved.telemetryTier));
 
-/** Relay traces leave the machine for T3 Connect, so a policy or the `off` tier stops them. */
+/** Relay traces leave the machine for the hosted relay, so a policy or the `off` tier stops them. */
 export const relayLayer = <E, R>(
->>>>>>> upstream/main
   resource: Omit<RelayTracing.RelayClientTracingResource, "serviceInstanceId">,
   savedTier: (set: (tier: TelemetryTier) => void) => Effect.Effect<void, E, R>,
   tracingConfig = relayClientTracingConfig,

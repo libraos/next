@@ -18,11 +18,8 @@ import * as PlatformError from "effect/PlatformError";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 
-<<<<<<< HEAD
-import { BundledGit } from "../agentd/BundledGit.ts";
-=======
 import { makeThread } from "../../testkit/PersistenceFixtures.ts";
->>>>>>> upstream/main
+import { BundledGit } from "../agentd/BundledGit.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -94,17 +91,12 @@ const layer = (baseDir: string, options?: HarnessOptions) =>
     Layer.provideMerge(layerEnrichment),
     Layer.provideMerge(WorkspacePaths.layer),
     Layer.provideMerge(layerGitWorkflow(options?.vcsProcess)),
-<<<<<<< HEAD
     Layer.provideMerge(options?.git ?? layerRealGit),
-    Layer.provideMerge(SqlitePersistence.layerMemory),
-=======
-    Layer.provideMerge(layerRealGit),
     Layer.provideMerge(
       options?.databasePath === undefined
         ? SqlitePersistence.layerMemory
         : SqlitePersistence.layerFromPath(options.databasePath),
     ),
->>>>>>> upstream/main
     Layer.provideMerge(ServerSettings.layerTest()),
     Layer.provideMerge(ServerConfig.layerTest(baseDir, baseDir)),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),

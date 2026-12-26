@@ -333,7 +333,7 @@ const makeMac = Effect.gen(function* () {
       Effect.sync(() => {
         // Only the ACP runtime launches with `env`; nothing else would carry the marker.
         if (name !== "acp") return { command, args };
-        const unit = `t3code-${name}-${NodeCrypto.randomUUID()}.launch`;
+        const unit = `${OS_NAME}-${name}-${NodeCrypto.randomUUID()}.launch`;
         launched.set(unit, clock.currentTimeMillisUnsafe());
         return { command, args, unit, env: { [MAC_UNIT_VARIABLE]: unit } };
       }),
@@ -745,19 +745,12 @@ export const make = Effect.gen(function* () {
     },
   );
 
-<<<<<<< HEAD
-  const stop = Effect.fn("AgentScope.stop")(function* (unit: string) {
-    if (!unit.startsWith(`${OS_NAME}-`) || !unit.endsWith(".scope")) return;
-    const scope = yield* systemd;
-    if (scope === undefined) return;
-=======
   /** Succeeds with false when systemctl failed, so the scope may still be loaded. */
   const stopExited = Effect.fn("agentScope.stopExited")(function* (
     scope: { readonly systemctl: string; readonly supportsOomPolicy: boolean },
     unit: string,
     options: Parameters<AgentScopeShape["stop"]>[1],
   ) {
->>>>>>> upstream/main
     const state = yield* readScope(scope.systemctl, unit);
     if (state === undefined) return false;
     const owner = findByUnit(unit);
@@ -797,7 +790,7 @@ export const make = Effect.gen(function* () {
   });
 
   const stop: AgentScopeShape["stop"] = Effect.fn("AgentScope.stop")(function* (unit, options) {
-    if (!unit.startsWith("t3code-") || !unit.endsWith(".scope")) return;
+    if (!unit.startsWith(`${OS_NAME}-`) || !unit.endsWith(".scope")) return;
     const scope = yield* systemd;
     if (scope === undefined) return;
     const forgetLaunched = Effect.sync(() => launchedUnits.delete(unit)).pipe(

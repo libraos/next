@@ -32,12 +32,8 @@ import {
 } from "@t3tools/shared/cliRelease";
 
 import packageJson from "../../package.json" with { type: "json" };
-<<<<<<< HEAD
-import { resolveMirrorVersion } from "../cli/update.ts";
-=======
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import { resolveMirrorVersion, resolveNewestVersion } from "../cli/update.ts";
->>>>>>> upstream/main
+import { resolveMirrorVersion } from "../cli/update.ts";
 import * as ServerConfig from "../config.ts";
 import * as DesktopAppUpdate from "../desktopUpdate/DesktopAppUpdate.ts";
 import * as DesktopUpdateMarker from "../desktopUpdate/DesktopUpdateMarker.ts";

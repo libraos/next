@@ -171,7 +171,6 @@ function hydratePosixHome(
   }
 }
 
-<<<<<<< HEAD
 function appendUserBinDirectories(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): void {
   const home = env.HOME;
   const directories = [
@@ -181,7 +180,8 @@ function appendUserBinDirectories(env: NodeJS.ProcessEnv, platform: NodeJS.Platf
   ];
   const mergedPath = mergePathEntries(env.PATH, directories.join(":"), platform);
   if (mergedPath) env.PATH = mergedPath;
-=======
+}
+
 function hydratePosixShell(env: NodeJS.ProcessEnv, resolveShell: () => string | undefined): void {
   if ((env.SHELL?.trim() ?? "").length > 0) return;
 
@@ -190,7 +190,6 @@ function hydratePosixShell(env: NodeJS.ProcessEnv, resolveShell: () => string | 
   if (shell && !/(?:^|\/)(?:nologin|false)$/.test(shell)) {
     env.SHELL = shell;
   }
->>>>>>> upstream/main
 }
 
 export const fixPath = Effect.fn("fixPath")(function* (options?: {
@@ -231,9 +230,7 @@ export const fixPath = Effect.fn("fixPath")(function* (options?: {
       }),
     ),
   );
-<<<<<<< HEAD
   appendUserBinDirectories(env, platform);
-=======
   const readAccountShell = yield* PosixAccountShell;
   yield* Effect.sync(() => hydratePosixShell(env, readAccountShell)).pipe(
     Effect.catchDefect((defect) =>
@@ -242,7 +239,6 @@ export const fixPath = Effect.fn("fixPath")(function* (options?: {
       }),
     ),
   );
->>>>>>> upstream/main
   if (options?.shellEnvironmentPrepared === true) return;
   yield* hydratePosixPath(env, platform).pipe(
     Effect.catchDefect((defect) =>

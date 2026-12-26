@@ -1,17 +1,8 @@
-<<<<<<< HEAD
-import {
-  AuthPreviewOperateScope,
-  type BrowserLinkTarget,
-  EnvironmentPreviewOpenUrl,
-  ThreadId,
-} from "@t3tools/contracts";
-import { configuredDesktopHome, defaultDesktopHome } from "@t3tools/shared/desktopIdentity";
-=======
 import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { EnvironmentPreviewOpenUrl } from "@t3tools/contracts/environmentHttp";
 import type { BrowserLinkTarget } from "@t3tools/contracts/settings";
->>>>>>> upstream/main
+import { configuredDesktopHome, defaultDesktopHome } from "@t3tools/shared/desktopIdentity";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";

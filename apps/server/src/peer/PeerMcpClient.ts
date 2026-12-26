@@ -72,14 +72,6 @@ const decodeFailure = Schema.decodeUnknownOption(
   ),
 );
 
-<<<<<<< HEAD
-const NOTHING_SENT =
-  "The call did not run there. Retry once in a moment; if it fails again, tell the user instead of retrying.";
-const OUTCOME_UNKNOWN =
-  "The call may still have run there. Retry a read once. Do not repeat a send or launch unless reading there shows it did not arrive; if you cannot tell, tell the user the outcome is unknown.";
-const TRY_LATER =
-  "It may be offline or asleep, or its address may have changed, and the call did not run there. Retrying right away rarely helps: go on with other work and try again later, or tell the user it is unreachable.";
-=======
 /** What is known about a lost transport. `unreachable` names the peer and the addresses that stayed silent. */
 const TransportLoss = Schema.Union([
   Schema.Struct({
@@ -110,7 +102,7 @@ const diagnose = (loss: TransportLoss) => {
     case "replyLost":
       return `The connection to the linked environment dropped before its reply arrived. ${MAY_HAVE_RUN}`;
     case "gateway":
-      return `The linked environment's address answered HTTP ${loss.status} instead of T3 Code. That is usually a tunnel or proxy in front of it reporting that T3 Code there is down, restarting, or took too long. ${loss.toolRequestSent ? MAY_HAVE_RUN : NOT_RUN}`;
+      return `The linked environment's address answered HTTP ${loss.status} instead of LibraOS Next. That is usually a tunnel or proxy in front of it reporting that LibraOS Next there is down, restarting, or took too long. ${loss.toolRequestSent ? MAY_HAVE_RUN : NOT_RUN}`;
   }
 };
 
@@ -123,7 +115,6 @@ const advise = (loss: TransportLoss) => {
     ? "Retry a read once. Do not repeat a send or launch unless reading there shows it did not arrive; if you cannot tell, tell the user the outcome is unknown."
     : "Retry once in a moment; if it fails again, tell the user instead of retrying.";
 };
->>>>>>> upstream/main
 
 /**
  * A lost transport. Its `message` is for the agent that asked: what kind of failure it was,
@@ -138,27 +129,6 @@ export class PeerTransportFailure extends OrchestratorMcpFailure.extend<PeerTran
   static from(loss: TransportLoss, cause?: PeerLinkError) {
     return new PeerTransportFailure({
       code: "orchestration_error",
-<<<<<<< HEAD
-      message: `${didNotAnswer} ${TRY_LATER}`,
-    }),
-  /** The peer answered the reachability check, then no session started. */
-  sessionNotStarted: new OrchestratorMcpFailure({
-    code: "orchestration_error",
-    message: `The linked environment answered a reachability check, then did not start a session. It may be waking up or restarting. ${NOTHING_SENT}`,
-  }),
-  /** The tool request left and no reply came back. */
-  replyLost: new OrchestratorMcpFailure({
-    code: "orchestration_error",
-    message: `The connection to the linked environment dropped before its reply arrived. ${OUTCOME_UNKNOWN}`,
-  }),
-  /** A 5xx is mostly a tunnel or proxy speaking for a peer behind it, such as Cloudflare's 524. */
-  gateway: (status: number, toolRequestSent: boolean) =>
-    new OrchestratorMcpFailure({
-      code: "orchestration_error",
-      message: `The linked environment's address answered HTTP ${status} instead of LibraOS Next. That is usually a tunnel or proxy in front of it reporting that LibraOS Next there is down, restarting, or took too long. ${toolRequestSent ? OUTCOME_UNKNOWN : NOTHING_SENT}`,
-    }),
-};
-=======
       message: `${diagnose(loss)} ${advise(loss)}`,
       loss,
       ...(cause === undefined ? {} : { cause }),
@@ -169,11 +139,6 @@ export class PeerTransportFailure extends OrchestratorMcpFailure.extend<PeerTran
   }
 }
 export const isPeerTransportFailure = Schema.is(PeerTransportFailure);
->>>>>>> upstream/main
-
-/** Whether a call was lost on the way, so its text is advice for an agent and not for a user. */
-export const isTransportFailure = (failure: OrchestratorMcpFailure) =>
-  [NOTHING_SENT, OUTCOME_UNKNOWN, TRY_LATER].some((advice) => failure.message.endsWith(advice));
 
 /** The handshake's own transport failure, kept apart from one after the tool request left. */
 class PeerSessionNotStarted extends Schema.TaggedError<PeerSessionNotStarted>()(

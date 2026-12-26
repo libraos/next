@@ -237,11 +237,7 @@ const environmentLinkCommand = Command.make("link", {
   ),
 }).pipe(
   Command.withDescription(
-<<<<<<< HEAD
-    "Link another LibraOS Next environment, so agents here can work there. It shows up there under Authorized clients in Settings → Sharing & access, where it can be revoked.",
-=======
-    "Link another T3 Code environment, so agents here can work there. It shows up there under Clients in Settings → Sharing & access, where it can be revoked.",
->>>>>>> upstream/main
+    "Link another LibraOS Next environment, so agents here can work there. It shows up there under Clients in Settings → Sharing & access, where it can be revoked.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {

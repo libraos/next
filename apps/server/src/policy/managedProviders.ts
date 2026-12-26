@@ -1,23 +1,12 @@
-import type {
-  ManagedProviderInstance,
-  ManagedProviderLimits,
-  ManagedPolicySummary,
-} from "@t3tools/contracts/managedPolicy";
+import { AcpRegistryOperationError } from "@t3tools/contracts/acpRegistry";
 import {
-<<<<<<< HEAD
-  AcpRegistryOperationError,
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
-  defaultInstanceIdForDriver,
-  disallowedProviderMessage,
   isProviderDriverOffered,
   type ManagedProviderInstance,
   type ManagedProviderLimits,
   type ManagedPolicySummary,
-=======
+} from "@t3tools/contracts/managedPolicy";
+import {
   defaultInstanceIdForDriver,
->>>>>>> upstream/main
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
@@ -31,13 +20,8 @@ import {
   disallowedProviderMessage,
   resolveProviderInstanceEnabled,
   type ServerSettings,
-<<<<<<< HEAD
   type ServerSettingsError,
-} from "@t3tools/contracts";
-import * as Effect from "effect/Effect";
-=======
 } from "@t3tools/contracts/settings";
->>>>>>> upstream/main
 import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
 import { copilotClient } from "@t3tools/provider-copilot/client";
 import { cursorClient } from "@t3tools/provider-cursor/client";
@@ -47,6 +31,7 @@ import { museClient } from "@t3tools/provider-muse/client";
 import { openCodeClient } from "@t3tools/provider-opencode/client";
 import { piClient } from "@t3tools/provider-pi/client";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
+import * as Effect from "effect/Effect";
 
 interface KnownDriver {
   readonly label: string;

@@ -54,11 +54,7 @@ import {
   rejectRequestsUntilServing,
 } from "./httpResponseErrorGuard.ts";
 import { claimLoopback, needsLoopbackClaim } from "./loopbackClaim.ts";
-<<<<<<< HEAD
 import { BundledGit, prepareBundledGit } from "./agentd/BundledGit.ts";
-import { fixPath } from "./os-jank.ts";
-=======
->>>>>>> upstream/main
 import * as Ws from "./ws.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
@@ -1320,15 +1316,9 @@ const layerMakeRoutes = Layer.mergeAll(
 export const layerApplication = Layer.unwrap(
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
-<<<<<<< HEAD
     // Before any provider probe compares an endpoint with the Gateway's origin.
     yield* applyDevLibraosOrigins;
-    // Before anything opens the database: one server per T3 home.
-    const ownership = yield* ServerOwnership.acquireServerOwnership(config.serverRuntimeStatePath);
-    yield* ServerOwnership.claimServerOwnerMachine(config.serverRuntimeStatePath);
-=======
     const ownership = yield* ServerOwnership.ServerOwnership;
->>>>>>> upstream/main
     const activation = yield* Deferred.make<void>();
     const awaitActivation = Deferred.await(activation);
     const layerActivation = Layer.succeed(ServerActivation.ServerActivation, awaitActivation);
@@ -1339,16 +1329,9 @@ export const layerApplication = Layer.unwrap(
     const routesReady = yield* Deferred.make<void>();
     const layerLauncher = ServiceLauncherClient.layer;
 
-<<<<<<< HEAD
-    // fixPath rewrites PATH, so pin the launcher the shell chose before it does.
-    const invokedAs = (yield* resolveLauncherPath) ?? (yield* HostProcess.InvokedAs);
-    // Before fixPath: its login shell probe inherits PATH.
-    yield* pointServicePathAtRuntime(config.baseDir, packageJson.version);
-    yield* fixPath({ shellEnvironmentPrepared: config.shellEnvironmentPrepared });
+    // After the startup's fixPath: a Git found on the login shell's PATH wins.
     const bundledGit = yield* prepareBundledGit({ baseDir: config.baseDir });
 
-=======
->>>>>>> upstream/main
     const layerHttpListening = Layer.effectDiscard(
       Effect.gen(function* () {
         yield* HttpServer.HttpServer;
@@ -1702,19 +1685,14 @@ export const layerApplication = Layer.unwrap(
       Layer.merge(layerTailscaleServe),
       // One gateway for the sessions that route through it and the /mcp/up route that serves them.
       Layer.provideMerge(
-<<<<<<< HEAD
-        McpGateway.layer.pipe(
+        CommandRelay.layer.pipe(
+          Layer.provideMerge(McpGateway.layer),
           Layer.provideMerge(
             McpClientOAuth.layer.pipe(
               Layer.provide(ServerSecretStore.layer),
               Layer.provide(layerServerEnvironment),
             ),
           ),
-=======
-        CommandRelay.layer.pipe(
-          Layer.provideMerge(McpGateway.layer),
-          Layer.provideMerge(McpClientOAuth.layer.pipe(Layer.provide(ServerSecretStore.layer))),
->>>>>>> upstream/main
         ),
       ),
       Layer.provideMerge(AgentMcpServers.layer.pipe(Layer.provide(layerServerSettings))),
@@ -1737,21 +1715,7 @@ export const layerApplication = Layer.unwrap(
       Layer.provideMerge(AgentScopeLive.layer),
       Layer.provideMerge(layerPlatformServices),
       Layer.provideMerge(FeatureFlags.layer),
-<<<<<<< HEAD
-      Layer.provide(Layer.succeed(HostProcess.InvokedAs, invokedAs)),
       Layer.provide(Layer.succeed(BundledGit, bundledGit)),
     );
   }),
-).pipe(Layer.provide(ProcessRunner.layer));
-
-/** Exported for a test of the wiring above. */
-export const layerServer = layerMakeServer.pipe(
-  // For the layers above whose spawner requirement is not met by one of them.
-  Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
-=======
-    );
-  }),
->>>>>>> upstream/main
 );
-
-export const runServer = Layer.launch(layerServer);

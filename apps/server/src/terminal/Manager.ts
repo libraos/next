@@ -1717,8 +1717,6 @@ function findEscapeSequenceEndIndex(input: string, start: number): number | null
 }
 
 // libghostty prints UTF-8 C1 code points (U+0080-U+009F) as text, so only ESC starts a sequence.
-<<<<<<< HEAD
-const HISTORY_SEQUENCE_START = /\u001b/;
 const HISTORY_ESCAPES =
   /\u001b(?:\[[0-?]*[ -/]*[@-~]|[\]P^_X][^\u0007\u001b]*(?:\u0007|\u001b\\)|[ -/]*[0-~])/g;
 
@@ -1730,9 +1728,6 @@ function showsTextAfter(printed: string, pattern: RegExp): boolean {
   return /\S/u.test(shown.replace(HISTORY_ESCAPES, "").replace(/[\x00-\x1f\x7f]/g, ""));
 }
 
-const NEXT_HISTORY_SEQUENCE_START = new RegExp(HISTORY_SEQUENCE_START.source, "g");
-=======
->>>>>>> upstream/main
 // Most output only colours text: a chunk whose every sequence is a whole CSI that history keeps
 // passes through as it came.
 const UNKEPT_SEQUENCE_START = /\u001b(?!\[[\x20-\x3f]*[\x40-\x7e](?<![nRcpyqu]))/;

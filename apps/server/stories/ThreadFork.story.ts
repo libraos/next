@@ -72,11 +72,7 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
         Story.when(Thread.send(side, "side question")),
         Story.turnStarts(
           side,
-<<<<<<< HEAD
-          /thread_read\(\{threadId:"thread:portable-parent"[\s\S]*PARENT_DISCOVERY_42[\s\S]*side question/,
-=======
-          /t3_thread_read\(\{threadId:"thread:portable-side"[\s\S]*PARENT_DISCOVERY_42[\s\S]*side question/,
->>>>>>> upstream/main
+          /thread_read\(\{threadId:"thread:portable-side"[\s\S]*PARENT_DISCOVERY_42[\s\S]*side question/,
         ),
       );
     },

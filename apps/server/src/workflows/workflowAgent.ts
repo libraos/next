@@ -450,14 +450,6 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         name,
         `agent/${name}/${round}/correct/${correction}`,
         AgentTurn,
-<<<<<<< HEAD
-        start(
-          `${round}/correct/${correction}`,
-          misfit === undefined
-            ? "Your turn ended without an accepted result. Do not redo the work: call `submit_output` now with the result of what you did."
-            : `The result you submitted does not fit: ${misfit}\nDo not redo the work: call \`submit_output\` again with a corrected result.`,
-          threadOf(turn),
-=======
         Effect.andThen(
           run.store.stepMessage(
             run.runId,
@@ -467,11 +459,10 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
           start(
             `${round}/correct/${correction}`,
             misfit === undefined
-              ? "Your turn ended without an accepted result. Do not redo the work: call `t3_submit_output` now with the result of what you did."
-              : `The result you submitted does not fit: ${misfit}\nDo not redo the work: call \`t3_submit_output\` again with a corrected result.`,
+              ? "Your turn ended without an accepted result. Do not redo the work: call `submit_output` now with the result of what you did."
+              : `The result you submitted does not fit: ${misfit}\nDo not redo the work: call \`submit_output\` again with a corrected result.`,
             threadOf(turn),
           ),
->>>>>>> upstream/main
         ),
       );
       if (corrected.failed !== undefined) {

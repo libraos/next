@@ -1,14 +1,9 @@
 import * as NodeNet from "node:net";
 
-<<<<<<< HEAD
-import { type EnvironmentConnectReachability, formatConnectReachable } from "@t3tools/contracts";
-=======
 import {
-  connectReachabilityHelpUrl,
   formatConnectReachable,
   type EnvironmentConnectReachability,
 } from "@t3tools/contracts/environmentHttp";
->>>>>>> upstream/main
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import { readTailscaleExitNode, type TailscaleExitNode } from "@t3tools/tailscale";
@@ -175,7 +170,7 @@ export function classifyReachability(
     return fail(
       "connector_not_ready",
       `cloudflared can reach Cloudflare's tunnel port (${TUNNEL_EDGE_PORT}), but has not connected for over 3 minutes.`,
-      "Check relay-client.ndjson in T3 Code's logs folder. If it shows no error, check any antivirus or proxy that inspects TLS.",
+      "Check relay-client.ndjson in LibraOS Next's logs folder. If it shows no error, check any antivirus or proxy that inspects TLS.",
       "Cloudflare may be rejecting the tunnel, or this machine may be stuck verifying Cloudflare's certificate.",
     );
   }
@@ -225,13 +220,8 @@ export function classifyReachability(
     if (endpoint.existsPublicly === false) {
       return fail(
         "dns_failed",
-<<<<<<< HEAD
-        "The hosted relay address is missing from public DNS. The relay did not publish it.",
-        restart,
-=======
-        "The T3 Connect address is missing from public DNS.",
-        "Wait. T3 Code asks T3 Connect to publish it again after 5 minutes, and it can take 30 more to appear. If it stays, turn T3 Connect off and on in Settings.",
->>>>>>> upstream/main
+        "The hosted relay address is missing from public DNS.",
+        "Wait. LibraOS Next asks the hosted relay to publish it again after 5 minutes, and it can take 30 more to appear. If it stays, turn the hosted relay off and on in Settings.",
       );
     }
     return fail(

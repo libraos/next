@@ -84,16 +84,12 @@ const reportSettingsFile = Effect.fn("runDoctor.reportSettingsFile")(function* (
   }
   if (report.value._tag === "Rejected") {
     yield* Console.log(
-      `Settings file rejected: ${report.value.settingsPath}\n  T3 Code is using default settings and cannot save changes until this file is fixed:\n  ${report.value.reason.replaceAll("\n", "\n  ")}`,
+      `Settings file rejected: ${report.value.settingsPath}\n  LibraOS Next is using default settings and cannot save changes until this file is fixed:\n  ${report.value.reason.replaceAll("\n", "\n  ")}`,
     );
     return;
   }
   yield* Console.log(
-<<<<<<< HEAD
-    `Settings file rejected: ${failure.value.settingsPath}\n  LibraOS Next is using default settings and cannot save changes until this file is fixed:\n  ${failure.value.reason.replaceAll("\n", "\n  ")}`,
-=======
-    `Settings file skipped invalid provider instance keys: ${report.value.settingsPath}\n  T3 Code loaded the other settings and skipped:\n  ${report.value.skippedProviderInstanceIds.join("\n  ")}`,
->>>>>>> upstream/main
+    `Settings file skipped invalid provider instance keys: ${report.value.settingsPath}\n  LibraOS Next loaded the other settings and skipped:\n  ${report.value.skippedProviderInstanceIds.join("\n  ")}`,
   );
 });
 

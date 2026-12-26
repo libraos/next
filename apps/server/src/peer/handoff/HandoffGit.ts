@@ -1387,11 +1387,8 @@ const make = Effect.gen(function* () {
       readonly repository: string;
       readonly snapshot: string;
       readonly remote: string | null;
-<<<<<<< HEAD
       readonly leftOut: Set<string>;
-=======
       readonly lfsCache: Map<string, boolean>;
->>>>>>> upstream/main
     },
     extra: Pick<HandoffExtra, "branch" | "cwd">,
     indexName: string,
@@ -1536,11 +1533,7 @@ const make = Effect.gen(function* () {
         continue;
       }
       const packed = yield* packExtra(
-<<<<<<< HEAD
-        { topLevel, repository, snapshot, remote, leftOut },
-=======
-        { topLevel, repository, snapshot, remote, lfsCache },
->>>>>>> upstream/main
+        { topLevel, repository, snapshot, remote, leftOut, lfsCache },
         extra,
         `${input.handoffId}-${asked.length}`,
       ).pipe(

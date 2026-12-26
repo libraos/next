@@ -69,15 +69,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("telemetry identi
         ),
         { distinctId: installId, installId },
       );
-<<<<<<< HEAD
       // AgentD: agent login files are never even read.
       assert.deepEqual(
         reads.filter((filePath) => filePath.startsWith(homeDirectory)),
         [],
       );
-    }).pipe(Effect.provide(layerIdentity("t3-telemetry-identify-install-"))),
-=======
     }).pipe(Effect.provide(layerIdentity)),
->>>>>>> upstream/main
   );
 });

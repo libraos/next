@@ -320,7 +320,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.deepEqual(yield* lookup(laptop), []);
 
       const missing = (threadId: string) =>
-        call(laptop, "t3_thread_read", { threadId }).pipe(
+        call(laptop, "thread_read", { threadId }).pipe(
           Effect.map((result) => failureOf(result)?.message),
         );
       assert.equal(yield* missing(id), `Thread ${id} was not found.`);
@@ -865,17 +865,13 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         },
       });
 
-<<<<<<< HEAD
-      const answered = yield* call(trusted, "pending_request", {
-=======
       const sender = {
         environmentId: EnvironmentId.make("environment-laptop"),
         threadId: ThreadId.make("thread:laptop-asker"),
         title: "Laptop asker",
       };
       const answering = { ...trusted, client: { ...trusted.client!, senderThread: sender } };
-      const answered = yield* call(answering, "t3_pending_request", {
->>>>>>> upstream/main
+      const answered = yield* call(answering, "pending_request", {
         action: "respond",
         threadId,
         requestId,

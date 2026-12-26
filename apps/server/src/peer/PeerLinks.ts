@@ -215,9 +215,6 @@ const connectionCode = (cause: unknown) =>
     .map((error) => (Predicate.hasProperty(error, "code") ? error.code : undefined))
     .find(Predicate.isString);
 
-<<<<<<< HEAD
-/** Why `origin` did not answer as AgentD Next, short enough for a toast. Never echoes a body. */
-=======
 /** What a silent linked peer reads as, wherever it is told. */
 export const didNotAnswer = (peer: {
   readonly label: string;
@@ -244,8 +241,7 @@ export class LinkedPeerSilent extends PeerLinkError.extend<LinkedPeerSilent>("Li
 }
 export const isLinkedPeerSilent = Schema.is(LinkedPeerSilent);
 
-/** Why `origin` did not answer as T3 Code, short enough for a toast. Never echoes a body. */
->>>>>>> upstream/main
+/** Why `origin` did not answer as LibraOS Next, short enough for a toast. Never echoes a body. */
 const probeFailure = (
   origin: string,
   error: HttpClientError.HttpClientError | Schema.SchemaError | Cause.TimeoutError,
@@ -332,13 +328,8 @@ const make = Effect.gen(function* () {
       Effect.provideService(HttpClient.HttpClient, peerHttpClient),
     );
 
-<<<<<<< HEAD
-  /** The environment answering at `origin`, or why nothing there answers as AgentD Next. */
-  const probe = (origin: string) => {
-=======
-  /** The environment answering at `origin`, or why nothing there answers as T3 Code. */
+  /** The environment answering at `origin`, or why nothing there answers as LibraOS Next. */
   const probe = (origin: string, retryDelay = Duration.seconds(1)) => {
->>>>>>> upstream/main
     const timeout = probeTimeout(origin);
     return clientFor(origin).pipe(
       Effect.flatMap((client) => client.metadata.descriptor()),
