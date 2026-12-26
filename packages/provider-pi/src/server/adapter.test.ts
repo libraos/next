@@ -47,6 +47,7 @@ import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
+import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { turnItemOutputText } from "../../../client-runtime/src/work-log/itemDetail.ts";
@@ -794,7 +795,18 @@ describe("PiAdapter", () => {
 
   it.effect("gives Pi the PowerShell tool on Windows without Git Bash", () =>
     Effect.gen(function* () {
-      const { fake } = yield* openPiSession();
+      const fake = yield* makeFakePi();
+      const spawner = ChildProcessSpawner.make((command) =>
+        ChildProcess.isStandardCommand(command) && command.args.includes("--version")
+          ? Effect.succeed(
+              makeFakeChildHandle({
+                exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+                stdout: Stream.succeed(new TextEncoder().encode("1.6.0\n")),
+              }),
+            )
+          : fake.spawner.spawn(command),
+      );
+      yield* openPiSession({ fake, spawner });
       const { args } = fake.lastSpawn();
       assert.equal(args[args.indexOf("--tools") + 1], "-bash,+powershell");
     }).pipe(

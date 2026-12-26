@@ -489,7 +489,12 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       };
       const sessionLaunchArgs = [
         ...resolvedLaunchArgs.args,
-        ...(yield* piWindowsShellToolArgs(resolvedLaunchArgs.args, options.environment).pipe(
+        ...(yield* piWindowsShellToolArgs({
+          launchArgs: resolvedLaunchArgs.args,
+          environment: options.environment,
+          settings: options.settings,
+          cwd,
+        }).pipe(
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),

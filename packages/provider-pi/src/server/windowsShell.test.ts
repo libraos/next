@@ -4,11 +4,15 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { PiSettings } from "../settings.ts";
 import { PI_POWERSHELL_TOOL_ARGS, piWindowsShellToolArgs } from "./windowsShell.ts";
+
+const decodePiSettings = Schema.decodeSync(PiSettings);
 
 type Bash = "working" | "broken";
 
@@ -25,6 +29,8 @@ const windowsMachine = Effect.fnUntraced(function* (options: {
   readonly bashOnPath?: Bash;
   readonly shellPath?: Bash | "missing" | "directory";
   readonly defaultTools?: ReadonlyArray<string>;
+  /** What `pi --version` prints; null when it fails. */
+  readonly piVersion?: string | null;
   /** WSL's System32 bash.exe launcher with a distribution installed: it starts, inside Linux. */
   readonly wslBash?: boolean;
 }) {
@@ -65,21 +71,26 @@ const windowsMachine = Effect.fnUntraced(function* (options: {
       ...(options.defaultTools === undefined ? {} : { defaultTools: options.defaultTools }),
     }),
   );
-  const spawner = ChildProcessSpawner.make((command) =>
-    Effect.succeed(
-      exitedWith(ChildProcess.isStandardCommand(command) && working.has(command.command) ? 0 : 1),
-    ),
-  );
+  const asked = { piVersion: 0 };
+  const spawner = ChildProcessSpawner.make((command) => {
+    if (!ChildProcess.isStandardCommand(command)) return Effect.succeed(exitedWith(1));
+    if (command.args.includes("--version")) {
+      asked.piVersion++;
+      const version = options.piVersion === undefined ? "1.6.0" : options.piVersion;
+      return Effect.succeed(exitedWith(version === null ? 1 : 0, version ?? ""));
+    }
+    return Effect.succeed(exitedWith(working.has(command.command) ? 0 : 1));
+  });
   const env: NodeJS.ProcessEnv = {
     ProgramFiles: programFiles,
     SystemRoot: systemRoot,
     PATH: [system32, bin].join(";"),
     PATHEXT: ".EXE;.CMD",
   };
-  return { env, home, spawner };
+  return { env, home, spawner, asked };
 });
 
-const exitedWith = (code: number) =>
+const exitedWith = (code: number, stdout = "") =>
   ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
     exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(code)),
@@ -88,7 +99,7 @@ const exitedWith = (code: number) =>
     kill: () => Effect.void,
     unref: Effect.succeed(Effect.void),
     stdin: Sink.drain,
-    stdout: Stream.empty,
+    stdout: Stream.succeed(new TextEncoder().encode(stdout)),
     stderr: Stream.empty,
     all: Stream.empty,
     getInputFd: () => Sink.drain,
@@ -108,11 +119,14 @@ const onWindows = <A, E, R>(
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, machine.spawner),
   );
 
+const toolArgs = (environment: NodeJS.ProcessEnv, launchArgs: ReadonlyArray<string> = []) =>
+  piWindowsShellToolArgs({ launchArgs, environment, settings: decodePiSettings({}), cwd: "/" });
+
 const toolArgsOn = (machine: {
   readonly env: NodeJS.ProcessEnv;
   readonly home: string;
   readonly spawner: ChildProcessSpawner.ChildProcessSpawner["Service"];
-}) => onWindows(machine, piWindowsShellToolArgs([], machine.env));
+}) => onWindows(machine, toolArgs(machine.env));
 
 it.layer(NodeServices.layer)("piWindowsShellToolArgs", (it) => {
   it.effect("Windows without Git Bash runs commands through PowerShell", () =>
@@ -155,7 +169,28 @@ it.layer(NodeServices.layer)("piWindowsShellToolArgs", (it) => {
         { bashOnPath: "working" },
         { shellPath: "working" },
       ] as const) {
-        assert.deepStrictEqual(yield* toolArgsOn(yield* windowsMachine(options)), []);
+        const machine = yield* windowsMachine(options);
+        assert.deepStrictEqual(yield* toolArgsOn(machine), []);
+        assert.strictEqual(machine.asked.piVersion, 0);
+      }
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("only a Pi known to be 1.1.0 or later gets the swap", () =>
+    Effect.gen(function* () {
+      for (const [piVersion, swaps] of [
+        ["0.84.3", false],
+        ["1.0.4", false],
+        ["1.1.0", true],
+        ["1.12.0", true],
+        ["no version here", false],
+        [null, false],
+      ] as const) {
+        assert.deepStrictEqual(
+          yield* toolArgsOn(yield* windowsMachine({ piVersion, wslBash: true })),
+          swaps ? [...PI_POWERSHELL_TOOL_ARGS] : [],
+          `pi ${piVersion}`,
+        );
       }
     }).pipe(Effect.scoped),
   );
@@ -173,10 +208,10 @@ it.layer(NodeServices.layer)("piWindowsShellToolArgs", (it) => {
       const machine = yield* windowsMachine({});
       const { env } = machine;
       for (const args of [["--tools", "read,bash"], ["--no-builtin-tools"], ["-xt", "bash"]]) {
-        assert.deepStrictEqual(yield* onWindows(machine, piWindowsShellToolArgs(args, env)), []);
+        assert.deepStrictEqual(yield* onWindows(machine, toolArgs(env, args)), []);
       }
       for (const platform of ["darwin", "linux"] as const) {
-        const args = yield* piWindowsShellToolArgs([], env).pipe(
+        const args = yield* toolArgs(env).pipe(
           Effect.provideService(HostProcess.Platform, platform),
         );
         assert.deepStrictEqual(args, []);

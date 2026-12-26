@@ -10,7 +10,7 @@ What a reader of the code would not guess:
 - WSL's launcher on `PATH` never counts, even when it starts: it runs commands inside Linux, where the Windows tools (pandoc, Python) are not found. A `shellPath` that names it is the person's own choice and is kept.
 - PowerShell is only ever put in bash's place. A tool selection in the launch arguments (`--tools`, `--exclude-tools`, `--no-tools`, `--no-builtin-tools`) is left as it is, and so is a `defaultTools` setting that turns bash off.
 - Only Pi's own settings file is read, not a project's `.pi/settings.json`.
-- `-name`/`+name` came with Pi 1.1.0. A person's own older Pi reads them as a list of tool names and starts without its tools; the Pi we ship is newer.
+- The swap is only for a Pi known to be 1.1.0 or later, the first to read `+name`/`-name` in `--tools` (its changelog). An older one, which Next still supports, reads them as the only tools to allow and starts with none. So `pi --version` is asked, in the session's folder, once a swap is due; other sessions never ask. When the version is older or can't be read, Pi keeps its `bash` tool, as before this change.
 
 Ours: `packages/provider-pi/src/server/windowsShell.ts` (+ test).
 
