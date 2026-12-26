@@ -125,10 +125,11 @@ jobs:
         with:
           node-version-file: package.json
           cache: true
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+      # The runner image's own Java 17: a nightly once failed downloading one.
+      - name: Use Java 17
+        run: |
+          echo "JAVA_HOME=${JAVA_HOME_17_X64:?}" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
       - name: Build the release APK
         working-directory: apps/mobile
         # Expo's release build type signs with the debug key, which an emulator accepts.
@@ -148,13 +149,19 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          # Without Google's apps: their first-boot work starves the emulator, which then drops adb
+          # (#677).
+          target: default
           disable-animations: true
-          # Each line runs in its own shell.
+          # Each line runs in its own shell. No "isn't responding" dialog may cover the app, and
+          # this image needs gesture navigation set to leave the app its full height.
           script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
             adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell cmd uimode night yes
             adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             bash apps/mobile/maestro/run-flows.sh 10.0.2.2 "$RUNNER_TEMP/ui-android"
       - name: Upload screenshots
         if: ${{ !cancelled() }}
@@ -165,6 +172,7 @@ jobs:
             ${{ runner.temp }}/ui-android/screenshots
             ${{ runner.temp }}/ui-android/maestro
             ${{ runner.temp }}/ui-android/host/server.log
+            ${{ runner.temp }}/ui-android/host/userdata/logs/event-loop-stalls.ndjson
           if-no-files-found: warn
 
   ui-ios:
@@ -181,10 +189,11 @@ jobs:
         with:
           node-version-file: package.json
           cache: true
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+      # The runner image's own Java 17: a nightly once failed downloading one.
+      - name: Use Java 17
+        run: |
+          echo "JAVA_HOME=${JAVA_HOME_17_arm64:?}" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_arm64/bin" >> "$GITHUB_PATH"
       - name: Build the release app for the simulator
         working-directory: apps/mobile
         run: |
@@ -226,6 +235,7 @@ jobs:
             ${{ runner.temp }}/ui-ios/screenshots
             ${{ runner.temp }}/ui-ios/maestro
             ${{ runner.temp }}/ui-ios/host/server.log
+            ${{ runner.temp }}/ui-ios/host/userdata/logs/event-loop-stalls.ndjson
           if-no-files-found: warn
 
   # Also on a cancelled job: a UI suite cancelled at its time limit is not a failure().
@@ -388,10 +398,11 @@ jobs:
         with:
           node-version-file: package.json
           cache: true
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+      # The runner image's own Java 17: a nightly once failed downloading one.
+      - name: Use Java 17
+        run: |
+          echo "JAVA_HOME=${JAVA_HOME_17_X64:?}" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
       - name: Build and sign the bundle
         working-directory: apps/mobile
         env:
