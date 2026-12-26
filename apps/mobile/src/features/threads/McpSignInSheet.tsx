@@ -44,16 +44,13 @@ export type McpSignInTarget =
   /** A server of the environment's or a project's, signed in from Settings → Tools; T3 keeps it. */
   | { readonly gateway: true; readonly server: string; readonly projectId?: ProjectId };
 
-<<<<<<< HEAD
 const quiet = { reportFailure: false, reportDefect: false };
 
-=======
 /**
  * Signs an agent's MCP server in from the notice that says it needs one, or one of the
  * environment's servers from Settings → Tools. The user approves in a browser, then pastes back
  * the address it lands on, which is often a localhost page on another machine.
  */
->>>>>>> upstream/main
 export function McpSignInSheet(props: {
   readonly environmentId: EnvironmentId;
   readonly target: McpSignInTarget;
@@ -86,7 +83,6 @@ export function McpSignInSheet(props: {
     reportFailure: false,
     reportDefect: false,
   });
-  const target = props.target;
   const gateway = "gateway" in target;
   const gatewayInput = {
     server,
@@ -111,7 +107,7 @@ export function McpSignInSheet(props: {
   const [ended, setEnded] = useState(false);
   const attempt = useRef<AbortController | null>(null);
   const closed = useRef(false);
-<<<<<<< HEAD
+  const [open, setOpen] = useState(true);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the pending connector sign-in request when the sheet unmounts
   useEffect(() => {
     closed.current = false;
@@ -124,20 +120,13 @@ export function McpSignInSheet(props: {
   const close = () => {
     closed.current = true;
     attempt.current?.abort();
-    props.onClose();
-=======
-  const [open, setOpen] = useState(true);
-  const close = () => {
-    closed.current = true;
     setOpen(false);
->>>>>>> upstream/main
   };
   const signedIn = () => {
     AccessibilityInfo.announceForAccessibility(gt`Signed in to ${{ server }}`);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     close();
   };
-<<<<<<< HEAD
   const fail = (result: AtomCommandResult<unknown, unknown> & { readonly _tag: "Failure" }) => {
     if (isAtomCommandInterrupted(result)) return;
     setError(errorDisplayMessage(squashAtomCommandFailure(result), m) ?? m(mcpSignInCopy.failed));
@@ -146,32 +135,6 @@ export function McpSignInSheet(props: {
     if (action === "copy") {
       copyTextWithHaptic(page);
     } else if (!(await tryOpenExternalUrl(page, "provider-auth")) && !signal.aborted) {
-=======
-  const openSignInPage = async () => {
-    setBusy(true);
-    setError(null);
-    let page = url;
-    if (page === null) {
-      const result = gateway
-        ? await startGateway({ environmentId: props.environmentId, input: gatewayInput })
-        : await start({ environmentId: props.environmentId, input: target });
-      if (closed.current) return;
-      if (result._tag === "Failure") {
-        setBusy(false);
-        failed(result);
-        return;
-      }
-      if (result.value.authorizationUrl === null) {
-        setBusy(false);
-        signedIn();
-        return;
-      }
-      page = result.value.authorizationUrl;
-      setUrl(page);
-    }
-    setBusy(false);
-    if (!(await tryOpenExternalUrl(page, "provider-auth"))) {
->>>>>>> upstream/main
       setError(gt`Could not open the sign-in page.`);
     }
   };
@@ -188,7 +151,9 @@ export function McpSignInSheet(props: {
     setBusy("starting");
     setUrl(null);
     setCallbackUrl("");
-    const result = await start({ environmentId, input: target });
+    const result = gateway
+      ? await startGateway({ environmentId, input: gatewayInput })
+      : await start({ environmentId, input: target });
     if (signal.aborted) return;
     setBusy(null);
     if (result._tag === "Failure") {
@@ -206,7 +171,7 @@ export function McpSignInSheet(props: {
     void openOrCopyPage(page, action, signal);
     if (attemptId === undefined) return;
     const terminal = await watch(
-      { environmentId, input: { attemptId }, thread: target },
+      { environmentId, input: { attemptId }, ...(gateway ? {} : { thread: target }) },
       { signal },
     );
     if (signal.aborted || terminal._tag !== "Success" || terminal.value === undefined) return;
@@ -231,26 +196,17 @@ export function McpSignInSheet(props: {
     const signal = attempt.current?.signal;
     setBusy("finishing");
     setError(null);
-<<<<<<< HEAD
-    const result = await complete({
-      environmentId,
-      input: { ...target, callbackUrl: pasted },
-    });
-    if (signal?.aborted) return;
-    setBusy(null);
-=======
     const result = gateway
       ? await completeGateway({
-          environmentId: props.environmentId,
+          environmentId,
           input: { ...gatewayInput, callbackUrl: pasted },
         })
       : await complete({
-          environmentId: props.environmentId,
+          environmentId,
           input: { ...target, callbackUrl: pasted },
         });
-    if (closed.current) return;
-    setBusy(false);
->>>>>>> upstream/main
+    if (signal?.aborted) return;
+    setBusy(null);
     if (result._tag === "Success") signedIn();
     else fail(result);
   };
@@ -262,6 +218,7 @@ export function McpSignInSheet(props: {
       onShown={props.onShown}
       onClose={() => {
         closed.current = true;
+        attempt.current?.abort();
         props.onClose();
       }}
     >

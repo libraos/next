@@ -85,12 +85,9 @@ import {
 import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScreen";
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { WelcomeRouteScreen } from "./features/connection/WelcomeRouteScreen";
-<<<<<<< HEAD
 import { EngineRouteScreen } from "./features/engine/EngineRouteScreen";
 import { EngineTaskRouteScreen } from "./features/engine/EngineTaskScreen";
-=======
 import { WrappedRouteScreen } from "./features/wrapped/WrappedRouteScreen";
->>>>>>> upstream/main
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
@@ -206,15 +203,12 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   Settings: msg("Settings"),
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
-<<<<<<< HEAD
   SettingsEngine: "LibraOS Engine",
   SettingsEngineTask: msg("Task"),
-=======
   SettingsAccess: msg("Sharing & access"),
   SettingsAccessClient: msg("Client"),
   SettingsAccessPermissions: msg("Your permissions"),
   SettingsPairingLink: msg("New pairing link"),
->>>>>>> upstream/main
   SettingsEnvironmentNewThreads: msg("Threads"),
   SettingsEnvironmentSourceControl: msg("Source control & issues"),
   SettingsSourceControlProvider: msg({
@@ -313,7 +307,6 @@ const SETTINGS_SCREENS = {
     linking: "settings/environments/:environmentId",
     options: settingsPage(),
   }),
-<<<<<<< HEAD
   SettingsEngine: createNativeStackScreen({
     screen: EngineRouteScreen,
     linking: "settings/engine/:environmentId",
@@ -322,7 +315,8 @@ const SETTINGS_SCREENS = {
   SettingsEngineTask: createNativeStackScreen({
     screen: EngineTaskRouteScreen,
     linking: "settings/engine/:environmentId/task/:id",
-=======
+    options: settingsPage(),
+  }),
   SettingsAccess: createNativeStackScreen({
     screen: SettingsAccessRouteScreen,
     linking: "settings/access",
@@ -338,7 +332,6 @@ const SETTINGS_SCREENS = {
   }),
   SettingsPairingLink: createNativeStackScreen({
     screen: SettingsPairingLinkRouteScreen,
->>>>>>> upstream/main
     options: settingsPage(),
   }),
   // Old links to New threads and Agent behavior open Threads, which absorbed them.
@@ -497,7 +490,6 @@ const SETTINGS_SCREENS = {
     linking: "settings/follow-ups",
     options: settingsPage(),
   }),
-<<<<<<< HEAD
   SettingsAccount: createNativeStackScreen({
     screen: SettingsAccountRouteScreen,
     linking: "settings/account",
@@ -505,7 +497,8 @@ const SETTINGS_SCREENS = {
   }),
   SettingsDeleteAccount: createNativeStackScreen({
     screen: SettingsDeleteAccountRouteScreen,
-=======
+    options: settingsPage(),
+  }),
   SettingsTools: createNativeStackScreen({
     screen: SettingsToolsRouteScreen,
     linking: "settings/tools",
@@ -513,7 +506,6 @@ const SETTINGS_SCREENS = {
   }),
   SettingsToolsServer: createNativeStackScreen({
     screen: SettingsToolsServerRouteScreen,
->>>>>>> upstream/main
     options: settingsPage(),
   }),
   SettingsScheduledTasks: createNativeStackScreen({

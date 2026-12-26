@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-<<<<<<< HEAD
-import type { ComposerContextId, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ComposerContextId } from "@t3tools/contracts/composerContext";
 import {
   buildEnrichedModelReferences,
   ENRICHED_INLINE_FILE_LINK_REGEX,
   threadChipTargets,
 } from "./enrichedLinkPresentation";
-=======
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ComposerContextId } from "@t3tools/contracts/composerContext";
-import { ENRICHED_INLINE_FILE_LINK_REGEX, threadChipTargets } from "./enrichedLinkPresentation";
->>>>>>> upstream/main
 
 describe("Enriched link presentation", () => {
   it("recognizes file-shaped code without turning commands or URLs into links", () => {

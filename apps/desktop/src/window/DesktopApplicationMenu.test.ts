@@ -43,10 +43,6 @@ const environmentInput = {
 
 const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
   metadata: Effect.die("unexpected metadata read"),
-<<<<<<< HEAD
-  name: Effect.succeed("LibraOS Next"),
-=======
->>>>>>> upstream/main
   systemLocale: Effect.succeed("en-US"),
   preferredSystemLanguages: Effect.succeed(["en-US"]),
   whenReady: Effect.void,
@@ -93,12 +89,8 @@ const layerDesktopUpdates = ({ updates }: MenuServices) =>
     disabledReason: Effect.succeedNone,
     configure: Effect.void,
     setChannel: () => Effect.die("unexpected setChannel"),
-<<<<<<< HEAD
-    check: () => (checkResult ? Effect.succeed(checkResult) : Effect.die("unexpected check")),
-    checkIfStale: () => Effect.die("unexpected checkIfStale"),
-=======
     check: () => Effect.die("unexpected check"),
->>>>>>> upstream/main
+    checkIfStale: () => Effect.die("unexpected checkIfStale"),
     download: Effect.die("unexpected download"),
     install: Effect.die("unexpected install"),
     installPrepared: () => Effect.die("unexpected installPrepared"),

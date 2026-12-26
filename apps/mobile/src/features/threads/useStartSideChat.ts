@@ -101,7 +101,7 @@ export function useStartSideChat() {
         threadTitle: title,
         projectTitle:
           appAtomRegistry.get(environmentServerConfigsAtom).get(source.environmentId)?.environment
-            .label ?? "T3 Code",
+            .label ?? "LibraOS Next",
       });
 
     if (reused?.messageId !== undefined) {
@@ -221,20 +221,9 @@ export function useStartSideChat() {
       alertFailure(turn, gt`Could not send the side chat message.`);
       return false;
     }
-<<<<<<< HEAD
-    armAgentAwarenessLiveActivityForLocalWork({
-      environmentId: source.environmentId,
-      threadTitle: titleSeed || sideChat.title,
-      projectTitle:
-        appAtomRegistry.get(environmentServerConfigsAtom).get(source.environmentId)?.environment
-          .label ?? "LibraOS Next",
-    });
-    openLinkedThread({ environmentId: source.environmentId, threadId: targetThreadId });
-=======
     unconfirmedForks.clear(source, turnId, turnKey);
     armActivity(titleSeed || sideChat.title);
     openLinkedThread(targetRef);
->>>>>>> upstream/main
     return true;
   };
   return (

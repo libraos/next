@@ -349,22 +349,13 @@ export const make = Effect.gen(function* () {
         openWebLink(url) ||
         openAppLink(url);
       for (const url of pendingOpenUrls.splice(0)) handleOpenUrl(url);
-<<<<<<< HEAD
-      yield* electronApp.on("open-file", (event: { preventDefault: () => void }, path: string) => {
-        if (!DesktopWebLinks.isWebPageFile(path)) return;
-        event.preventDefault();
-        void runPromise(webLinks.receive(NodeURL.pathToFileURL(path).href));
-      });
-      const appSchemePrefixes = appLinkSchemes(environment.isDevelopment).map(
-        (scheme) => `${scheme}://`,
-      );
-=======
       handleOpenFile = (file) => {
         void runPromise(webLinks.receive(NodeURL.pathToFileURL(file).href));
       };
       for (const file of pendingOpenFiles.splice(0)) handleOpenFile(file);
-      const appSchemePrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}://`;
->>>>>>> upstream/main
+      const appSchemePrefixes = appLinkSchemes(environment.isDevelopment).map(
+        (scheme) => `${scheme}://`,
+      );
       let relaunchAfterQuit = false;
       handleSecondInstance = (argv, additionalData) => {
         // dev-electron.mjs tags its launches. One that lost the single-instance lock to a

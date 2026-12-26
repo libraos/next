@@ -11,12 +11,8 @@ import {
   AuthSourceControlWriteScope,
 } from "@t3tools/contracts/auth";
 import * as Cause from "effect/Cause";
-<<<<<<< HEAD
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
-=======
 import * as AsyncResult from "effect/reactivity/AsyncResult";
->>>>>>> upstream/main
 import { act, createElement, isValidElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

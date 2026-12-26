@@ -69,11 +69,8 @@ import {
 } from "../../state/server.ts";
 import { sourceControlEnvironment } from "../../state/sourceControl.ts";
 import { formatQueryError } from "../../state/forge.ts";
-<<<<<<< HEAD
-import { vcsEnvironment } from "../../state/vcs.ts";
-=======
 import { environmentProjects } from "../../state/threads.ts";
->>>>>>> upstream/main
+import { vcsEnvironment } from "../../state/vcs.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";

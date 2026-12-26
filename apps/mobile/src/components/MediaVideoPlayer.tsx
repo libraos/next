@@ -13,14 +13,10 @@ import { VideoThumbnailImage } from "./VideoThumbnailImage";
 import { useMediaActions } from "../state/mediaActions";
 import { cn } from "../lib/cn";
 import { fitVideoFrame } from "../lib/videoFrameFit";
-<<<<<<< HEAD
-import { loadVideoThumbnail } from "../lib/videoThumbnails";
+import { cachedVideoThumbnail, loadVideoThumbnail } from "../lib/videoThumbnails";
 import type { AttachmentPreviewFile } from "../lib/attachmentDownload";
 import { isRelayAssetUrl } from "../features/agentd/relay/relayAssets";
 import { downloadRelayCopy } from "../features/agentd/relay/useRelayFileCopy";
-=======
-import { cachedVideoThumbnail, loadVideoThumbnail } from "../lib/videoThumbnails";
->>>>>>> upstream/main
 import { type MediaActionsSource } from "../lib/mediaActionsSource";
 import { useMediaVideoPlayback } from "../lib/useMediaVideoPlayback";
 import { MediaActionsMenu } from "./MediaActionsMenu";

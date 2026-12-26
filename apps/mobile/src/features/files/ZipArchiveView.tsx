@@ -261,15 +261,10 @@ function useZipArchive(input: {
         const file = new File(uri);
         return openArchive(await file.arrayBuffer(), abort.signal);
       }
-<<<<<<< HEAD
-      downloadUrl = (await refresh()) ?? uri;
+      downloadUrl = (isRetry ? newUrl : await refresh()) ?? downloadUrl;
       const response = isRelayAssetUrl(downloadUrl)
         ? await fetchThroughRelayAsStream(downloadUrl, { signal: abort.signal })
         : await fetch(downloadUrl, { signal: abort.signal });
-=======
-      downloadUrl = (isRetry ? newUrl : await refresh()) ?? downloadUrl;
-      const response = await fetch(downloadUrl, { signal: abort.signal });
->>>>>>> upstream/main
       const headerSize = filePreviewResponseSize(response);
       if (response.status === 413 || (headerSize ?? 0) > limit) {
         void response.body?.cancel().catch(() => undefined);

@@ -101,9 +101,6 @@ export function SettingsLabsRouteScreen() {
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
-<<<<<<< HEAD
-          description={gt`On a Mac, clone new worktrees from a checkout cached in the LibraOS Next home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
-=======
           description={gt`On Windows and Linux, prepares a new thread’s worktree while you type. If you don’t send, it’s deleted after five minutes. On a Mac, clones new worktrees from a cached checkout, which is deleted when you turn this off.`}
         />
         <MachineBetaSection
@@ -112,7 +109,6 @@ export function SettingsLabsRouteScreen() {
           capability="deleteOldToolCalls"
           setting="deleteOldToolCalls"
           description={gt`Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.`}
->>>>>>> upstream/main
         />
         <MachineBetaSection
           title={gt`Background compaction`}

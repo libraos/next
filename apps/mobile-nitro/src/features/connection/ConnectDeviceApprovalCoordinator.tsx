@@ -172,39 +172,9 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
               },
             )}`,
           ),
-<<<<<<< HEAD
-      notice.hosts.length === 1
-        ? notice.devices.length === 1
-          ? m(
-              msg`${{ device: firstDevice }} connected through ${{ product: "T3 Connect" }}. If this was not you, remove it in Settings → Access in LibraOS Next on that computer.`,
-            )
-          : m(
-              msg`${plural(
-                { count: notice.devices.length },
-                {
-                  one: part`${{ count: notice.devices.length }} device`,
-                  other: part`${{ count: notice.devices.length }} devices`,
-                },
-              )} connected through ${{ product: "T3 Connect" }}. If this was not you, remove them in Settings → Access in LibraOS Next on that computer.`,
-            )
-        : notice.devices.length === 1
-          ? m(
-              msg`${{ device: firstDevice }} connected through ${{ product: "T3 Connect" }}. If this was not you, remove it in Settings → Access in LibraOS Next on each computer.`,
-            )
-          : m(
-              msg`${plural(
-                { count: notice.devices.length },
-                {
-                  one: part`${{ count: notice.devices.length }} device`,
-                  other: part`${{ count: notice.devices.length }} devices`,
-                },
-              )} connected through ${{ product: "T3 Connect" }}. If this was not you, remove them in Settings → Access in LibraOS Next on each computer.`,
-            ),
-      [{ title: m(msg("OK")), style: "default" }],
-=======
       notice.devices.length === 1
         ? m(
-            msg`${{ device: firstDevice }} connected through ${{ product: "T3 Connect" }}. If this was not you, revoke it in Settings → Sharing & access.`,
+            msg`${{ device: firstDevice }} connected through ${{ product: "the hosted relay" }}. If this was not you, revoke it in Settings → Sharing & access.`,
           )
         : m(
             msg`${plural(
@@ -213,7 +183,7 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
                 one: part`${{ count: notice.devices.length }} device`,
                 other: part`${{ count: notice.devices.length }} devices`,
               },
-            )} connected through ${{ product: "T3 Connect" }}. If this was not you, revoke them in Settings → Sharing & access.`,
+            )} connected through ${{ product: "the hosted relay" }}. If this was not you, revoke them in Settings → Sharing & access.`,
           ),
       [
         {
@@ -222,7 +192,6 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
         },
         { title: m(msg("OK")), style: "default" },
       ],
->>>>>>> upstream/main
     );
     if (choice === 0 || choice === 1) {
       await markConnectDevicesSeen(notice.hosts);

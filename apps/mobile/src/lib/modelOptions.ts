@@ -7,35 +7,21 @@ import {
 } from "@t3tools/client-runtime/state/provider-instance-display";
 import { msg, type M, mSource } from "gt-react-native";
 
-<<<<<<< HEAD
-import type {
-  ModelCapabilities,
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ServerConfig as T3ServerConfig,
-} from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { listsGatewayCatalog } from "@t3tools/contracts/customGateway";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
   isEndpointDecidedModel,
-  listsGatewayCatalog,
   libraosEnterpriseAgent,
   libraosEnterpriseRefuses,
   libraosGatewayOrigin,
-  isManagedDriverAllowed,
-  isProviderDriverKind,
-  resolveReportedProviderEnabled,
-} from "@t3tools/contracts";
-=======
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+} from "@t3tools/contracts/libraosGateway";
 import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
-import type { ModelCapabilities } from "@t3tools/contracts/model";
+import { ANTIGRAVITY_DEFAULT_MODEL, type ModelCapabilities } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { isProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ServerConfig as T3ServerConfig } from "@t3tools/contracts/server";
 import { resolveReportedProviderEnabled } from "@t3tools/contracts/settings";
->>>>>>> upstream/main
 import { normalizeSelectionOptions } from "@t3tools/shared/model";
 import { withStoredModelOptions } from "@t3tools/client-runtime/model-option-memory";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";

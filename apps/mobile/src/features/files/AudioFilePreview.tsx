@@ -16,10 +16,6 @@ function timestamp(seconds: number) {
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
 
-<<<<<<< HEAD
-export function AudioFilePreview(props: { uri: string; onRetry: () => void }) {
-  const player = usePlaybackAudioPlayer(useRelayFileCopy(props.uri));
-=======
 export function AudioFilePreview(props: {
   uri: string;
   environmentId: EnvironmentId | null;
@@ -27,8 +23,7 @@ export function AudioFilePreview(props: {
   /** Follows whether the file can play, as it can also fail later. */
   onLoaded?: (isLoaded: boolean) => void;
 }) {
-  const player = usePlaybackAudioPlayer(props.uri);
->>>>>>> upstream/main
+  const player = usePlaybackAudioPlayer(useRelayFileCopy(props.uri));
   const gt = useGT();
   const status = useAudioPlayerStatus(player);
   const [playbackRequested, setPlaybackRequested] = useState(false);

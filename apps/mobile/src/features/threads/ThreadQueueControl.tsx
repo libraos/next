@@ -1,5 +1,3 @@
-import { useEnvironmentScope } from "../../state/session";
-import { environmentServerConfigsAtom } from "../../state/server";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
@@ -48,16 +46,11 @@ import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/re
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
-<<<<<<< HEAD
 import { mobileProductProfile } from "../agentd/productProfile";
-import { serverEnvironment } from "../../state/server";
-import { useAssetImageSource } from "../../lib/assetImageSource";
-=======
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useModelMentions } from "../../state/model-mentions";
-import { assetImageSource } from "../../lib/assetImageSource";
->>>>>>> upstream/main
+import { useAssetImageSource } from "../../lib/assetImageSource";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   beginQueuedRunEdit,

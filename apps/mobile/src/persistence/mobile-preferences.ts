@@ -164,12 +164,7 @@ export interface Preferences {
   readonly connectionTracesEnabled?: boolean;
   readonly connectOnboardingOptOutAccounts?: ReadonlyArray<string>;
   readonly collapsedProjectGroups?: readonly string[];
-<<<<<<< HEAD
-  readonly dismissedDatabaseStorageNotices?: readonly string[];
   /** Per host, when the newest hosted relay device this phone has announced first signed in. */
-=======
-  /** Per host, when the newest T3 Connect device this phone has announced first signed in. */
->>>>>>> upstream/main
   readonly connectDevicesSeenThrough?: Readonly<Record<string, number>>;
   readonly hostPressureDismissals?: HostPressureDismissals;
   /** The store release whose update notice was swiped away. */

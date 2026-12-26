@@ -1,11 +1,7 @@
-<<<<<<< HEAD
-import { isRelayAssetUrl } from "../agentd/relay/relayAssets";
-import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
-import type { EnvironmentId, UserInputAttachments } from "@t3tools/contracts";
-=======
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { UserInputAttachments } from "@t3tools/contracts/providerPolicy";
->>>>>>> upstream/main
+import { isRelayAssetUrl } from "../agentd/relay/relayAssets";
+import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
 import { Image } from "expo-image";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";

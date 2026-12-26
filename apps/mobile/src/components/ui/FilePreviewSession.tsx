@@ -13,11 +13,8 @@ import { isRelayAssetUrl } from "../../features/agentd/relay/relayAssets";
 import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import {
   downloadAndShareAttachment,
-<<<<<<< HEAD
   downloadAttachmentForPreview,
-=======
   isFileResponseMismatch,
->>>>>>> upstream/main
   nativeViewerErrorMessage,
   shareLocalAttachment,
 } from "../../lib/attachmentDownload";

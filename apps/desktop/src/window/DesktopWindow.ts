@@ -13,18 +13,10 @@ import * as Semaphore from "effect/Semaphore";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
-<<<<<<< HEAD
-import {
-  type DatabaseMigrationProgress,
-  type DesktopSnapShotEvent,
-  DEFAULT_CLIENT_SETTINGS,
-  LIBRAOS_CLOUD_ORIGIN,
-} from "@t3tools/contracts";
-=======
 import type { DesktopSnapShotEvent } from "@t3tools/contracts/ipc";
 import type { DatabaseMigrationProgress } from "@t3tools/contracts/server";
+import { LIBRAOS_CLOUD_ORIGIN } from "@t3tools/contracts/libraosGateway";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
->>>>>>> upstream/main
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";
 import * as DesktopClerk from "../app/DesktopClerk.ts";
