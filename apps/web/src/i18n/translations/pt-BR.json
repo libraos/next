@@ -28411,5 +28411,6 @@
   "8cc7a2ba66a63ed9": "Não foi possível acessar o LibraOS Engine para verificar o Cloud Workers. Tente novamente ou escolha “Editar” e defina “Executar em” como “Esta máquina” para executar esta tarefa aqui.",
   "b1bd426a4874ea37": "Não enviada",
   "fa94240acdc13887": "Recusada",
-  "67b17cd278d0e549": "Uma tarefa na nuvem não precisa de orçamento: o orçamento sugerido da sua conta define o limite. Os minutos ainda valem nesta máquina."
+  "67b17cd278d0e549": "Uma tarefa na nuvem não precisa de orçamento: o orçamento sugerido da sua conta define o limite. Os minutos ainda valem nesta máquina.",
+  "7c4e42d6ae7a853b": "Um início anterior desta tarefa chegou ao LibraOS Engine. Confira Background tasks antes de iniciá-la novamente."
 }

@@ -3737,6 +3737,59 @@ it("repeats an automatic Start's key after a lost answer and follows a cloud off
   await expect.element(page.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 });
 
+it("sends an unanswered automatic Start's own request again from a reopened dialog, and a new key once it can't make a second task", async () => {
+  setupRouting();
+  const failure = (message: string) =>
+    AsyncResult.failure(Cause.fail(new AgentdCommandError({ notSetUp: false, message })));
+  const inputs = () =>
+    state.start.mock.calls.map(
+      ([call]) => call.input as { idem?: string; budget?: string; push?: boolean },
+    );
+  const start = () => page.getByRole("button", { name: "Start", exact: true }).click();
+  const write = async (goal: string) => {
+    await userEvent.fill(page.getByLabelText("Goal"), goal);
+    await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  };
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 2 };
+  state.start.mockResolvedValueOnce(failure("timed out"));
+  {
+    await using _screen = await renderDialog();
+    await write("Fix the lost answer");
+    await page.getByRole("button", { name: "Push and run in cloud" }).click();
+    await expect.element(page.getByText("timed out")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  // The push went through, so nothing offers it now: Engine refuses the key without it.
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 0 };
+  openStartTaskDialog(threadRef);
+  await using _again = await renderDialog();
+  await write("Fix the lost answer");
+  // Engine cancelled the first one's task, so its key makes no other: the next goes on by itself.
+  state.start
+    .mockResolvedValueOnce(
+      failure("error: the task this --idem key made, hof-aabbcc, was cancelled (…); use a new key"),
+    )
+    .mockResolvedValueOnce(failure("timed out again"));
+  await start();
+  await expect.element(page.getByText("timed out again")).toBeVisible();
+  const [first, repeated, fresh] = inputs();
+  expect(first).toMatchObject({ where: "auto", push: true });
+  expect(repeated).toEqual(first);
+  expect(fresh?.idem).not.toBe(first?.idem);
+  state.start.mockResolvedValueOnce(failure("timed out"));
+  await write("Fix the lost answer twice");
+  await start();
+  await expect.poll(() => inputs().length).toBe(4);
+  expect(inputs()[3]?.idem).not.toBe(fresh?.idem);
+  state.start.mockResolvedValueOnce(
+    failure("error: idempotency key reused with different request"),
+  );
+  await start();
+  await expect
+    .element(page.getByText(/An earlier Start of this task reached LibraOS Engine/))
+    .toBeVisible();
+});
+
 it("says an automatic cloud task's cap from credits and what recent jobs on its worker's tool cost", async () => {
   setupRouting({ funding: "credits", availableNowPercent: null });
   state.defaults = { estimate: { ...estimate, low: 0.1, high: 0.2 }, check: null };

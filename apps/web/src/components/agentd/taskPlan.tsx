@@ -16,8 +16,6 @@ import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
-import { randomUUID } from "../../lib/utils";
-
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { updateClientSettings, useClientSettings, usePrimarySettings } from "~/hooks/useSettings";
 import {
@@ -86,8 +84,14 @@ import { getAppModalReturnThreadTarget } from "../sidebar/mainAppLocation";
 import { modalReturnThreadRef } from "./AgentdPage.logic";
 import { libraosTeamOwner } from "./libraosAccount.logic";
 import { memberLimitKind } from "./threadTaskCard.logic";
+import { keyedStartRefusal, taskStartRequest } from "./taskStartRequests";
 
 const isCommandError = Schema.is(AgentdCommandError);
+
+function startRefusal(result: Parameters<typeof squashAtomCommandFailure>[0]) {
+  const failure = squashAtomCommandFailure(result);
+  return isCommandError(failure) ? keyedStartRefusal(failure.message) : null;
+}
 
 /** The session's project directory, where a task from it runs; a draft thread uses its project's. */
 export function useTaskDirectory(threadRef: ScopedThreadRef | null) {
@@ -210,8 +214,6 @@ export function useTaskPlan({
   const taskThread = useQuietThreadShell(threadRef);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
-  // The request key of the last task sent to a workspace, kept while the task stays the same.
-  const requestRef = useRef<{ readonly task: string; readonly key: string } | null>(null);
   const workerDefaults = useWorkerDefaults();
   const resolve = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
@@ -318,9 +320,9 @@ export function useTaskPlan({
       ? route.reason
       : null;
   const promptKey = allowancePromptKey(window, new Date(nowMs));
-  // A team member can't upgrade or buy: the team's admin does, so the prompt isn't theirs.
   // Engine's own refusal at Start (another task took the allowance after the preview).
   const [lateMoney, setLateMoney] = useState<string | null>(null);
+  // A team member can't upgrade or buy: the team's admin does, so the prompt isn't theirs.
   const accountMember = route?.member === true;
   const predictedPrompt =
     moneyReason !== null &&
@@ -709,7 +711,7 @@ export function useTaskPlan({
     };
     const input =
       inWorkspace !== null
-        ? inside && { ...inside, idem: requestKey(requestRef, JSON.stringify(inside)) }
+        ? inside
         : cloud.enabled
           ? cloud.input && {
               goal,
@@ -722,14 +724,38 @@ export function useTaskPlan({
           : here && {
               ...here,
               ...(trustClaudeFolder ? { trustClaudeFolder } : {}),
-              // Engine may push and bill a cloud job: Start again after a lost answer is the same
-              // request, answered with the first task.
-              ...(automatic ? { idem: requestKey(requestRef, JSON.stringify(here)) } : {}),
             };
     if (!input) return { kind: "refused", reason: gt`LibraOS Engine could not start the task.` };
     // The prompt was in view for this Start: once per window, not again on the next task.
     if (predictedPrompt !== null) recordAllowanceWindow();
-    const result = await startTask({ environmentId, input });
+    // Engine may push, bill a cloud job or start a workspace's worker before its answer is lost:
+    // Start again on the same task is then the same request, answered with the first one's task.
+    const keyed = inWorkspace !== null || (automatic && !cloud.enabled);
+    const send = async () => {
+      if (!keyed || "cloud" in input) return startTask({ environmentId, input });
+      const task = {
+        ...validation.input,
+        budget: fields.budget.trim(),
+        ...(route.noCheck === true ? { check: null } : {}),
+        cwd,
+        worker,
+        workspace: inWorkspace,
+      };
+      const { request, answered } = taskStartRequest(environmentId, task, input);
+      const sent = await startTask({
+        environmentId,
+        input: { ...request, ...(trustClaudeFolder ? { trustClaudeFolder } : {}) },
+      });
+      if (sent._tag === "Success") answered(null);
+      else {
+        const failure = squashAtomCommandFailure(sent);
+        if (isCommandError(failure)) answered(failure.message);
+      }
+      return sent;
+    };
+    let result = await send();
+    // The first Start's task was made and cancelled, so nothing of it runs: this one is new.
+    if (result._tag === "Failure" && startRefusal(result) === "cancelled") result = await send();
     // What Engine said of this check on this machine flags it beside the field until it runs.
     const checked = inWorkspace === null && !cloud.enabled && route.noCheck !== true;
     const noted = (error: unknown) => {
@@ -754,6 +780,11 @@ export function useTaskPlan({
             failure.wrongKeyFile === "openai"
               ? gt`The file in the OpenAI key field holds an Anthropic key, so nothing was submitted. Put each key file in its own provider’s field.`
               : gt`The file in the Anthropic key field holds an OpenAI key, so nothing was submitted. Put each key file in its own provider’s field.`,
+        };
+      if (keyed && startRefusal(result) === "changed")
+        return {
+          kind: "refused",
+          reason: gt`An earlier Start of this task reached LibraOS Engine. Check Background tasks before starting it again.`,
         };
       return {
         kind: "failed",
@@ -1075,13 +1106,4 @@ export function TaskAcceptRepair({
       ) : null}
     </div>
   );
-}
-
-/** One key per task as written: pressing Start again for the same task repeats the key. */
-function requestKey(
-  last: { current: { readonly task: string; readonly key: string } | null },
-  task: string,
-): string {
-  if (last.current?.task !== task) last.current = { task, key: `next-${randomUUID()}` };
-  return last.current.key;
 }

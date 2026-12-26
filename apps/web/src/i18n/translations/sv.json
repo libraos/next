@@ -28216,5 +28216,6 @@
   "8cc7a2ba66a63ed9": "Det gick inte att nå LibraOS Engine för att kontrollera Cloud Workers. Försök igen, eller välj ”Redigera” och ställ ”Kör på” på ”Den här datorn” för att köra uppgiften här.",
   "b1bd426a4874ea37": "Inte skickad",
   "fa94240acdc13887": "Avvisad",
-  "67b17cd278d0e549": "En uppgift i molnet behöver ingen budget: kontots föreslagna budget sätter gränsen. Minuterna gäller fortfarande på den här datorn."
+  "67b17cd278d0e549": "En uppgift i molnet behöver ingen budget: kontots föreslagna budget sätter gränsen. Minuterna gäller fortfarande på den här datorn.",
+  "7c4e42d6ae7a853b": "En tidigare start av den här uppgiften nådde LibraOS Engine. Kontrollera Background tasks innan du startar den igen."
 }

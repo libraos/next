@@ -778,12 +778,12 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     Effect.orElseSucceed(() => false),
   );
 
-  /** Whether this Engine's `new` takes `--idem`; false for an older one or none that answers. */
+  // No answer fails the Start: one sent without its key could repeat an earlier one.
   const newIdem = Effect.gen(function* () {
     const command = yield* binary;
     const version = (yield* run(agentdArgs.version(), { command })).trim();
     return yield* Cache.get(newKeys, [command, version]);
-  }).pipe(Effect.orElseSucceed(() => false));
+  });
 
   const setModelSource = Effect.fn("AgentdCloud.setModelSource")(function* (
     modelSource: AgentdCloudModelSource,

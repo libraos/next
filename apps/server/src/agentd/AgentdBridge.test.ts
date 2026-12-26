@@ -4985,6 +4985,19 @@ describe("AgentdBridge cloud-first routing", () => {
     }),
   );
 
+  it.effect("starts nothing when Engine doesn't say whether new takes the key", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge(
+        { AGENTD_BIN: process.execPath },
+        engine(calls, { newHelp: "" }),
+      );
+      const input = yield* decodeStartTask({ ...routedInput, idem: "next-a1" });
+      yield* Effect.flip(bridge.startTask(input));
+      expect(calls.filter((args) => args[0] === "new" && args[1] !== "--help")).toEqual([]);
+    }),
+  );
+
   it.effect("reports a task Engine kept on this machine with its reason", () =>
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];

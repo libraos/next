@@ -30185,5 +30185,6 @@
   "8cc7a2ba66a63ed9": "Couldn’t reach LibraOS Engine to check Cloud Workers. Retry, or choose Edit and set Run on to This machine to run this task here.",
   "b1bd426a4874ea37": "Nie przesłano",
   "fa94240acdc13887": "Odrzucono",
-  "67b17cd278d0e549": "A task in the cloud needs no budget: your account’s suggested budget sets its limit. The minutes still apply on this machine."
+  "67b17cd278d0e549": "A task in the cloud needs no budget: your account’s suggested budget sets its limit. The minutes still apply on this machine.",
+  "7c4e42d6ae7a853b": "Wcześniejsze uruchomienie tego zadania dotarło do LibraOS Engine. Sprawdź Background tasks, zanim uruchomisz je ponownie."
 }
