@@ -56,19 +56,34 @@ flow() {
   for attempt in 1 2 3; do
     local dir="$out/maestro/$name-$attempt"
     [ "$attempt" = 1 ] || "$before"
+    local stalls
+    stalls=$(host_stalls)
     local env=()
     [ -z "$uses_host" ] || env=("${host_env[@]}")
     if maestro test --test-output-dir "$dir" ${env[@]+"${env[@]}"} "$file" 2>&1 | tee "$dir.log"; then
       return 0
     fi
-    if ! device_lost "$dir.log" "$dir" || [ "$attempt" = 3 ]; then
+    [ "$attempt" != 3 ] || return 1
+    if device_lost "$dir.log" "$dir"; then
+      echo "adb lost the device during $name; running it again." >&2
+    elif host_stalled_since "$stalls"; then
+      echo "this machine stalled the server during $name; running it again." >&2
+    else
       return 1
     fi
-    echo "adb lost the device during $name; running it again." >&2
     steady_device || return 1
   done
 }
 nothing() { :; }
+
+# On a macOS runner the server's event loop has stalled for up to 27 s (#677), longer than the app
+# waits for it. The server logs each stall when it next samples, every 30 s, so give the last one
+# time to arrive. A flow that fails without one is not run again.
+host_stalls() { grep -c 'event loop stalled for' "$out/host/server.log" 2>/dev/null || true; }
+host_stalled_since() {
+  sleep 35
+  [ "$(host_stalls)" -gt "${1:-0}" ]
+}
 
 # The emulator can drop several times within a minute, which used to spend all three attempts in
 # one burst; so wait until adb has seen it online and booted for 20 s in a row (at most 5 min).
