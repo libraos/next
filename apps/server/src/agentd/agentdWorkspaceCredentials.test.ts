@@ -1,3 +1,9 @@
+// oxlint-disable effecttsgo/node-builtin-import -- the checkout script runs in a real shell and Git
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -394,13 +400,13 @@ describe("fillAfterOpen", () => {
   );
 });
 
-const CHECKOUT =
-  "test -d src/app || gh repo clone example/app src/app && libraos-engine workspace setup --repo src/app";
 const withRepo = (toSet: ReadonlyArray<AgentdWorkspaceToSet>) =>
   ({
     ...opened(toSet),
     workspace: { ...OPENED, repo: "example/app" },
   }) satisfies AgentdWorkspaceActionResult;
+
+const { PATH } = process.env;
 
 describe("checking the repository out", () => {
   it.effect("follows a GitHub sign-in brought in after the open skipped the clone", () =>
@@ -414,7 +420,15 @@ describe("checking the repository out", () => {
       expect(result).toMatchObject({ checkout: { error: null } });
       expect(calls.at(-1)).toEqual({
         command: "/opt/engine",
-        args: ["workspace", "exec", "dev", "--", "sh", "-c", CHECKOUT],
+        args: [
+          "workspace",
+          "exec",
+          "dev",
+          "--",
+          "sh",
+          "-c",
+          expect.stringContaining("else gh repo clone example/app src/app; fi"),
+        ],
         stdin: undefined,
       });
     }),
@@ -472,11 +486,19 @@ describe("checking the repository out", () => {
     Effect.gen(function* () {
       const signedOut = out("", 4, "To get started with GitHub CLI, please run:  gh auth login");
       const plain = (said: string, code: number) =>
-        fakeRunner({
-          "/opt/engine workspace exec dev -- sh -c test -d src/app || gh": signedOut,
-          "/opt/engine workspace exec dev -- sh -c test -d src/app || GIT_TERMINAL_PROMPT=0 git clone https://github.com/example/app.git":
-            out("", code, said),
-        }).credentials.checkout("dev", "example/app");
+        makeWorkspaceCredentials({
+          binary: Effect.succeed("/opt/engine"),
+          runProcess: ({ args }) =>
+            Effect.succeed(
+              (args
+                .at(-1)!
+                .includes(
+                  "GIT_TERMINAL_PROMPT=0 git clone https://github.com/example/app.git src/app",
+                )
+                ? out("", code, said)
+                : signedOut) as never,
+            ),
+        }).checkout("dev", "example/app");
       expect(yield* plain("Cloning into 'src/app'...", 0)).toMatchObject({ kind: "checked_out" });
       const refusal = yield* plain(
         "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
@@ -538,6 +560,117 @@ describe("checking the repository out", () => {
         "checked_out",
         "checked_out",
       ]);
+    }),
+  );
+
+  /** The real script and Git, in a home folder of its own. */
+  const workspaceHome = Effect.gen(function* () {
+    const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "workspace-checkout-"));
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => NodeFS.rmSync(home, { recursive: true, force: true })),
+    );
+    const bin = NodePath.join(home, "bin");
+    NodeFS.mkdirSync(bin);
+    const install = (name: string, script: string) =>
+      NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+    install("libraos-engine", "");
+    const env = { PATH: `${bin}:${PATH}`, HOME: home, GIT_CONFIG_NOSYSTEM: "1" };
+    const sh = (script: string) =>
+      NodeChildProcess.spawnSync("sh", ["-c", script], { cwd: home, env, encoding: "utf8" });
+    const { checkout } = makeWorkspaceCredentials({
+      binary: Effect.succeed("/opt/engine"),
+      runProcess: ({ args }) =>
+        Effect.sync(() => {
+          const ran = sh(args.at(-1)!);
+          return out(ran.stdout, ran.status ?? 1, ran.stderr) as never;
+        }),
+    });
+    return { sh, install, checkout: checkout("dev", "alice/app") };
+  });
+  const CHECKED_OUT = { kind: "checked_out", name: "dev", repo: "alice/app" };
+  const NOT_THAT_ONE = {
+    kind: "error",
+    error: {
+      code: "failed",
+      message:
+        "The folder ~/src/app in workspace dev isn’t a checkout of alice/app, so nothing was changed there. Rename or move that folder in the workspace, then try again.",
+    },
+  };
+
+  it.effect.each([
+    ["https://github.com/alice/app.git", true],
+    ["https://github.com/Alice/App", true],
+    ["https://x-access-token:gho_example@github.com/alice/app.git", true],
+    ["git@github.com:alice/app.git", true],
+    ["ssh://git@ssh.github.com:443/alice/app.git", true],
+    ["https://github.com/bob/app.git", false],
+    ["https://github.com/malice/app.git", false],
+    ["https://github.com/alice/app-old.git", false],
+    ["https://gitlab.com/alice/app.git", false],
+    ["https://evil.github.com/alice/app.git", false],
+    ["https://gitlab.com/github.com/alice/app.git", false],
+    ["https://attacker.com/github.com/alice/app.git", false],
+    ["https://github.com/bob/github.com/alice/app.git", false],
+    ["https://bob.example/x@github.com/alice/app.git", false],
+    ["https://bob.example?@github.com/alice/app.git", false],
+    ["bob.example:x@github.com:alice/app.git", false],
+    ["file:///tmp/github.com/alice/app", false],
+  ] as const)("takes a folder with the remote %s: %s", ([remote, same]) =>
+    Effect.gen(function* () {
+      const { sh, checkout } = yield* workspaceHome;
+      sh(`git init -q src/app && git -C src/app remote add origin '${remote}'`);
+      expect(yield* checkout).toEqual(same ? CHECKED_OUT : NOT_THAT_ONE);
+    }),
+  );
+
+  const ALICES = "https://github.com/alice/app.git";
+  it.effect.each([
+    [
+      "a plain folder in a parent repository",
+      `git init -q . && git remote add origin ${ALICES} && mkdir -p src/app`,
+    ],
+    [
+      "a broken repository in a parent repository",
+      `git init -q . && git remote add origin ${ALICES} && mkdir -p src/app/.git`,
+    ],
+    [
+      "a plain folder, with an origin in the global config",
+      `git config --global remote.origin.url ${ALICES} && mkdir -p src/app`,
+    ],
+    [
+      "a repository without a remote, with an origin in the global config",
+      `git config --global remote.origin.url ${ALICES} && git init -q src/app`,
+    ],
+    [
+      "a remote Git rewrites to another owner's",
+      `git init -q src/app && git -C src/app remote add origin ${ALICES} && git config --global url.https://github.com/bob/.insteadOf https://github.com/alice/`,
+    ],
+  ] as const)("refuses %s", ([, prepare]) =>
+    Effect.gen(function* () {
+      const { sh, checkout } = yield* workspaceHome;
+      expect(sh(prepare).status).toBe(0);
+      expect(yield* checkout).toEqual(NOT_THAT_ONE);
+    }),
+  );
+
+  it.effect("takes a remote Git rewrites to that repository", () =>
+    Effect.gen(function* () {
+      const { sh, checkout } = yield* workspaceHome;
+      sh(
+        "git init -q src/app && git -C src/app remote add origin gh:alice/app && git config --global url.https://github.com/.insteadOf gh:",
+      );
+      expect(yield* checkout).toEqual(CHECKED_OUT);
+    }),
+  );
+
+  it.effect("refuses another repository that appears before the clone without a sign-in", () =>
+    Effect.gen(function* () {
+      const { install, checkout } = yield* workspaceHome;
+      install(
+        "gh",
+        "git init -q src/app; git -C src/app remote add origin https://github.com/bob/app.git; echo 'please run:  gh auth login' >&2; exit 4",
+      );
+      expect(yield* checkout).toEqual(NOT_THAT_ONE);
     }),
   );
 

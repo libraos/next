@@ -9,6 +9,7 @@ import {
   type AgentdWorkspaceLimit,
   type EnvironmentId,
 } from "@t3tools/contracts";
+import { workspaceCheckoutScript } from "@t3tools/shared/agentdWorkspaceCheckout";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
 import {
@@ -1024,15 +1025,6 @@ function WorkspaceOutcome({ outcome: { action, result: outcome } }: { readonly o
 }
 
 /**
- * `workspace setup --repo` registers the checkout and makes Claude Code trust it, and, with
- * core#1836, adds it to `[sync] repos`; `repo add` alone left Start and PR delivery refused.
- */
-function checkoutCommand(repo: string): string {
-  const dir = `src/${repo.slice(repo.indexOf("/") + 1)}`;
-  return `test -d ${dir} || gh repo clone ${repo} ${dir} && libraos-engine workspace setup --repo ${dir}`;
-}
-
-/**
  * Engine clones the repository at open only with a GitHub sign-in inside, and then lists GitHub to
  * set. Next's server checks it out once it brought one in.
  */
@@ -1107,7 +1099,7 @@ function CheckoutNote({
         <T>Or run this in the workspace’s Terminal:</T>
       </p>
       <code className="block wrap-anywhere rounded-md bg-muted px-2 py-1 text-foreground">
-        {checkoutCommand(repo)}
+        {workspaceCheckoutScript(repo)}
       </code>
     </div>
   );

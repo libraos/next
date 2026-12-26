@@ -1,4 +1,5 @@
 import {
+  scopedProjectKey,
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
@@ -26,6 +27,7 @@ import {
   EnvironmentId,
   isLibraosGatewayInstanceId,
   type ModelSelection,
+  repositoryGroupingKeyOf,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import * as Equal from "effect/Equal";
@@ -64,6 +66,7 @@ import {
   CLOUD_ACCOUNTS_KEY,
   CloudAccounts,
   type CloudCheckout,
+  CloudCheckouts,
   type CloudFiles,
   type CloudLimits,
   type CloudRunDeps,
@@ -77,7 +80,6 @@ import {
   type RunOnTarget,
   type UsedWorkspace,
   agreementNeeded,
-  checkedOutFrom,
   checkoutFolder,
   choiceFor,
   ensureRunOnTarget,
@@ -93,6 +95,7 @@ import {
   runOnTargetOf,
   sameTerms,
   withLastUsed,
+  withRepository,
   workspacePlace,
 } from "./cloudRun.logic";
 import {
@@ -556,13 +559,17 @@ const inWorkspace = (project: EnvironmentProject) =>
 
 const refOf = (project: EnvironmentProject) => scopeProjectRef(project.environmentId, project.id);
 
+const CLOUD_CHECKOUTS_KEY = "libraos:cloud-checkouts:v1";
+
 /**
- * The project whose repository Cloud gets: itself, or for a workspace's with no known remote the
- * one on this computer that it was checked out from (core#2191).
+ * The project with the repository Cloud gets: the one it names, or for a workspace's with no known
+ * remote the one this app had checked out there (core#2196).
  */
-function repositoryProject(source: EnvironmentProject, engine: EnvironmentId): EnvironmentProject {
+function repositoryProject(source: EnvironmentProject): EnvironmentProject {
   if (remoteUrlOf(source) !== "" || !inWorkspace(source)) return source;
-  return checkedOutFrom(source, readProjects(), engine) ?? source;
+  const checkouts = readLocalStorageValue(CLOUD_CHECKOUTS_KEY, {}, CloudCheckouts);
+  const repo = checkouts[scopedProjectKey(refOf(source))];
+  return repo === undefined ? source : withRepository(source, repo);
 }
 
 /**
@@ -775,26 +782,28 @@ async function ensureProjectOn(
         msg`${{ machine: readEnvironment(environmentId)?.label ?? environmentId }} didn’t answer. Check that it is on, then retry.`,
       ),
     );
-  const source = cloud === null ? project : repositoryProject(project, engine);
+  if (cloud !== null && options.without !== null)
+    return homeProjectOn(environmentId, options.without);
+  // On that very workspace already.
+  if (project.environmentId === environmentId && inWorkspace(project)) return refOf(project);
+  const source = cloud === null ? project : repositoryProject(project);
   const remoteUrl = remoteUrlOf(source);
   if (remoteUrl === "") {
     if (cloud === null)
       throw new Error(m(msg("This project has no Git remote to clone on another machine.")));
-    if (options.without !== null) return homeProjectOn(environmentId, options.without);
-    // On that very workspace already.
-    if (project.environmentId === environmentId) return scopeProjectRef(environmentId, project.id);
     const folder = copiedFolder(project, engine);
     if (folder === null) throw projectElsewhere();
     return copyFolderTo(folder, cloud.workspace).catch((cause: unknown) => {
       throw new Error(folderProblem(cause));
     });
   }
-  const key = source.repositoryIdentity?.canonicalKey;
+  // By its own remote: two forks of one repository are not the same project.
+  const keyOf = ({ repositoryIdentity }: EnvironmentProject) =>
+    repositoryIdentity ? repositoryGroupingKeyOf(repositoryIdentity) : undefined;
+  const key = keyOf(source);
   const there = key
     ? readProjects().find(
-        (project) =>
-          project.environmentId === environmentId &&
-          project.repositoryIdentity?.canonicalKey === key,
+        (project) => project.environmentId === environmentId && keyOf(project) === key,
       )
     : undefined;
   if (there) return scopeProjectRef(environmentId, there.id);
@@ -806,7 +815,14 @@ async function ensureProjectOn(
     // Where the checkout puts it, as the Machines page's command names it.
     register: async (repo) => {
       const cwd = `${await homeOf(environmentId)}${checkoutFolder(repo)}`;
-      return { ref: await projectAt(environmentId, cwd, source.title), cwd };
+      const ref = await projectAt(environmentId, cwd, source.title);
+      writeLocalStorageValue(
+        CLOUD_CHECKOUTS_KEY,
+        (checkouts) => ({ ...checkouts, [scopedProjectKey(ref)]: repo }),
+        {},
+        CloudCheckouts,
+      );
+      return { ref, cwd };
     },
     clone: () => cloneProjectOn(source, environmentId, remoteUrl),
     switchBranch: (cwd, branch) => switchToBranch(environmentId, cwd, branch),
@@ -865,14 +881,14 @@ export function cloudRunDeps(
   branch: string | null,
   files: FilesToCloud,
 ): Omit<CloudRunDeps, "askAgreement" | "askGitHub" | "checkTerms" | "start"> {
-  const remoteUrl = remoteUrlOf(repositoryProject(source, engine));
-  const repo = githubRepositoryOf(remoteUrl);
   const copies = files === "copy";
-  const leavesFiles = files === "left-behind";
-  const noProject =
-    isScratchProject(source, scratchRootOf(source.environmentId)) ||
-    (leavesFiles && inWorkspace(source));
-  const without = noProject ? "no-project" : leavesFiles ? "left-behind" : null;
+  // "Send without a project" stands, also when the project's remote is found after it (core#2196).
+  const leavesProject = files === "left-behind" && inWorkspace(source);
+  const remoteUrl = leavesProject ? "" : remoteUrlOf(repositoryProject(source));
+  const repo = githubRepositoryOf(remoteUrl);
+  const noProject = leavesProject || isScratchProject(source, scratchRootOf(source.environmentId));
+  const leftBehind = noProject ? "no-project" : files === "left-behind" ? "left-behind" : null;
+  const without = remoteUrl === "" ? leftBehind : null;
   return {
     checkProject: (workspace) => {
       if (copies || remoteUrl !== "" || without !== null) return;
@@ -1342,7 +1358,7 @@ export async function startRunOn(input: {
           const repository =
             (projectRef.environmentId === source.environmentId &&
               projectRef.projectId === source.id) ||
-            remoteUrlOf(repositoryProject(source, engine ?? source.environmentId)) !== "";
+            (!(leaves && inWorkspace(source)) && remoteUrlOf(repositoryProject(source)) !== "");
           const before = drafts.getDraftSession(draftId);
           if (before !== null) carryFanoutSelections(before, projectRef.environmentId);
           drafts.setDraftThreadContext(draftId, {

@@ -615,6 +615,7 @@ it("says why a checkout failed, and tries again on a click", async () => {
   await page.getByRole("button", { name: "Open workspace" }).click();
   await expect.element(page.getByText("Could not resolve to a Repository")).toBeVisible();
   await expect.element(page.getByText(/gh repo clone example\/app/)).toBeVisible();
+  await expect.element(page.getByText(/remote get-url origin/)).toBeVisible();
 
   fake.run.mockResolvedValueOnce({
     _tag: "Success",

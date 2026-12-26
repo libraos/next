@@ -303,6 +303,32 @@ const PRIVATE = {
 } as const;
 /** Its copy in a workspace whose server never told this app the Git remote. */
 const PRIVATE_COPY = { id: ProjectId.make("project-private-copy"), title: PRIVATE.title };
+/** Two forks of one repository, by their owners. */
+const forkOf = (owner: string) => ({
+  id: ProjectId.make(`project-fork-${owner}`),
+  title: `${owner}/fork`,
+  repositoryIdentity: {
+    canonicalKey: "github.com/central/fork",
+    locator: {
+      source: "git-remote" as const,
+      remoteName: "upstream",
+      remoteUrl: "https://github.com/central/fork.git",
+    },
+    origin: {
+      canonicalKey: `github.com/${owner}/fork`,
+      remoteUrl: `https://github.com/${owner}/fork.git`,
+    },
+  },
+});
+const BOBS_FORK = forkOf("bob");
+const ALICES_FORK = forkOf("alice");
+const CHECKOUTS_KEY = "libraos:cloud-checkouts:v1";
+/** This app had the first workspace check `PRIVATE_COPY` out. */
+const checkedOutCopy = () =>
+  localStorage.setItem(
+    CHECKOUTS_KEY,
+    JSON.stringify({ [`${CLOUD}:${PRIVATE_COPY.id}`]: "alice/private" }),
+  );
 const ACCOUNT = "me@example.com";
 const AGREEMENT = {
   version: "3.5",
@@ -2092,7 +2118,11 @@ async function twoPeople(
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaceAction, (input: AgentdWorkspaceActionInput) =>
       Effect.sync(() => {
-        asked.push(`${input.action} ${input.name}`);
+        asked.push(
+          [input.action, input.name, ...(input.action === "checkout" ? [input.repo] : [])].join(
+            " ",
+          ),
+        );
         if (input.action === "open")
           rows.push({ name: input.name, of: signedIn!, machine: SECOND_CLOUD });
         if (input.action === "checkout")
@@ -2117,6 +2147,7 @@ async function twoPeople(
     defaultModels.delete(SECOND_CLOUD);
     forgetCloudMachine("cloud-2");
     localStorage.removeItem("libraos:cloud-machine-accounts:v1");
+    localStorage.removeItem(CHECKOUTS_KEY);
   });
   await readAccount();
   await readEngineAgain();
@@ -2270,7 +2301,7 @@ async function chatOnFirstCloud(
       listed: true,
       here: ENTERPRISE_HERE,
       there: ENTERPRISE_THERE,
-      more: [PRIVATE, PRIVATE_COPY],
+      more: [PRIVATE, PRIVATE_COPY, BOBS_FORK, ALICES_FORK],
       scratch: on === HOME,
     }),
   );
@@ -2390,7 +2421,7 @@ it.for([
 
 it.for([
   ["the remote it names", PRIVATE.id],
-  ["the remote of the project on this computer it was copied from", PRIVATE_COPY.id],
+  ["the repository this app had checked out there", PRIVATE_COPY.id],
 ] as const)(
   "a new chat from another account's copy of a project gets its repository in the person's own workspace, by %s (core#2191)",
   async ([, project]) => {
@@ -2401,6 +2432,7 @@ it.for([
       project,
     );
     const { cloud, people, draftId } = chat;
+    if (project === PRIVATE_COPY.id) checkedOutCopy();
     await using _second = await addMachine(SECOND_CLOUD, "Cloud of the second");
     cloud.control.github = "github_sign_in_needed";
     await people.signIn(SECOND);
@@ -2413,14 +2445,83 @@ it.for([
     cloud.control.github = null;
     await act(() => goOn(draftId));
     await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
-    expect(people.commands()).toEqual(["open cloud-2", "checkout cloud-2", "checkout cloud-2"]);
+    expect(people.commands()).toEqual([
+      "open cloud-2",
+      "checkout cloud-2 alice/private",
+      "checkout cloud-2 alice/private",
+    ]);
     // At the checkout's folder there.
     expect(cloud.launches[0]).toMatchObject({ projectId: PRIVATE.id });
     expect(useComposerDraftStore.getState().getDraftSession(draftId)?.environmentId).toBe(
       SECOND_CLOUD,
     );
+    expect(JSON.parse(localStorage.getItem(CHECKOUTS_KEY)!)).toMatchObject({
+      [`${SECOND_CLOUD}:${PRIVATE.id}`]: "alice/private",
+    });
   },
 );
+
+it("a project on this computer with the same name and folder doesn't tell the repository of another account's: the chat asks, and goes without a project though its remote is found then (core#2196)", async () => {
+  await using chat = await chatOnFirstCloud(
+    "company-others-same-name",
+    undefined,
+    undefined,
+    PRIVATE_COPY.id,
+  );
+  const { cloud, people } = chat;
+  await using _second = await addMachine(SECOND_CLOUD, "Cloud of the second");
+  await people.signIn(SECOND);
+  await type("Change the price");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByText("Not sent yet: this project is in another account’s cloud workspace"))
+    .toBeVisible();
+  expect(composerText()).toBe("Change the price");
+  expect(people.commands()).toEqual([]);
+  expect(cloud.launches).toHaveLength(0);
+
+  checkedOutCopy();
+  await page.getByRole("button", { name: "Send without a project", exact: true }).click();
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(people.commands()).toEqual(["open cloud-2"]);
+  expect(cloud.launches[0]).toMatchObject({ projectId: HOME });
+});
+
+it("another fork of the same repository in the person's workspace isn't taken for the project's (core#2196)", async () => {
+  await using chat = await chatOnFirstCloud(
+    "company-others-fork",
+    undefined,
+    undefined,
+    ALICES_FORK.id,
+  );
+  const { cloud, people } = chat;
+  await using _second = await addMachine(SECOND_CLOUD, "Cloud of the second");
+  await people.signIn(SECOND);
+  await type("Change the price");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ projectId: ALICES_FORK.id });
+});
+
+it("Cloud picked for a project that is on that workspace already uses it as it is, with no checkout (core#2196)", async () => {
+  await using chat = await chatOnFirstCloud(
+    "company-own-again",
+    undefined,
+    undefined,
+    PRIVATE_COPY.id,
+  );
+  const { cloud, people, draftId } = chat;
+  checkedOutCopy();
+  cloud.control.github = "github_sign_in_needed";
+  await act(() =>
+    setRunOnTarget(draftId, { kind: "cloud", account: companyAccount(FIRST), company: true }),
+  );
+  await type("Change the price");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ projectId: PRIVATE_COPY.id });
+  expect(people.commands()).toEqual([]);
+});
 
 it.for([
   ["another account's", "this project is in another account’s cloud workspace"],
