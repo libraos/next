@@ -23932,7 +23932,7 @@
   "92a25b63cc3bf98d": "Ambiente do servidor",
   "3273d954445bbc67": "Não foi possível verificar o ambiente do servidor",
   "af28cc71f5d384a9": "Nada detectado ainda",
-  "e66ec0ee0c0d48bf": "Instale o Git no servidor, adicione as integrações de hospedagem opcionais ou as credenciais de que seu workspace precisa e faça uma nova varredura.",
+  "c6429d78fcc413f0": "O Git é opcional e necessário para projetos de código e plugins. Adicione as integrações de hospedagem ou as credenciais de que seu workspace precisa e faça uma nova varredura.",
   "9f34376031ff77dd": "Verificar novamente o ambiente do servidor",
   "3de25d9875977472": "Provedores de controle de versão",
   "b1341a2ae07d83d1": [
@@ -23943,6 +23943,7 @@
     },
     " chegará em breve."
   ],
+  "6730559daa3f842e": "Opcional, necessário para projetos de código e plugins.",
   "1cb64331fcb2f890": [
     "Não disponível neste servidor: ",
     {

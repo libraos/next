@@ -4,6 +4,8 @@ LibraOS Next integrates with GitHub, GitLab, Forgejo, Gitea, Bitbucket, Azure De
 
 > Note: The agent tools for pull requests and issues (such as `link_pull_request`, `watch_pull_request`, and `link_issue`) are off by default. To offer them to agents, along with the other built-in thread, project, and worktree tools, set `"enableAgentOrchestrationTools": true` in the server's `userdata/settings.json`: `~/.agentd-desktop/userdata/settings.json` for the desktop app's server and `lnext`, or `~/.t3/userdata/settings.json` on a host added through **Settings → Environments → Add environment → SSH**. The pages and Git actions you use yourself are not affected.
 
+Git is optional. Chats and projects work without it; a new project is then a plain folder. Install Git when you want code projects, worktrees or plugins.
+
 ## Connect an account
 
 Install Git and authenticate on the machine running your LibraOS Next server (for remote environments, do this on the remote machine), then click **Rescan** in **Settings → Source control & issues**.

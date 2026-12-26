@@ -23786,7 +23786,7 @@
   "92a25b63cc3bf98d": "Servermiljö",
   "3273d954445bbc67": "Kunde inte genomsöka servermiljön",
   "af28cc71f5d384a9": "Inget har identifierats än",
-  "e66ec0ee0c0d48bf": "Installera Git på servern, lägg till valfria värdintegrationer eller autentiseringsuppgifter som din arbetsyta behöver och sök sedan igen.",
+  "c6429d78fcc413f0": "Git är valfritt och behövs för kodprojekt och plugins. Lägg till de värdintegrationer eller autentiseringsuppgifter som din arbetsyta behöver och sök sedan igen.",
   "9f34376031ff77dd": "Genomsök servermiljön igen",
   "3de25d9875977472": "Leverantörer av versionshantering",
   "b1341a2ae07d83d1": [
@@ -23797,6 +23797,7 @@
     },
     " kommer snart."
   ],
+  "6730559daa3f842e": "Valfritt, behövs för kodprojekt och plugins.",
   "1cb64331fcb2f890": [
     "Inte tillgängligt på den här servern: ",
     {

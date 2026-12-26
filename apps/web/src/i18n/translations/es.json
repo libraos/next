@@ -23908,7 +23908,7 @@
   "92a25b63cc3bf98d": "Entorno del servidor",
   "3273d954445bbc67": "No se pudo escanear el entorno del servidor",
   "af28cc71f5d384a9": "Aún no se ha detectado nada",
-  "e66ec0ee0c0d48bf": "Instala Git en el servidor, añade las integraciones de hosting opcionales o las credenciales que necesite tu espacio de trabajo y vuelve a escanear.",
+  "c6429d78fcc413f0": "Git es opcional y se necesita para proyectos de código y plugins. Añade las integraciones de hosting o las credenciales que necesite tu espacio de trabajo y vuelve a escanear.",
   "9f34376031ff77dd": "Volver a escanear el entorno del servidor",
   "3de25d9875977472": "Proveedores de control de versiones",
   "b1341a2ae07d83d1": [
@@ -23919,6 +23919,7 @@
     },
     " llegará pronto."
   ],
+  "6730559daa3f842e": "Opcional, necesario para proyectos de código y plugins.",
   "1cb64331fcb2f890": [
     "No disponible en este servidor: ",
     {
