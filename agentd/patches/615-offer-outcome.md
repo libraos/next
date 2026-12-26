@@ -1,5 +1,11 @@
 # A chat hand-off's outcome shows even when the turn loses Engine's answer
 
-No upstream file changes.
+- `apps/server/src/orchestration-v2/PullRequestSyncReactor.ts`: exports `COMMAND_START`, `shellScript` and `shellCode`, so a hand-off command is told from quoted text, heredocs and Codex's `sh -lc` wrapper by the parser that already does so for pull request commands.
 
-Each attempt an agent's turn makes to hand work to LibraOS Engine (its `handoff_offer` tool, `tools_more` or a Code Mode script calling it, or an `agentd handoff offer` command in a shell) is followed on its own, also after the turn ends, until its outcome is shown. Only Engine's own offer answer is a receipt, and it links that task's card, a shell offer's too. A command that runs several offers links each answer it got and says the rest are not known yet; a quoted agentd path counts. A refusal is the offer tool's error result, also through `tools_more`, or Engine's own `--json` error line from the shell command, and not when it reads as the call's own timeout or lost connection; loading the tool through `tools_more names` is no attempt. Anything else, such as an exit code, a client error or a kill, shows as not known yet and never invites a retry. A late answer to the same call still links its card. Next never matches by goal, folder or time. With no answer after 30 minutes, the thread says none came, and that a task missing from Background tasks is no proof it failed.
+Each attempt an agent's turn makes to hand work to LibraOS Engine (its `handoff_offer` tool, `tools_more` or a Code Mode script calling it, or `handoff offer` or `new` of Engine's CLI in a shell) is followed until its outcome is shown, also after the turn ends (`apps/server/src/agentd/offerOutcome.ts`, `ThreadTasks.ts`).
+
+- **Accepted.** Only Engine's own answer to the call links a task's card. At the turn's end Engine's record stands in for lost answers only when what it ties to this turn alone (same provider session kind, folder and time, no other thread at work there) accounts for all of them.
+- **Refused.** Only Engine's own error, when nothing else in the command can have printed it. Engine makes the task last, so `handoff offer` that fails made none; a failed `new` can leave one, and so can an error that reads as a timeout or lost connection, so those stay unknown.
+- **Unknown.** Everything else, and it never invites a retry. Engine's list is read at the turn's end and at most six more times over 30 minutes; a task made from the folder since is named as one the hand-off may have made, never linked.
+
+Attempts are kept in memory: a server restart in the middle of a turn loses that turn's.

@@ -58,7 +58,7 @@ const FAILED_READ_BACKOFF_MS = 60 * 1_000;
 
 // Where a shell starts a command, past `NAME=value` assignments and wrappers like `timeout 60`.
 // A create command anywhere else, as in `echo "gh pr create"`, is text, not a command that runs.
-const COMMAND_START =
+export const COMMAND_START =
   "(?:^|[;&|({`\\n]|\\b(?:do|then|else)\\s)\\s*(?:(?:\\w+=\\S*|env|time|nohup|timeout\\s+\\S+)\\s+)*";
 const CREATE_COMMANDS = sourceControlDefinitions.definitions.flatMap(
   ({ kind, changeRequestCreateCommand: command }) =>
@@ -94,7 +94,7 @@ const LISTS_CHANGE_REQUESTS =
 const URL_LINE = /^[ \t]*(https?:\/\/\S+)[ \t]*$/gmu;
 
 /** The script a shell input runs, unwrapped from Codex's `sh -lc`. */
-function shellScript(input: string): string {
+export function shellScript(input: string): string {
   const [, wrapped] = SHELL_WRAPPER.exec(input) ?? [];
   return wrapped === undefined
     ? input
@@ -234,7 +234,7 @@ function replaceCarriedText(
 }
 
 /** The commands a script runs, without the text it carries. */
-const shellCode = (script: string) =>
+export const shellCode = (script: string) =>
   replaceCarriedText(script, ({ start, end, kind }) =>
     kind === "escape" ? script.slice(start, end) : kind === "heredoc" ? "" : "''",
   );

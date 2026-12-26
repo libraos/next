@@ -103,9 +103,10 @@ repository** trusts the repository itself, even when a folder above it is alread
 the task again. When two sessions work in the same folder at once, a handed-off task can miss its
 card; it still shows with your background tasks. If LibraOS Engine refuses a hand-off, the session
 gives its reason once the turn ends. If the hand-off's answer is lost, for example when the agent's
-turn times out, the session says the outcome isn't known yet and shows the task's card if the answer
-still arrives. A task missing from your background tasks doesn't mean the hand-off failed, so
-don't ask again until you know, or the work can run twice. On a team, your team admin raises the allowance and
+turn times out, the session says the outcome isn't known yet, names any task LibraOS Engine has made
+from the folder since, and shows the task's card if the answer still arrives. A task missing from your
+background tasks doesn't mean the hand-off failed, so don't ask again until you know, or the work can
+run twice. On a team, your team admin raises the allowance and
 sets **Run tasks on**. If the app says your sign-in can't change **Run tasks on**, sign out of
 LibraOS and sign in again, or change it in Console under **Workers**. If it says your LibraOS key
 can't read usage, the key lacks the budget scope: tasks stay on this machine until you sign in again
