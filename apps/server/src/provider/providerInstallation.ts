@@ -1,13 +1,6 @@
+import { isGatewayInstanceId } from "@t3tools/contracts/customGateway";
 import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-<<<<<<< HEAD
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
-  isGatewayInstanceId,
-  ProviderDriverKind,
-=======
->>>>>>> upstream/main
   type ProviderInstallCancelInput,
   type ProviderInstallState,
   type ProviderSetupInput,
@@ -226,11 +219,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
         instanceId,
         operation,
         detail:
-<<<<<<< HEAD
-          "This instance uses a custom executable. Clear its binary path to manage installation in LibraOS Next.",
-=======
-          "This provider runs a custom executable. Clear Command in its settings to manage installation in T3 Code.",
->>>>>>> upstream/main
+          "This provider runs a custom executable. Clear Command in its settings to manage installation in LibraOS Next.",
       });
     // The vendor scripts install into these folders, so their verify step must look there too.
     const env = yield* withVendorCliInstallPath(

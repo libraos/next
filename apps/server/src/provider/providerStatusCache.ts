@@ -1,10 +1,6 @@
+import { listsGatewayCatalog } from "@t3tools/contracts/customGateway";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-<<<<<<< HEAD
-  listsGatewayCatalog,
-  type ProviderInstanceId,
-=======
->>>>>>> upstream/main
   type ServerProvider,
   ServerProvider as ServerProviderSchema,
 } from "@t3tools/contracts/server";

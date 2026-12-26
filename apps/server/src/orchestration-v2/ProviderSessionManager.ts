@@ -85,11 +85,8 @@ import { readLoginShellVariables } from "../os-jank.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
-<<<<<<< HEAD
 import type { McpCapability } from "../mcp/McpInvocationContext.ts";
-=======
 import * as AgentPullRequestEnds from "./AgentPullRequestEnds.ts";
->>>>>>> upstream/main
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import {
@@ -948,20 +945,9 @@ export const layerWithOptions = (
               device: deviceToolsAvailable,
               tools: configured,
             } = yield* agentAccessSettings(threadId);
-<<<<<<< HEAD
             const taskTools = yield* orchestrationToolsEnabled;
-=======
             const routedFingerprint = mcpGatewayEnabled ? configured.fingerprint : undefined;
             const tools = yield* withEnvironmentReferences(threadId, configured);
-            const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>([
-              "orchestration",
-              "worktree",
-              "pull-requests",
-              "issues",
-            ]);
-            if (browserToolsAvailable) capabilities.add("preview");
-            if (deviceToolsAvailable) capabilities.add("device");
->>>>>>> upstream/main
             const backgroundWait = yield* registry.get(providerInstanceId).pipe(
               Effect.flatMap((adapter) => adapter.getCapabilities()),
               Effect.map((adapter) => adapter.tools.supportsBackgroundWait === true),
@@ -1054,7 +1040,6 @@ export const layerWithOptions = (
               ...credential.config,
               subagent,
               mcpProject,
-<<<<<<< HEAD
               ...(Option.isNone(agentdPlugins)
                 ? {}
                 : {
@@ -1083,20 +1068,6 @@ export const layerWithOptions = (
                       Effect.orElseSucceed(() => ({})),
                     ),
                   }),
-              ...gatewaySignInRequiredFor(threadId),
-              tools: yield* routeThroughGateway(
-                threadId,
-                providerInstanceId,
-                credential.config,
-                tools,
-              ),
-              hasPendingWake: projectionStore
-                .getThreadRecords(threadId, ["runs", "subagents"])
-                .pipe(
-                  Effect.map(delegatedTaskWillWake),
-                  Effect.orElseSucceed(() => false),
-                ),
-=======
               ...gatewayHooks(threadId, routedFingerprint),
               tools: yield* routeThroughGateway(credential.config, tools),
               hasPendingWake: Effect.gen(function* () {
@@ -1149,7 +1120,6 @@ export const layerWithOptions = (
                   since !== undefined && watches.some((watch) => watchRequestedSince(watch, since))
                 );
               }).pipe(Effect.orElseSucceed(() => false)),
->>>>>>> upstream/main
             });
             reserveMcpCredential(threadId, credential.config.providerSessionId);
             return { mcpCredentialId: credential.config.providerSessionId, issued: true };

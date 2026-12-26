@@ -80,7 +80,6 @@ const INVALID_SIGNATURE_ERROR = errorPayload(
 const MEDIA_BUDGET_ERROR = errorPayload(
   "generating and executing: resolving message[47] media: mediaresolve: request inline media budget exceeded: request media exceeds limit 25165824",
 );
-<<<<<<< HEAD
 const ENTERPRISE_SAID =
   "On the Enterprise plan, Claude models run in Claude Code, GPT models in Codex, and Gemini models in Antigravity.";
 const CONSOLE_REFUSAL_ERROR = errorPayload(
@@ -88,7 +87,7 @@ const CONSOLE_REFUSAL_ERROR = errorPayload(
 );
 const GEMINI_SHAPED_REFUSAL_ERROR = errorPayload(
   `Error 403, Message: ${ENTERPRISE_SAID}, Status: PERMISSION_DENIED, Details: [map[@type:type.googleapis.com/google.rpc.ErrorInfo domain:computing-gateway reason:agent_not_allowed]]`,
-=======
+);
 // Gemini rejects a saved empty, corrupted, or malformed media item on every later prompt.
 const INVALID_MEDIA_JSON_ERROR = errorPayload(
   `Agent execution terminated due to error.\u0012INVALID_ARGUMENT (code 400): Request failed.\u001aHTTP 400 Bad Request\n\n${JSON.stringify(
@@ -120,7 +119,6 @@ const GENERIC_INVALID_ARGUMENT_ERROR = errorPayload(
 );
 const EMPTY_DETAILS_QUOTING_INVALID_MEDIA = errorPayload(
   "Error 400, Message: Unknown field reason:INVALID_MEDIA, Status: INVALID_ARGUMENT, Details: []",
->>>>>>> upstream/main
 );
 const NOT_FOUND_ERROR = errorPayload(
   "Error 404, Message: Requested entity was not found., Status: NOT_FOUND, Details: []",
@@ -334,7 +332,6 @@ describe("watchAntigravityPromptOutcome", () => {
           retryable: true,
         },
       );
-<<<<<<< HEAD
       // A gateway's refusal shows its message, in either shape, not "stopped because of an error".
       assert.deepEqual(
         yield* turn([
@@ -357,7 +354,9 @@ describe("watchAntigravityPromptOutcome", () => {
           class: "provider_error",
           message: ENTERPRISE_SAID,
           code: "PERMISSION_DENIED",
-=======
+          retryable: false,
+        }),
+      );
       // A gateway can return the HTTP code as the status. "D" is the protobuf length byte.
       assert.deepEqual(
         yield* turn([
@@ -373,7 +372,6 @@ describe("watchAntigravityPromptOutcome", () => {
           class: "provider_error",
           message: "insufficient credit balance, add credits to continue",
           code: "402",
->>>>>>> upstream/main
           retryable: false,
         }),
       );

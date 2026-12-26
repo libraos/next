@@ -1320,11 +1320,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
           yield* Fiber.join(opened);
           return added;
         });
-<<<<<<< HEAD
-        assert.deepEqual(yield* register("mcp-owned", true), ["agentd-next", "reports"]);
-=======
-        assert.deepEqual(yield* register("mcp-owned", true), ["t3-code", "hangs", "reports"]);
->>>>>>> upstream/main
+        assert.deepEqual(yield* register("mcp-owned", true), ["agentd-next", "hangs", "reports"]);
         assert.deepEqual(yield* register("mcp-ext", false), []);
 
         const enabled = yield* Ref.make(true);

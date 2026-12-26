@@ -352,34 +352,6 @@ export const applyAntigravityAcpModelSelection = Effect.fn("applyAntigravityAcpM
     });
     if (resolved === undefined) return current;
     const listed = antigravityModelOptions(configOptions).map((option) => option.value);
-<<<<<<< HEAD
-    const legacyFamily = listed.includes(resolved)
-      ? undefined
-      : legacyAntigravityFamily(listed, resolved);
-    if (legacyFamily !== undefined) {
-      yield* input.runtime
-        .setConfigOption("model", resolved, { allowUnlistedValue: true })
-        .pipe(Effect.mapError(input.mapError));
-      return legacyFamily;
-    }
-    if (!listed.includes(resolved) && input.offered?.includes(resolved)) {
-      yield* input.runtime
-        .setConfigOption("model", resolved, { allowUnlistedValue: true })
-        .pipe(Effect.mapError(input.mapError));
-      return resolved;
-    }
-    if (!listed.includes(resolved)) {
-      return yield* Effect.fail(
-        input.mapError(
-          EffectAcpErrors.AcpRequestError.invalidParams(
-            `Antigravity model '${resolved}' is unavailable for this Google account. Select an available model.`,
-          ),
-        ),
-      );
-    }
-    yield* input.runtime.setModel(resolved).pipe(Effect.mapError(input.mapError));
-    return resolved;
-=======
     const unlisted = !listed.includes(resolved);
     yield* input.runtime
       .setConfigOption("model", resolved, {
@@ -390,7 +362,6 @@ export const applyAntigravityAcpModelSelection = Effect.fn("applyAntigravityAcpM
       })
       .pipe(Effect.mapError(input.mapError));
     return unlisted ? (legacyAntigravityFamily(listed, resolved) ?? resolved) : resolved;
->>>>>>> upstream/main
   },
 );
 

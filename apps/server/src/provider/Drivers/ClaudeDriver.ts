@@ -1,21 +1,13 @@
-<<<<<<< HEAD
 import {
   makeConnectedGatewayKey,
   makeGatewayKeyModels,
   rememberServedModels,
 } from "../../gateway/gatewayKeyModels.ts";
 import { mintRelayToken } from "../../gateway/relayRoute.ts";
-import {
-  ClaudeSettings,
-  isLibraosGatewayInstanceId,
-  ProviderDriverKind,
-  type ServerProvider,
-} from "@t3tools/contracts";
-=======
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { ClaudeSettings } from "@t3tools/contracts/settings";
->>>>>>> upstream/main
 import * as Cache from "effect/Cache";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";

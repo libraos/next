@@ -1,4 +1,4 @@
-import { isLibraosGatewayInstanceId } from "@t3tools/contracts";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
 import { makeGatewayKeyModels } from "../../gateway/gatewayKeyModels.ts";
 import { codexLaunchModelProvider } from "../codexLaunchArgs.ts";
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
@@ -344,12 +344,9 @@ export const CodexDriver: ProviderDriver<
               Effect.map((value) => value.models),
             ),
             compatibility: installation.compatibility,
-<<<<<<< HEAD
             // Threads run the Codex the status check found, the shipped one included.
             environment: processEnv,
-=======
             skillNamesByCwd,
->>>>>>> upstream/main
           },
         ),
     });

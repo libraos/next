@@ -6,10 +6,7 @@ import { codexModelFamily } from "@t3tools/shared/model";
 import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-<<<<<<< HEAD
-import { libraosGatewayOrigin, TrimmedNonEmptyString } from "@t3tools/contracts";
-=======
->>>>>>> upstream/main
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 
 const CODEX_MATCHING: ModelCatalog.CatalogMatching = { family: codexModelFamily };
 

@@ -21,12 +21,8 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-<<<<<<< HEAD
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-=======
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
->>>>>>> upstream/main
 import { createModelCapabilities } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { parseCliArgs } from "@t3tools/shared/cliArgs";
@@ -77,11 +73,8 @@ import {
   discoverClaudeSkills,
   readClaudeLaunchArgSettings,
   readClaudeSettingsEnv,
-<<<<<<< HEAD
   resolveClaudeConfigDirPath,
-=======
   SkillOverrides,
->>>>>>> upstream/main
 } from "./Drivers/ClaudeSkills.ts";
 import type { ProviderWorkspaceSnapshot } from "@t3tools/provider-core/server/driver";
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
@@ -648,9 +641,12 @@ const probeClaudeCapabilities = Effect.fn("probeClaudeCapabilities")((
     if (!abort.signal.aborted) abort.abort();
   }).pipe(Effect.andThen(Scope.close(settingsScope, Exit.void)));
   return Effect.gen(function* () {
-<<<<<<< HEAD
     const baseEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
-    const launchAuthEnv = yield* readClaudeLaunchArgAuthEnv(claudeSettings);
+    const {
+      authEnv: launchAuthEnv,
+      enabledPlugins,
+      skillOverrides,
+    } = yield* readClaudeLaunchArgProbeSettings(claudeSettings, cwd);
     const launchKey =
       connectedGatewayKey === undefined
         ? { environment: baseEnvironment, settingsEnv: undefined }
@@ -666,15 +662,7 @@ const probeClaudeCapabilities = Effect.fn("probeClaudeCapabilities")((
           );
     const claudeEnvironment = launchKey.environment;
     const probeSettingsEnv = { ...launchAuthEnv, ...launchKey.settingsEnv };
-=======
-    const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
-    const {
-      authEnv: launchAuthEnv,
-      enabledPlugins,
-      skillOverrides,
-    } = yield* readClaudeLaunchArgProbeSettings(claudeSettings, cwd);
-    const hasLaunchAuth = Object.keys(launchAuthEnv).length > 0;
->>>>>>> upstream/main
+    const hasProbeEnv = Object.keys(probeSettingsEnv).length > 0;
     const executablePath = yield* resolveClaudeSdkExecutablePath(
       claudeSettings.binaryPath,
       claudeEnvironment,
@@ -690,11 +678,7 @@ const probeClaudeCapabilities = Effect.fn("probeClaudeCapabilities")((
       : 0;
     // A private file keeps launch credentials off argv and at --settings precedence, as in chat.
     let settingsFile: string | undefined;
-<<<<<<< HEAD
-    if (Object.keys(probeSettingsEnv).length > 0) {
-=======
-    if (hasLaunchAuth || enabledPlugins !== undefined || skillOverrides !== undefined) {
->>>>>>> upstream/main
+    if (hasProbeEnv || enabledPlugins !== undefined || skillOverrides !== undefined) {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       settingsFile = path.join(
@@ -707,13 +691,9 @@ const probeClaudeCapabilities = Effect.fn("probeClaudeCapabilities")((
         settingsFile,
         yield* encodeClaudeProbeSettingsFile({
           ...CLAUDE_CAPABILITIES_PROBE_SETTINGS,
-<<<<<<< HEAD
-          env: probeSettingsEnv,
-=======
-          ...(hasLaunchAuth ? { env: launchAuthEnv } : {}),
+          ...(hasProbeEnv ? { env: probeSettingsEnv } : {}),
           ...(enabledPlugins === undefined ? {} : { enabledPlugins }),
           ...(skillOverrides === undefined ? {} : { skillOverrides }),
->>>>>>> upstream/main
         }),
         { mode: 0o600 },
       );
@@ -895,16 +875,12 @@ export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnaps
   };
 });
 
-<<<<<<< HEAD
-const probeClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(function* (
-=======
 const missingClaudeBinary = "Error: claude native binary not installed.";
 
 const isExecFormatError = (cause: unknown) =>
   Predicate.hasProperty(cause, "code") && cause.code === "ENOEXEC";
 
-export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(function* (
->>>>>>> upstream/main
+const probeClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(function* (
   claudeSettings: ClaudeSettings,
   resolveCapabilities?: (
     claudeSettings: ClaudeSettings,
@@ -1047,16 +1023,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     });
   }
 
-<<<<<<< HEAD
-  const probeResult = resolveCapabilities
-    ? yield* resolveCapabilities(claudeSettings).pipe(Effect.result)
-    : undefined;
-=======
-  const updateRequiredModels = resolveClaudeUpdateRequiredModels(modelCatalog, parsedVersion);
-  const versionUpgradeMessage = formatClaudeVersionUpgradeMessage(modelCatalog, parsedVersion);
-
   const probeResult = probeFiber ? yield* Fiber.join(probeFiber) : undefined;
->>>>>>> upstream/main
   const capabilities =
     probeResult && Result.isSuccess(probeResult) ? probeResult.success : undefined;
   const probeFailure =
@@ -1258,16 +1225,9 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
   // Claude Code lists gateway models only while its one gateway cache holds this base URL, and
   // then all of them, including those already configured as custom models. First-party
   // Anthropic has no gateway cache, so its list is complete.
-<<<<<<< HEAD
   if (endpointModels !== undefined) return withNoServedModelsNotice(draft, true);
   return customApiEndpoint && !hasNonCatalogModels ? { ...draft, modelsIncomplete: true } : draft;
-});
-=======
-  return customApiEndpoint && !hasNonCatalogModels
-    ? { ...provider, modelsIncomplete: true }
-    : provider;
 }, Effect.scoped);
->>>>>>> upstream/main
 
 export const checkClaudeProviderStatus = (...args: Parameters<typeof probeClaudeProviderStatus>) =>
   probeClaudeProviderStatus(...args).pipe(

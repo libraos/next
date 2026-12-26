@@ -3,14 +3,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import { SecretProviderId } from "@t3tools/contracts/secretReference";
 import {
   DEFAULT_SERVER_SETTINGS,
-<<<<<<< HEAD
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   resolveProjectProviderInstanceEnabled,
-  SecretProviderId,
-=======
->>>>>>> upstream/main
   SecretProviderKind,
   type ServerSettings,
 } from "@t3tools/contracts/settings";

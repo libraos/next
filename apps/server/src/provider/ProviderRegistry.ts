@@ -1,13 +1,7 @@
+import { listsGatewayCatalog } from "@t3tools/contracts/customGateway";
+import { isEndpointDecidedModel, libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 import {
   defaultInstanceIdForDriver,
-<<<<<<< HEAD
-  isProviderWorkspaceSnapshotCurrent,
-  isEndpointDecidedModel,
-  listsGatewayCatalog,
-  libraosGatewayOrigin,
-  isProviderWorkspaceSnapshotPending,
-=======
->>>>>>> upstream/main
   ProviderDriverKind,
   type ProviderInstanceId,
 } from "@t3tools/contracts/providerInstance";

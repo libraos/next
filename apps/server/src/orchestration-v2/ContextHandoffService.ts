@@ -18,12 +18,9 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
-<<<<<<< HEAD
 import { historyFilesOf } from "../agentd/historyFiles.ts";
-=======
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
->>>>>>> upstream/main
 import * as HistoryReads from "../diagnostics/HistoryReads.ts";
 
 import {
@@ -852,9 +849,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
           coverage,
           omittedItems: selected.omittedItems,
           omittedItemIds: selected.omittedItemIds,
-<<<<<<< HEAD
           ...historyFilesOf(input.items),
-=======
           ...(omittedRuns.size === 0
             ? {}
             : {
@@ -863,7 +858,6 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
                   throughOrdinal,
                 })),
               }),
->>>>>>> upstream/main
         },
         createdByProviderInstanceId: null,
         createdAt: input.createdAt,

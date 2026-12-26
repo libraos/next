@@ -1,17 +1,5 @@
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-<<<<<<< HEAD
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  AntigravitySettings,
-  listsGatewayCatalog,
-  ProviderDriverKind,
-  type ProviderInstallState,
-  ProviderSetupError,
-  RuntimeMode,
-  type ServerProvider,
-  settingsSecretLiteral,
-} from "@t3tools/contracts";
-=======
+import { listsGatewayCatalog } from "@t3tools/contracts/customGateway";
 import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -19,7 +7,6 @@ import { type ProviderInstallState, ProviderSetupError } from "@t3tools/contract
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { AntigravitySettings } from "@t3tools/contracts/settings";
 import { settingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
->>>>>>> upstream/main
 import {
   createProviderVersionAdvisory,
   homebrewOwnershipFromCommandPath,

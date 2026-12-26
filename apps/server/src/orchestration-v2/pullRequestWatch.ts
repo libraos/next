@@ -646,7 +646,7 @@ const WATCHING_CLOSING_PLURAL =
 
 /** Only the agent knows whether its reply leaves something open once the thread can settle. */
 export const PULL_REQUEST_ENDED_CLOSING =
-  "A merged or closed PR can settle this thread when your turn ends. If you leave work unfinished or need the user's answer, first call t3_thread_organize with action unsettle to keep it open. A later wake clears that, so call it again if that turn also leaves something open.";
+  "A merged or closed PR can settle this thread when your turn ends. If you leave work unfinished or need the user's answer, first call thread_organize with action unsettle to keep it open. A later wake clears that, so call it again if that turn also leaves something open.";
 
 export interface PullRequestWatchWake {
   readonly text: string;
@@ -700,13 +700,8 @@ export function pullRequestWatchEndMessage(input: {
       ].join("")
     : "was closed without merging";
   return {
-<<<<<<< HEAD
-    text: [
-      `Pull request #${input.number} (${input.url}) ${how}, so LibraOS Next stopped watching it.`,
-=======
     text: `${[
-      `Pull request #${input.number} (${input.url}) ${how}, so T3 Code stopped watching it.`,
->>>>>>> upstream/main
+      `Pull request #${input.number} (${input.url}) ${how}, so LibraOS Next stopped watching it.`,
       ...(merged ? [] : ["If it is reopened, call watch_pull_request to watch it again."]),
     ].join(" ")}\n\n${PULL_REQUEST_ENDED_CLOSING}`,
     notification: {
@@ -719,11 +714,11 @@ export function pullRequestWatchEndMessage(input: {
 
 function watchText(number: number, url: string, lines: readonly string[], exhausted = false) {
   return [
-    `Update on pull request #${number} (${url}), which T3 Code is watching for you:`,
+    `Update on pull request #${number} (${url}), which LibraOS Next is watching for you:`,
     ...lines,
     "",
     exhausted
-      ? `T3 Code stopped watching after ${PULL_REQUEST_WATCH_WAKE_LIMIT} comment-only updates in a row. Call watch_pull_request to watch it again.`
+      ? `LibraOS Next stopped watching after ${PULL_REQUEST_WATCH_WAKE_LIMIT} comment-only updates in a row. Call watch_pull_request to watch it again.`
       : WATCHING_CLOSING,
   ].join("\n");
 }
@@ -784,23 +779,12 @@ export function pullRequestWatchMessage(input: {
     baseBranch: input.baseBranch,
     commit: input.headSha === null ? "" : ` on ${input.headSha.slice(0, 7)}`,
   };
-<<<<<<< HEAD
-  const text = [
-    `Update on pull request #${input.number} (${input.url}), which LibraOS Next is watching for you:`,
-    ...changes.flatMap((change) => changeLines(change, context)),
-    "",
-    exhausted
-      ? `LibraOS Next stopped watching after ${PULL_REQUEST_WATCH_WAKE_LIMIT} comment-only updates in a row. Call watch_pull_request to watch it again.`
-      : WATCHING_CLOSING,
-  ].join("\n");
-=======
   const only = changes.length === 1 ? changes[0] : undefined;
   const approvals =
     only?.kind === "checks-awaiting-approval" ? approvalBatch(only.checks) : undefined;
   const lines = approvals
     ? approvalLines(approvals, context.commit)
     : changes.flatMap((change) => changeLines(change, context));
->>>>>>> upstream/main
   const failed = changes.some(
     (change) =>
       change.kind === "checks-failed" ||

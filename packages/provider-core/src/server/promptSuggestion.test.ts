@@ -1,9 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-<<<<<<< HEAD
-import { MessageId, ThreadId } from "@t3tools/contracts";
-=======
-import { MessageId } from "@t3tools/contracts/baseSchemas";
->>>>>>> upstream/main
+import { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
 
 import { offerablePromptSuggestion, repeatsAttachmentPrompt } from "./promptSuggestion.ts";

@@ -1,20 +1,17 @@
 import {
   CommandId,
   EventId,
-<<<<<<< HEAD
-  type ChatAttachment,
-=======
   ProjectId,
   ThreadId,
   type RunId,
 } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type {
   OrchestrationV2AppThread,
   OrchestrationV2DomainEvent,
   OrchestrationV2LinkOrigin,
 } from "@t3tools/contracts/orchestrationV2";
 import {
->>>>>>> upstream/main
   threadMoveMessageId,
   type OrchestratorMcpThreadImportInput,
   type OrchestratorMcpThreadImportResult,
@@ -157,9 +154,7 @@ const make = Effect.gen(function* () {
         let landed = existing;
         let workspace: ImportedWorkspace | undefined;
         if (existing === null) {
-<<<<<<< HEAD
-          const workspace =
-            input.workspace === undefined ? undefined : yield* input.workspace(threadId);
+          workspace = input.workspace === undefined ? undefined : yield* input.workspace(threadId);
           const attachments =
             input.attachments === undefined
               ? undefined
@@ -170,9 +165,6 @@ const make = Effect.gen(function* () {
             workspace?.undo ?? Effect.void,
             attachments?.undo ?? Effect.void,
           );
-=======
-          workspace = input.workspace === undefined ? undefined : yield* input.workspace(threadId);
->>>>>>> upstream/main
           const now = yield* DateTime.now;
           const thread: OrchestrationV2AppThread = {
             createdBy: "agent",
@@ -243,17 +235,10 @@ const make = Effect.gen(function* () {
               // An interrupt can land after the write committed; the thread then owns them.
               Effect.onInterrupt(() =>
                 threads.getThreadShell(threadId).pipe(
-<<<<<<< HEAD
-                  Effect.flatMap((written) => (written === null ? undo : Effect.void)),
-                  // A lookup that fails says nothing about the write: keep them.
-=======
                   Effect.flatMap((written) =>
-                    written === null
-                      ? (workspace?.undo ?? Effect.void)
-                      : (workspace?.commit ?? Effect.void),
+                    written === null ? undo : (workspace?.commit ?? Effect.void),
                   ),
-                  // A lookup that fails says nothing about the write: keep the checkout.
->>>>>>> upstream/main
+                  // A lookup that fails says nothing about the write: keep them.
                   Effect.ignore,
                 ),
               ),

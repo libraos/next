@@ -8,14 +8,10 @@ import type {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
+import { MODEL_NOT_OFFERED_CODE } from "@t3tools/contracts/libraosGateway";
 import {
   GoogleAccountVerificationUrl,
-<<<<<<< HEAD
-  MODEL_NOT_OFFERED_CODE,
-  type NodeId,
-=======
   ORCHESTRATION_V2_BACKGROUND_WORK_RUNNING_CODE,
->>>>>>> upstream/main
   type OrchestrationV2ProviderFailure,
   type OrchestrationV2ProviderFailureClass,
   type OrchestrationV2ProviderRetry,
@@ -90,13 +86,8 @@ const PERMISSION_DENIED_OUTPUT = /\bEPERM\b|Operation not permitted/u;
  */
 export function providerProcessExitGuidance(output: unknown, reason?: string): string {
   return typeof output === "string" && PERMISSION_DENIED_OUTPUT.test(output)
-<<<<<<< HEAD
     ? "It was denied access to a file or folder (EPERM). On macOS, allow LibraOS Next under System Settings > Privacy & Security > Files and Folders, or move the project out of Desktop, Documents, or Downloads, then retry the turn."
-    : "Check the server logs for the provider's output, then retry the turn.";
-=======
-    ? "It was denied access to a file or folder (EPERM). On macOS, allow T3 Code under System Settings > Privacy & Security > Files and Folders, or move the project out of Desktop, Documents, or Downloads, then retry the turn."
     : (reason ?? "Check the server logs for the provider's output, then retry the turn.");
->>>>>>> upstream/main
 }
 
 // codex_protocol::protocol::validate_thread_goal_objective

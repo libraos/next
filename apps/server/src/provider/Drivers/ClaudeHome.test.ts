@@ -101,12 +101,8 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
         expect(
           yield* mergeClaudeProcessEnvironment({ homePath, enabled: true }, undefined, host),
         ).toEqual({
-<<<<<<< HEAD
           CLAUDE_CODE_ENTRYPOINT: "agentd-next",
-=======
-          CLAUDE_CODE_ENTRYPOINT: "t3-code",
           CLAUDE_CODE_MCP_APPS_HOST: "1",
->>>>>>> upstream/main
           KEEP: "1",
         });
         expect(

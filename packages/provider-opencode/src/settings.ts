@@ -30,11 +30,7 @@ export const OpenCodeSettings = makeProviderSettingsSchema(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
         title: "Server URL",
-<<<<<<< HEAD
-        description: "Leave blank to let LibraOS Next spawn the server when needed.",
-=======
-        description: "Leave empty and T3 Code starts one.",
->>>>>>> upstream/main
+        description: "Leave empty and LibraOS Next starts one.",
         providerSettingsForm: {
           placeholder: "http://127.0.0.1:4096",
           clearWhenEmpty: "omit",

@@ -1,4 +1,4 @@
-import { libraosGatewayOrigin } from "@t3tools/contracts";
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import * as Function from "effect/Function";
 import * as DateTime from "effect/DateTime";
@@ -25,17 +25,12 @@ import type * as CodexSchema from "effect-codex-app-server/schema";
 import * as CodexErrors from "effect-codex-app-server/errors";
 
 import {
-  type CustomModelSetting,
   type ModelCapabilities,
   type ProviderOptionDescriptor,
   PREFERRED_DEFAULT_CODEX_MODELS,
 } from "@t3tools/contracts/model";
 import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type {
-<<<<<<< HEAD
-  CodexSettings,
-=======
->>>>>>> upstream/main
   ServerProvider,
   ServerProviderState,
   ServerProviderModel,
@@ -197,13 +192,10 @@ const CODEX_PRESENTATION = {
 export interface CodexAppServerProviderSnapshot {
   readonly account: CodexSchema.V2GetAccountResponse;
   readonly endpoint?: string | undefined;
-<<<<<<< HEAD
   readonly endpointKeyEnv?: string | undefined;
   /** `config/read` failed, so `endpoint` and `endpointKeyEnv` are unknown, not absent. */
   readonly routeUnknown?: boolean;
-=======
   readonly endpointUnknown?: boolean | undefined;
->>>>>>> upstream/main
   readonly nativeUsage?: boolean;
   readonly rateLimits?: CodexRateLimitsProbe;
   readonly version: string | undefined;
@@ -327,10 +319,7 @@ export function codexDefaultReasoningEffortOverride(model: string): "medium" | u
   return codexModelFamily(model) === "gpt-6-astra" ? "medium" : undefined;
 }
 
-<<<<<<< HEAD
-export function mapCodexModelCapabilities(
-  model: CodexSchema.V2ModelListResponse__Model,
-): ModelCapabilities {
+export function mapCodexModelCapabilities(model: CodexSchema.V2Model): ModelCapabilities {
   const reasoningOptions = model.supportedReasoningEfforts.map(({ reasoningEffort }) => {
     const description = REASONING_EFFORT_DESCRIPTIONS[reasoningEffort];
     return {
@@ -343,22 +332,6 @@ export function mapCodexModelCapabilities(
         : {}),
     };
   });
-=======
-export function mapCodexModelCapabilities(model: CodexSchema.V2Model): ModelCapabilities {
-  const reasoningOptions = model.supportedReasoningEfforts.map(({ reasoningEffort }) =>
-    reasoningEffort ===
-    (codexDefaultReasoningEffortOverride(model.model) ?? model.defaultReasoningEffort)
-      ? {
-          id: reasoningEffort,
-          label: reasoningEffortLabel(reasoningEffort),
-          isDefault: true,
-        }
-      : {
-          id: reasoningEffort,
-          label: reasoningEffortLabel(reasoningEffort),
-        },
-  );
->>>>>>> upstream/main
   const defaultReasoning = reasoningOptions.find((option) => option.isDefault)?.id;
   const serviceTiers =
     model.serviceTiers && model.serviceTiers.length > 0
@@ -765,12 +738,8 @@ export const codexAppServerEnvironment = (
     : { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: name, ...environment };
 };
 
-<<<<<<< HEAD
-export function buildCodexInitializeParams(launchArgs?: string): CodexSchema.V1InitializeParams {
+export function buildCodexInitializeParams(launchArgs?: string): CodexSchema.InitializeParams {
   const name = codexClientName(launchArgs);
-=======
-export function buildCodexInitializeParams(): CodexSchema.InitializeParams {
->>>>>>> upstream/main
   return {
     clientInfo: {
       name,
@@ -839,15 +808,11 @@ export const withCodexAppServerClient = Effect.fn("withCodexAppServerClient")(fu
   const client = yield* Effect.service(CodexClient.CodexAppServerClient).pipe(
     Effect.provide(clientContext),
   );
-<<<<<<< HEAD
+  const pluginSkillsReady = yield* makeCodexPluginSkillsReady(client);
   const initialize = yield* client.request(
     "initialize",
     buildCodexInitializeParams(input.launchArgs),
   );
-=======
-  const pluginSkillsReady = yield* makeCodexPluginSkillsReady(client);
-  const initialize = yield* client.request("initialize", buildCodexInitializeParams());
->>>>>>> upstream/main
   yield* client.notify("initialized", undefined);
   const listSkills = (cwd: string, forceReload = false) =>
     pluginSkillsReady.pipe(
@@ -1005,15 +970,11 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
   const cyberAccess = Option.getOrUndefined(decodeCodexCyberAccessConfig(config));
   return {
     account: accountResponse,
-<<<<<<< HEAD
     endpoint: config ? throughRelay(codexCustomEndpoint(config)) : undefined,
     endpointKeyEnv: config ? codexEndpointKeyEnv(config) : undefined,
     ...(config === undefined ? { routeUnknown: true } : {}),
-=======
-    endpoint: config ? codexCustomEndpoint(config) : undefined,
     // A config that could not be read cannot rule out a custom endpoint.
     endpointUnknown: config === undefined,
->>>>>>> upstream/main
     nativeUsage,
     ...(rateLimits ? { rateLimits } : {}),
     version,
@@ -1460,13 +1421,8 @@ const probeCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(function*
         status: "error",
         auth: { status: "unknown" },
         message: installed
-<<<<<<< HEAD
           ? codexProbeFailureMessage(error.message)
-          : `Could not start Codex CLI (\`${codexSettings.binaryPath}\`). Check Settings → Providers → Codex → Binary path on the server.` +
-=======
-          ? `Codex app-server provider probe failed: ${error.message}.`
           : `Could not start Codex CLI (\`${codexSettings.binaryPath}\`). Check Settings → Providers → Codex → Command.` +
->>>>>>> upstream/main
             (codexSettings.binaryPath === "codex"
               ? " Installing ChatGPT or Codex desktop may not add codex to PATH."
               : " Make sure the configured executable exists and can be run."),
@@ -1542,13 +1498,8 @@ const probeCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(function*
       : CODEX_PRESENTATION,
     enabled: codexSettings.enabled,
     checkedAt,
-<<<<<<< HEAD
-    models: pipe(
-      appendCustomCodexModels(snapshot.models ?? [], modelSettings),
-=======
     models: Function.pipe(
-      appendCustomCodexModels(snapshot.models ?? [], codexSettings.customModels),
->>>>>>> upstream/main
+      appendCustomCodexModels(snapshot.models ?? [], modelSettings),
       applyPreferredCodexDefaultModel,
       (models) => applyConfiguredCodexServiceTier(models, snapshot.serviceTier),
       (models) => applyConfiguredCodexCyberAccess(models, snapshot),
@@ -1592,7 +1543,9 @@ export const withRememberedCodexRoute = Effect.fn("withRememberedCodexRoute")(fu
       Effect.flatMap((snapshot: CodexAppServerProviderSnapshot) =>
         snapshot.routeUnknown
           ? Ref.get(last).pipe(
-              Effect.map((route) => (route ? { ...snapshot, ...route } : snapshot)),
+              Effect.map((route) =>
+                route ? { ...snapshot, ...route, endpointUnknown: false } : snapshot,
+              ),
             )
           : Ref.set(last, {
               endpoint: snapshot.endpoint,

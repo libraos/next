@@ -5090,13 +5090,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       // The gap may have started a pending prompt unseen, so none may set a later wake's boundary.
       for (const state of threads.values()) {
         state.mcp = undefined;
-<<<<<<< HEAD
         state.pluginMcp = [];
-=======
         state.directoryInvalidation = Symbol();
         // The gap may have hidden a compaction.
         state.deliveredAppNotes.clear();
->>>>>>> upstream/main
         state.goalFresh = false;
         state.goalRefreshing = false;
         state.goalRevision += 1;
@@ -5917,25 +5914,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       }
       let mcpAvailable = false;
       if (wanted !== undefined) {
-<<<<<<< HEAD
-        const fresh = state.mcp === undefined;
-        mcpAvailable = yield* client.mcp
-          .add({
-            server: name,
-            location: { directory },
-            config: new Mcp.RemoteConfig({
-              type: "remote",
-              url: mcpSession!.endpoint,
-              headers: { Authorization: wanted.credential },
-              oauth: false,
-            }),
-          })
-          .pipe(
-            Effect.timeout(INVENTORY_TIMEOUT),
-            Effect.as(true),
-            Effect.catchCause((cause) =>
-              Effect.logWarning("Could not add LibraOS Next's MCP server to OpenCode.", cause).pipe(
-=======
         const mcp: NonNullable<ThreadState["mcp"]> = (state.mcp ??= wanted);
         if (mcp.start === undefined || mcp.start.fiber.pollUnsafe() !== undefined) {
           mcp.start = {
@@ -5943,9 +5921,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               // Longer than OpenCode tries, so that it is not cut short.
               Effect.timeout("1 minute"),
               Effect.catchCause((cause) =>
-                Effect.logWarning("Could not add T3 Code's MCP server to OpenCode.", cause).pipe(
-                  Effect.as(false),
-                ),
+                Effect.logWarning(
+                  "Could not add LibraOS Next's MCP server to OpenCode.",
+                  cause,
+                ).pipe(Effect.as(false)),
               ),
               Effect.forkIn(sessionScope, { startImmediately: true }),
             ),
@@ -5956,14 +5935,12 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           Effect.timeoutOrElse({
             duration: INVENTORY_TIMEOUT,
             orElse: () =>
-              Effect.logWarning("T3 Code's MCP server in OpenCode is still starting.").pipe(
->>>>>>> upstream/main
+              Effect.logWarning("LibraOS Next's MCP server in OpenCode is still starting.").pipe(
                 Effect.as(false),
               ),
           }),
         );
       }
-<<<<<<< HEAD
       // OpenCode keeps servers per folder, so a plugin's or gateway's server is shared by the folder's threads.
       const pluginServers = wanted === undefined ? {} : yield* launchMcpServers(mcpSession);
       const stale = state.pluginMcp.filter(
@@ -5987,8 +5964,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         if (added) addedPlugins.push({ name: server, directory });
       }
       state.pluginMcp = addedPlugins;
-      yield* prepareUserMcp(state, turnInput.threadId, directory, mcpSession);
-=======
       yield* prepareUserMcp(
         state,
         turnInput.threadId,
@@ -6001,7 +5976,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               environment: connection.environment,
             }),
       );
->>>>>>> upstream/main
       const instructions = [
         buildRuntimeInstructions({
           agentFeedback: mcpAvailable ? (turnInput.agentFeedback ?? "off") : "off",

@@ -1,9 +1,5 @@
-<<<<<<< HEAD
-import { libraosCreditsRefusal } from "@t3tools/contracts";
-import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
-=======
+import { libraosCreditsRefusal } from "@t3tools/contracts/libraosGateway";
 import { graphemeSegmenter } from "@t3tools/shared/graphemes";
->>>>>>> upstream/main
 
 import {
   type GuestShareId,
@@ -9092,14 +9088,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.dispatchMode.type !== "start_immediately" ||
         source === undefined ||
         (source.status !== "interrupted" &&
-<<<<<<< HEAD
-          !(source.status === "failed" && limited?.class === "usage_limit") &&
-          libraosCreditsRefusal(source.providerInstanceId, limited?.message) !==
-            "out-of-credits") ||
-=======
           failure?.class !== "usage_limit" &&
-          failure?.code !== WORKSPACE_MISSING_ERROR_CODE) ||
->>>>>>> upstream/main
+          failure?.code !== WORKSPACE_MISSING_ERROR_CODE &&
+          libraosCreditsRefusal(source.providerInstanceId, failure?.message) !==
+            "out-of-credits") ||
         latestExecutedRun(projection.runs)?.id !== source.id ||
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
@@ -12748,7 +12740,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         );
       }
       const next = command.handoff?.state ?? null;
-<<<<<<< HEAD
       const left = command.handoff?.state === "departing" ? command.handoff.quiet?.queued : [];
       if (
         next === "departing" &&
@@ -12757,9 +12748,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             isActiveRun(run) || (run.status === "queued" && !left?.includes(run.userMessageId)),
         )
       ) {
-=======
-      if (next === "departing" && projection.runs.length > 0) {
->>>>>>> upstream/main
         return yield* reject("A thread moves only while no turn runs or waits on it.");
       }
       const now = yield* DateTime.now;

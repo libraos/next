@@ -144,21 +144,17 @@ import {
   type ChatAttachment,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
 } from "@t3tools/contracts/chatAttachment";
+import { usageHeldMessage } from "@t3tools/contracts/customGateway";
+import {
+  isLibraosMemberLimitError,
+  isLibraosPlanLimitError,
+} from "@t3tools/contracts/libraosGateway";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isCompactionCommandMessage,
-  isLibraosMemberLimitError,
-  isLibraosPlanLimitError,
   parseGoalCommand,
-<<<<<<< HEAD
-  usageHeldMessage,
-  type MessageId,
-  mcpServerVariableRecord,
-  type ModelSelection,
-=======
   OrchestrationV2ProviderGoal,
   isDelegatedAppThread,
->>>>>>> upstream/main
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2ProviderFailure,
@@ -218,11 +214,8 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-<<<<<<< HEAD
 import * as Scope from "effect/Scope";
-=======
 import * as Scheduler from "effect/Scheduler";
->>>>>>> upstream/main
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -3046,19 +3039,13 @@ const LISTED_BACKGROUND_TASK_IDS_MAX = 256;
 const CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS = `
 ### Waiting
 
-<<<<<<< HEAD
-### Background work you wait on
-
-To wait for a background command or Monitor, call \`background_wait\` with \`taskIds: ["<id>"]\` before ending your turn. If only the user can end it (a sign-in), add \`needsUserAction: true\`. Do not mark work you leave running, or PRs.
-=======
-To wait for background work (not dev servers), call \`t3_background_wait\` before your turn ends. If only the user can end it (sign-in), add \`needsUserAction: true\`.
->>>>>>> upstream/main
+To wait for background work (not dev servers), call \`background_wait\` before your turn ends. If only the user can end it (sign-in), add \`needsUserAction: true\`.
 `;
 
 // Claude Code words every `Query.backgroundTasks` move as the user's, and only T3 calls it.
 const CLAUDE_BACKGROUND_MOVE_INSTRUCTIONS = `
 
-"Manually backgrounded by user" means T3 Code moved it to deliver a message, not the user.`;
+"Manually backgrounded by user" means LibraOS Next moved it to deliver a message, not the user.`;
 
 // Claude 5.1+ returns text written before a tool call as a progress update, which the API
 // returns only as a summary.
@@ -6270,8 +6257,7 @@ function providerFailureFromResult(
       : undefined;
   const structuredError = isOverloadedResult(message)
     ? "Claude API is overloaded (529). Try again shortly."
-<<<<<<< HEAD
-    : message.subtype === "success" && message.api_error_status === 429
+    : !creditsRequired && message.subtype === "success" && message.api_error_status === 429
       ? // agentd: the LibraOS Gateway's limits, and a company gateway's hold, say until when and
         // what lifts them; keep their words.
         apiErrorMessage !== undefined &&
@@ -6280,10 +6266,6 @@ function providerFailureFromResult(
           usageHeldMessage(instanceId, apiErrorMessage) !== null)
         ? apiErrorMessage
         : "Claude API rate limit reached. Try again later."
-=======
-    : !creditsRequired && message.subtype === "success" && message.api_error_status === 429
-      ? "Claude API rate limit reached. Try again later."
->>>>>>> upstream/main
       : terminalResultError(message.terminal_reason, failureHint ?? apiErrorMessage);
   if (message.subtype !== "success") {
     const text = listedError ?? structuredError ?? message.errors.join("\n");
@@ -7294,14 +7276,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             : session.gatewaySignInRequired(server),
         ),
       );
-<<<<<<< HEAD
-  // `onElicitation` shows LibraOS Next's own requests and passes on the person's answer to each.
-=======
   const currentSettings = Option.isSome(serverSettings)
     ? serverSettings.value.getSettings.pipe(Effect.orElseSucceed(() => undefined))
     : Effect.undefined;
-  // `onElicitation` shows T3 Code's own requests and passes on the person's answer to each.
->>>>>>> upstream/main
+  // `onElicitation` shows LibraOS Next's own requests and passes on the person's answer to each.
   yield* mcpSessions.showsApprovalRequests(adapterOptions.instanceId);
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const { attachmentsDir, fileSystem, path, random, idAllocator, queryRunner } = adapterOptions;
@@ -7434,7 +7412,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     };
     return { contents, readEnv, envSources };
   });
-<<<<<<< HEAD
   // The key Claude sends LibraOS Gateway is the connected one, whatever its settings files name.
   const withGatewayKey = Effect.fn("ClaudeAdapter.withGatewayKey")(
     function* (
@@ -7489,8 +7466,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     },
     Effect.mapError((cause) => queryRunnerError(cause, "writeSettings")),
   );
-  const resolveToolSearchOverride = Effect.fn("ClaudeAdapter.resolveToolSearchOverride")(function* (
-=======
   const mcpWaitVariables = [
     "MCP_TIMEOUT",
     "MCP_CONNECTION_NONBLOCKING",
@@ -7505,7 +7480,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         mcpWaitVariables.includes(hostPlatform === "win32" ? name.toUpperCase() : name),
     );
   const resolveStartupSettings = Effect.fn("ClaudeAdapter.resolveStartupSettings")(function* (
->>>>>>> upstream/main
     cwd: string | null,
     launchArgSettings: ClaudeSdkSettings | undefined,
   ) {
@@ -16514,13 +16488,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               ? yield* mcpSessions.findApprovalRequest(context.input.threadId, request.message)
               : undefined;
           const grantKey = `${request.serverName}\u0000${request.message}`;
-<<<<<<< HEAD
           // LibraOS Next asks only when a person has to answer, so its own request is never answered
           // from an earlier answer and offers none to remember.
-          if (
-=======
           const sessionGrantOffered =
->>>>>>> upstream/main
             ownRequest === undefined &&
             mcpElicitationOffersSessionApproval({
               mode: request.mode ?? "form",

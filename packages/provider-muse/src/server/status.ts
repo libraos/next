@@ -103,13 +103,8 @@ export const checkMuseProviderStatus = Effect.fn("checkMuseProviderStatus")(func
       status: "error",
       auth: { status: "unknown" },
       message: missing
-<<<<<<< HEAD
         ? "Muse Code CLI (`muse`) was not found. Install Muse Code and run `muse login` on this LibraOS Next server host."
-        : "Failed to execute Muse Code CLI. Check its binary path on this LibraOS Next server host.",
-=======
-        ? "Muse Code CLI (`muse`) was not found. Install Muse Code and run `muse login` on this T3 server host."
         : "Could not start Muse Code CLI. Check Settings → Providers → Muse Code → Command.",
->>>>>>> upstream/main
     });
   }
   if (Option.isNone(versionResult.success)) {

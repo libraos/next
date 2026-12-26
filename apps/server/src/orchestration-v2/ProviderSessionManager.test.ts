@@ -2388,28 +2388,6 @@ it.effect(
     }),
 );
 
-<<<<<<< HEAD
-it.effect.each<{
-  readonly enableAgentOrchestrationTools: boolean;
-  readonly expected: ReadonlyArray<McpCapability>;
-}>([
-  { enableAgentOrchestrationTools: false, expected: ["preview"] },
-  {
-    enableAgentOrchestrationTools: true,
-    // The test adapter (Codex) supports background_wait, an orchestrator tool.
-    expected: [
-      "preview",
-      "orchestration",
-      "worktree",
-      "pull-requests",
-      "issues",
-      "background-wait",
-    ],
-  },
-])(
-  "ProviderSessionManagerV2 issues MCP credentials before opening and revokes them on close (orchestration tools $enableAgentOrchestrationTools)",
-  ({ enableAgentOrchestrationTools, expected }) =>
-=======
 it.effect("a pull request watch started by the current run counts as a pending wake", () =>
   Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -2550,10 +2528,26 @@ it.effect("a pull request watch started by the current run counts as a pending w
   }),
 );
 
-it.effect(
-  "ProviderSessionManagerV2 issues MCP credentials before opening and revokes them on close",
-  () =>
->>>>>>> upstream/main
+it.effect.each<{
+  readonly enableAgentOrchestrationTools: boolean;
+  readonly expected: ReadonlyArray<McpCapability>;
+}>([
+  { enableAgentOrchestrationTools: false, expected: ["preview"] },
+  {
+    enableAgentOrchestrationTools: true,
+    // The test adapter (Codex) supports background_wait, an orchestrator tool.
+    expected: [
+      "preview",
+      "orchestration",
+      "worktree",
+      "pull-requests",
+      "issues",
+      "background-wait",
+    ],
+  },
+])(
+  "ProviderSessionManagerV2 issues MCP credentials before opening and revokes them on close (orchestration tools $enableAgentOrchestrationTools)",
+  ({ enableAgentOrchestrationTools, expected }) =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
       const mcpConfigs = yield* Ref.make<

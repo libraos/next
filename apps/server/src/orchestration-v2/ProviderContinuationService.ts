@@ -1,19 +1,10 @@
-<<<<<<< HEAD
 import { ThreadTaskWakes } from "../agentd/threadTaskWakes.ts";
-import {
-  CommandId,
-  type MessageId,
-  type OrchestrationV2ThreadProjection,
-  type ThreadId,
-} from "@t3tools/contracts";
-=======
 import { CommandId, type MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
 import type {
   OrchestrationV2Run,
   OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts/orchestrationV2";
->>>>>>> upstream/main
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

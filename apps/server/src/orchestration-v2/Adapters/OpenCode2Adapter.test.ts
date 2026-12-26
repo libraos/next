@@ -130,16 +130,10 @@ const ev = (
   ...(label === undefined ? {} : { label }),
 });
 
-<<<<<<< HEAD
-const mcpRules = [
+const externalMcpRules = [
   rule(`${APP_MCP_SERVER_NAME}-*`, "*", "deny"),
   rule(`${LEGACY_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
   rule(`${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2_*`, "*", "allow"),
-=======
-const externalMcpRules = [
-  rule("t3-code-*", "*", "deny"),
-  rule("t3-code-c26f2f1fb6fbbcc2_*", "*", "allow"),
->>>>>>> upstream/main
   rule("t3u-*", "*", "deny"),
 ];
 const automationRules = [
@@ -4184,7 +4178,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
       yield* setMcpSession(mcp);
-      const target = { server: "t3-code-c26f2f1fb6fbbcc2", "location[directory]": WORK };
+      const target = { server: "agentd-next-c26f2f1fb6fbbcc2", "location[directory]": WORK };
       const { thread } = yield* openResumed(
         [
           // OpenCode ignores an unchanged config, so the add succeeds and the server stays failed.
@@ -4202,7 +4196,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...listMcp(target.server, "failed"),
           ...req("session.instructions.entry.put", {
             sessionID: SESSION,
-            key: "t3-code",
+            key: APP_MCP_SERVER_NAME,
             value: buildRuntimeInstructions({ harness: "OpenCode", model: bigPickle.model }),
           }),
           ...promptSeq(),
@@ -4221,7 +4215,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
       yield* setMcpSession(mcp);
-      const server = "t3-code-c26f2f1fb6fbbcc2";
+      const server = "agentd-next-c26f2f1fb6fbbcc2";
       const moved = "/work/opencode2-moved";
       const addT3 = (directory: string) => [
         ...req("mcp.add", { server, "location[directory]": directory, config: "<any>" }),
@@ -4255,7 +4249,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
       yield* setMcpSession(mcp);
-      const server = "t3-code-c26f2f1fb6fbbcc2";
+      const server = "agentd-next-c26f2f1fb6fbbcc2";
       const moved = "/work/opencode2-moved";
       const addT3 = (directory: string) => [
         ...req("mcp.add", { server, "location[directory]": directory, config: "<any>" }),

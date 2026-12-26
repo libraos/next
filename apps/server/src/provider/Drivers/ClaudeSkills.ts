@@ -150,13 +150,8 @@ export function claudeManagedSettingsPaths(
   ];
 }
 
-<<<<<<< HEAD
-/** Claude Code settings files, lowest precedence first. */
-export function claudeSettingsPaths(
-=======
 /** Claude Code settings files, lowest precedence first. `--settings` ranks just below the managed ones. */
-function claudeSettingsPaths(
->>>>>>> upstream/main
+export function claudeSettingsPaths(
   path: Path.Path,
   configDirPath: string,
   cwd: string | undefined,
@@ -244,17 +239,13 @@ const findPluginRepositoryRoot = Effect.fnUntraced(function* (cwd: string) {
  * that file, so this schema does the same rather than applying the valid
  * siblings the CLI ignores.
  */
-<<<<<<< HEAD
 export const SkillOverrideValue = Schema.Literals([
   "on",
   "name-only",
   "user-invocable-only",
   "off",
 ]);
-=======
-const SkillOverrideValue = Schema.Literals(["on", "name-only", "user-invocable-only", "off"]);
 export const SkillOverrides = Schema.Record(Schema.String, SkillOverrideValue);
->>>>>>> upstream/main
 
 // Lenient because these settings files are hand-edited and Claude Code itself
 // tolerates comments and trailing commas in them.

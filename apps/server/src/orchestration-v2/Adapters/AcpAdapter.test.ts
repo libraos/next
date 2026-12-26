@@ -2592,11 +2592,7 @@ describe("AcpAdapter", () => {
             ),
           Array.from({ length: noticed }, () => ({
             message:
-<<<<<<< HEAD
               "MCP servers skipped: linear, sentry\n\nThis agent does not accept MCP servers that connect over HTTP, so LibraOS Next left them out of this session. Local command servers and servers signed in to LibraOS Next still work.",
-=======
-              "MCP servers skipped: linear, sentry\n\nThis agent does not accept MCP servers that connect over HTTP, so T3 Code left them out of this session. Local command servers and signed-in servers routed through the MCP gateway still work.",
->>>>>>> upstream/main
             level: "warning" as const,
           })),
         );

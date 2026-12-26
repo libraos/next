@@ -36,15 +36,12 @@ import {
   ProviderTurnAnalytics,
   type ProviderTurnAnalyticsContext,
 } from "../telemetry/ProviderUsageAnalytics.ts";
-<<<<<<< HEAD
 import {
   withAgentNotAllowedFailure,
   withAgentNotAllowedSession,
 } from "../agentd/agentNotAllowedFailure.ts";
-=======
 import { TOOL_COUNT_FIELDS, type ToolCountField } from "../telemetry/eventProjection.ts";
 import { countToolNames, toolNameKey } from "../telemetry/toolNames.ts";
->>>>>>> upstream/main
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { UsageLimitResetFallback } from "../usage/UsageLimitSources.ts";

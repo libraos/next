@@ -36,17 +36,11 @@ import {
   DEFAULT_SERVER_SETTINGS,
   ServerSettings,
   type ServerSettings as ContractServerSettings,
-<<<<<<< HEAD
-} from "@t3tools/contracts";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { makeGatewayKeyModels } from "../gateway/gatewayKeyModels.ts";
-import { ChildProcessSpawner } from "effect/process";
-=======
 } from "@t3tools/contracts/settings";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
->>>>>>> upstream/main
+import { makeGatewayKeyModels } from "../gateway/gatewayKeyModels.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { WindowsShellEnvironment } from "@t3tools/shared/shell";
 import { deepMerge } from "@t3tools/shared/Struct";
