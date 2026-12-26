@@ -277,6 +277,15 @@ export function createFilesystemEnvironmentAtoms<R, E>(
       idleTtlMs: BROWSE_IDLE_TTL_MS,
       staleTimeMs: 0,
     }),
+    listDrives: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:filesystem:list-drives",
+      tag: WS_METHODS.filesystemListDrives,
+      staleTimeMs: 0,
+    }),
+    createFolder: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:filesystem:create-folder",
+      tag: WS_METHODS.filesystemCreateFolder,
+    }),
     /** Repositories under a folder and in its `.code-workspace` file, read from disk each time. */
     scanFolders: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:workspace:scan-folders",

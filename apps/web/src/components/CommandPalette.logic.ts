@@ -792,6 +792,8 @@ export function buildNestedSearchItems(
   });
 }
 
+export const BROWSE_NEW_FOLDER_VALUE = "browse:new-folder";
+
 export function buildBrowseGroups(
   input: {
     browseEntries: ReadonlyArray<FilesystemBrowseEntry>;
@@ -801,10 +803,36 @@ export function buildBrowseGroups(
     directoryIcon: ReactNode;
     browseUp: () => void | Promise<void>;
     browseTo: (name: string) => void | Promise<void>;
+    drives?: ReadonlyArray<FilesystemBrowseEntry>;
+    driveIcon?: ReactNode;
+    openDrive?: (drive: FilesystemBrowseEntry) => void | Promise<void>;
+    /** Absent where a folder cannot be made. `name` is null until one is typed. */
+    newFolder?: {
+      readonly name: string | null;
+      readonly icon: ReactNode;
+      readonly run: () => void | Promise<void>;
+    } | null;
   },
   resolve: MessageResolver = mSource,
 ): CommandPaletteGroup[] {
   const items: CommandPaletteActionItem[] = [];
+  const { newFolder } = input;
+  const newFolderItem: CommandPaletteActionItem | null = newFolder
+    ? {
+        kind: "action",
+        value: BROWSE_NEW_FOLDER_VALUE,
+        searchTerms: [input.browseQuery],
+        title:
+          newFolder.name === null
+            ? resolve(msg("New folder"))
+            : resolve(msg`Create folder “${{ name: newFolder.name }}”`),
+        icon: newFolder.icon,
+        keepOpen: true,
+        run: async () => {
+          await newFolder.run();
+        },
+      }
+    : null;
 
   if (input.canBrowseUp) {
     items.push({
@@ -820,6 +848,8 @@ export function buildBrowseGroups(
     });
   }
 
+  if (newFolder?.name === null && newFolderItem) items.push(newFolderItem);
+
   for (const entry of input.browseEntries) {
     items.push({
       kind: "action",
@@ -834,7 +864,26 @@ export function buildBrowseGroups(
     });
   }
 
-  return [{ value: "directories", label: resolve(msg("Directories")), items }];
+  if (newFolder && newFolder.name !== null && newFolderItem) items.push(newFolderItem);
+
+  const driveItems = (input.drives ?? []).map((drive): CommandPaletteActionItem => ({
+    kind: "action",
+    value: `browse:drive:${drive.fullPath}`,
+    searchTerms: [input.browseQuery, drive.name],
+    title: drive.name,
+    ...(drive.fullPath.startsWith("/") ? { description: drive.fullPath } : {}),
+    icon: input.driveIcon,
+    keepOpen: true,
+    run: async () => {
+      await input.openDrive?.(drive);
+    },
+  }));
+  return [
+    ...(driveItems.length > 0
+      ? [{ value: "drives", label: resolve(msg("Drives")), items: driveItems }]
+      : []),
+    { value: "directories", label: resolve(msg("Directories")), items },
+  ];
 }
 
 export function filterPinnedBrowseEntries(input: {
