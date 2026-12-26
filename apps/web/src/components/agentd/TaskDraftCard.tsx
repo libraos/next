@@ -110,8 +110,10 @@ export function TaskDraftCard({
         return;
       case "offered":
         setStartedId(outcome.task.id);
-        // An earlier submission's task agentd found is not this draft's to follow.
-        if (cloud.enabled && outcome.task.earlier !== true) setOffered(outcome.task.id);
+        // An earlier submission's task agentd found is not this draft's to follow; one Engine
+        // placed in Cloud Workers is, as an explicit cloud offer.
+        if ((cloud.enabled || outcome.task.placement === "cloud") && outcome.task.earlier !== true)
+          setOffered(outcome.task.id);
         if (outcome.task.cloudGitHubRefusal !== undefined) {
           githubRefusal.report(outcome.task.cloudGitHubRefusal, true);
         } else {

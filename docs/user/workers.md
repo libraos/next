@@ -44,11 +44,11 @@ Use a GitHub account with write access to the repositories where you want to run
 
 Choose **Install the GitHub App** and select the repositories you want Cloud Workers to use.
 An organization owner or repository admin can install the App. Anyone else can request it
-from the same page. In **Hand to a worker**, turn on **Run in the cloud** to check both steps
-for the current repository.
+from the same page. In **Hand to a worker**, set **Run on** to **Cloud Workers** to check both
+steps for the current repository (with an older LibraOS Engine, turn on **Run in the cloud**).
 With an older LibraOS Engine, use **Install the GitHub App** to set up repository access.
 
-With **Run in the cloud** on, **Repository** lists the repositories your GitHub account can push
+With **Run on** set to **Cloud Workers**, **Repository** lists the repositories your GitHub account can push
 to and that have the App. It starts on the current checkout's repository; search it to run the
 task on another one. If yours is missing, choose **Install or configure the LibraOS GitHub App**
 to change which repositories the App can use, then come back to Next and the list updates. A

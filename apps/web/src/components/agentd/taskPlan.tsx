@@ -16,8 +16,6 @@ import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
-import { randomUUID } from "../../lib/utils";
-
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { updateClientSettings, useClientSettings, usePrimarySettings } from "~/hooks/useSettings";
 import {
@@ -86,8 +84,14 @@ import { getAppModalReturnThreadTarget } from "../sidebar/mainAppLocation";
 import { modalReturnThreadRef } from "./AgentdPage.logic";
 import { libraosTeamOwner } from "./libraosAccount.logic";
 import { memberLimitKind } from "./threadTaskCard.logic";
+import { keyedStartRefusal, taskStartRequest } from "./taskStartRequests";
 
 const isCommandError = Schema.is(AgentdCommandError);
+
+function startRefusal(result: Parameters<typeof squashAtomCommandFailure>[0]) {
+  const failure = squashAtomCommandFailure(result);
+  return isCommandError(failure) ? keyedStartRefusal(failure.message) : null;
+}
 
 /** The session's project directory, where a task from it runs; a draft thread uses its project's. */
 export function useTaskDirectory(threadRef: ScopedThreadRef | null) {
@@ -143,7 +147,12 @@ function rememberUnavailableCheck(key: string, check: UnavailableCheck | null) {
 }
 
 export type TaskStartOutcome =
-  | { readonly kind: "started"; readonly task: AgentdStartTaskResult }
+  /** allowance: Engine kept it here for money the preview didn't foresee; its prompt shows now. */
+  | {
+      readonly kind: "started";
+      readonly task: AgentdStartTaskResult;
+      readonly allowance?: boolean;
+    }
   | { readonly kind: "offered"; readonly task: AgentdStartTaskResult }
   | {
       readonly kind: "failed";
@@ -205,8 +214,6 @@ export function useTaskPlan({
   const taskThread = useQuietThreadShell(threadRef);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
-  // The request key of the last task sent to a workspace, kept while the task stays the same.
-  const requestRef = useRef<{ readonly task: string; readonly key: string } | null>(null);
   const workerDefaults = useWorkerDefaults();
   const resolve = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
@@ -313,13 +320,19 @@ export function useTaskPlan({
       ? route.reason
       : null;
   const promptKey = allowancePromptKey(window, new Date(nowMs));
+  // Engine's own refusal at Start (another task took the allowance after the preview).
+  const [lateMoney, setLateMoney] = useState<string | null>(null);
   // A team member can't upgrade or buy: the team's admin does, so the prompt isn't theirs.
-  const allowancePrompt =
+  const accountMember = route?.member === true;
+  const predictedPrompt =
     moneyReason !== null &&
-    route?.member !== true &&
+    !accountMember &&
     shouldShowAllowancePrompt(moneyReason, promptKey, promptShown)
       ? { reason: moneyReason, key: promptKey, until }
       : null;
+  const allowancePrompt =
+    predictedPrompt ??
+    (lateMoney === null ? null : { reason: lateMoney, key: promptKey, until: null });
   // What stops a team member's cloud task is the owner's to fix (their limit, or the team's pool):
   // they are told whom to ask, never to buy or upgrade.
   const memberKind =
@@ -461,6 +474,15 @@ export function useTaskPlan({
   const repositoryReason = gt`The repository owner must install the Cloud Workers GitHub App on this repository.`;
   const problem = (() => {
     // Cloud was asked for: local checks such as the branch gate say nothing about it.
+    // A routed dialog (or one with workspaces) has Run on, not the older checkbox.
+    if (
+      cloud.waiting &&
+      cloud.unreachable &&
+      (cloud.mode === "routing" || cloud.workspaces.length > 0)
+    )
+      return cloud.checkoutUnknown
+        ? gt`Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and set Run on to This machine to run this task here.`
+        : gt`Couldn’t reach LibraOS Engine to check Cloud Workers. Retry, or choose Edit and set Run on to This machine to run this task here.`;
     if (cloud.waiting && cloud.unreachable)
       return cloud.checkoutUnknown
         ? gt`Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.`
@@ -673,9 +695,23 @@ export function useTaskPlan({
         // Engine finds the workspace's checkout of this repository; else the workspace's own.
         ...(cloud.origin === null ? {} : { repository: cloud.origin }),
       };
+    const automatic = routed && route.local !== true;
+    const here = worker !== null && {
+      ...validation.input,
+      ...(route.noCheck === true ? { check: null } : {}),
+      cwd,
+      worker,
+      ...(automatic
+        ? {
+            where: "auto" as const,
+            budget: autoSentBudget,
+            ...(route.push === true ? { push: true } : {}),
+          }
+        : {}),
+    };
     const input =
       inWorkspace !== null
-        ? inside && { ...inside, idem: requestKey(requestRef, JSON.stringify(inside)) }
+        ? inside
         : cloud.enabled
           ? cloud.input && {
               goal,
@@ -685,24 +721,41 @@ export function useTaskPlan({
               cloud:
                 replacing === null ? cloud.input : { ...cloud.input, replaceSubmission: replacing },
             }
-          : worker !== null && {
-              ...validation.input,
-              ...(route.noCheck === true ? { check: null } : {}),
-              cwd,
-              worker,
+          : here && {
+              ...here,
               ...(trustClaudeFolder ? { trustClaudeFolder } : {}),
-              ...(routed && route.local !== true
-                ? {
-                    where: "auto" as const,
-                    budget: autoSentBudget,
-                    ...(route.push === true ? { push: true } : {}),
-                  }
-                : {}),
             };
     if (!input) return { kind: "refused", reason: gt`LibraOS Engine could not start the task.` };
     // The prompt was in view for this Start: once per window, not again on the next task.
-    if (allowancePrompt !== null) dismissAllowancePrompt();
-    const result = await startTask({ environmentId, input });
+    if (predictedPrompt !== null) recordAllowanceWindow();
+    // Engine may push, bill a cloud job or start a workspace's worker before its answer is lost:
+    // Start again on the same task is then the same request, answered with the first one's task.
+    const keyed = inWorkspace !== null || (automatic && !cloud.enabled);
+    const send = async () => {
+      if (!keyed || "cloud" in input) return startTask({ environmentId, input });
+      const task = {
+        ...validation.input,
+        budget: fields.budget.trim(),
+        ...(route.noCheck === true ? { check: null } : {}),
+        cwd,
+        worker,
+        workspace: inWorkspace,
+      };
+      const { request, answered } = taskStartRequest(environmentId, task, input);
+      const sent = await startTask({
+        environmentId,
+        input: { ...request, ...(trustClaudeFolder ? { trustClaudeFolder } : {}) },
+      });
+      if (sent._tag === "Success") answered(null);
+      else {
+        const failure = squashAtomCommandFailure(sent);
+        if (isCommandError(failure)) answered(failure.message);
+      }
+      return sent;
+    };
+    let result = await send();
+    // The first Start's task was made and cancelled, so nothing of it runs: this one is new.
+    if (result._tag === "Failure" && startRefusal(result) === "cancelled") result = await send();
     // What Engine said of this check on this machine flags it beside the field until it runs.
     const checked = inWorkspace === null && !cloud.enabled && route.noCheck !== true;
     const noted = (error: unknown) => {
@@ -728,6 +781,11 @@ export function useTaskPlan({
               ? gt`The file in the OpenAI key field holds an Anthropic key, so nothing was submitted. Put each key file in its own provider’s field.`
               : gt`The file in the Anthropic key field holds an OpenAI key, so nothing was submitted. Put each key file in its own provider’s field.`,
         };
+      if (keyed && startRefusal(result) === "changed")
+        return {
+          kind: "refused",
+          reason: gt`An earlier Start of this task reached LibraOS Engine. Check Background tasks before starting it again.`,
+        };
       return {
         kind: "failed",
         error: failure,
@@ -746,6 +804,17 @@ export function useTaskPlan({
       });
     // A recorded task the cloud refused keeps the last paths that worked.
     if (cloud.enabled && cloud.input !== null && result.value.started) cloud.remember(cloud.input);
+    const late = result.value.placement === "local" ? result.value.routeReason : undefined;
+    if (
+      result.value.started &&
+      predictedPrompt === null &&
+      !accountMember &&
+      shouldShowAllowancePrompt(late, promptKey, promptShown)
+    ) {
+      setLateMoney(late ?? null);
+      recordAllowanceWindow();
+      return { kind: "started", task: result.value, allowance: true };
+    }
     if (result.value.started) return { kind: "started", task: result.value };
     // An earlier submission's task carries none of this Start's paths.
     if (cloud.enabled && cloud.input !== null && result.value.earlier !== true)
@@ -753,8 +822,13 @@ export function useTaskPlan({
     return { kind: "offered", task: result.value };
   }
 
-  function dismissAllowancePrompt() {
+  function recordAllowanceWindow() {
     void updateClientSettings({ agentdAllowancePromptWindow: promptKey });
+  }
+
+  function dismissAllowancePrompt() {
+    setLateMoney(null);
+    recordAllowanceWindow();
   }
 
   /** One Start at a time; null while one is running. trustClaudeFolder answers an untrusted one. */
@@ -1032,13 +1106,4 @@ export function TaskAcceptRepair({
       ) : null}
     </div>
   );
-}
-
-/** One key per task as written: pressing Start again for the same task repeats the key. */
-function requestKey(
-  last: { current: { readonly task: string; readonly key: string } | null },
-  task: string,
-): string {
-  if (last.current?.task !== task) last.current = { task, key: `next-${randomUUID()}` };
-  return last.current.key;
 }

@@ -677,9 +677,10 @@ export function StartTaskCloud({
   const amountsHidden = useAmountsHidden();
   const { setup, modelAccess } = cloud;
   if (cloud.unreachable) {
+    const picker = cloud.mode === "routing" || cloud.workspaces.length > 0;
     return (
       <div className="space-y-1.5">
-        {cloud.mode === "routing" || cloud.workspaces.length > 0 ? (
+        {picker ? (
           <WhereChoice cloud={cloud} disabled={disabled} describedBy={`${id}-where ${id}-down`} />
         ) : (
           <div className="flex items-center gap-2">
@@ -703,14 +704,24 @@ export function StartTaskCloud({
         <div className="flex items-center gap-2">
           <p id={`${id}-down`} role="status" className="text-xs text-muted-foreground">
             {cloud.checkoutUnknown ? (
-              cloud.requested ? (
+              !cloud.requested ? (
+                <T>Couldn’t read this checkout’s origin.</T>
+              ) : picker ? (
+                <T>
+                  Couldn’t read this checkout’s origin. Retry, or set Run on to This machine to run
+                  this task here.
+                </T>
+              ) : (
                 <T>
                   Couldn’t read this checkout’s origin. Retry, or turn off Run in the cloud to run
                   this task here.
                 </T>
-              ) : (
-                <T>Couldn’t read this checkout’s origin.</T>
               )
+            ) : cloud.requested && picker ? (
+              <T>
+                Couldn’t reach LibraOS Engine. Retry, or set Run on to This machine to run this task
+                here.
+              </T>
             ) : cloud.requested ? (
               <T>
                 Couldn’t reach LibraOS Engine. Retry, or turn off Run in the cloud to run this task

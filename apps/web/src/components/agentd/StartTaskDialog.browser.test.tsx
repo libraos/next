@@ -3704,6 +3704,92 @@ it("lets Engine place a task by default, needing no dollar budget, when the acco
   await expect.element(page.getByText("Runs on a Cloud Worker.")).toBeVisible();
 });
 
+it("repeats an automatic Start's key after a lost answer and follows a cloud offer Engine kept pending", async () => {
+  setupRouting();
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  state.start
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ notSetUp: false, message: "timed out" })),
+      ),
+    )
+    .mockResolvedValueOnce(
+      AsyncResult.success({ id: "hof-aabbcc", started: false, note: null, placement: "cloud" }),
+    );
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await start.click();
+  await expect.element(page.getByText("timed out")).toBeVisible();
+  await start.click();
+  const keys = state.start.mock.calls.map(([call]) => (call.input as { idem?: string }).idem);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toMatch(/^next-/);
+  expect(keys[1]).toBe(keys[0]);
+  // Engine owns the pending cloud offer: no local Retry it would refuse.
+  await expect
+    .element(
+      page.getByText(
+        "LibraOS Engine saved task hof-aabbcc, but it didn’t start in Cloud Workers. Check Background tasks for updates before trying again.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+});
+
+it("sends an unanswered automatic Start's own request again from a reopened dialog, and a new key once it can't make a second task", async () => {
+  setupRouting();
+  const failure = (message: string) =>
+    AsyncResult.failure(Cause.fail(new AgentdCommandError({ notSetUp: false, message })));
+  const inputs = () =>
+    state.start.mock.calls.map(
+      ([call]) => call.input as { idem?: string; budget?: string; push?: boolean },
+    );
+  const start = () => page.getByRole("button", { name: "Start", exact: true }).click();
+  const write = async (goal: string) => {
+    await userEvent.fill(page.getByLabelText("Goal"), goal);
+    await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  };
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 2 };
+  state.start.mockResolvedValueOnce(failure("timed out"));
+  {
+    await using _screen = await renderDialog();
+    await write("Fix the lost answer");
+    await page.getByRole("button", { name: "Push and run in cloud" }).click();
+    await expect.element(page.getByText("timed out")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  // The push went through, so nothing offers it now: Engine refuses the key without it.
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 0 };
+  openStartTaskDialog(threadRef);
+  await using _again = await renderDialog();
+  await write("Fix the lost answer");
+  // Engine cancelled the first one's task, so its key makes no other: the next goes on by itself.
+  state.start
+    .mockResolvedValueOnce(
+      failure("error: the task this --idem key made, hof-aabbcc, was cancelled (…); use a new key"),
+    )
+    .mockResolvedValueOnce(failure("timed out again"));
+  await start();
+  await expect.element(page.getByText("timed out again")).toBeVisible();
+  const [first, repeated, fresh] = inputs();
+  expect(first).toMatchObject({ where: "auto", push: true });
+  expect(repeated).toEqual(first);
+  expect(fresh?.idem).not.toBe(first?.idem);
+  state.start.mockResolvedValueOnce(failure("timed out"));
+  await write("Fix the lost answer twice");
+  await start();
+  await expect.poll(() => inputs().length).toBe(4);
+  expect(inputs()[3]?.idem).not.toBe(fresh?.idem);
+  state.start.mockResolvedValueOnce(
+    failure("error: idempotency key reused with different request"),
+  );
+  await start();
+  await expect
+    .element(page.getByText(/An earlier Start of this task reached LibraOS Engine/))
+    .toBeVisible();
+});
+
 it("says an automatic cloud task's cap from credits and what recent jobs on its worker's tool cost", async () => {
   setupRouting({ funding: "credits", availableNowPercent: null });
   state.defaults = { estimate: { ...estimate, low: 0.1, high: 0.2 }, check: null };
@@ -3713,6 +3799,10 @@ it("says an automatic cloud task's cap from credits and what recent jobs on its 
   };
   await using _screen = await renderDialog();
   await expect.element(page.getByText("Cloud Worker · credits")).toBeVisible();
+  // Credits have no plan to set the cap.
+  await expect
+    .element(page.getByText(/your account’s suggested budget sets its limit/))
+    .toBeVisible();
   await expect
     .element(page.getByText("Usually US$0.38–US$2.40 (median US$0.91, from 214 recent jobs)"))
     .toBeVisible();
@@ -3848,6 +3938,47 @@ it("keeps a used-up allowance's task here and asks once per window", async () =>
       .element(page.getByText("Runs on this machine: plan allowance used up."))
       .toBeVisible();
   }
+  openStartTaskDialog(threadRef);
+  await using _again = await renderDialog();
+  await expect.element(page.getByText("This machine · plan allowance used up")).toBeVisible();
+  await expect
+    .element(page.getByText("Your plan’s Cloud Workers allowance is used up."))
+    .not.toBeInTheDocument();
+});
+
+it("keeps the dialog open with the allowance prompt when Engine keeps a predicted cloud task here", async () => {
+  setupRouting();
+  {
+    await using _screen = await renderDialog();
+    await expect.element(page.getByText("Cloud Worker · plan allowance")).toBeVisible();
+    await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+    await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+    // Another task used the allowance after the preview.
+    state.start.mockResolvedValueOnce(
+      AsyncResult.success({
+        id: "hof-aabbcc",
+        started: true,
+        note: null,
+        placement: "local",
+        routeReason: "plan_limit_reached",
+      }),
+    );
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await expect.element(page.getByText("Started task hof-aabbcc on this machine.")).toBeVisible();
+    await expect
+      .element(page.getByText("Your plan’s Cloud Workers allowance is used up."))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Start", exact: true }))
+      .not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Close" }).first().click();
+  }
+  // Shown once in this window.
+  state.credits = {
+    ...CREDITS,
+    plan: { name: "Plus", overage: false },
+    route: { ...ROUTE, eligible: false, reason: "allowance_exhausted" } as LibraosCloudRoute,
+  };
   openStartTaskDialog(threadRef);
   await using _again = await renderDialog();
   await expect.element(page.getByText("This machine · plan allowance used up")).toBeVisible();

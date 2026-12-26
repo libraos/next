@@ -28561,5 +28561,14 @@
       "v": "v"
     }
   ],
-  "d47c5c65ae5ee25f": "Cette connexion ne peut pas envoyer de rapports depuis cet ordinateur."
+  "d47c5c65ae5ee25f": "Cette connexion ne peut pas envoyer de rapports depuis cet ordinateur.",
+  "37d5d69ca567bc98": ["La tâche ", ["taskId"], " est proposée sur cette machine."],
+  "1782853752c79619": "Impossible de lire l’origin de ce checkout. Réessayez, ou réglez « Exécuter sur » sur « Cette machine » pour exécuter cette tâche ici.",
+  "bf9b7c2b3bab61a4": "Impossible de joindre LibraOS Engine. Réessayez, ou réglez « Exécuter sur » sur « Cette machine » pour exécuter cette tâche ici.",
+  "97d61919131947a6": "Impossible de lire l’origin de ce checkout pour Cloud Workers. Réessayez, ou choisissez « Modifier » et réglez « Exécuter sur » sur « Cette machine » pour exécuter cette tâche ici.",
+  "8cc7a2ba66a63ed9": "Impossible de joindre LibraOS Engine pour vérifier Cloud Workers. Réessayez, ou choisissez « Modifier » et réglez « Exécuter sur » sur « Cette machine » pour exécuter cette tâche ici.",
+  "b1bd426a4874ea37": "Non soumise",
+  "fa94240acdc13887": "Refusée",
+  "67b17cd278d0e549": "Une tâche dans le cloud n’a pas besoin de budget : le budget suggéré de votre compte fixe sa limite. Les minutes s’appliquent toujours sur cette machine.",
+  "7c4e42d6ae7a853b": "Un démarrage précédent de cette tâche a atteint LibraOS Engine. Consultez Background tasks avant de la redémarrer."
 }

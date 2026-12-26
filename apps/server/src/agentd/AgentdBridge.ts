@@ -458,6 +458,8 @@ const RoutedNewJson = Schema.Struct({
   placement: Schema.optionalKey(Schema.NullOr(Schema.String)),
   route_reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
   route_note: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** `handoff continue`: the task already continuing this one, made by an earlier call. */
+  existing: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
 });
 const decodeRetryStart = Schema.decodeEffect(AgentdRetryStartInput, { onExcessProperty: "error" });
 
@@ -1150,7 +1152,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     input: AgentdStartTaskInput,
   ) {
     if (!(yield* cloud.routing)) return yield* commandError(UPGRADE_ROUTING);
-    const routed = yield* run(yield* args(() => agentdArgs.newRouted(input)), {
+    // Sent only to an Engine that takes it: an older one refuses the flag, so that Start goes
+    // without its key as before.
+    const { idem, ...unkeyed } = input;
+    const keyed = idem !== undefined && (yield* cloud.newIdem) ? input : unkeyed;
+    const routed = yield* run(yield* args(() => agentdArgs.newRouted(keyed)), {
       timeout: Duration.minutes(7),
     }).pipe(Effect.result);
     if (routed._tag === "Failure") {
@@ -1195,7 +1201,18 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     const id = answer.handoff ?? answer.id;
     if (id === undefined)
       return yield* commandError("LibraOS Engine did not name the task it made.");
-    return { id, started: true, note: null, placement: "local" } satisfies AgentdStartTaskResult;
+    // Engine offers the continuation; only its own word says a worker took it.
+    if (answer.started === true)
+      return { id, started: true, note: null, placement: "local" } satisfies AgentdStartTaskResult;
+    return {
+      id,
+      started: false,
+      note:
+        answer.existing === true
+          ? `Task ${id} already continues this one on this machine. See it in Background tasks.`
+          : `LibraOS Engine offered task ${id} on this machine but didn’t say its worker started. See it in Background tasks.`,
+      placement: "local",
+    } satisfies AgentdStartTaskResult;
   });
 
   const directory = (folder: string | null) =>
