@@ -50,6 +50,7 @@ it("a chat shows the conversation only, a project session shows its panels", asy
   };
   const codeThread = threadWithHistory("code-session-panels", 1);
   using _environment = installFakeEnvironment([chatThread, codeThread], {
+    acceptCommands: true,
     extraProjects: [{ id: scratchProjectId, title: "scratch" }],
     scratchWorkspaceRoot: "/workspace/scratch",
   });
@@ -83,6 +84,15 @@ it("a chat shows the conversation only, a project session shows its panels", asy
   for (const hidden of [panel, terminal, toggle, terminalToggle]) {
     await expect.element(hidden).not.toBeInTheDocument();
   }
+
+  // A side chat shows beside the chat, and closing its tab closes the panel again.
+  await userEvent.click(composer);
+  await cdp().send("Input.insertText", { text: "/btw what is 2+2?" });
+  await userEvent.keyboard("{Enter}");
+  await expect.element(panel).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Side chat", exact: true })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Close Side chat", exact: true }));
+  await expect.element(panel).not.toBeInTheDocument();
 
   // AgentD's background tasks stay reachable from a chat.
   await act(() =>
