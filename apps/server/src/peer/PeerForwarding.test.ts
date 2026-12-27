@@ -663,7 +663,7 @@ it.effect("an agent here works on a linked environment's threads within its own 
           },
         ],
       });
-      const projects = yield* a.call("thread:laptop-full", "t3_project_list", {
+      const projects = yield* a.call("thread:laptop-full", "project_list", {
         environmentId: box.environmentId,
       });
       expect(projects.structuredContent).toEqual({
@@ -679,16 +679,16 @@ it.effect("an agent here works on a linked environment's threads within its own 
         a.peers.call({
           environmentId: box.environmentId,
           tool,
-          arguments: tool === "t3_thread_list" ? { projectId: boxProject } : {},
+          arguments: tool === "thread_list" ? { projectId: boxProject } : {},
           limits: { runtimeMode: "auto", interactionMode: "default" },
           success,
         });
       const full = yield* overLink(
-        "t3_thread_list",
+        "thread_list",
         Schema.Struct({ threads: Schema.Array(OrchestratorMcpThreadListItem) }),
       );
       expect(full.threads).toMatchObject([{ threadId: boxThread, snoozed: false, pinned: false }]);
-      yield* overLink("t3_project_list", Schema.Struct({ projects: Schema.Array(Project) }));
+      yield* overLink("project_list", Schema.Struct({ projects: Schema.Array(Project) }));
 
       // A full-access agent here is held to the link's `auto` there, which
       // the box's `auto` thread is within.
@@ -995,12 +995,12 @@ it.effect("runs any tool that takes a linked environment there", () =>
         threadId: boxThread,
         itemId: "turn-item:box",
       };
-      const itemRead = yield* a.call("thread:laptop-full", "t3_thread_read", item);
+      const itemRead = yield* a.call("thread:laptop-full", "thread_read", item);
       expect(itemRead.structuredContent).toMatchObject({
         thread: { threadId: boxThread, title: expect.any(String), link: expect.any(String) },
       });
       expect(JSON.stringify(itemRead.structuredContent)).not.toContain('"runtimeMode"');
-      const clientItemRead = yield* a.callAsClient("t3_thread_read", item);
+      const clientItemRead = yield* a.callAsClient("thread_read", item);
       expect(clientItemRead.structuredContent).toMatchObject({ thread: { runtimeMode: "auto" } });
 
       // This environment's own id keeps the call here.

@@ -1832,8 +1832,10 @@ describe("sidebar thread group rows", () => {
   // regression: #62559 grouped rows drew the project icon after the layout hid it
   it("hides the project icon on a grouped row when the layout hides it", async () => {
     const previousSettings = getClientSettings();
+    // Grouped rows are drawn by the thread sidebar; ours defaults to the project one.
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     await using _restore = {

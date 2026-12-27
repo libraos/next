@@ -5008,7 +5008,7 @@
   "5e304d3afa0b58f1": "Avbröts av en omstyrning",
   "6041ac763069132b": "Prenumeration",
   "5c5653a79618441c": ["Debiteras din prenumeration (", ["source"], "): använder dess kvot, inga avgifter per token."],
-  "cff6b1f74c452cd9": "Abonnemang",
+  "cff6b1f74c452cd9": "Plan",
   "97217c5043cdef17": ["Ingår i din LibraOS-plan (", ["source"], "): använder planens kvot först, sedan krediter."],
   "d08654a857516cce": "Gateway",
   "c74aed58ac1495bf": ["Debiteras LibraOS-kontot som äger den här nyckeln (", ["source"], "), som kanske inte är kontot du är inloggad med."],

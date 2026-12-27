@@ -596,7 +596,23 @@ it.live("serves only servers connected here, to Claude and Codex alike", () =>
     upstream.finishRevoke();
     yield* Fiber.join(signOut);
     const reopened = yield* newSession(threadA, claude, "credential-a");
-    assert.deepStrictEqual(reopened, configured);
+    // Signed out, the agent gets the server as configured, less the client secret.
+    const signedOut: ResolvedMcpServer = {
+      name: "logs",
+      transport: {
+        type: "http",
+        url: `${upstream.base}/mcp`,
+        headers: [{ name: "X-Team", value: "core", sensitive: false }],
+        oauth: { clientId: "registered" },
+      },
+    };
+    assert.deepStrictEqual(
+      reopened,
+      agentTools(
+        servers.map((server) => (server === logs ? signedOut : server)),
+        [],
+      ),
+    );
     assert.strictEqual((yield* call(handler, "/mcp/up/logs", { bearer: "session-a" })).status, 404);
     // Two handshakes and the held call; nothing after the sign-out reached the server.
     assert.strictEqual(upstream.hits.length, 3);

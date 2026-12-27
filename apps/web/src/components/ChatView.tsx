@@ -469,7 +469,7 @@ import {
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
 import { useProactivePanels } from "../hooks/useProactivePanels";
-import { useAgentWorkPanels } from "./agentd/useAgentWorkPanels";
+import { AgentWorkPanels } from "./agentd/useAgentWorkPanels";
 import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
@@ -2638,13 +2638,6 @@ export default function ChatView(props: ChatViewProps) {
     showCodeSurfaces &&
     settings.agentWorkPanelsEnabled &&
     !shouldUsePlanSidebarSheet;
-  const agentWorkTurnItems =
-    useQuietThreadProjection(agentWorkPanelsActive ? routeThreadDetailRef : null)?.projection
-      .turnItems ?? EMPTY_TURN_ITEMS;
-  useAgentWorkPanels({
-    threadRef: agentWorkPanelsActive ? activeThreadRef : null,
-    turnItems: agentWorkTurnItems,
-  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consumes a pending maximize request from the right panel store once the panel can maximize
   useEffect(() => {
     if (!canMaximizeRightPanel) return;
@@ -5440,6 +5433,9 @@ export default function ChatView(props: ChatViewProps) {
         <ThreadHandoffFollower shell={activeThreadShell} />
       )}
       <ThreadVisitWatermark threadRef={routeThreadRef} />
+      {agentWorkPanelsActive ? (
+        <AgentWorkPanels threadRef={activeThreadRef} detailRef={routeThreadDetailRef} />
+      ) : null}
       <ExpandedImageDialogHost
         threadKey={routeThreadKey}
         onAttachFile={canAttachPreviewFile ? onAttachPreviewFile : undefined}

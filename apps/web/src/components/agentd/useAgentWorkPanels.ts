@@ -4,6 +4,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useEffect, useRef } from "react";
 
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
+import { useQuietThreadProjection } from "../../state/entities";
 import { latestAgentBrowserCall, resolveAgentWorkPanelAction } from "./agentWorkPanels.logic";
 
 /**
@@ -41,4 +42,17 @@ export function useAgentWorkPanels(input: {
       useRightPanelStore.getState().openForAgentWork(threadRef, decision.surfaceId);
     }
   }, [panel, threadRef, turnItems]);
+}
+
+const NO_TURN_ITEMS: ReadonlyArray<ThreadStructureTurnItem> = [];
+
+/** Reads the turn items here, so a tool's start or finish re-renders this and not the chat screen. */
+export function AgentWorkPanels(props: {
+  readonly threadRef: ScopedThreadRef | null;
+  readonly detailRef: ScopedThreadRef | null;
+}) {
+  const turnItems =
+    useQuietThreadProjection(props.detailRef)?.projection.turnItems ?? NO_TURN_ITEMS;
+  useAgentWorkPanels({ threadRef: props.threadRef, turnItems });
+  return null;
 }

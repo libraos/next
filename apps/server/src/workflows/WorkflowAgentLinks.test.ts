@@ -435,7 +435,7 @@ it.effect("a turn someone stopped there is stopped, and a refused link fails at 
     );
     for (const seen of [true, false]) {
       const dropped = peer({
-        t3_thread_wait: [...(seen ? [{ ...waited, timedOut: true }] : []), ...down],
+        thread_wait: [...(seen ? [{ ...waited, timedOut: true }] : []), ...down],
       });
       const lost = yield* Effect.provide(
         Effect.flatMap(WorkflowAgentLinks.make, (links) =>

@@ -98,7 +98,9 @@ describe("relay resources", () => {
       method: "ui/notifications/size-changed",
       params: { height: 777 },
     };
-    tunnel.bodies.set(assetUrl.current, {
+    // The frame asks for the page with the selection script in it.
+    const pageUrl = `${assetUrl.current}&t3-selection=`;
+    tunnel.bodies.set(pageUrl, {
       body: `<!doctype html><script>parent.postMessage(${JSON.stringify(sizeChanged)}, "*");</script>`,
       type: "text/html; charset=utf-8",
     });
@@ -117,6 +119,6 @@ describe("relay resources", () => {
     // The theme still travels in the fragment, and the frame stays out of the app's origin.
     expect(shown).toContain("#");
     expect(frame.element().getAttribute("sandbox")).toBe("allow-scripts allow-forms");
-    expect(tunnel.requests).toEqual([assetUrl.current]);
+    expect(tunnel.requests).toEqual([pageUrl]);
   });
 });

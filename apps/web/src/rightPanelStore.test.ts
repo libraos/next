@@ -118,9 +118,11 @@ describe("rightPanelStore", () => {
       first.getState().openFile(refA, "src/a.ts");
       first.getState().closeSurface(refC, "file:src/shared.ts");
       second.getState().open(refB, "files");
+      // Closing thread-C's last panel records agentWorkPanelsDismissed, which keeps its entry.
       expect(await saved()).toEqual({
         "thread-A": ["file:src/a.ts"],
         "thread-B": ["files"],
+        "thread-C": [],
       });
 
       // Both tabs on one thread: the last change wins.

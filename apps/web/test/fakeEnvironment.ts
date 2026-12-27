@@ -600,9 +600,9 @@ const handlers: Record<string, RpcHandler> = {
     subscribe<OrchestrationV2ShellStreamItem>(
       [shellSnapshot(), lookedForRemotes(), { kind: "synchronized" }],
       (queue) => {
-        if (environmentId !== ENVIRONMENT_ID) return () => {};
-        shellSubscriber = queue;
+        // Every machine sees the shared threads change; only the primary one is `shellSubscriber`.
         shellSubscribers.add(queue);
+        if (environmentId === ENVIRONMENT_ID) shellSubscriber = queue;
         return () => {
           shellSubscribers.delete(queue);
           if (shellSubscriber === queue) shellSubscriber = null;

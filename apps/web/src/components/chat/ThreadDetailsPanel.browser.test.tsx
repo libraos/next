@@ -692,7 +692,8 @@ it("opens the latest diff for a repeated output and offers the rest beyond eight
   });
   await using _screen = await render(<Panel fixture={fixture} />);
   const context = page.getByRole("region", { name: "Context" });
-  await expect.element(context.getByLabelText("Context: 25% used")).toBeVisible();
+  // The row's name goes on with the tooltip's details.
+  await expect.element(context.getByLabelText(/^Context: 25% used\./)).toBeVisible();
   await expect.element(context.getByText("25k / 100k")).toBeVisible();
   const outputs = page.getByRole("region", { name: "Outputs" });
   const rows = outputs.getByRole("button", { name: /^Open diff for / });

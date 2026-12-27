@@ -1161,7 +1161,7 @@ describe("extractMcpToolCallIdentity", () => {
     });
 
     expect(extractMcpToolCallIdentity(toolCall)).toEqual({
-      server: "t3-code",
+      server: "agentd-next",
       tool: "html_render",
       input: { title: "GenUI test card", height: 97, html: "<div>hi</div>" },
     });

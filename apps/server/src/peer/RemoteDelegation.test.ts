@@ -1824,9 +1824,9 @@ it.effect.each(["tail-error", "middle-error", "reply-fallback", "cancel-refill"]
 
 const refusals = {
   "older-peer":
-    "Invalid parameters for tool 't3_thread_read': Unknown argument \"beforePosition\". Accepted arguments: threadId, afterPosition.",
+    "Invalid parameters for tool 'thread_read': Unknown argument \"beforePosition\". Accepted arguments: threadId, afterPosition.",
   "oldest-peer":
-    "Invalid parameters for tool 't3_thread_read': Expected no excess property\n  at [\"beforePosition\"]",
+    "Invalid parameters for tool 'thread_read': Expected no excess property\n  at [\"beforePosition\"]",
 };
 
 it.effect.each([
@@ -2287,7 +2287,7 @@ it.effect("a follow-up is still a task when an old run of its parent cannot be r
       yield* sql`UPDATE orchestration_v2_projection_runs SET payload_json = '{}'
         WHERE run_id = ${oldRunId}`;
 
-      const sent = yield* a.call("t3_thread_send", {
+      const sent = yield* a.call("thread_send", {
         environmentId: box.environmentId,
         threadId: delegated.remoteChild.threadId,
         message: "Now run the slow suite too.",

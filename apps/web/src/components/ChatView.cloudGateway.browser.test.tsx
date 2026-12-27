@@ -4907,7 +4907,8 @@ const FOLLOW_UPS: typeof FLOWS = {
       await chooseOwn();
       await expect.element(dialog().getByText("personal@example.test")).toBeVisible();
       await expect.element(dialog().getByText("work@example.test")).toBeVisible();
-      await expect.element(dialog().getByRole("button", { name: "Change account" })).toBeVisible();
+      // Upstream's provider settings moved "Change account" into this account menu.
+      await expect.element(dialog().getByRole("button", { name: "Manage account" })).toBeVisible();
       expect(chats.moves).toEqual([]);
       await userEvent.click(dialog().getByRole("button", { name: "Go on with this account" }));
       await moved(chats, OWN_CLAUDE);

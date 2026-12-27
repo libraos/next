@@ -5405,7 +5405,7 @@
   "5e304d3afa0b58f1": "Durch Umlenken abgebrochen",
   "6041ac763069132b": "Abo",
   "5c5653a79618441c": ["Über dein Abo abgerechnet (", ["source"], "): nutzt dessen Kontingent, keine Kosten pro Token."],
-  "cff6b1f74c452cd9": "Tarif",
+  "cff6b1f74c452cd9": "Plan",
   "97217c5043cdef17": ["Durch deinen LibraOS-Plan abgedeckt (", ["source"], "): nutzt zuerst das Kontingent deines Plans, dann Guthaben."],
   "d08654a857516cce": "Gateway",
   "c74aed58ac1495bf": ["Abgerechnet über das LibraOS-Konto, dem dieser Schlüssel gehört (", ["source"], "). Das muss nicht das Konto sein, mit dem du angemeldet bist."],

@@ -1106,6 +1106,16 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         .updateProviderInstance({ operation: "remove", instanceId })
         .pipe(Effect.catch(storageFailure("remove the LibraOS Gateway agents")));
     }
+    // Removing an instance clears the default naming it; the Gateway's ids come back on the next
+    // connect, so a default the person chose stays (clearFirstRunDefault drops one the app chose).
+    if (
+      current.defaultModelSelection !== null &&
+      Object.values(GATEWAY_INSTANCE_IDS).includes(current.defaultModelSelection.instanceId)
+    ) {
+      yield* settings
+        .updateSettings({ defaultModelSelection: current.defaultModelSelection })
+        .pipe(Effect.catch(storageFailure("keep the default agent")));
+    }
     yield* fs
       .remove(keyFile, { force: true })
       .pipe(Effect.catch(storageFailure("remove LibraOS Engine's key file")));

@@ -94,6 +94,7 @@ import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as TestClock from "effect/testing/TestClock";
 
+import { withAgentNotAllowedFailure } from "../../agentd/agentNotAllowedFailure.ts";
 import { attachmentRelativePath } from "../../attachmentStore.ts";
 import { agentTools, resolveAgentTools } from "../../mcp/resolveAgentTools.ts";
 import { StdioRoutes } from "../../mcp/StdioMcp.ts";
@@ -5583,6 +5584,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
     overrides?: FakeClaudeQueryOptions["mcp"],
     toolName = "mcp__probe_server__show_weather",
     toolUseResult: unknown = { content: '{"tempC":21}', structuredContent: { tempC: 21 } },
+    runtimePolicy?: Partial<ProviderAdapter.ProviderAdapterRuntimePolicy>,
   ) {
     const mcpRequests: Array<unknown> = [];
     const h = yield* makeClaudeHarness({
@@ -5614,7 +5616,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
         },
       },
     });
-    yield* h.startTurn("Show the weather");
+    yield* h.startTurn("Show the weather", runtimePolicy === undefined ? {} : { runtimePolicy });
     yield* h.claude.emitAndWait(F.init({ capabilities: MCP_APP_CAPABILITIES }));
     yield* h.claude.emitAndWait(
       F.assistantToolUse({ id: "weather-app-call", name: toolName, input: { city: "Oslo" } }),
@@ -5872,13 +5874,19 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
     Effect.gen(function* () {
       const calling = yield* Deferred.make<void>();
       const finishCall = yield* Deferred.make<void>();
-      const { h } = yield* runMcpAppTurn({
-        callMcpTool: () =>
-          Deferred.succeed(calling, undefined).pipe(
-            Effect.andThen(Deferred.await(finishCall)),
-            Effect.as({ content: [{ type: "text", text: "refreshed" }] }),
-          ),
-      });
+      // Full access answers another server's request without a card (LibraOS Next's own rule).
+      const { h } = yield* runMcpAppTurn(
+        {
+          callMcpTool: () =>
+            Deferred.succeed(calling, undefined).pipe(
+              Effect.andThen(Deferred.await(finishCall)),
+              Effect.as({ content: [{ type: "text", text: "refreshed" }] }),
+            ),
+        },
+        undefined,
+        undefined,
+        { runtimeMode: "approval-required" },
+      );
       const call = yield* h.runtime
         .mcpApps!.callTool({
           providerThread: h.providerThread,
@@ -8524,7 +8532,12 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
       assert.equal(terminal.status, "failed");
       if (terminal.status !== "failed") return;
       assert.equal(terminal.failure.class, "usage_limit");
-      assert.equal(terminal.failure.message, text);
+      // Quoted as Claude Code's, as any API error; the ingestor keeps only the gateway's words.
+      assert.equal(terminal.failure.message, `Claude Code: ${text}`);
+      assert.equal(
+        withAgentNotAllowedFailure("gw-workspace-claude", terminal.failure).message,
+        held,
+      );
       assert.isEmpty(
         h.harness
           .eventsOf("turn_item.updated")
