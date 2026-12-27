@@ -1,4 +1,5 @@
-import type { AgentdStatus, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdStatus } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

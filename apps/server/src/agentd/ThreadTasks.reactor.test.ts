@@ -1,20 +1,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  EventId,
-  MessageId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-  type AgentdHandoffListJsonRow,
-  type AgentdTask,
-  type AgentdTaskRow,
-  type OrchestrationV2DomainEvent,
-} from "@t3tools/contracts";
+import type { AgentdHandoffListJsonRow, AgentdTask, AgentdTaskRow } from "@t3tools/contracts/agentd";
+import { CommandId, EventId, MessageId, ProjectId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

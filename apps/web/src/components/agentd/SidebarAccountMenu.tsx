@@ -1,4 +1,4 @@
-import { libraosMemberCredits, libraosOwnerCredits } from "@t3tools/contracts";
+import { libraosMemberCredits, libraosOwnerCredits } from "@t3tools/contracts/libraosGateway";
 import { useNavigate } from "@tanstack/react-router";
 import { plural, part, T, useGT } from "gt-react";
 import {

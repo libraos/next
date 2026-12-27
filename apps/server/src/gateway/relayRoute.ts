@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Effect's Crypto has no constant-time compare.
 import * as NodeCrypto from "node:crypto";
 
-import { libraosGatewayOrigin } from "@t3tools/contracts";
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 import * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
 

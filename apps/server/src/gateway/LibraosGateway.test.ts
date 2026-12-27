@@ -1,17 +1,12 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  AgentdCommandError,
-  type AgentdCloudSetup,
-  ClaudeSettings,
-  EnvironmentId,
-  libraosOwnerCredits,
-  type ManagedPolicyDocument,
-  ProviderDriverKind,
-  type ProviderInstanceConfig,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import { AgentdCommandError, type AgentdCloudSetup } from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { libraosOwnerCredits } from "@t3tools/contracts/libraosGateway";
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
+import { ProviderDriverKind, type ProviderInstanceConfig, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { readCustomModelEntries } from "@t3tools/shared/model";
 import { CommandAvailability } from "@t3tools/shared/shell";

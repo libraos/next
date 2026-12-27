@@ -1,4 +1,4 @@
-import type { AgentdPlaceholderMap } from "@t3tools/contracts";
+import type { AgentdPlaceholderMap } from "@t3tools/contracts/agentdPlugins";
 import type { Element, ElementContent, Root } from "hast";
 
 import type { MarkdownExtensions } from "~/markdown/wordsHast";

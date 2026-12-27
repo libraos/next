@@ -1,4 +1,4 @@
-import type { AgentdPluginListing } from "@t3tools/contracts";
+import type { AgentdPluginListing } from "@t3tools/contracts/agentdPlugins";
 import { describe, expect, it } from "vite-plus/test";
 
 import { mcpAppViewPlugin } from "./mcpAppViews.logic";

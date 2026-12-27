@@ -1,10 +1,5 @@
-import {
-  type AgentdPluginListing,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import type { AgentdPluginListing } from "@t3tools/contracts/agentdPlugins";
+import { EnvironmentId, ProjectId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { useEffect, useSyncExternalStore } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";

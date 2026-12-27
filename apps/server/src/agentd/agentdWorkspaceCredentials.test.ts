@@ -9,7 +9,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 
-import type { AgentdWorkspaceActionResult, AgentdWorkspaceToSet } from "@t3tools/contracts";
+import type { AgentdWorkspaceActionResult, AgentdWorkspaceToSet } from "@t3tools/contracts/agentd";
 
 import { credentialAnswerOf, makeWorkspaceCredentials } from "./agentdWorkspaceCredentials.ts";
 

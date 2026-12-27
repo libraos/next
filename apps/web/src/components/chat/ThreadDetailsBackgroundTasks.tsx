@@ -1,10 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AgentdHandoffId,
-  type AgentdTaskRow,
-  type RepositoryIdentity,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AgentdHandoffId, type AgentdTaskRow } from "@t3tools/contracts/agentd";
+import type { RepositoryIdentity, ScopedThreadRef } from "@t3tools/contracts/environment";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";

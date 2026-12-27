@@ -1,8 +1,5 @@
-import type {
-  AgentdBlockingTask,
-  AgentdProviderRefusal,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AgentdBlockingTask, AgentdProviderRefusal } from "@t3tools/contracts/agentd";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { useState } from "react";
 

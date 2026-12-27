@@ -1,4 +1,5 @@
-import { AgentdGitHubRepository, type EnvironmentId } from "@t3tools/contracts";
+import { AgentdGitHubRepository } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { T, useGT } from "gt-react";
 import * as Schema from "effect/Schema";

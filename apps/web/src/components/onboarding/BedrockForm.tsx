@@ -1,11 +1,7 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type EnvironmentId,
-  type ProviderInstanceConfig,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId, type ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
 import { T, useGT, useMessages } from "gt-react";
 import { useId, useState, type FormEvent } from "react";
 

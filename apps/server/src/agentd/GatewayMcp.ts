@@ -1,4 +1,5 @@
-import { libraosGatewayOrigin, type ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 import type { McpHttpServer } from "@t3tools/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";

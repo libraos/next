@@ -1,9 +1,6 @@
-import {
-  checkProgramName,
-  MessageId,
-  ProviderInstanceId,
-  type AgentdCloudGitHubCheck,
-} from "@t3tools/contracts";
+import { checkProgramName, type AgentdCloudGitHubCheck } from "@t3tools/contracts/agentd";
+import { MessageId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 

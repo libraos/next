@@ -2,7 +2,8 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeFS from "node:fs";
 
-import { CLIENT_GUARDED_RPC_SCOPES, WS_METHODS } from "@t3tools/contracts";
+import { CLIENT_GUARDED_RPC_SCOPES } from "@t3tools/contracts/clientRpcPermissions";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   agentdScheduleDraftMatches,
   readAgentdScheduleDraft,

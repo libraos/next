@@ -1,4 +1,5 @@
-import type { AgentdStatus, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdStatus } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
 import { T, useLocale, Var } from "gt-react";
 import type { ReactNode } from "react";

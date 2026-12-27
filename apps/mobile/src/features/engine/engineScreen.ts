@@ -1,4 +1,4 @@
-import type { AgentdApproval, AgentdError, AgentdStatus, AgentdTaskRow } from "@t3tools/contracts";
+import type { AgentdApproval, AgentdError, AgentdStatus, AgentdTaskRow } from "@t3tools/contracts/agentd";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";

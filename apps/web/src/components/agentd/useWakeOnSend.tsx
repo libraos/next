@@ -1,5 +1,5 @@
 import { msg, T, useGT } from "gt-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { CircleAlertIcon, CloudIcon } from "lucide-react";
 import { useEffect } from "react";
 

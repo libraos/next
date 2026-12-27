@@ -1,4 +1,5 @@
-import type { AgentdCloudPlanUsage, LibraosCloudRoute } from "@t3tools/contracts";
+import type { AgentdCloudPlanUsage } from "@t3tools/contracts/agentd";
+import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

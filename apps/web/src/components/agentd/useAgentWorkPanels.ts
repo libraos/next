@@ -1,6 +1,6 @@
 import type { ThreadStructureTurnItem } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useEffect, useRef } from "react";
 
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";

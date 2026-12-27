@@ -3,7 +3,7 @@ import {
   BearerConnectionTarget,
   type ConnectionCatalogEntry,
 } from "@t3tools/client-runtime/connection";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { relayBaseUrl, relayHostLabel } from "@t3tools/relay-session/route";
 import * as Option from "effect/Option";
 import { expect, it } from "vite-plus/test";

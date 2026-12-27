@@ -1,19 +1,4 @@
-import {
-  AGENTD_FOLDER_SYNC_MAX_BYTES,
-  FOLDER_COPY_ACTIVITY_ROUTE,
-  FOLDER_COPY_MANIFEST_ROUTE,
-  FOLDER_COPY_OPEN_ROUTE,
-  FOLDER_COPY_READ_ROUTE,
-  FOLDER_COPY_RECEIVE_ROUTE,
-  FolderCopyActivity,
-  FolderCopyChange,
-  FolderCopyId,
-  FolderCopyManifest,
-  FolderCopyOpened,
-  FolderCopyOpenInput,
-  FolderCopyReadInput,
-  FolderCopyReceived,
-} from "@t3tools/contracts";
+import { AGENTD_FOLDER_SYNC_MAX_BYTES, FOLDER_COPY_ACTIVITY_ROUTE, FOLDER_COPY_MANIFEST_ROUTE, FOLDER_COPY_OPEN_ROUTE, FOLDER_COPY_READ_ROUTE, FOLDER_COPY_RECEIVE_ROUTE, FolderCopyActivity, FolderCopyChange, FolderCopyId, FolderCopyManifest, FolderCopyOpened, FolderCopyOpenInput, FolderCopyReadInput, FolderCopyReceived } from "@t3tools/contracts/agentdFolderSync";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as ByteSize from "effect/ByteSize";
 import * as DateTime from "effect/DateTime";

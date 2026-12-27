@@ -1,9 +1,6 @@
-import {
-  type AgentdWorkspaceDefaults,
-  EnvironmentId,
-  ProjectId,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+import type { AgentdWorkspaceDefaults } from "@t3tools/contracts/agentd";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

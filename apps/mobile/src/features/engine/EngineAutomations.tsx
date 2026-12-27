@@ -8,12 +8,10 @@ import {
   cronSkippedMonthsNote,
   dueTimeInWords,
 } from "@t3tools/client-runtime/agentd/automations";
-import {
-  AgentdHandoffId,
-  AuthOrchestrationReadScope,
-  type AgentdSchedule,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AgentdHandoffId } from "@t3tools/contracts/agentd";
+import type { AgentdSchedule } from "@t3tools/contracts/agentdSchedules";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { canEnableAgentdSchedule } from "@t3tools/shared/agentdScheduleDraft";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react-native";

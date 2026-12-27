@@ -1,4 +1,4 @@
-import type { AgentdCloudTaskInput } from "@t3tools/contracts";
+import type { AgentdCloudTaskInput } from "@t3tools/contracts/agentd";
 import { persistClientSettingsUpdate } from "~/hooks/useSettings";
 import { ensureLocalApi } from "~/localApi";
 import { rememberKeyFiles } from "./startTask.logic";

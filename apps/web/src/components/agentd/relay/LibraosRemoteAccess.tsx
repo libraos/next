@@ -1,7 +1,8 @@
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, LibraosGatewaySignIn } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LibraosGatewaySignIn } from "@t3tools/contracts/libraosGateway";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 

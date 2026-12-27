@@ -1,12 +1,8 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  LIBRAOS_GATEWAY_INSTANCE_IDS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type EnvironmentId,
-  type LibraosGatewayCredits,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { LIBRAOS_GATEWAY_INSTANCE_IDS, type LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

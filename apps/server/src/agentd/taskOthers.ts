@@ -1,4 +1,4 @@
-import type { AgentdDoctorJson, AgentdTaskOther, AgentdWhoJson } from "@t3tools/contracts";
+import type { AgentdDoctorJson, AgentdTaskOther, AgentdWhoJson } from "@t3tools/contracts/agentd";
 
 const FINISHED_STATES = new Set(["done", "cancelled", "declined", "delivered"]);
 

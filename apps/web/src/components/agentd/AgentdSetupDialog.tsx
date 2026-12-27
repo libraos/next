@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { AgentdPermissionMode, AgentdSetupState, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdPermissionMode, AgentdSetupState } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Atom } from "effect/reactivity";
 import { T, useGT, Var } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";

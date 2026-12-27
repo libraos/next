@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { useAgentdCloudAccount } from "~/lib/agentdState";
 import { useLibraosCredits } from "~/lib/libraosGatewayState";

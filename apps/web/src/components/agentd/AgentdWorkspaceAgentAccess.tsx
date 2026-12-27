@@ -1,4 +1,5 @@
-import type { AgentdWorkspaceError, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdWorkspaceError } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";

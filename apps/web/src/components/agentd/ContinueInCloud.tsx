@@ -1,14 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  isLibraosGatewayInstanceId,
-  type ModelSelection,
-  type ScopedThreadRef,
-  type ServerProvider,
-  type ThreadHandoffQueuedMessage,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ThreadHandoffQueuedMessage } from "@t3tools/contracts/rpc";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { CloudIcon } from "lucide-react";

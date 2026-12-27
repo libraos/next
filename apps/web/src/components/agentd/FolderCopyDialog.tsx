@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { AgentdFolderSyncStays, ScopedProjectRef } from "@t3tools/contracts";
+import type { AgentdFolderSyncStays } from "@t3tools/contracts/agentdFolderSync";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { part, plural, T, useGT } from "gt-react";
 import type { ComponentProps } from "react";
 

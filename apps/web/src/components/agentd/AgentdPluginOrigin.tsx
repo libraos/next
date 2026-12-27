@@ -1,4 +1,4 @@
-import type { AgentdPluginOrigin } from "@t3tools/contracts";
+import type { AgentdPluginOrigin } from "@t3tools/contracts/agentdPlugins";
 import { useGT } from "gt-react";
 
 import { Badge } from "../ui/badge";

@@ -1,4 +1,4 @@
-import { AgentdCommandError } from "@t3tools/contracts";
+import { AgentdCommandError } from "@t3tools/contracts/agentd";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 

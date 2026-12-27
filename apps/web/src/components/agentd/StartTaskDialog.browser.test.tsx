@@ -1,35 +1,17 @@
 import "~/index.css";
 
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  AgentdCommandError,
-  type AgentdCloudEstimate,
-  type AgentdCloudGitHubCheck,
-  type AgentdCloudGitHubConnectResult,
-  type AgentdCloudGitHubRefusal,
-  type AgentdCloudKeyFileCheck,
-  type AgentdCloudPlanState,
-  type AgentdCloudRepos,
-  type AgentdCloudSetup,
-  type AgentdWorkspace,
-  type AgentdStartTaskResult,
-  type AgentdCheckProgram,
-  type AgentdTaskDefaults,
-  type AgentdTaskOther,
-  type CustomGatewaySummary,
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentAuthorizationError,
-  EnvironmentId,
-  type ModelSelection,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  ProviderInstanceId,
-  ThreadId,
-  type ExecutionEnvironmentPlatformOs,
-  type LibraosCloudRoute,
-  type LibraosGatewayCredits,
-  type LibraosGatewayOwnerCredits,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { AgentdCommandError, type AgentdCloudEstimate, type AgentdCloudGitHubCheck, type AgentdCloudGitHubConnectResult, type AgentdCloudGitHubRefusal, type AgentdCloudKeyFileCheck, type AgentdCloudPlanState, type AgentdCloudRepos, type AgentdCloudSetup, type AgentdWorkspace, type AgentdStartTaskResult, type AgentdCheckProgram, type AgentdTaskDefaults, type AgentdTaskOther } from "@t3tools/contracts/agentd";
+import { EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CustomGatewaySummary } from "@t3tools/contracts/customGateway";
+import type { ExecutionEnvironmentPlatformOs } from "@t3tools/contracts/environment";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
+import type { LibraosCloudRoute, LibraosGatewayCredits, LibraosGatewayOwnerCredits } from "@t3tools/contracts/libraosGateway";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";

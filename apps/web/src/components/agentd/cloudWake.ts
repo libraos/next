@@ -1,11 +1,9 @@
 import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type {
-  AgentdWorkspaceState,
-  EnvironmentId,
-  ModelSelection,
-  ScopedProjectRef,
-} from "@t3tools/contracts";
+import type { AgentdWorkspaceState } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Equal from "effect/Equal";
 import type { Atom } from "effect/reactivity";
 import { msg } from "gt-react";

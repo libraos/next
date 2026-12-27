@@ -1,25 +1,16 @@
-import {
-  AgentdCloudBudget,
-  AgentdCloudKeyFile,
-  AgentdGitHubRepository,
-  chmodPrivateCommand,
-  customGatewayIdOfInstance,
-  EnvironmentAuthorizationError,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  type AgentdCloudPlan,
-  type AgentdCloudGitHubRefusal,
-  type AgentdRunTasksOn,
-  type AgentdCloudTaskInput,
-  type AgentdTaskEstimate,
-  type EnvironmentId,
-  type ExecutionEnvironmentPlatformOs,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import { AgentdCloudBudget, AgentdCloudKeyFile, AgentdGitHubRepository, chmodPrivateCommand, type AgentdCloudPlan, type AgentdCloudGitHubRefusal, type AgentdCloudTaskInput, type AgentdTaskEstimate } from "@t3tools/contracts/agentd";
+import { EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { customGatewayIdOfInstance } from "@t3tools/contracts/customGateway";
+import type { ExecutionEnvironmentPlatformOs } from "@t3tools/contracts/environment";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { AgentdRunTasksOn } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
-import type { AgentdWorkspace } from "@t3tools/contracts";
+import type { AgentdWorkspace } from "@t3tools/contracts/agentd";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import { useCustomGateways } from "~/lib/customGatewayState";

@@ -1,5 +1,5 @@
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
 import { CircleCheckIcon, CircleDashedIcon, CircleIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";

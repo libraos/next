@@ -2,7 +2,7 @@
 // a terminal and the person's agents get the same agentd the app uses. Runs only after consent (first
 // run, see libraos/agentd-desktop#13, or Set up LibraOS Engine's Accept) and never without a bundle.
 // No client config is changed.
-import { AgentdInstallRecord } from "@t3tools/contracts";
+import { AgentdInstallRecord } from "@t3tools/contracts/agentd";
 import {
   rootTaskDefinition,
   schtasksText,

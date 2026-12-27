@@ -3,7 +3,7 @@ import {
   readRelayRouteFromUrl,
   stripRelayRouteFromUrl,
 } from "@t3tools/relay-session/route";
-import type { AuthPairingRelayRoute } from "@t3tools/contracts";
+import type { AuthPairingRelayRoute } from "@t3tools/contracts/auth";
 
 import { configuredHostedAppUrl } from "../../../hostedPairing";
 

@@ -1,10 +1,7 @@
-import {
-  LibraosGatewayError,
-  type EnvironmentId,
-  type ManagedPolicySummary,
-  type RelayHostRevokeResult,
-  type RelayHostStatus,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { LibraosGatewayError } from "@t3tools/contracts/libraosGateway";
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import type { RelayHostRevokeResult, RelayHostStatus } from "@t3tools/contracts/relayHost";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";

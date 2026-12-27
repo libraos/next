@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { readRelayRouteFromUrl } from "@t3tools/relay-session/route";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";

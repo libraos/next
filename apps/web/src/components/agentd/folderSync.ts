@@ -10,16 +10,9 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AgentdFolderSyncError,
-  type AgentdFolderSyncAnswerDeletionInput,
-  type AgentdFolderSyncId,
-  type AgentdFolderSyncStarted,
-  type AgentdFolderSyncUndoInput,
-  type EnvironmentId,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AgentdFolderSyncError, type AgentdFolderSyncAnswerDeletionInput, type AgentdFolderSyncId, type AgentdFolderSyncStarted, type AgentdFolderSyncUndoInput } from "@t3tools/contracts/agentdFolderSync";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";

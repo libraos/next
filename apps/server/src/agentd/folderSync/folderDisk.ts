@@ -1,11 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- `FileSystem` can't remove a folder only if it is empty.
 import * as NodeFSP from "node:fs/promises";
 
-import {
-  AGENTD_FOLDER_SYNC_MAX_BYTES,
-  type AgentdFolderSyncStays,
-  type FolderCopyFile,
-} from "@t3tools/contracts";
+import { AGENTD_FOLDER_SYNC_MAX_BYTES, type AgentdFolderSyncStays, type FolderCopyFile } from "@t3tools/contracts/agentdFolderSync";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";

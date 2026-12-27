@@ -1,4 +1,4 @@
-import { ScheduledTaskError } from "@t3tools/contracts";
+import { ScheduledTaskError } from "@t3tools/contracts/scheduledTask";
 import { automationProductProfile } from "@t3tools/shared/agentdProductProfile";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

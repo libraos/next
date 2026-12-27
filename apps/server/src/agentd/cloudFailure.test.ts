@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import { cloudJobNote } from "./agentdCloud.ts";
-import { AgentdCommandError } from "@t3tools/contracts";
+import { AgentdCommandError } from "@t3tools/contracts/agentd";
 
 import {
   CLOUD_REASONS,

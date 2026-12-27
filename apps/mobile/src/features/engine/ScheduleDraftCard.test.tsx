@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { readAgentdScheduleDraft } from "@t3tools/shared/agentdScheduleDraft";
 import { ENGINE_SCHEDULE_DRAFT } from "@t3tools/shared/testing/agentdSchedules";
 import { AsyncResult } from "effect/reactivity";

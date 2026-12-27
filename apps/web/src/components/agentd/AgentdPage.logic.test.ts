@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type AgentdNode, type AgentdTaskRow } from "@t3tools/contracts";
+import type { AgentdNode, AgentdTaskRow } from "@t3tools/contracts/agentd";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 
 import type { DraftId } from "../../composerDraftStore";

@@ -1,10 +1,7 @@
-import {
-  type CodexSettings,
-  customGatewayIdOfInstance,
-  isGatewayInstanceId,
-  type ProviderInstallState,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import { customGatewayIdOfInstance, isGatewayInstanceId } from "@t3tools/contracts/customGateway";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ProviderInstallState } from "@t3tools/contracts/providerSetup";
+import type { CodexSettings } from "@t3tools/contracts/settings";
 import { appendPathDirectories } from "@t3tools/provider-core/server/instanceEnvironment";
 import {
   makeManualOnlyProviderMaintenanceCapabilities,

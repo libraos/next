@@ -1,9 +1,6 @@
-import {
-  isLibraosGatewayInstanceId,
-  isWorkspaceGatewayInstanceId,
-  libraosEnterpriseRefuses,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { isWorkspaceGatewayInstanceId } from "@t3tools/contracts/customGateway";
+import { isLibraosGatewayInstanceId, libraosEnterpriseRefuses } from "@t3tools/contracts/libraosGateway";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 const NONE: ReadonlySet<string> = new Set();
 

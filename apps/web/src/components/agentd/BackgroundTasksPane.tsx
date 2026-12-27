@@ -1,10 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  AgentdApproval,
-  AgentdTaskRow,
-  EnvironmentId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AgentdApproval, AgentdTaskRow } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useLocation } from "@tanstack/react-router";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { T, Var } from "gt-react";

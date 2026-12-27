@@ -1,9 +1,5 @@
-import {
-  AgentdPluginError,
-  type AgentdPluginListing,
-  type AgentdPlugins,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import { AgentdPluginError, type AgentdPluginListing, type AgentdPlugins } from "@t3tools/contracts/agentdPlugins";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

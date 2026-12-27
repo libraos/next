@@ -1,7 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { AgentdFolderSyncId, EnvironmentId, FolderCopyChange, ProjectId } from "@t3tools/contracts";
+import { AgentdFolderSyncId, FolderCopyChange } from "@t3tools/contracts/agentdFolderSync";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

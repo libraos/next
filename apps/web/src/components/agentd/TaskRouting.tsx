@@ -1,4 +1,6 @@
-import type { AgentdCloudEstimate, EnvironmentId, LibraosCloudRoute } from "@t3tools/contracts";
+import type { AgentdCloudEstimate } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
 import { T, useGT } from "gt-react";
 import { Link } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";

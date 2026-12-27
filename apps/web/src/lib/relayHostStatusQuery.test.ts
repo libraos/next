@@ -5,7 +5,9 @@ import {
   EnvironmentSupervisor,
 } from "@t3tools/client-runtime/connection";
 import type { RpcSession } from "@t3tools/client-runtime/rpc";
-import { EnvironmentId, type RelayHostStatus, WS_METHODS } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { RelayHostStatus } from "@t3tools/contracts/relayHost";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

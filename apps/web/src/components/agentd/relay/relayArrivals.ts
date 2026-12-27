@@ -1,4 +1,4 @@
-import type { RelayHostDevice, RelayHostPendingDevice, RelayHostStatus } from "@t3tools/contracts";
+import type { RelayHostDevice, RelayHostPendingDevice, RelayHostStatus } from "@t3tools/contracts/relayHost";
 
 const accountKey = (deviceId: string) => `account:${deviceId}`;
 const pendingKey = (deviceId: string) => `pending:${deviceId}`;

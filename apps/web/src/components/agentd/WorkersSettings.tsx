@@ -1,4 +1,4 @@
-import { AgentdDefaultBudget, DEFAULT_AGENTD_BUDGET } from "@t3tools/contracts";
+import { AgentdDefaultBudget, DEFAULT_AGENTD_BUDGET } from "@t3tools/contracts/settings";
 import { Link } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";

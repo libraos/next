@@ -1,15 +1,8 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  AuthOrchestrationReadScope,
-  AuthProvidersManageScope,
-  LIBRAOS_GATEWAY_INSTANCE_IDS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type LibraosGatewayAccount,
-  type LibraosGatewayCredits,
-  type LibraosGatewayPlans,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope, AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import { LIBRAOS_GATEWAY_INSTANCE_IDS, type LibraosGatewayAccount, type LibraosGatewayCredits, type LibraosGatewayPlans } from "@t3tools/contracts/libraosGateway";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -79,7 +72,7 @@ vi.mock("../../lib/libraosGatewayState", async () => {
 
 // From a Console without Teams (null): the menu is as it was before them.
 const teams = vi.hoisted(() => ({
-  accounts: null as ReadonlyArray<import("@t3tools/contracts").LibraosTeamAccount> | null,
+  accounts: null as ReadonlyArray<import("@t3tools/contracts/libraosTeams").LibraosTeamAccount> | null,
 }));
 vi.mock("../../lib/libraosTeamsState", () => ({
   useLibraosTeamAccounts: () => ({

@@ -1,4 +1,5 @@
-import type { AgentdFolderSync, ScopedProjectRef } from "@t3tools/contracts";
+import type { AgentdFolderSync } from "@t3tools/contracts/agentdFolderSync";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { agentdEnvironment } from "../../lib/agentdEnvironment";

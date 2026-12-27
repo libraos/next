@@ -1,4 +1,5 @@
-import { ProjectId, type RepositoryIdentity } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import { expect, it } from "vite-plus/test";
 
 import { foldersWithoutRemote, withoutGoneFolders } from "./folderRemotes.ts";

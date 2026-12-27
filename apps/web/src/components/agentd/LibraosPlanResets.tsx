@@ -1,10 +1,5 @@
-import type {
-  EnvironmentId,
-  LibraosPlanReset,
-  LibraosPlanResetKind,
-  LibraosPlanResetPast,
-  LibraosPlanResetRefusal,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LibraosPlanReset, LibraosPlanResetKind, LibraosPlanResetPast, LibraosPlanResetRefusal } from "@t3tools/contracts/libraosGateway";
 import { part, plural, T, useGT, useLocale } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useId, useState } from "react";

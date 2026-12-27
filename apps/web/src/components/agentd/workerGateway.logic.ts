@@ -1,11 +1,5 @@
-import {
-  type AgentdDoctorCheck,
-  type AgentdWorkerGateway,
-  type AgentdWorkerTool,
-  type CustomGatewaySummary,
-  customGatewayAgentsOf,
-  customGatewayWorkerUrl,
-} from "@t3tools/contracts";
+import type { AgentdDoctorCheck, AgentdWorkerGateway, AgentdWorkerTool } from "@t3tools/contracts/agentd";
+import { type CustomGatewaySummary, customGatewayAgentsOf, customGatewayWorkerUrl } from "@t3tools/contracts/customGateway";
 
 /** agentd's own line for a tool whose workers go through a gateway, from its login check. */
 export function workerGatewayLine(

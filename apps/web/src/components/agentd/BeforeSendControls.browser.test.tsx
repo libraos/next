@@ -1,11 +1,5 @@
-import {
-  type AgentdBeforeSendReview,
-  type AgentdPlugins,
-  EnvironmentId,
-  MessageId,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { AgentdBeforeSendReview, AgentdPlugins } from "@t3tools/contracts/agentdPlugins";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

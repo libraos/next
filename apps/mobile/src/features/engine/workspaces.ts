@@ -3,7 +3,7 @@ import {
   workspaceBudget,
   workspaceCanOpen,
 } from "@t3tools/client-runtime/agentd/workspaces";
-import type { AgentdWorkspace, AgentdWorkspaceError, AgentdWorkspaces } from "@t3tools/contracts";
+import type { AgentdWorkspace, AgentdWorkspaceError, AgentdWorkspaces } from "@t3tools/contracts/agentd";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";

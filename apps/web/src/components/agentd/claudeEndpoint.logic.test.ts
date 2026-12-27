@@ -1,4 +1,5 @@
-import { LIBRAOS_GATEWAY_ORIGIN, ProviderDriverKind } from "@t3tools/contracts";
+import { LIBRAOS_GATEWAY_ORIGIN } from "@t3tools/contracts/libraosGateway";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { claudeThirdPartyEndpointHost } from "./claudeEndpoint.logic";

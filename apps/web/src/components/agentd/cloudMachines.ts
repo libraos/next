@@ -1,4 +1,5 @@
-import { type AgentdWorkspace, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdWorkspace } from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";

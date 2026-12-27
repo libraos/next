@@ -1,13 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  AgentdCommandError,
-  type AgentdBlockingTask,
-  type AgentdProviderRefusal,
-  type AgentdStartTaskResult,
-  type AgentdWorkerTool,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AgentdCommandError, type AgentdBlockingTask, type AgentdProviderRefusal, type AgentdStartTaskResult, type AgentdWorkerTool } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";

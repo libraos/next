@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { type AgentdFolderSync, AgentdFolderSyncEvent } from "@t3tools/contracts";
+import { type AgentdFolderSync, AgentdFolderSyncEvent } from "@t3tools/contracts/agentdFolderSync";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";

@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- named pipes hold the fake gh, which node:fs opens.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import type { AgentdWorkspaceCredential, AgentdWorkspaceCredentialInput } from "@t3tools/contracts";
+import type { AgentdWorkspaceCredential, AgentdWorkspaceCredentialInput } from "@t3tools/contracts/agentd";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { makeLocalFileTracer, type TraceRecord } from "@t3tools/shared/observability";
 import * as Effect from "effect/Effect";

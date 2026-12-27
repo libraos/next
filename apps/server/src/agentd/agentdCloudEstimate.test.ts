@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { AgentdCommandError, AgentdNotFoundError, type AgentdError } from "@t3tools/contracts";
+import { AgentdCommandError, AgentdNotFoundError, type AgentdError } from "@t3tools/contracts/agentd";
 import * as Effect from "effect/Effect";
 
 import { cloudEstimateOf, makeCloudEstimate } from "./agentdCloudEstimate.ts";

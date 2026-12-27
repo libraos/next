@@ -1,9 +1,5 @@
-import {
-  type AgentdWorkspace,
-  type AgentdWorkspaceDefaults,
-  EnvironmentId,
-  ProjectId,
-} from "@t3tools/contracts";
+import type { AgentdWorkspace, AgentdWorkspaceDefaults } from "@t3tools/contracts/agentd";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { Atom } from "effect/reactivity";
 import { useState } from "react";
 import { expect, it, onTestFinished, vi } from "vite-plus/test";

@@ -1,6 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { LibraosSignInFacts } from "@t3tools/client-runtime/providerSubProviders";
-import { type EnvironmentId, libraosCompanyGateway, type ServerSettings } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { libraosCompanyGateway } from "@t3tools/contracts/libraosGateway";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import {
   type LibraosReading,
   type LimitAccount,

@@ -1,4 +1,5 @@
-import type { EnvironmentId, LibraosTeamSummaryRow } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LibraosTeamSummaryRow } from "@t3tools/contracts/libraosTeams";
 import { plural, part, useGT, useLocale } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";

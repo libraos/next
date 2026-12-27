@@ -1,14 +1,8 @@
-import {
-  AuthOrchestrationReadScope,
-  type AgentdCloudEstimateInput,
-  type AgentdHandoffId,
-  type AgentdSkillRef,
-  type AgentdTaskOthersInput,
-  type AgentdTaskSize,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AgentdCloudEstimateInput, AgentdHandoffId, AgentdTaskOthersInput, AgentdTaskSize } from "@t3tools/contracts/agentd";
+import type { AgentdSkillRef } from "@t3tools/contracts/agentdCustomize";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { rereadQuery } from "@t3tools/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
 import { useMessages } from "gt-react";

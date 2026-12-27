@@ -2,12 +2,8 @@
 // pattern is anchored to a phrase agentd prints, so a path or project name that happens to contain
 // "byok", "cloud-key" or "[cloud]" is not read as a setup or credential problem.
 
-import {
-  AgentdCloudGitHubRefusal,
-  AgentdCommandError,
-  chmodPrivateCommand,
-  libraosModelUseOnGatewayMessage,
-} from "@t3tools/contracts";
+import { AgentdCloudGitHubRefusal, AgentdCommandError, chmodPrivateCommand } from "@t3tools/contracts/agentd";
+import { libraosModelUseOnGatewayMessage } from "@t3tools/contracts/libraosGateway";
 import * as Schema from "effect/Schema";
 
 const isCommandError = Schema.is(AgentdCommandError);

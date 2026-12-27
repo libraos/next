@@ -1,4 +1,5 @@
-import { LIBRAOS_DEVICE_CLIENT_ID, type RelayHostStatus } from "@t3tools/contracts";
+import { LIBRAOS_DEVICE_CLIENT_ID } from "@t3tools/contracts/libraosGateway";
+import type { RelayHostStatus } from "@t3tools/contracts/relayHost";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

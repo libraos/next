@@ -1,4 +1,6 @@
-import type { AgentdRunTasksOn, EnvironmentId, LibraosCloudRouteSetting } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LibraosCloudRouteSetting } from "@t3tools/contracts/libraosGateway";
+import type { AgentdRunTasksOn } from "@t3tools/contracts/settings";
 import { T, Var, useGT } from "gt-react";
 
 import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";

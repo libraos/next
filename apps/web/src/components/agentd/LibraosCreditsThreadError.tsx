@@ -1,11 +1,5 @@
-import {
-  libraosMemberCredits,
-  libraosOwnerCredits,
-  libraosPlanLimitUntil,
-  type EnvironmentId,
-  type LibraosCreditsRefusal,
-  type LibraosGatewayOwnerCredits,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { libraosMemberCredits, libraosOwnerCredits, libraosPlanLimitUntil, type LibraosCreditsRefusal, type LibraosGatewayOwnerCredits } from "@t3tools/contracts/libraosGateway";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { CircleAlertIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";

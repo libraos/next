@@ -1,17 +1,5 @@
-import {
-  GatewayMediaAudioInput,
-  GatewayMediaFailure,
-  GatewayMediaFileResult,
-  GatewayMediaJobResult,
-  GatewayMediaModelsInput,
-  GatewayMediaModelsResult,
-  GatewayMediaSpeechInput,
-  GatewayMediaTranscribeInput,
-  GatewayMediaTranscriptResult,
-  GatewayMediaVideoInput,
-  GatewayMediaVideoStatusInput,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+import { GatewayMediaAudioInput, GatewayMediaFailure, GatewayMediaFileResult, GatewayMediaJobResult, GatewayMediaModelsInput, GatewayMediaModelsResult, GatewayMediaSpeechInput, GatewayMediaTranscribeInput, GatewayMediaTranscriptResult, GatewayMediaVideoInput, GatewayMediaVideoStatusInput } from "@t3tools/contracts/gatewayMediaMcp";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Schema from "effect/Schema";
 

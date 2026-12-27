@@ -1,4 +1,4 @@
-import type { LibraosTeamAccount } from "@t3tools/contracts";
+import type { LibraosTeamAccount } from "@t3tools/contracts/libraosTeams";
 import { useGT } from "gt-react";
 import { CheckIcon, LayoutListIcon, PlusIcon, UserPlusIcon } from "lucide-react";
 import { useState } from "react";

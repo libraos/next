@@ -1,5 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId, type ModelSelection, type ServerProvider } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ServerSettings } from "@t3tools/contracts/settings";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";

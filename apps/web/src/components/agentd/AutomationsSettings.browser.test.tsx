@@ -1,7 +1,8 @@
 import "~/index.css";
 
 import { RegistryProvider } from "@effect/atom-react";
-import { EnvironmentId, type AgentdSchedule, type AgentdSchedules } from "@t3tools/contracts";
+import type { AgentdSchedule, AgentdSchedules } from "@t3tools/contracts/agentdSchedules";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 
 import { readAgentdScheduleDefinition } from "@t3tools/shared/agentdScheduleDraft";

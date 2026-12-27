@@ -1,9 +1,5 @@
-import {
-  EnvironmentId,
-  type AgentdWorkspaceMachine,
-  type AgentdWorkspacePorts,
-  type AgentdWorkspaceSession,
-} from "@t3tools/contracts";
+import type { AgentdWorkspaceMachine, AgentdWorkspacePorts, AgentdWorkspaceSession } from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

@@ -1,9 +1,6 @@
-import type {
-  AdvertisedEndpoint,
-  EnvironmentId,
-  RelayHostStatus,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RelayHostStatus } from "@t3tools/contracts/relayHost";
+import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

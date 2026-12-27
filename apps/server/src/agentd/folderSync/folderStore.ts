@@ -1,13 +1,6 @@
-import {
-  AgentdFolderSyncId,
-  AgentdFolderSyncSavedFile,
-  AgentdFolderSyncTurn,
-  AgentdFolderSyncWaitReason,
-  AgentdWorkspaceName,
-  EnvironmentId,
-  NonNegativeInt,
-  ProjectId,
-} from "@t3tools/contracts";
+import { AgentdWorkspaceName } from "@t3tools/contracts/agentd";
+import { AgentdFolderSyncId, AgentdFolderSyncSavedFile, AgentdFolderSyncTurn, AgentdFolderSyncWaitReason } from "@t3tools/contracts/agentdFolderSync";
+import { EnvironmentId, NonNegativeInt, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

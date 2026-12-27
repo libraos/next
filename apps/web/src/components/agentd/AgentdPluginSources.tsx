@@ -1,5 +1,6 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AgentdPluginError, type AgentdPlugins, type EnvironmentId } from "@t3tools/contracts";
+import { AgentdPluginError, type AgentdPlugins } from "@t3tools/contracts/agentdPlugins";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";

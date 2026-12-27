@@ -1,6 +1,6 @@
 import type { EnvironmentRegistry } from "@t3tools/client-runtime/connection";
 import { createEnvironmentRpcQueryAtomFamily } from "@t3tools/client-runtime/state/runtime";
-import { WS_METHODS } from "@t3tools/contracts";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { Atom } from "effect/reactivity";
 
 export const RELAY_HOST_STATUS_REFRESH_MS = 3_000;

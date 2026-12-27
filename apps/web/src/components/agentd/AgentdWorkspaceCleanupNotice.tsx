@@ -1,8 +1,5 @@
-import type {
-  AgentdWorkspaceGatewayKeyLeft,
-  AgentdWorkspaceMachine,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type { AgentdWorkspaceGatewayKeyLeft, AgentdWorkspaceMachine } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { relayHostLabelOfUrl } from "@t3tools/relay-session/route";
 import { T, useGT, Var } from "gt-react";

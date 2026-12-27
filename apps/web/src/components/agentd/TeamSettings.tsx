@@ -1,9 +1,6 @@
-import {
-  type EnvironmentId,
-  type LibraosTeamAccount,
-  libraosMemberCredits,
-  type LibraosTeamMemberUsage,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { libraosMemberCredits, type LibraosTeamMemberUsage } from "@t3tools/contracts/libraosGateway";
+import type { LibraosTeamAccount } from "@t3tools/contracts/libraosTeams";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useLocale } from "gt-react";
 

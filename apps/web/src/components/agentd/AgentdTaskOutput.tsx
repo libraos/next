@@ -1,4 +1,5 @@
-import type { AgentdHandoffId, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdHandoffId } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { TERMINAL_PALETTES, terminalOutputSpans } from "@t3tools/shared/terminalOutput";
 import { T, useGT, Var } from "gt-react";
 import { useLayoutEffect, useRef } from "react";

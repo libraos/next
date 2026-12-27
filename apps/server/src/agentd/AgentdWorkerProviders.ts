@@ -2,12 +2,7 @@
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 
-import {
-  AgentdCommandError,
-  type AgentdError,
-  type AgentdWorkerProviderInput,
-  type AgentdWorkerProviders as AgentdWorkerProvidersView,
-} from "@t3tools/contracts";
+import { AgentdCommandError, type AgentdError, type AgentdWorkerProviderInput, type AgentdWorkerProviders as AgentdWorkerProvidersView } from "@t3tools/contracts/agentd";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";

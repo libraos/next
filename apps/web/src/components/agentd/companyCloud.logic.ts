@@ -1,4 +1,4 @@
-import type { LibraosGatewayAccount, LibraosGatewayCredits } from "@t3tools/contracts";
+import type { LibraosGatewayAccount, LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
 import * as Schema from "effect/Schema";
 
 import { type CloudLimits, originOf } from "./cloudRun.logic";

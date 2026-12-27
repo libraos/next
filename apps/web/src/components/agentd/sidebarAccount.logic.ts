@@ -1,4 +1,4 @@
-import type { LibraosGatewayAccount } from "@t3tools/contracts";
+import type { LibraosGatewayAccount } from "@t3tools/contracts/libraosGateway";
 
 import { libraosWorkspace, type LibraosConnection } from "./libraosAccount.logic";
 

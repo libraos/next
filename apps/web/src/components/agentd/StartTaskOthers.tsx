@@ -1,4 +1,5 @@
-import type { AgentdTaskOthersInput, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdTaskOthersInput } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 
 import { useAgentdTaskOthers } from "~/lib/agentdState";

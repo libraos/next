@@ -1,4 +1,5 @@
-import type { AgentdCloudSetup, AgentdStatus, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdCloudSetup, AgentdStatus } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useSyncExternalStore } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

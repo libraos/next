@@ -1,9 +1,7 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import {
-  resolveEnvironmentMachineKind,
-  type AgentdStatus,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import type { AgentdStatus } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { Link, useParams } from "@tanstack/react-router";
 import { T, useGT, useLocale } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";

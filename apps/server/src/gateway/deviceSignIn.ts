@@ -1,4 +1,4 @@
-import { LIBRAOS_CLOUD_ORIGIN, type LibraosGatewayAccount } from "@t3tools/contracts";
+import { LIBRAOS_CLOUD_ORIGIN, type LibraosGatewayAccount } from "@t3tools/contracts/libraosGateway";
 
 import { consolePageUrl } from "./consoleOrigin.ts";
 

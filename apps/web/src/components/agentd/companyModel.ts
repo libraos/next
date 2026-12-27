@@ -1,8 +1,6 @@
-import {
-  type EnvironmentId,
-  isWorkspaceGatewayInstanceId,
-  type ModelSelection,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isWorkspaceGatewayInstanceId } from "@t3tools/contracts/customGateway";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";

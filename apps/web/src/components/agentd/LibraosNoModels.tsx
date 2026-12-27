@@ -1,4 +1,5 @@
-import type { EnvironmentId, LibraosNoModelsRefusal } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LibraosNoModelsRefusal } from "@t3tools/contracts/libraosTeams";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import { CircleAlertIcon, XIcon } from "lucide-react";

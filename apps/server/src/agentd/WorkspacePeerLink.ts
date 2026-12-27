@@ -1,4 +1,5 @@
-import { EnvironmentId, type PeerLinkError } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PeerLinkError } from "@t3tools/contracts/peerLink";
 import { relayBaseUrl, type RelayRoute } from "@t3tools/relay-session/route";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

@@ -1,7 +1,7 @@
 import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
 import { readCustomModelEntries } from "@t3tools/shared/model";
 import { describe, expect, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import {
   codexGatewayLaunchArgs,

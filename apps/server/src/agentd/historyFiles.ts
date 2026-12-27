@@ -1,12 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- a permission answer compares paths synchronously
 import * as NodePath from "node:path";
 
-import {
-  type ChatAttachment,
-  isMovedThreadId,
-  type OrchestrationV2ContextHandoff,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import { isMovedThreadId, type OrchestrationV2ContextHandoff, type OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import {
   isProviderNativeImageAttachment,
   providerMessageTextWithAttachmentPaths,

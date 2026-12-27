@@ -1,9 +1,5 @@
-import {
-  libraosCompanyGateway,
-  libraosOwnerCredits,
-  type EnvironmentId,
-  type LibraosGatewayOwnerCredits,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { libraosCompanyGateway, libraosOwnerCredits, type LibraosGatewayOwnerCredits } from "@t3tools/contracts/libraosGateway";
 import { Link, useLocation } from "@tanstack/react-router";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useId, useState, type ReactNode } from "react";

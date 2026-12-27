@@ -1,4 +1,6 @@
-import type { AgentdFolderSync, EnvironmentId, ScopedProjectRef } from "@t3tools/contracts";
+import type { AgentdFolderSync } from "@t3tools/contracts/agentdFolderSync";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { T, useGT } from "gt-react";
 import { FolderClockIcon } from "lucide-react";
 import { useEffect } from "react";

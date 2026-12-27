@@ -1,4 +1,4 @@
-import type { AuthPairingCredentialResult } from "@t3tools/contracts";
+import type { AuthPairingCredentialResult } from "@t3tools/contracts/auth";
 import {
   hostedRelayPairingUrl,
   type RelayRoute,

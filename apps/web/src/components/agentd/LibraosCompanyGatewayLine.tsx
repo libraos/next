@@ -1,4 +1,4 @@
-import type { LibraosCompanyGateway } from "@t3tools/contracts";
+import type { LibraosCompanyGateway } from "@t3tools/contracts/libraosGateway";
 
 /**
  * Cloud's line for a team whose models run on its company gateway, as Cloud words it, with the

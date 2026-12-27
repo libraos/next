@@ -4,7 +4,8 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { rereadQuery } from "@t3tools/client-runtime/state/runtime";
-import type { ScopedThreadRef, ThreadHandoffQueuedMessage } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadHandoffQueuedMessage } from "@t3tools/contracts/rpc";
 import {
   replaceComposerContextReferences,
   stripAttachmentOnlyBootstrapPrompt,

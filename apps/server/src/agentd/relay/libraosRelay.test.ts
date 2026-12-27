@@ -7,7 +7,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import type { ManagedPolicyDocument } from "@t3tools/contracts";
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import { browserDeviceSocketFactory } from "@t3tools/relay-session/device";
 import { createRelayRouter, type StoredRelayRoute } from "@t3tools/relay-session/deviceRouter";
 import type { Multiplexer } from "@t3tools/relay-session/mux";

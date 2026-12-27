@@ -1,12 +1,4 @@
-import {
-  AgentdSkillError,
-  type AgentdSkillAgent,
-  type AgentdSkillAgentState,
-  type AgentdSkillErrorReason,
-  type AgentdSkillInput,
-  type AgentdSkillInstallInput,
-  type AgentdSkills,
-} from "@t3tools/contracts";
+import { AgentdSkillError, type AgentdSkillAgent, type AgentdSkillAgentState, type AgentdSkillErrorReason, type AgentdSkillInput, type AgentdSkillInstallInput, type AgentdSkills } from "@t3tools/contracts/agentdSkills";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

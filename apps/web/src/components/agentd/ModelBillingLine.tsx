@@ -3,11 +3,9 @@ import {
   type ProviderBillingRoute,
   providerBillingRoute,
 } from "@t3tools/client-runtime/providerSubProviders";
-import {
-  type EnvironmentId,
-  isLibraosGatewayInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useGT } from "gt-react";
 
 import { useLibraosSignInFacts } from "./useLibraosLimitAccount";

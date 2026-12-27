@@ -2,11 +2,8 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 
-import {
-  ThreadId,
-  type AgentdBeforeSendContent,
-  type AgentdPlaceholderMap,
-} from "@t3tools/contracts";
+import type { AgentdBeforeSendContent, AgentdPlaceholderMap } from "@t3tools/contracts/agentdPlugins";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

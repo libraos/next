@@ -1,4 +1,4 @@
-import { AgentdHostedKnowledgeStatus } from "@t3tools/contracts";
+import { AgentdHostedKnowledgeStatus } from "@t3tools/contracts/agentdHostedKnowledge";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

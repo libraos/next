@@ -1,9 +1,7 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  isLibraosGatewayInstanceId,
-  type ModelSelection,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { msg } from "gt-react";
 

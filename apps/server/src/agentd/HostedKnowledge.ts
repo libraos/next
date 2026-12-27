@@ -1,16 +1,5 @@
-import {
-  AgentdHostedKnowledgeError,
-  type AgentdDoctorJson,
-  type AgentdError,
-  type AgentdHostedKnowledgeConnected,
-  type AgentdHostedKnowledgeConnectInput,
-  type AgentdHostedKnowledgeDisconnected,
-  type AgentdHostedKnowledgeDisconnectInput,
-  type AgentdHostedKnowledgeErrorReason,
-  type AgentdHostedKnowledgePreview,
-  type AgentdHostedKnowledgePreviewInput,
-  type AgentdHostedKnowledgeStatus,
-} from "@t3tools/contracts";
+import type { AgentdDoctorJson, AgentdError } from "@t3tools/contracts/agentd";
+import { AgentdHostedKnowledgeError, type AgentdHostedKnowledgeConnected, type AgentdHostedKnowledgeConnectInput, type AgentdHostedKnowledgeDisconnected, type AgentdHostedKnowledgeDisconnectInput, type AgentdHostedKnowledgeErrorReason, type AgentdHostedKnowledgePreview, type AgentdHostedKnowledgePreviewInput, type AgentdHostedKnowledgeStatus } from "@t3tools/contracts/agentdHostedKnowledge";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

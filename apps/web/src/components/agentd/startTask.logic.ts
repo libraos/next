@@ -1,23 +1,8 @@
-import {
-  AgentdStartTaskInput,
-  AgentdTaskSize,
-  AgentdWorkerTool,
-  type AgentdCloudGitHubCheck,
-  type AgentdCloudGitHubRefusal,
-  type AgentdCloudKeyFileCheck,
-  type AgentdCloudModelAccess,
-  type AgentdCloudPlan,
-  type AgentdCloudRepos,
-  type AgentdCloudSubscription,
-  type AgentdTaskEstimate,
-  type ClientSettings,
-  type CustomGatewayCloudProblem,
-  type CustomGatewayFormat,
-  type CustomGatewaySummary,
-  customGatewayCloudProblem,
-  type MessageId,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+import { AgentdStartTaskInput, AgentdTaskSize, AgentdWorkerTool, type AgentdCloudGitHubCheck, type AgentdCloudGitHubRefusal, type AgentdCloudKeyFileCheck, type AgentdCloudModelAccess, type AgentdCloudPlan, type AgentdCloudRepos, type AgentdCloudSubscription, type AgentdTaskEstimate } from "@t3tools/contracts/agentd";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import { type CustomGatewayCloudProblem, type CustomGatewayFormat, type CustomGatewaySummary, customGatewayCloudProblem } from "@t3tools/contracts/customGateway";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import type { ClientSettings } from "@t3tools/contracts/settings";
 import type { ProviderBillingRoute } from "@t3tools/client-runtime/providerSubProviders";
 import * as Schema from "effect/Schema";
 

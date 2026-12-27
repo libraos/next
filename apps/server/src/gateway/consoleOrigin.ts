@@ -1,11 +1,4 @@
-import {
-  LIBRAOS_CLOUD_ORIGIN,
-  LIBRAOS_DEV_CONSOLE_ORIGIN_ENV,
-  LIBRAOS_DEV_GATEWAY_ORIGIN_ENV,
-  LIBRAOS_GATEWAY_ORIGIN,
-  parseLibraosConsoleOrigin,
-  setLibraosDevGatewayOrigin,
-} from "@t3tools/contracts";
+import { LIBRAOS_CLOUD_ORIGIN, LIBRAOS_DEV_CONSOLE_ORIGIN_ENV, LIBRAOS_DEV_GATEWAY_ORIGIN_ENV, LIBRAOS_GATEWAY_ORIGIN, parseLibraosConsoleOrigin, setLibraosDevGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 

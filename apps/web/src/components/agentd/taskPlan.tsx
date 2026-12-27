@@ -1,16 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  AgentdCommandError,
-  type AgentdCloudGitHubRefusal,
-  type AgentdStartTaskResult,
-  type AgentdTaskDefaults,
-  type EnvironmentId,
-  checkProgramName,
-  libraosOwnerCredits,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AgentdCommandError, type AgentdCloudGitHubRefusal, type AgentdStartTaskResult, type AgentdTaskDefaults, checkProgramName } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { libraosOwnerCredits } from "@t3tools/contracts/libraosGateway";
 import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, useMessages } from "gt-react";

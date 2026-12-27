@@ -1,4 +1,4 @@
-import { LIBRAOS_CLOUD_ORIGIN, parseLibraosConsoleOrigin } from "@t3tools/contracts";
+import { LIBRAOS_CLOUD_ORIGIN, parseLibraosConsoleOrigin } from "@t3tools/contracts/libraosGateway";
 
 /**
  * The LibraOS Console this app signs in to. Only a development build reads another origin

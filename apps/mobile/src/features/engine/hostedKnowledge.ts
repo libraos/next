@@ -1,4 +1,4 @@
-import type { AgentdHostedKnowledgeStatus } from "@t3tools/contracts";
+import type { AgentdHostedKnowledgeStatus } from "@t3tools/contracts/agentdHostedKnowledge";
 import { msg, plural, part } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";

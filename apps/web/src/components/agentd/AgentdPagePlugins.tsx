@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { AgentdPluginListing, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdPluginListing } from "@t3tools/contracts/agentdPlugins";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type * as Cause from "effect/Cause";
 import { T, useGT } from "gt-react";
 import { useEffect, useState } from "react";

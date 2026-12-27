@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { AgentdCloudTaskInput, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdCloudTaskInput } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Atom } from "effect/reactivity";
 import { useEffect } from "react";
 

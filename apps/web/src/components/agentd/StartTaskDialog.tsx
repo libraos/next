@@ -2,15 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
-import {
-  type AgentdBlockingTask,
-  type AgentdProviderRefusal,
-  AgentdCommandError,
-  type AgentdRunTasksOn,
-  type EnvironmentId,
-  type MessageId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { type AgentdBlockingTask, type AgentdProviderRefusal, AgentdCommandError } from "@t3tools/contracts/agentd";
+import type { EnvironmentId, MessageId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { AgentdRunTasksOn } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages, plural, part } from "gt-react";

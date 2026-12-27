@@ -1,10 +1,6 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type {
-  AgentdWorkspaceCredential,
-  AgentdWorkspaceCredentialInput,
-  AgentdWorkspaceError,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type { AgentdWorkspaceCredential, AgentdWorkspaceCredentialInput, AgentdWorkspaceError } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { create } from "zustand";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";

@@ -1,4 +1,5 @@
-import type { AdvertisedEndpoint, AuthPairingRelayRoute } from "@t3tools/contracts";
+import type { AuthPairingRelayRoute } from "@t3tools/contracts/auth";
+import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import { setRelayRouteOnUrl } from "@t3tools/relay-session/route";
 import { isLoopbackHost } from "@t3tools/shared/preview";
 

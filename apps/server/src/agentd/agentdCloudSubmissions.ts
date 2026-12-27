@@ -1,7 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A sync digest keeps argv building a plain function.
 import * as NodeCrypto from "node:crypto";
 
-import type { AgentdCloudTaskInput } from "@t3tools/contracts";
+import type { AgentdCloudTaskInput } from "@t3tools/contracts/agentd";
 import * as Schema from "effect/Schema";
 
 // A cloud offer is reserved per GitHub project as pins: `{id, after, fingerprint, nonce}`, then

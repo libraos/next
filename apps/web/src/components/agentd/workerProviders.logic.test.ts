@@ -1,4 +1,4 @@
-import type { AgentdWorkerProvider } from "@t3tools/contracts";
+import type { AgentdWorkerProvider } from "@t3tools/contracts/agentd";
 import { describe, expect, it } from "vite-plus/test";
 
 import { providerActionFor } from "./workerProviders.logic";

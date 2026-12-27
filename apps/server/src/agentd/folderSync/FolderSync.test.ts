@@ -2,7 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 
 import { expect, it } from "@effect/vitest";
-import { AGENTD_FOLDER_SYNC_MAX_BYTES, type AgentdFolderSync } from "@t3tools/contracts";
+import { AGENTD_FOLDER_SYNC_MAX_BYTES, type AgentdFolderSync } from "@t3tools/contracts/agentdFolderSync";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

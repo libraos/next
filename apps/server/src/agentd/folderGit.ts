@@ -1,4 +1,4 @@
-import type { AgentdFolderGit } from "@t3tools/contracts";
+import type { AgentdFolderGit } from "@t3tools/contracts/agentd";
 import { CommandResolutionCache } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 

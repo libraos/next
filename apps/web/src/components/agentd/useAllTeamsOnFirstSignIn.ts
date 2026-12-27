@@ -1,4 +1,4 @@
-import type { LibraosTeamAccount } from "@t3tools/contracts";
+import type { LibraosTeamAccount } from "@t3tools/contracts/libraosTeams";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 

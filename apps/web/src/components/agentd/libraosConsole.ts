@@ -1,4 +1,4 @@
-import { setLibraosDevGatewayOrigin } from "@t3tools/contracts";
+import { setLibraosDevGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 
 import { resolveWebConsoleOrigin, resolveWebGatewayOrigin } from "./libraosConsole.logic";
 

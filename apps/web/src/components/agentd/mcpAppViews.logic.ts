@@ -1,4 +1,4 @@
-import type { AgentdPluginListing } from "@t3tools/contracts";
+import type { AgentdPluginListing } from "@t3tools/contracts/agentdPlugins";
 
 /** The plugin whose MCP server an app view came from, if a plugin gave that server. */
 export type McpAppViewPlugin =

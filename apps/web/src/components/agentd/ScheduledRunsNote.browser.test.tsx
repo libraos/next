@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import type { AgentdSchedule, AgentdSchedules } from "@t3tools/contracts";
+import type { AgentdSchedule, AgentdSchedules } from "@t3tools/contracts/agentdSchedules";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";

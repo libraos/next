@@ -1,14 +1,9 @@
 import "~/index.css";
 
 import { RegistryProvider } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  ThreadId,
-  type AgentdTask,
-  type AgentdTaskProgress,
-  type AgentdTaskRow,
-  type LibraosCloudRoute,
-} from "@t3tools/contracts";
+import type { AgentdTask, AgentdTaskProgress, AgentdTaskRow } from "@t3tools/contracts/agentd";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page } from "vite-plus/test/browser";

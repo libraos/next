@@ -6,11 +6,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import type {
-  AgentdCloudReviewInput,
-  AgentdError,
-  AgentdHandoffShowJson,
-} from "@t3tools/contracts";
+import type { AgentdCloudReviewInput, AgentdError, AgentdHandoffShowJson } from "@t3tools/contracts/agentd";
 import * as Effect from "effect/Effect";
 
 import * as ProcessRunner from "../processRunner.ts";

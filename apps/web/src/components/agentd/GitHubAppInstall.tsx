@@ -1,8 +1,5 @@
-import {
-  isLibraosJobApi,
-  LIBRAOS_GITHUB_APP_INSTALL_URL,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { isLibraosJobApi, LIBRAOS_GITHUB_APP_INSTALL_URL } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, Var } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";

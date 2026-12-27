@@ -1,9 +1,6 @@
-import type {
-  EnvironmentId,
-  LibraosGatewayStatus,
-  RelayHostStatus,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LibraosGatewayStatus } from "@t3tools/contracts/libraosGateway";
+import type { RelayHostStatus } from "@t3tools/contracts/relayHost";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

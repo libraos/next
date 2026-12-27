@@ -1,7 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- a random file name, as submissions use.
 import * as NodeCrypto from "node:crypto";
 
-import { AgentdCommandError } from "@t3tools/contracts";
+import { AgentdCommandError } from "@t3tools/contracts/agentd";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";

@@ -1,9 +1,4 @@
-import {
-  GatewayMediaFailure,
-  type GatewayMediaAudioInput,
-  type GatewayMediaSpeechInput,
-  type GatewayMediaVideoInput,
-} from "@t3tools/contracts";
+import { GatewayMediaFailure, type GatewayMediaAudioInput, type GatewayMediaSpeechInput, type GatewayMediaVideoInput } from "@t3tools/contracts/gatewayMediaMcp";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

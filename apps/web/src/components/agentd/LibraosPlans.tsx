@@ -1,9 +1,5 @@
-import {
-  libraosCompanyGateway,
-  libraosMemberCredits,
-  type EnvironmentId,
-  type LibraosGatewayPlan,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { libraosCompanyGateway, libraosMemberCredits, type LibraosGatewayPlan } from "@t3tools/contracts/libraosGateway";
 import { T, useGT, useLocale } from "gt-react";
 import { useId } from "react";
 

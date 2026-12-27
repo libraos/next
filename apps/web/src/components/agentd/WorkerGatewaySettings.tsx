@@ -1,11 +1,7 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type {
-  AgentdDoctorCheck,
-  AgentdWorkerGateway,
-  AgentdWorkerTool,
-  CustomGatewaySummary,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type { AgentdDoctorCheck, AgentdWorkerGateway, AgentdWorkerTool } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CustomGatewaySummary } from "@t3tools/contracts/customGateway";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

@@ -1,4 +1,5 @@
-import { ProviderInstanceId, type LibraosGatewaySignIn } from "@t3tools/contracts";
+import type { LibraosGatewaySignIn } from "@t3tools/contracts/libraosGateway";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

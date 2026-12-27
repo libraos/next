@@ -1,10 +1,6 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type {
-  AgentdBeforeSendContent,
-  AgentdBeforeSendReview,
-  EnvironmentId,
-  ProjectId,
-} from "@t3tools/contracts";
+import type { AgentdBeforeSendContent, AgentdBeforeSendReview } from "@t3tools/contracts/agentdPlugins";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import { ShieldCheckIcon } from "lucide-react";
 import { useContext, useEffect, useState } from "react";

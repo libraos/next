@@ -1,4 +1,4 @@
-import type { AgentdWorkerProvider, AgentdWorkerProviderInput } from "@t3tools/contracts";
+import type { AgentdWorkerProvider, AgentdWorkerProviderInput } from "@t3tools/contracts/agentd";
 
 export type ProviderChoice = "always" | "ask" | "revoke";
 

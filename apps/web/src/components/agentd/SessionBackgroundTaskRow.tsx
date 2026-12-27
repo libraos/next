@@ -1,9 +1,7 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
-import type {
-  AgentdTaskRow,
-  OrchestrationV2PendingBackgroundTask,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AgentdTaskRow } from "@t3tools/contracts/agentd";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT, useMessages, Var } from "gt-react";
 
 import { CommandOutputPanel } from "../chat/CommandOutputPanel";

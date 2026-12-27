@@ -1,5 +1,6 @@
-import { customGatewayIdOfInstance, LIBRAOS_GATEWAY_INSTANCE_IDS } from "@t3tools/contracts";
-import { libraosGatewayOrigin } from "@t3tools/contracts";
+import { customGatewayIdOfInstance } from "@t3tools/contracts/customGateway";
+import { LIBRAOS_GATEWAY_INSTANCE_IDS } from "@t3tools/contracts/libraosGateway";
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Windows directory junctions need Node's symlink type argument.
 import * as NodeFSP from "node:fs/promises";
 

@@ -3,7 +3,7 @@ import {
   mcpSignInCopy,
   mcpSignInFailure,
 } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, ChevronDownIcon, ClockIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";

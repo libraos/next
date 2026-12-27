@@ -1,4 +1,5 @@
-import type { AgentdWorkspaceDefaults, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdWorkspaceDefaults } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

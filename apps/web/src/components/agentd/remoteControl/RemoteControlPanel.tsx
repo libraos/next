@@ -1,5 +1,6 @@
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
-import type { EnvironmentId, RelayHostStatus, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RelayHostStatus } from "@t3tools/contracts/relayHost";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 

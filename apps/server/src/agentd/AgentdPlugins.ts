@@ -1,37 +1,7 @@
-import {
-  AgentdBeforeSendError,
-  AgentdPluginError,
-  type AgentdBeforeSendAttachment,
-  type AgentdBeforeSendConfirmInput,
-  type AgentdBeforeSendContent,
-  type AgentdBeforeSendReview,
-  type AgentdBeforeSendReviewInput,
-  type AgentdPlaceholderMap,
-  type AgentdPluginCatalogState,
-  type AgentdPluginDeveloperModeInput,
-  type AgentdPluginEnableInput,
-  type AgentdPluginLocalInput,
-  type AgentdPluginOrigin,
-  type AgentdPluginSourceInput,
-  type AgentdPluginSourceListing,
-  type AgentdPluginSourceRemoveInput,
-  type AgentdPluginErrorReason,
-  type AgentdPluginInput,
-  type AgentdPluginRemoveInput,
-  type AgentdPluginSettingsInput,
-  type AgentdPluginMcpServer,
-  type AgentdPluginSettingListing,
-  type AgentdPluginSetup,
-  type AgentdPlugins,
-  type AgentdPluginsListInput,
-  ChatAttachmentId,
-  type ChatAttachment,
-  type CommandId,
-  type MessageId,
-  type OrchestrationV2Command,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AgentdBeforeSendError, AgentdPluginError, type AgentdBeforeSendAttachment, type AgentdBeforeSendConfirmInput, type AgentdBeforeSendContent, type AgentdBeforeSendReview, type AgentdBeforeSendReviewInput, type AgentdPlaceholderMap, type AgentdPluginCatalogState, type AgentdPluginDeveloperModeInput, type AgentdPluginEnableInput, type AgentdPluginLocalInput, type AgentdPluginOrigin, type AgentdPluginSourceInput, type AgentdPluginSourceListing, type AgentdPluginSourceRemoveInput, type AgentdPluginErrorReason, type AgentdPluginInput, type AgentdPluginRemoveInput, type AgentdPluginSettingsInput, type AgentdPluginMcpServer, type AgentdPluginSettingListing, type AgentdPluginSetup, type AgentdPlugins, type AgentdPluginsListInput } from "@t3tools/contracts/agentdPlugins";
+import type { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ChatAttachmentId, type ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
 import type { ClaudePluginFolder, PluginSkills } from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath, resolveCommandPaths } from "@t3tools/shared/shell";

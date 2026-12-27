@@ -1,4 +1,4 @@
-import type { AgentdPermissionMode, AgentdPermissionModeState } from "@t3tools/contracts";
+import type { AgentdPermissionMode, AgentdPermissionModeState } from "@t3tools/contracts/agentd";
 
 // agentd init gained `--permission-mode guarded|yolo` (agentd-core#1021); older agentd has no flag.
 export function initTakesPermissionMode(help: string): boolean {

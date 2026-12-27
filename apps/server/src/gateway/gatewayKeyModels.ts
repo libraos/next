@@ -1,10 +1,6 @@
-import {
-  type CustomGatewayAgent,
-  type CustomGatewayMediaModel,
-  type CustomModelSetting,
-  libraosGatewayOrigin,
-  type LibraosGatewayModel,
-} from "@t3tools/contracts";
+import type { CustomGatewayAgent, CustomGatewayMediaModel } from "@t3tools/contracts/customGateway";
+import { libraosGatewayOrigin, type LibraosGatewayModel } from "@t3tools/contracts/libraosGateway";
+import type { CustomModelSetting } from "@t3tools/contracts/model";
 import type { EndpointKeyModels } from "@t3tools/provider-core/server/snapshotProbe";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

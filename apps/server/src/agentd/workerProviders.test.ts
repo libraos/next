@@ -2,7 +2,7 @@
 import * as NodeHttp from "node:http";
 
 import { describe, expect, it } from "@effect/vitest";
-import type { AgentdWorkerProviderInput } from "@t3tools/contracts";
+import type { AgentdWorkerProviderInput } from "@t3tools/contracts/agentd";
 import * as Effect from "effect/Effect";
 
 import { loopbackRequest, runProviderAction } from "./AgentdWorkerProviders.ts";

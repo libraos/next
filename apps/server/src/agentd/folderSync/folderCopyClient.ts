@@ -1,20 +1,6 @@
-import {
-  type AgentdFolderSyncWaitReason,
-  type EnvironmentId,
-  FOLDER_COPY_ACTIVITY_ROUTE,
-  FOLDER_COPY_MANIFEST_ROUTE,
-  FOLDER_COPY_OPEN_ROUTE,
-  FOLDER_COPY_READ_ROUTE,
-  FOLDER_COPY_RECEIVE_ROUTE,
-  FolderCopyActivity,
-  type FolderCopyChange,
-  FolderCopyFile,
-  FolderCopyManifest,
-  FolderCopyOpened,
-  type FolderCopyOpenInput,
-  FolderCopyReceived,
-  type PeerLinkError,
-} from "@t3tools/contracts";
+import { type AgentdFolderSyncWaitReason, FOLDER_COPY_ACTIVITY_ROUTE, FOLDER_COPY_MANIFEST_ROUTE, FOLDER_COPY_OPEN_ROUTE, FOLDER_COPY_READ_ROUTE, FOLDER_COPY_RECEIVE_ROUTE, FolderCopyActivity, type FolderCopyChange, FolderCopyFile, FolderCopyManifest, FolderCopyOpened, type FolderCopyOpenInput, FolderCopyReceived } from "@t3tools/contracts/agentdFolderSync";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PeerLinkError } from "@t3tools/contracts/peerLink";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

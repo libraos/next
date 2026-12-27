@@ -1,19 +1,8 @@
 // Settings → Workers: which of this environment's gateways a tool's local workers use, and the
 // gateway a cloud task runs on. agentd is given the gateway's key as the path of the secret-store
 // file, never the key: it reads the file again on each retry and resupply.
-import {
-  AgentdCommandError,
-  type AgentdWorkerGateway,
-  type AgentdWorkerGatewayInput,
-  type CustomGatewayCloudProblem,
-  type CustomGatewayError,
-  type CustomGatewayList,
-  type CustomGatewaySummary,
-  customGatewayAgentsOf,
-  customGatewayCloudEndpoint,
-  customGatewayCloudProblem,
-  customGatewayWorkerUrl,
-} from "@t3tools/contracts";
+import { AgentdCommandError, type AgentdWorkerGateway, type AgentdWorkerGatewayInput } from "@t3tools/contracts/agentd";
+import { type CustomGatewayCloudProblem, type CustomGatewayError, type CustomGatewayList, type CustomGatewaySummary, customGatewayAgentsOf, customGatewayCloudEndpoint, customGatewayCloudProblem, customGatewayWorkerUrl } from "@t3tools/contracts/customGateway";
 import * as Effect from "effect/Effect";
 
 import { customGatewayKeySecret } from "../gateway/gatewaySetup.ts";

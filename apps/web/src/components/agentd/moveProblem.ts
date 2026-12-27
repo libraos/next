@@ -1,4 +1,4 @@
-import type { ThreadHandoffRefusal } from "@t3tools/contracts";
+import type { ThreadHandoffRefusal } from "@t3tools/contracts/peerLink";
 import { msg } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";

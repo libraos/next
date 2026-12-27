@@ -1,14 +1,7 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import {
-  customGatewayAgentsOf,
-  defaultGatewayName,
-  type CustomGatewayAgent,
-  type CustomGatewayFormat,
-  type CustomGatewaySaveInput,
-  type CustomGatewaySummary,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { customGatewayAgentsOf, defaultGatewayName, type CustomGatewayAgent, type CustomGatewayFormat, type CustomGatewaySaveInput, type CustomGatewaySummary } from "@t3tools/contracts/customGateway";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useId, useState, type FormEvent } from "react";
 

@@ -1,4 +1,6 @@
-import type { AdvertisedEndpoint, RelayHostStatus, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { RelayHostStatus } from "@t3tools/contracts/relayHost";
+import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import { isLoopbackHost } from "@t3tools/shared/preview";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 

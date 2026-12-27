@@ -1,10 +1,8 @@
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
-import {
-  type EnvironmentId,
-  isLibraosGatewayInstanceId,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { T, useGT } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { useState } from "react";

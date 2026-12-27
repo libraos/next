@@ -1,5 +1,5 @@
-import type { LibraosCompanyGateway, LibraosGatewayCredits } from "@t3tools/contracts";
-import { EnvironmentId } from "@t3tools/contracts";
+import type { LibraosCompanyGateway, LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { choiceFor, type CloudFiles, type RunOnChoice, runOnTargetOf } from "./cloudRun.logic";

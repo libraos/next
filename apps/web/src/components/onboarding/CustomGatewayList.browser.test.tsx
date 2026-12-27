@@ -1,4 +1,5 @@
-import { EnvironmentId, type CustomGatewaySummary } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CustomGatewaySummary } from "@t3tools/contracts/customGateway";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";

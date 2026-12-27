@@ -1,12 +1,4 @@
-import type {
-  LibraosTeam,
-  LibraosTeamAccount,
-  LibraosTeamGroup,
-  LibraosTeamInviteRole,
-  LibraosTeamSentInvite,
-  LibraosTeamSummaryRow,
-  LibraosTeamsSummary,
-} from "@t3tools/contracts";
+import type { LibraosTeam, LibraosTeamAccount, LibraosTeamGroup, LibraosTeamInviteRole, LibraosTeamSentInvite, LibraosTeamSummaryRow, LibraosTeamsSummary } from "@t3tools/contracts/libraosTeams";
 import { msg, part, plural } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";

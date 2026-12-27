@@ -1,6 +1,6 @@
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { RelayHostDevice, RelayHostPendingDevice } from "@t3tools/contracts";
+import type { RelayHostDevice, RelayHostPendingDevice } from "@t3tools/contracts/relayHost";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

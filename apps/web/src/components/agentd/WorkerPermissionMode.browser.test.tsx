@@ -1,4 +1,5 @@
-import type { AgentdPermissionModeState, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdPermissionModeState } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";

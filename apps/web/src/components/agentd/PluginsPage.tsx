@@ -1,4 +1,4 @@
-import { AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import { Link, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 
