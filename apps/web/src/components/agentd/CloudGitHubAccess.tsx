@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { AgentdCloudGitHubCheck, AgentdCloudGitHubConnect, AgentdCloudGitHubRefusal } from "@t3tools/contracts/agentd";
+import type {
+  AgentdCloudGitHubCheck,
+  AgentdCloudGitHubConnect,
+  AgentdCloudGitHubRefusal,
+} from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, Var } from "gt-react";
 import { useEffect, useState } from "react";

@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { AgentdFolderSync, AgentdFolderSyncDeletion, AgentdFolderSyncSave } from "@t3tools/contracts/agentdFolderSync";
+import type {
+  AgentdFolderSync,
+  AgentdFolderSyncDeletion,
+  AgentdFolderSyncSave,
+} from "@t3tools/contracts/agentdFolderSync";
 import type { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { part, plural, useGT, T, useLocale } from "gt-react";

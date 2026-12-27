@@ -1,5 +1,19 @@
-import type { AgentdFolderSync, AgentdFolderSyncCheck, AgentdFolderSyncDeletion, AgentdFolderSyncRefusal, AgentdFolderSyncSave, AgentdFolderSyncSavedFile, AgentdFolderSyncStays, AgentdFolderSyncWaitReason } from "@t3tools/contracts/agentdFolderSync";
-import { type EnvironmentId, type ProjectId, RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  AgentdFolderSync,
+  AgentdFolderSyncCheck,
+  AgentdFolderSyncDeletion,
+  AgentdFolderSyncRefusal,
+  AgentdFolderSyncSave,
+  AgentdFolderSyncSavedFile,
+  AgentdFolderSyncStays,
+  AgentdFolderSyncWaitReason,
+} from "@t3tools/contracts/agentdFolderSync";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  RunId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import * as Schema from "effect/Schema";
 

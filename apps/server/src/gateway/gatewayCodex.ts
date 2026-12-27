@@ -15,7 +15,9 @@ import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as CodexInstallation from "../provider/CodexInstallation.ts";
 import { CUSTOM_GATEWAY_KEY_ENV } from "./gatewaySetup.ts";

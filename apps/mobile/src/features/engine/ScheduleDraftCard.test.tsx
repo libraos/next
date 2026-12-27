@@ -1,7 +1,7 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { readAgentdScheduleDraft } from "@t3tools/shared/agentdScheduleDraft";
 import { ENGINE_SCHEDULE_DRAFT } from "@t3tools/shared/testing/agentdSchedules";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";

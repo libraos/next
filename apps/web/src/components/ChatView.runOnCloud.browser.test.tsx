@@ -9,11 +9,20 @@ import {
 } from "@t3tools/client-runtime/connection";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { AgentdWorkspace, AgentdWorkspaceActionInput, AgentdWorkspaceCredential, AgentdWorkspaceCredentialInput, AgentdWorkspaceError } from "@t3tools/contracts/agentd";
+import type {
+  AgentdWorkspace,
+  AgentdWorkspaceActionInput,
+  AgentdWorkspaceCredential,
+  AgentdWorkspaceCredentialInput,
+  AgentdWorkspaceError,
+} from "@t3tools/contracts/agentd";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
-import { type OrchestrationV2ShellStreamItem, ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
+import {
+  type OrchestrationV2ShellStreamItem,
+  ORCHESTRATION_V2_WS_METHODS,
+} from "@t3tools/contracts/orchestrationV2";
 import type { ProjectMutation } from "@t3tools/contracts/project";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
@@ -22,7 +31,7 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 

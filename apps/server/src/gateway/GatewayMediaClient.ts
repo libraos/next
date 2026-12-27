@@ -1,15 +1,18 @@
-import { GatewayMediaFailure, type GatewayMediaAudioInput, type GatewayMediaSpeechInput, type GatewayMediaVideoInput } from "@t3tools/contracts/gatewayMediaMcp";
+import {
+  GatewayMediaFailure,
+  type GatewayMediaAudioInput,
+  type GatewayMediaSpeechInput,
+  type GatewayMediaVideoInput,
+} from "@t3tools/contracts/gatewayMediaMcp";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Stream from "effect/Stream";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientRequest,
-  type HttpClientResponse,
-} from "effect/http";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { redactGatewayText } from "./gatewaySetup.ts";
 

@@ -337,11 +337,7 @@ export function ProviderSettingsPanel({
 }
 
 /** A pointer to the LibraOS account, then the gateways added here with the one visible way to add another. */
-function GatewaysSection({
-  environmentId,
-}: {
-  readonly environmentId: EnvironmentId;
-}) {
+function GatewaysSection({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gatewayEnvironment = useGatewayEnvironment(environmentId);
   return (
     <section className="space-y-3">

@@ -2,7 +2,7 @@ import "~/index.css";
 
 import type { AgentdCloudSetup } from "@t3tools/contracts/agentd";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

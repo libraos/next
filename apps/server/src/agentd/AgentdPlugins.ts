@@ -1,4 +1,30 @@
-import { AgentdBeforeSendError, AgentdPluginError, type AgentdBeforeSendAttachment, type AgentdBeforeSendConfirmInput, type AgentdBeforeSendContent, type AgentdBeforeSendReview, type AgentdBeforeSendReviewInput, type AgentdPlaceholderMap, type AgentdPluginCatalogState, type AgentdPluginDeveloperModeInput, type AgentdPluginEnableInput, type AgentdPluginLocalInput, type AgentdPluginOrigin, type AgentdPluginSourceInput, type AgentdPluginSourceListing, type AgentdPluginSourceRemoveInput, type AgentdPluginErrorReason, type AgentdPluginInput, type AgentdPluginRemoveInput, type AgentdPluginSettingsInput, type AgentdPluginMcpServer, type AgentdPluginSettingListing, type AgentdPluginSetup, type AgentdPlugins, type AgentdPluginsListInput } from "@t3tools/contracts/agentdPlugins";
+import {
+  AgentdBeforeSendError,
+  AgentdPluginError,
+  type AgentdBeforeSendAttachment,
+  type AgentdBeforeSendConfirmInput,
+  type AgentdBeforeSendContent,
+  type AgentdBeforeSendReview,
+  type AgentdBeforeSendReviewInput,
+  type AgentdPlaceholderMap,
+  type AgentdPluginCatalogState,
+  type AgentdPluginDeveloperModeInput,
+  type AgentdPluginEnableInput,
+  type AgentdPluginLocalInput,
+  type AgentdPluginOrigin,
+  type AgentdPluginSourceInput,
+  type AgentdPluginSourceListing,
+  type AgentdPluginSourceRemoveInput,
+  type AgentdPluginErrorReason,
+  type AgentdPluginInput,
+  type AgentdPluginRemoveInput,
+  type AgentdPluginSettingsInput,
+  type AgentdPluginMcpServer,
+  type AgentdPluginSettingListing,
+  type AgentdPluginSetup,
+  type AgentdPlugins,
+  type AgentdPluginsListInput,
+} from "@t3tools/contracts/agentdPlugins";
 import type { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ChatAttachmentId, type ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
@@ -17,7 +43,9 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import { identity } from "effect/Function";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";

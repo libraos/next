@@ -1398,12 +1398,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectScopeKeys,
     projectGroups: scopedProjectGroups,
     scopedProjectKeys,
-  } = // The Chat tab has no projects to choose, so the saved choice waits for Code.
-    sidebarTab === "chat"
-      ? resolveProjectScope([])
-      : widenedProjectScopeKeys === null
-        ? chosenProjectScope
-        : resolveProjectScope(widenedProjectScopeKeys);
+  } = sidebarTab === "chat" // The Chat tab has no projects to choose, so the saved choice waits for Code.
+    ? resolveProjectScope([])
+    : widenedProjectScopeKeys === null
+      ? chosenProjectScope
+      : resolveProjectScope(widenedProjectScopeKeys);
   const projectScopeKey = JSON.stringify([projectScopeKeys, excludedIds]);
   const changeEnvironmentFilter = useStableCallback((next: ReadonlySet<EnvironmentId>) => {
     const keys = filterSidebarProjectScopeKeysByEnvironment({

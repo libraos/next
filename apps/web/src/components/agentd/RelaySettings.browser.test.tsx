@@ -3,7 +3,7 @@ import { LibraosGatewayError } from "@t3tools/contracts/libraosGateway";
 import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import type { RelayHostRevokeResult, RelayHostStatus } from "@t3tools/contracts/relayHost";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

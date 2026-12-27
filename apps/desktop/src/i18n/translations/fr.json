@@ -1,24 +1,13 @@
 {
-  "f63aaf38addff379": "Échec du démarrage de LibraOS Next",
-  "b4978c6c81557ef8": "This LibraOS Next home is unavailable",
+  "eb8939d7f18bd058": "Échec du démarrage de T3 Code",
+  "eb7a98801da6a8d7": "Ce home T3 n’est pas disponible",
   "a296e790f9a214aa": ["Passer à ", ["requestedApp"], " ?"],
   "0ce4afa127b42905": ["Le changement fermera ", ["runningApp"], ". Les commandes des terminaux locaux s’arrêteront et les agents en cours d’exécution pourraient être interrompus."],
   "ca6445ddae9080f7": ["Passer à ", ["requestedApp"]],
   "a1f25b9eb19f653d": ["Impossible de passer à ", ["requestedApp"]],
   "e596d72661bcd5cc": "Vérifiez que l’application est toujours installée et que vous avez l’autorisation de l’ouvrir.",
-<<<<<<< HEAD
-  "bc6141a0927f0417": [
-    "Après ce message, ",
-    ["runningApp"],
-    " se fermera. Ouvrez ",
-    ["requestedApp"],
-    " vous-même pour continuer."
-  ],
-  "9604c019872ad1df": "Saisissez l’URL racine d’un serveur de développement LibraOS Next actif sur cet appareil, votre réseau local ou votre tailnet.",
-=======
   "bc6141a0927f0417": ["Après ce message, ", ["runningApp"], " se fermera. Ouvrez ", ["requestedApp"], " vous-même pour continuer."],
   "64e0499bb84f2dbc": "Saisissez l’URL racine d’un serveur de développement T3 Code actif sur cet appareil, votre réseau local ou votre tailnet.",
->>>>>>> upstream/main
   "be9c862bf6362cf6": "Saisissez le chemin complet du dossier de compilation contenant index.html.",
   "2fcf62b16083c240": "Impossible d’enregistrer le choix de l’interface",
   "e65bbe9fcd576a10": "OK",
@@ -29,77 +18,42 @@
   "c94fd55a1205c79a": ["Téléchargement de ", ["version"], " (", ["percent"], " %)."],
   "542df728e6d87def": "Consultez la page des versions pour trouver une mise à jour.",
   "c53bda742e62e95f": "Ouvrir les versions",
-  "7b61f2edf20df615": "La politique gérée de votre organisation a empêché LibraOS Next de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
+  "d9798df2bfdb7606": "La politique gérée de votre organisation a empêché T3 Code de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
+  "1b72f23fba113a64": "Cette version de T3 Code ne prend pas en charge l’historique des migrations de la base de données. Utilisez la version qui a écrit en dernier dans la base ou installez une mise à jour compatible.",
+  "c92718b6fe31d19d": "T3 Code n’a pas pu démarrer",
   "2a1bb6d6e945a5e9": "Copier les détails",
   "36376190a4b2e0fa": "Quitter",
   "8ac85f6f6b935f15": "Le serveur n’a écrit aucune sortie.",
-<<<<<<< HEAD
-  "2ab33bc4e8dde9c0": "Cette version de LibraOS Next ne prend pas en charge l’historique des migrations de la base de données. Utilisez la version qui a écrit en dernier dans la base ou installez une mise à jour compatible.",
-  "4b99117c06a10209": ["Version ", ["version"], ". Journaux : ", ["logDir"]],
-  "40ad45abd85326db": [
-    "Version ",
-    ["version"],
-    ". LibraOS Next réessaie en arrière-plan. Journaux : ",
-    ["logDir"]
-  ],
-  "528dcf46f3cacee5": "LibraOS Next n’a pas pu démarrer",
-=======
   "7ac6c5e098aabe51": "Le délai d’attente de wslpath a expiré sans réponse de WSL.",
   "4b99117c06a10209": ["Version ", ["version"], ". Journaux : ", ["logDir"]],
   "c7854618856ecd2f": ["Version ", ["version"], ". T3 Code réessaie en arrière-plan. Journaux : ", ["logDir"]],
->>>>>>> upstream/main
   "4f12f349194f1c68": "Le backend WSL est toujours indisponible",
-  "cdfdc0abb6b43c99": "LibraOS Next utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
+  "1f0546c43b56fda7": "T3 Code utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
-  "998520433c51fde6": "Retour au backend Windows pour que LibraOS Next puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
-  "e3458e39a747d85b": "Un autre serveur LibraOS Next, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service est configuré pour ce répertoire. Arrêtez ce serveur ou essayez `lnext update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `lnext service uninstall`, puis réinstallez éventuellement le service avec `lnext service install`. Installez la CLI LibraOS Next actuelle si `lnext` est absent ou obsolète. Passez `--base-dir` avec le répertoire de données du service à chaque commande. Rouvrez ensuite LibraOS Next. Vous pouvez aussi définir un LIBRAOS_NEXT_HOME distinct et appairer le serveur en cours d’exécution.",
-  "99ac07ba754105a5": [
-    "Un autre serveur LibraOS Next, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service est configuré pour ce répertoire. Arrêtez ce serveur ou essayez `lnext update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `lnext service uninstall`, puis réinstallez éventuellement le service avec `lnext service install`. Installez la CLI LibraOS Next actuelle si `lnext` est absent ou obsolète. Passez `",
+  "c3833e8fb4e7d79b": "Retour au backend Windows pour que T3 Code puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
+  "f2fcf18e12c0e62e": "Un autre serveur T3 Code, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `--base-dir` avec le home T3 du service à chaque commande. Rouvrez ensuite T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
+  "f0c0472d40ded9c8": [
+    "Un autre serveur T3 Code, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `",
     ["flag"],
-    "` à chaque commande. Rouvrez ensuite LibraOS Next. Vous pouvez aussi définir un LIBRAOS_NEXT_HOME distinct et appairer le serveur en cours d’exécution."
+    "` à chaque commande. Rouvrez ensuite T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-<<<<<<< HEAD
-  "7c38c0cb58f98e27": [
-    "Le service en arrière-plan de LibraOS Next utilise ce home LibraOS Next (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Arrêtez-le avec `",
-    ["command"],
-    "`, puis rouvrez LibraOS Next. Vous pouvez aussi définir un LIBRAOS_NEXT_HOME distinct et vous appairer avec le serveur en cours d’exécution."
-  ],
-  "3ac67674e397a0b4": [
-    "Le service en arrière-plan de LibraOS Next utilise ce home LibraOS Next (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Arrêtez-le avec `",
-    ["command"],
-    "`, puis rouvrez LibraOS Next. Vous pouvez aussi définir un LIBRAOS_NEXT_HOME distinct et vous appairer avec le serveur en cours d’exécution."
-  ],
-  "9e4a62634a559587": [
-    "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
-=======
   "da633553704329ef": ["Le service en arrière-plan de T3 Code utilise ce home T3 (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Arrêtez-le avec `", ["command"], "`, puis rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."],
   "8d2a42527fff502b": ["Le service en arrière-plan de T3 Code utilise ce home T3 (PID ", ["pid"], ", port ", ["port"], "). Arrêtez-le avec `", ["command"], "`, puis rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."],
   "57a607f86f2e172e": [
     "Un autre serveur T3 Code (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
->>>>>>> upstream/main
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
+    "). Si une app T3 Code sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "7183f7e00f378fdc": [
-    "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
+  "ced465c680b76749": [
+    "Un autre serveur T3 Code (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
+    "). Si une app T3 Code sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
   "98f22d2462790e6b": "Désactiver l’environnement local ?",
   "d477df43f982cd14": "Le service en arrière-plan fonctionne déjà, donc T3 Code ne peut pas démarrer son propre serveur. Le service continue de fonctionner et vous pouvez vous y connecter dans Paramètres → Environnements.",
@@ -113,17 +67,17 @@
   "bec9cd92b8557fb9": "Configurer l’accessibilité",
   "b4083a48aa3b4572": "Configurer l’accès complet au disque",
   "399c67c8d01fcfa7": "Fermer l’assistant d’autorisations",
-  "50b0934ec6b10829": ["↑ Drag ", ["appName"], " into the list above"],
-  "ea9fe067437bddfb": ["Drag ", ["appName"], " to System Settings, or click to reveal in Finder"],
+  "66f4021184b218f3": "↑ Faites glisser T3 Code dans la liste ci-dessus",
+  "0ba0dfc92fae4ea6": "Faites glisser T3 Code vers Réglages Système, ou cliquez pour l’afficher dans le Finder",
   "8930286b4c6e67d8": "Aucune autorité de confiance n’a émis ce certificat.",
   "fafa28a9a0c86ad8": "Ce certificat ne correspond pas à cette adresse.",
   "534feb3050ddeb82": "Ce certificat a expiré ou n’est pas encore valide.",
   "b5c3a0e2519a5be0": [["origin"], " veut utiliser votre caméra et votre micro"],
   "b1ae3d5ae4066f18": [["origin"], " veut utiliser votre micro"],
   "fae6dfa023d0a4a4": [["origin"], " veut utiliser votre caméra"],
-  "b48d0e1d4a3192b2": "macOS a empêché LibraOS Next d’utiliser votre caméra et votre micro",
-  "9acb59f3dd12630c": "macOS a empêché LibraOS Next d’utiliser votre micro",
-  "4c664c9613b15b95": "macOS a empêché LibraOS Next d’utiliser votre caméra",
+  "30a8ef3bc97aaaae": "macOS a empêché T3 Code d’utiliser votre caméra et votre micro",
+  "124158efd50f261b": "macOS a empêché T3 Code d’utiliser votre micro",
+  "f000bce73720651f": "macOS a empêché T3 Code d’utiliser votre caméra",
   "c345d00924a92be1": "Ouvrir",
   "744985ab3a0d1e4e": "Annuler",
   "7fbe6d61df6b59b8": ["Ouvrir ce lien ", ["protocol"], " ?"],
@@ -136,20 +90,12 @@
   "b6885e2f5a4dda1a": ["Empreinte : ", ["fingerprint"]],
   "adb80c5e0028772a": "Faites-lui confiance uniquement si vous savez que ce certificat appartient au site. Effacer les cookies de ce profil de navigateur l’oublie.",
   "08b5d738539b7463": ["Impossible de faire confiance au certificat de ", ["host"]],
-  "768e2f33c4000cce": "LibraOS Next n’a pas pu enregistrer cette approbation, la page reste donc bloquée. Vérifiez que le disque n’est pas plein et que son dossier de données est accessible en écriture, puis réessayez.",
+  "ee00a5e4bf95c9bf": "T3 Code n’a pas pu enregistrer cette approbation, la page reste donc bloquée. Vérifiez que le disque n’est pas plein et que son dossier de données est accessible en écriture, puis réessayez.",
   "68efd8afc5acda41": "Autoriser",
   "b99b41c2bbd45a69": "Bloquer",
   "50f30c68d9047924": [["origin"], " souhaite connaître votre position"],
-<<<<<<< HEAD
-  "d2531b5fc19c58b3": [
-    ["origin"],
-    " veut voir le texte et les images copiés dans le presse-papiers"
-  ],
-  "c2ad588e9b78a452": "Autorisez LibraOS Next dans Réglages Système › Confidentialité et sécurité, puis redémarrez LibraOS Next.",
-=======
   "d2531b5fc19c58b3": [["origin"], " veut voir le texte et les images copiés dans le presse-papiers"],
   "3e5d36d1fd7f2bf4": "Autorisez T3 Code dans Réglages Système › Confidentialité et sécurité, puis redémarrez T3 Code.",
->>>>>>> upstream/main
   "3dc72d36f773ee32": "Quitter",
   "21da1557b49dac2b": "Rester",
   "91e43e48467582a4": "Quitter cette page ?",
@@ -162,23 +108,20 @@
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stable",
   "401d077e95c45668": "Vous êtes à jour !",
-  "fa8a84c1d93985ae": [
-    "LibraOS Next ",
-    ["version"],
-    " est actuellement la version la plus récente."
-  ],
+  "8fad8b3d58041567": ["T3 Code ", ["version"], " est actuellement la version la plus récente."],
   "bc180ba81f137d59": "Mise à jour disponible",
-  "a4ab49f171108943": "Une nouvelle version de LibraOS Next est disponible.",
-  "9c081f54a1451be8": ["Vous utilisez LibraOS Next ", ["version"], "."],
+  "a26766a65f6111e3": "Une nouvelle version de T3 Code est disponible.",
+  "e63b9fa18a099b0c": ["T3 Code ", ["version"], " est disponible."],
+  "ea99dc48faea2f7d": ["Vous utilisez T3 Code ", ["version"], "."],
   "716c7a6c7bba40ad": "Télécharger",
   "e821adbeb7085e2f": "Plus tard",
   "6b1b0f96f8c91702": "Téléchargement de la mise à jour",
-  "ba0cffa4b89aeade": "Une nouvelle version de LibraOS Next est déjà en cours de téléchargement.",
-  "bfc95c13554cb8ce": ["LibraOS Next ", ["version"], " est déjà en cours de téléchargement."],
+  "c9d7dc5db1cde9e3": "Une nouvelle version de T3 Code est déjà en cours de téléchargement.",
+  "5145d26d268fab9c": ["T3 Code ", ["version"], " est déjà en cours de téléchargement."],
   "e53efea34895f488": "Mise à jour prête",
-  "b1367a66d46163bb": "Une nouvelle version de LibraOS Next est prête à être installée.",
-  "e48673dda4a292e3": ["LibraOS Next ", ["version"], " est prêt à être installé."],
-  "6927a86ac428499f": "LibraOS Next va redémarrer pour l’installer. Les tâches en cours seront interrompues.",
+  "5565c71b971fc3dd": "Une nouvelle version de T3 Code est prête à être installée.",
+  "302750b9666e25e9": ["T3 Code ", ["version"], " est prêt à être installé."],
+  "20e91b9d22c2f46f": "T3 Code va redémarrer pour l’installer. Les tâches en cours seront interrompues.",
   "2a756fa33474e953": "Redémarrer",
   "ff98238d55935e08": "Échec de la recherche de mises à jour",
   "fd5639b545281ae6": "Impossible de rechercher des mises à jour.",
@@ -230,13 +173,14 @@
   "212f81a832f97856": "Tout ramener au premier plan",
   "b6cdad5a66a21f36": "Aide",
   "cfbdf75fdb0c8102": "Interface personnalisée",
-  "cea9780935d21fea": "LibraOS Next chargera cette interface au démarrage. Revenez à l’originale via Affichage.",
+  "a2177e063575e325": "T3 Code chargera cette interface au démarrage. Revenez à l’originale via Affichage.",
   "8186594f19285dea": "URL du serveur de développement ou dossier de compilation",
   "d0e24bc088b596e9": "Parcourir…",
   "823f1de841139edb": "N’utilisez que du code de confiance.",
   "bcc8af7701664bbc": "Cette interface et ses futures modifications peuvent accéder à vos environnements connectés et exécuter des commandes avec vos droits.",
-  "7749fa29e4ec4139": "Utilisation à vos risques et périls. La responsabilité de LibraOS est limitée.",
+  "913be9aaf7c9ef7c": "Utilisation à vos risques et périls. La responsabilité de T3 Tools est limitée.",
   "5b9857a9cd0e7a6f": "Conditions d’utilisation",
+  "da5fddb339325f89": "Guide des interfaces personnalisées",
   "cb27bf7770f47446": "Faire confiance et utiliser",
   "0b5b18ce5695dd0c": "L’identité du serveur de l’interface a changé",
   "15966797423d9820": "Faire confiance à ce serveur d’interface ?",
@@ -249,7 +193,6 @@
   "a99041bf11de0677": "Configuration du bureau",
   "4188ef53a7b02ef1": "Images",
   "c38ec1ad5100c82e": "Mise à jour manuelle requise",
-  "f51b5b966cafec8c": ["LibraOS Next ", ["version"], " est disponible."],
   "50423d47fe8e463f": "Cette copie ne peut pas installer les mises à jour. Lancez directement l’AppImage ou installez le paquet .deb sous Ubuntu ou Debian.",
   "9836bb67559ddebc": "Voir les téléchargements"
 }

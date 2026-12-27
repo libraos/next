@@ -1,5 +1,10 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { AgentdWorkspaceCredentialItem, AgentdWorkspaceError, AgentdWorkspaceSession, AgentdWorkspaceSessionInput } from "@t3tools/contracts/agentd";
+import type {
+  AgentdWorkspaceCredentialItem,
+  AgentdWorkspaceError,
+  AgentdWorkspaceSession,
+  AgentdWorkspaceSessionInput,
+} from "@t3tools/contracts/agentd";
 import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";

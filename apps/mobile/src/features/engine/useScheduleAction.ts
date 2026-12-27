@@ -1,8 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scheduleActionInput } from "@t3tools/client-runtime/agentd/automations";
-import type { AgentdSchedule, AgentdScheduleAction, AgentdScheduleActionResult } from "@t3tools/contracts/agentdSchedules";
+import type {
+  AgentdSchedule,
+  AgentdScheduleAction,
+  AgentdScheduleActionResult,
+} from "@t3tools/contracts/agentdSchedules";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 

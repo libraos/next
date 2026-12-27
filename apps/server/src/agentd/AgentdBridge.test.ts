@@ -3,7 +3,13 @@ import * as NodeOS from "node:os";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { AgentdCloudSetup, type AgentdCloudTaskInput, AgentdStartTaskInput, AgentdRetryStartInput, AgentdWorkerTool } from "@t3tools/contracts/agentd";
+import {
+  AgentdCloudSetup,
+  type AgentdCloudTaskInput,
+  AgentdStartTaskInput,
+  AgentdRetryStartInput,
+  AgentdWorkerTool,
+} from "@t3tools/contracts/agentd";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -14,7 +20,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";

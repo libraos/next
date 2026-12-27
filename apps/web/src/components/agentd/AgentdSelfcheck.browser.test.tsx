@@ -1,6 +1,6 @@
 import type { AgentdSelfcheck } from "@t3tools/contracts/agentd";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

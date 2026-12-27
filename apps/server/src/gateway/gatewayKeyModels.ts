@@ -9,7 +9,9 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Deferred from "effect/Deferred";
 import * as Ref from "effect/Ref";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";

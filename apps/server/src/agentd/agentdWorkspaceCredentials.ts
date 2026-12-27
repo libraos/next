@@ -1,4 +1,13 @@
-import { AgentdGitHubRepository, type AgentdError, type AgentdWorkspaceActionResult, type AgentdWorkspaceCredential, type AgentdWorkspaceCredentialHere, type AgentdWorkspaceCredentialInput, type AgentdWorkspaceFilled, type AgentdWorkspaceToSet } from "@t3tools/contracts/agentd";
+import {
+  AgentdGitHubRepository,
+  type AgentdError,
+  type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceCredential,
+  type AgentdWorkspaceCredentialHere,
+  type AgentdWorkspaceCredentialInput,
+  type AgentdWorkspaceFilled,
+  type AgentdWorkspaceToSet,
+} from "@t3tools/contracts/agentd";
 import {
   OTHER_REPOSITORY,
   workspaceCheckoutDir,

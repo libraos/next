@@ -1,4 +1,9 @@
-import type { AgentdApproval, AgentdTask, AgentdTaskRow, AgentdTaskVerdict } from "@t3tools/contracts/agentd";
+import type {
+  AgentdApproval,
+  AgentdTask,
+  AgentdTaskRow,
+  AgentdTaskVerdict,
+} from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import { msg, plural, part } from "gt-react";

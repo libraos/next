@@ -1,4 +1,9 @@
-import type { AgentdInstallRecord, AgentdServiceName, AgentdServicesProblem, AgentdServicesRepairResult } from "@t3tools/contracts/agentd";
+import type {
+  AgentdInstallRecord,
+  AgentdServiceName,
+  AgentdServicesProblem,
+  AgentdServicesRepairResult,
+} from "@t3tools/contracts/agentd";
 import {
   launcherEmbedded,
   rootTaskDefinition,

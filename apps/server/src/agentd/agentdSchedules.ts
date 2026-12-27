@@ -2,7 +2,15 @@
 import * as NodeCrypto from "node:crypto";
 
 import { AgentdHandoffId, type AgentdError } from "@t3tools/contracts/agentd";
-import { AgentdScheduleDigest, AgentdScheduleName, type AgentdSchedule, type AgentdScheduleActionInput, type AgentdScheduleActionResult, type AgentdScheduleRun, type AgentdSchedules } from "@t3tools/contracts/agentdSchedules";
+import {
+  AgentdScheduleDigest,
+  AgentdScheduleName,
+  type AgentdSchedule,
+  type AgentdScheduleActionInput,
+  type AgentdScheduleActionResult,
+  type AgentdScheduleRun,
+  type AgentdSchedules,
+} from "@t3tools/contracts/agentdSchedules";
 import {
   canEnableAgentdSchedule,
   readAgentdScheduleDefinition,

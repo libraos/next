@@ -1,4 +1,8 @@
-import { type AgentdFolderSync, AgentdFolderSyncId, type AgentdFolderSyncSave } from "@t3tools/contracts/agentdFolderSync";
+import {
+  type AgentdFolderSync,
+  AgentdFolderSyncId,
+  type AgentdFolderSyncSave,
+} from "@t3tools/contracts/agentdFolderSync";
 import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";

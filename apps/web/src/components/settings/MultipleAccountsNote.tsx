@@ -32,8 +32,7 @@ export function MultipleAccountsNote({
         <p>
           <T>
             We do not recommend managing multiple{" "}
-            <Var>{providerClients.get(driver)?.label ?? driver}</Var> accounts in LibraOS
-            Next.{" "}
+            <Var>{providerClients.get(driver)?.label ?? driver}</Var> accounts in LibraOS Next.{" "}
             <InlineButton
               render={<a href={MULTIPLE_ACCOUNTS_FAQ_URL} target="_blank" rel="noreferrer" />}
             >

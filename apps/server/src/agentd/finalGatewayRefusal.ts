@@ -1,5 +1,8 @@
 import { isGatewayInstanceId, usageHeldMessage } from "@t3tools/contracts/customGateway";
-import { libraosAgentNotAllowedMessage, libraosModelUseOnGatewayMessage } from "@t3tools/contracts/libraosGateway";
+import {
+  libraosAgentNotAllowedMessage,
+  libraosModelUseOnGatewayMessage,
+} from "@t3tools/contracts/libraosGateway";
 
 // Codex words an HTTP failure as "unexpected status 403 Forbidden: …".
 const AUTH_STATUS = /\bstatus (?:401|403)\b/;

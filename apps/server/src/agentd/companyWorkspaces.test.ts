@@ -1,5 +1,9 @@
 import { assert, it } from "@effect/vitest";
-import type { AgentdWorkspace, AgentdWorkspaceActionResult, AgentdWorkspaces } from "@t3tools/contracts/agentd";
+import type {
+  AgentdWorkspace,
+  AgentdWorkspaceActionResult,
+  AgentdWorkspaces,
+} from "@t3tools/contracts/agentd";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";

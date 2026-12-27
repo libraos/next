@@ -1,4 +1,9 @@
-import type { AgentdProgressEvent, AgentdTask, AgentdTaskChanges, AgentdTaskRow } from "@t3tools/contracts/agentd";
+import type {
+  AgentdProgressEvent,
+  AgentdTask,
+  AgentdTaskChanges,
+  AgentdTaskRow,
+} from "@t3tools/contracts/agentd";
 import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
 import type {
   AgentdHandoffOffer,

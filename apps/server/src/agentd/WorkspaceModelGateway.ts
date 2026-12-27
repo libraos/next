@@ -3,7 +3,11 @@
 // Engine replaces at a later open, wake or new: the server follows the file. It never leaves here.
 import { DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { ProviderDriverKind, type ProviderInstanceConfigMap, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  ProviderDriverKind,
+  type ProviderInstanceConfigMap,
+  type ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";

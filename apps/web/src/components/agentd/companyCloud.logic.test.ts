@@ -1,4 +1,7 @@
-import type { LibraosCompanyGateway, LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
+import type {
+  LibraosCompanyGateway,
+  LibraosGatewayCredits,
+} from "@t3tools/contracts/libraosGateway";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 

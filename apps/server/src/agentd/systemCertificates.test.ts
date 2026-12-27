@@ -10,7 +10,7 @@ import * as NodeTls from "node:tls";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { afterEach, describe } from "vite-plus/test";
 
 import { askModels } from "../gateway/gatewayKeyModels.ts";

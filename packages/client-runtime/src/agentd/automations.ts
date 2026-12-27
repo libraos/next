@@ -1,7 +1,11 @@
 // oxlint-disable effecttsgo/global-date -- Formats Engine's times for display in React, outside an Effect runtime.
 import { mSource, msg, part as gtPart, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
-import type { AgentdSchedule, AgentdScheduleAction, AgentdScheduleActionInput } from "@t3tools/contracts/agentdSchedules";
+import type {
+  AgentdSchedule,
+  AgentdScheduleAction,
+  AgentdScheduleActionInput,
+} from "@t3tools/contracts/agentdSchedules";
 
 // Words for LibraOS Engine's automations (its schedules), shared by web and mobile so both say the
 // same. Times are formatted in the host's locale and time zone, as the rest of the app does.

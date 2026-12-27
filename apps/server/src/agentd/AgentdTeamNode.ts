@@ -1,4 +1,10 @@
-import { AgentdCommandError, type AgentdError, AgentdWorkerTool, type AgentdTeamNodeInput, type AgentdTeamNodeStatus } from "@t3tools/contracts/agentd";
+import {
+  AgentdCommandError,
+  type AgentdError,
+  AgentdWorkerTool,
+  type AgentdTeamNodeInput,
+  type AgentdTeamNodeStatus,
+} from "@t3tools/contracts/agentd";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";

@@ -2,7 +2,19 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { GatewayMediaFailure, type GatewayMediaAudioInput, type GatewayMediaFileResult, type GatewayMediaJobResult, type GatewayMediaModelsInput, type GatewayMediaModelsResult, type GatewayMediaSpeechInput, type GatewayMediaTranscribeInput, type GatewayMediaTranscriptResult, type GatewayMediaVideoInput, type GatewayMediaVideoStatusInput } from "@t3tools/contracts/gatewayMediaMcp";
+import {
+  GatewayMediaFailure,
+  type GatewayMediaAudioInput,
+  type GatewayMediaFileResult,
+  type GatewayMediaJobResult,
+  type GatewayMediaModelsInput,
+  type GatewayMediaModelsResult,
+  type GatewayMediaSpeechInput,
+  type GatewayMediaTranscribeInput,
+  type GatewayMediaTranscriptResult,
+  type GatewayMediaVideoInput,
+  type GatewayMediaVideoStatusInput,
+} from "@t3tools/contracts/gatewayMediaMcp";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -11,7 +23,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import type { McpInvocationScope } from "../mcp/McpInvocationContext.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";

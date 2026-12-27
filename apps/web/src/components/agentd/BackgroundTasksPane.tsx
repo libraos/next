@@ -3,7 +3,8 @@ import type { AgentdApproval, AgentdTaskRow } from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useLocation } from "@tanstack/react-router";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, Var } from "gt-react";
 import { useState } from "react";
 

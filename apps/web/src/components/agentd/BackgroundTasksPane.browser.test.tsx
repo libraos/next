@@ -6,10 +6,17 @@ import {
   EMPTY_COMMAND_OUTPUT,
   applyCommandOutputFrame,
 } from "@t3tools/client-runtime/state/command-output";
-import { AgentdCommandError, type AgentdApproval, type AgentdCloudGitHubRefusal, type AgentdTask, type AgentdTaskRow, type AgentdWorkspaceTasks } from "@t3tools/contracts/agentd";
+import {
+  AgentdCommandError,
+  type AgentdApproval,
+  type AgentdCloudGitHubRefusal,
+  type AgentdTask,
+  type AgentdTaskRow,
+  type AgentdWorkspaceTasks,
+} from "@t3tools/contracts/agentd";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

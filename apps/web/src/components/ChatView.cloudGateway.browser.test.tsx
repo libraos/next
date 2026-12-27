@@ -13,13 +13,26 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { AgentdCommandError, type AgentdWorkspace, type AgentdWorkspaceActionInput, type AgentdWorkspaceActionResult, type AgentdWorkspaceError } from "@t3tools/contracts/agentd";
+import {
+  AgentdCommandError,
+  type AgentdWorkspace,
+  type AgentdWorkspaceActionInput,
+  type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceError,
+} from "@t3tools/contracts/agentd";
 import { AgentdFolderSyncError } from "@t3tools/contracts/agentdFolderSync";
 import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { type LibraosCompanyGateway, LibraosGatewayError, type LibraosGatewayStatus } from "@t3tools/contracts/libraosGateway";
+import {
+  type LibraosCompanyGateway,
+  LibraosGatewayError,
+  type LibraosGatewayStatus,
+} from "@t3tools/contracts/libraosGateway";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
-import { type OrchestrationV2ShellStreamItem, ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
+import {
+  type OrchestrationV2ShellStreamItem,
+  ORCHESTRATION_V2_WS_METHODS,
+} from "@t3tools/contracts/orchestrationV2";
 import { ThreadHandoffError } from "@t3tools/contracts/peerLink";
 import type { ProjectMutation } from "@t3tools/contracts/project";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -29,7 +42,7 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 

@@ -1,11 +1,13 @@
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { RelayHostStatus } from "@t3tools/contracts/relayHost";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
-import { Argument, Command, GlobalFlag } from "effect/cli";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as Command from "effect/cli/Command";
+import * as Argument from "effect/cli/Argument";
 import * as CliError from "effect/cli/CliError";
 
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";

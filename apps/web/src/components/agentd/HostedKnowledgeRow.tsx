@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { AgentdHostedKnowledgeErrorReason, AgentdHostedKnowledgePreview, AgentdHostedKnowledgeStatus } from "@t3tools/contracts/agentdHostedKnowledge";
+import type {
+  AgentdHostedKnowledgeErrorReason,
+  AgentdHostedKnowledgePreview,
+  AgentdHostedKnowledgeStatus,
+} from "@t3tools/contracts/agentdHostedKnowledge";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { libraosConsoleUrl } from "./libraosConsole";
 import type * as Cause from "effect/Cause";

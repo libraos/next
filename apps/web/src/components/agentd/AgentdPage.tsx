@@ -1,5 +1,9 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { AgentdHandoffId, AgentdNotFoundError, type AgentdTaskRow } from "@t3tools/contracts/agentd";
+import {
+  AgentdHandoffId,
+  AgentdNotFoundError,
+  type AgentdTaskRow,
+} from "@t3tools/contracts/agentd";
 import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";

@@ -1,7 +1,13 @@
 // Settings → Worker providers (libraos/engine#172). Engine holds the bindings; bind, approve,
 // cancel and revoke are its owner-only Settings actions, run through a loopback Engine app signed
 // in as its person (AgentdWorkerProviders.ts). Nothing here keeps a cookie or a key.
-import { type AgentdProviderRefusal, type AgentdWorkerProvider, type AgentdWorkerProviderInput, type AgentdWorkerProviders, AgentdWorkerTool } from "@t3tools/contracts/agentd";
+import {
+  type AgentdProviderRefusal,
+  type AgentdWorkerProvider,
+  type AgentdWorkerProviderInput,
+  type AgentdWorkerProviders,
+  AgentdWorkerTool,
+} from "@t3tools/contracts/agentd";
 import * as Schema from "effect/Schema";
 
 const isTool = Schema.is(AgentdWorkerTool);

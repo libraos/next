@@ -155,7 +155,6 @@
   "f5d52ecc6e4e824d": ["Entre no ", ["product"], " para ver os agentes"],
   "48e19f09d546191b": ["Não foi possível acessar o ", ["product"]],
   "46031a631d8ffd36": "Carregando agentes…",
-  "d6910c7bd14002dc": "Peça a um agente no LibraOS Next para criar um widget",
   "715f10c75e69c6df": "Conta",
   "018f9e5edf0f7b0a": ["Abra o ", ["app"], " para atualizar"],
   "b41df0905d0e909e": "Nenhum limite de sessão informado",
@@ -214,31 +213,12 @@
   "82bcca755b3375da": "O túnel de pré-visualização está desativado lá, então seus servidores locais só abrem no navegador transmitido.",
   "02149a5e94cf92b9": "Este dispositivo não consegue abrir páginas de localhost",
   "01e9eeba94f16e47": [["reason"], " Você ainda pode usar o navegador transmitido para esta aba."],
-  "bf2f4d759855109b": ["Atualizar o LibraOS Next em ", ["environment"]],
+  "dfeb121b3d5b58c6": ["Atualize o T3 Code em ", ["environment"]],
   "75468727bc97f171": ["Sem conexão com ", ["environment"]],
   "ef0966762e0bc8a2": ["Não é possível acessar ", ["host"]],
-<<<<<<< HEAD
-  "f7c3b225848fc261": [
-    ["environment"],
-    " executa uma versão do LibraOS Next que não consegue abrir suas páginas de localhost neste dispositivo. Atualize-o lá e tente novamente."
-  ],
-  "e0024a2eaf9b5531": [
-    "As páginas do localhost de ",
-    ["environment"],
-    " carregam pela conexão dele. Tente novamente quando ela se reconectar."
-  ],
-  "07627d52520f91af": [
-    "Nada está escutando na porta ",
-    ["port"],
-    " de ",
-    ["environment"],
-    ". Inicie o servidor lá e tente novamente."
-  ],
-=======
   "af5b12bdf2165f3d": [["environment"], " executa uma versão do T3 Code que não consegue abrir as páginas de localhost dele neste dispositivo. Atualize-o lá e tente novamente."],
   "e0024a2eaf9b5531": ["As páginas do localhost de ", ["environment"], " carregam pela conexão dele. Tente novamente quando ela se reconectar."],
   "07627d52520f91af": ["Nada está escutando na porta ", ["port"], " de ", ["environment"], ". Inicie o servidor lá e tente novamente."],
->>>>>>> upstream/main
   "54aa046892677e0e": "Tentar novamente",
   "c6e1fb334b55c06c": "A página está pedindo arquivos.",
   "30591f7cc1362b53": "A página está pedindo um arquivo.",
@@ -271,59 +251,7 @@
   "79be67c8885af022": "Reconectar",
   "d3525873a1d4f72a": "Nova aba",
   "25ac3bfd75b701a9": ["Novo dispositivo conectado a ", ["environment"]],
-<<<<<<< HEAD
-  "eafabd7f251f7a5b": [
-    "Novo dispositivo conectado a ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " ambiente"],
-        "other": [["count"], " ambientes"]
-      }
-    ]
-  ],
-  "7b9a03075114335f": [
-    ["device"],
-    " se conectou pelo ",
-    ["product"],
-    ". Se não foi você, remova-o em Configurações → Acesso no LibraOS Next desse computador."
-  ],
-  "554d14c4564e8b08": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dispositivo se conectou"],
-        "other": [["count"], " dispositivos se conectaram"]
-      }
-    ],
-    " pelo ",
-    ["product"],
-    ". Se não foi você, remova-os em Configurações → Acesso no LibraOS Next desse computador."
-  ],
-  "d9314d7b010a3c63": [
-    ["device"],
-    " se conectou pelo ",
-    ["product"],
-    ". Se não foi você, remova-o em Configurações → Acesso no LibraOS Next de cada computador."
-  ],
-  "c8894ac5c0cd8936": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dispositivo se conectou"],
-        "other": [["count"], " dispositivos se conectaram"]
-      }
-    ],
-    " pelo ",
-    ["product"],
-    ". Se não foi você, remova-os em Configurações → Acesso no LibraOS Next de cada computador."
-  ],
-=======
   "eafabd7f251f7a5b": ["Novo dispositivo conectado a ", ["count", "plural", { "one": [["count"], " ambiente"], "other": [["count"], " ambientes"] }]],
->>>>>>> upstream/main
   "1b724aa461039271": "Negar",
   "24cb27df6ff1c9fc": "Aprovar",
   "72291148e8383f9f": "Não foi possível aprovar o dispositivo",
@@ -392,7 +320,6 @@
   "803b8be95bc84f86": ["Salvo em ", ["folder"]],
   "adf5b34fa8c2558e": "Não foi possível salvar o vídeo",
   "5d9ec13a4496fad2": "Não foi possível salvar a imagem",
-  "9ccb9f0ce3d495c2": "Permita que o LibraOS Next adicione fotos nos Ajustes.",
   "02a856cd05be1a3a": "Compartilhar",
   "a2abf7c762846f68": "Imagem",
   "0b303b3ba7026e1f": "Arquivos",
@@ -497,23 +424,9 @@
   "20de429f218cecde": [["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
-<<<<<<< HEAD
-  "e60126e5c503d670": [
-    "Restam ",
-    ["free"],
-    " onde o LibraOS Next guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
-  ],
-=======
   "54088d2b7b56b87b": ["Restam ", ["free"], " onde o T3 Code guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."],
->>>>>>> upstream/main
   "a2ef71d438eccb33": "Algumas tarefas aguardam uma CPU livre.",
   "17fa2f20e4ca5c3f": "Algumas tarefas aguardam a conclusão de leituras ou gravações em disco.",
-  "a61c25ed43abb19b": "O macOS pode incluir os agentes locais e suas ferramentas no uso de memória do LibraOS Next.",
-  "4082f82380b64bce": [
-    "Os agentes locais e suas ferramentas usam cerca de ",
-    ["usage"],
-    ". O macOS pode incluir essa memória no total do LibraOS Next."
-  ],
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
   "c1063e828b48acfd": "Não foi possível forçar a parada do agente",
   "64fc680292b5ee66": "Forçar a parada do agente?",
@@ -658,7 +571,6 @@
   "a8fc51f0b2663813": "Thread adiada",
   "01d4c303ea0528cd": "Thread desafixada",
   "c9d86f68f5e2e61f": "Desfazer",
-  "0b17c5cf8ee66e3a": "Demorou demais, então o LibraOS Next não fez isso. Tente de novo.",
   "dd633616606eb095": "Pesquisar rótulos",
   "fc859072a76ba3d6": "Pesquisar pessoas",
   "07c70cd83e3aa30c": "Não foi possível carregar os rótulos",
@@ -725,6 +637,7 @@
   "06f372b474ad4cc7": "Ambiente offline",
   "d499607681259951": "Reconecte para carregar as issues.",
   "9d4dd7d1d3c2c1bf": "Issues indisponíveis",
+  "129754340233135d": "Atualize o servidor do T3 Code do ambiente para navegar pelas issues.",
   "a20baba0c6f9c47f": "Conectar um ambiente",
   "6302509a41c43566": "Adicione um ambiente em Configurações para navegar pelas issues dele.",
   "ee07a37a7d4fa36f": "Falha ao carregar a próxima página.",
@@ -1385,7 +1298,6 @@
   "c6dc5a0c83a29571": "Entre uma vez para se conectar a todos os seus computadores.",
   "7359ca37864018a9": "Conectar localmente",
   "099277a4acd415fa": "Emparelhe com um código QR ou endereço",
-  "f8feaca393ab3570": "Este endereço alcança apenas este dispositivo. No seu computador, crie um link de pareamento com um endereço que este dispositivo consiga alcançar, como o endereço da rede local ou do Tailscale.",
   "51152091b17b1cf2": "Conecte-se automaticamente a todos os seus computadores.",
   "f98291ef4a631feb": ["No computador, abra Compartilhamento e acesso ou execute ", ["command"], "."],
   "be83fe1c42b81898": "Ou digite o endereço e o código",
@@ -1483,11 +1395,8 @@
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Não verificado"],
   "dfcdf2554f728dcb": "O que tentar",
   "6f84ddbca3a40eed": "Copiar diagnóstico",
-<<<<<<< HEAD
-=======
   "d4dbd9a00b4fdd05": "Mais informações",
   "322666d72acadd26": "ID da instância",
->>>>>>> upstream/main
   "0252bf89fc49c890": "Desligado",
   "77002829b26bf5da": "Não foi possível atualizar o ambiente",
   "cd6d6c0e481568bc": "Não foi possível atualizar o ambiente.",
@@ -1543,14 +1452,11 @@
   "8a8ff278f0e01f14": "Atualizar ambientes na nuvem",
   "27c4ea0622dd8d08": "Nenhum ambiente conectado ainda.",
   "20fb17df3ae85930": "Toque em + para adicionar um.",
-  "d27c1a76e31b420b": "Peça um widget a um agente, como “um widget com meus PRs abertos”. Depois, adicione o widget do LibraOS Next à sua Tela de Início e selecione-o.",
   "30744965b7824336": "Desativado",
   "a0027242afc82925": "Os agentes não enviam feedback para a equipe do T3.",
   "67b629d0f2dcabdb": "Quando eu pedir",
   "0c642bfe7530bfda": "Quando você pede, vê um breve relatório e o envia se aprovar.",
   "7649181bd2173f19": "Automático",
-<<<<<<< HEAD
-=======
   "a0d235e2e38f9a13": "Manual",
   "148bd28258dc8545": "Use um cliente que você registrou no servidor, para servidores como os do Google que não deixam o T3 Code registrar um.",
   "3fbece5efdbb9f6a": "Defina o emissor somente se não for o próprio servidor, e o endpoint de token somente se não estiver no endereço do emissor.",
@@ -1570,7 +1476,6 @@
   "2c9fe5d16838766f": "Adicionar servidor",
   "8c7e8e15a62e2dea": "Como o T3 Code o acessa",
   "1c3550ca6f3e631a": "Os agentes também relatam por conta própria os problemas que encontram no T3 Code.",
->>>>>>> upstream/main
   "81db114dcfa23e26": "Feedback dos agentes",
   "84629ebbe25ce4a5": ["Feedback dos agentes · ", ["label"]],
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
@@ -2303,7 +2208,7 @@
   "17fa7b92208c0ff6": ["A exclusão liberará ", ["size"], " em ", ["environment"], ". Para usar o modelo novamente, será preciso baixá-lo de novo."],
   "3a77f85dc1edd82f": ["Excluir ", ["model"]],
   "5b811fe10c8da6b8": "Ainda não disponível",
-  "2a328286346cdd0a": "Updates are not configured for this build.",
+  "fc230b458d2e6847": ["Nenhuma versão ", ["channel"], " foi encontrada."],
   "eef2e73fa6620cea": "fixado pelo fork de markdown",
   "5da8957fc626070a": ["incluído em ", ["module"]],
   "eb98e651a49c646d": "biblioteca nativa incluída",
@@ -2541,9 +2446,8 @@
   "26b95e1b582381ed": "Aprove o acesso no navegador. Depois ele abre uma página que pode não carregar: copie o endereço dessa página e cole aqui.",
   "08ace06c89b1257e": "Concluir login",
   "702686f194689cec": "Não perguntar novamente",
-  "2281dc87b05d4a4c": "Preparando o login…",
   "688280f8a1e75025": "Desativar",
-  "6619e70e6a661ced": ["Desativar ", ["server"], " para os agentes no LibraOS Next"],
+  "6a8ce5846e51d3bd": ["Desativar ", ["server"], " para os agentes no T3 Code"],
   "2f534072153fe558": "Desativado",
   "a10f79215faceff5": [["preview"], ", desativado"],
   "9fe86c1eda93d28b": ["Imagem indisponível. ", ["detail"]],
@@ -2564,7 +2468,7 @@
   "6d49600afc9dede2": "Nenhuma mensagem aguardando nesta fila.",
   "509a461bc24d0107": "Anexos",
   "7ac271fd763812bc": "Mensagem na fila",
-  "793da8aabe5e5028": "Enviado pelo LibraOS Next",
+  "202218c66cf95127": "Enviado pelo T3 Code",
   "79dc8f0e03d92a29": "Editando",
   "a4a5a4c55a65e00d": ["Ações da mensagem da fila ", ["number"]],
   "30acc752519ca54c": "Enviar agora",
@@ -3091,16 +2995,8 @@
   "ece7c59acc26a52f": "Resolvendo deltas",
   "72ff7998c0bc5796": "Fazendo checkout dos arquivos",
   "f999afca00c8768e": "Travado",
-<<<<<<< HEAD
-  "bc26995ac012b27d": [["organization"], " gerencia as atualizações do LibraOS Next."],
-  "ba779ed0cb4426f7": [
-    ["organization"],
-    " gerencia as atualizações do LibraOS Next. Só é possível instalar versões estáveis."
-  ],
-=======
   "1c0b60942485e277": [["organization"], " gerencia as atualizações do T3 Code."],
   "3790963245580be2": [["organization"], " gerencia as atualizações do T3 Code. Só é possível instalar versões estáveis."],
->>>>>>> upstream/main
   "78f24f0bffc911e5": [["organization"], " limita as threads a Supervisionado."],
   "3d01047596ba4f86": [["organization"], " limita as threads a Aceitar edições automaticamente."],
   "82c17aed007413e9": [["organization"], " limita as threads a Auto."],
@@ -3109,31 +3005,6 @@
   "d9d985895fec59a3": "Suas configurações do Claude desativam o modo automático.",
   "ee9ff58cbf4e181d": "As configurações do Claude deste projeto desativam o modo automático.",
   "4066a6fa46581d96": "As configurações do Claude desativam o modo automático.",
-<<<<<<< HEAD
-  "38a44e5419e8155a": [
-    "A política de ",
-    ["organization"],
-    " não permite conexões de outros dispositivos."
-  ],
-  "0fda89b52a8437e5": [["organization"], "'s policy does not allow the hosted relay."],
-  "ce3cd163937e0408": ["A política de ", ["organization"], " não permite tarefas de webhook."],
-  "dd55ffa14363ed2b": [
-    "A política de ",
-    ["organization"],
-    " não permite importar cookies do navegador."
-  ],
-  "dd955cc248d3f3c2": [
-    "A política de ",
-    ["organization"],
-    " não permite abrir os servidores locais desta máquina em outros dispositivos."
-  ],
-  "dd51c3de69b95eeb": [
-    "A política de ",
-    ["organization"],
-    " não permite comandos de layout de worktree de projetos."
-  ],
-  "9bea50a563e0112d": [
-=======
   "38a44e5419e8155a": ["A política de ", ["organization"], " não permite conexões de outros dispositivos."],
   "9f63780fba436eaf": ["A política de ", ["organization"], " não permite o T3 Connect."],
   "ce3cd163937e0408": ["A política de ", ["organization"], " não permite tarefas de webhook."],
@@ -3141,12 +3012,11 @@
   "dd955cc248d3f3c2": ["A política de ", ["organization"], " não permite abrir os servidores locais desta máquina em outros dispositivos."],
   "dd51c3de69b95eeb": ["A política de ", ["organization"], " não permite comandos de layout de worktree de projetos."],
   "b13dfb8a465528df": [
->>>>>>> upstream/main
     "Prepara o contexto enquanto o agente trabalha com ",
     ["providers"],
     ". No ",
     ["openCode"],
-    ", as alterações entram em vigor na próxima vez que o LibraOS Next iniciar o servidor. Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
+    ", as alterações entram em vigor na próxima vez que o T3 Code iniciar o servidor. Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
   ],
   "5d32a2f2dc3fa825": "Usar padrão",
   "9166fb07e13f1ba7": "Quando você voltar",
@@ -3155,7 +3025,7 @@
   "173fdc5b4643db9d": "Não instalado nesta máquina.",
   "844111bf06abda7b": "Precisa de acesso ao Keychain para ler os cookies.",
   "5200d1e06ba2b6af": "Não há chave de criptografia no seu Keychain. Entre nesse navegador uma vez e tente novamente.",
-  "717682f414d825d7": "Dê ao LibraOS Next Acesso Total ao Disco em Ajustes do Sistema → Privacidade e Segurança e tente novamente.",
+  "5ca851d41763ed6e": "Dê ao T3 Code Acesso Total ao Disco em Ajustes do Sistema → Privacidade e Segurança e tente novamente.",
   "0014fd338f658c7e": "Feche o navegador primeiro para que o banco de dados de cookies possa ser lido.",
   "a9c9b92f663fa340": "Não é possível importar deste navegador nesta plataforma.",
   "d8429a8868b599d8": "Não foi possível acessar o keyring do sistema. Verifique se o keyring da área de trabalho está em execução e desbloqueado e tente novamente.",
@@ -3167,38 +3037,9 @@
   "809440738e384f2e": "Não foi possível ler o banco de dados de cookies do navegador.",
   "4fe3f14368dcf0d5": ["Instale o Git em ", ["url"], " ou com seu gerenciador de pacotes."],
   "bf2f724f147bb77a": ["Instale o Jujutsu com ", ["command"], " ou em ", ["url"], "."],
-<<<<<<< HEAD
-  "22c74d2887fc7534": ["Instale o Jujutsu em ", ["url"], "."],
-  "defd1e4eedbc1afe": [
-    "Instale a ferramenta de linha de comando do GitHub (",
-    ["cli"],
-    ") em ",
-    ["url"],
-    " ou pelo seu gerenciador de pacotes (por exemplo, ",
-    ["command"],
-    ")."
-  ],
-  "6f62a89b8062fabc": [
-    "Instale a ferramenta de linha de comando do GitLab (",
-    ["cli"],
-    ") em ",
-    ["url"],
-    " ou pelo seu gerenciador de pacotes (por exemplo, ",
-    ["command"],
-    ")."
-  ],
-  "d5cc844bdcc7fde5": [
-    "Instale as ferramentas de linha de comando do Azure (",
-    ["cli"],
-    ") e ative o suporte ao Azure DevOps com ",
-    ["command"],
-    "."
-  ],
-=======
   "defd1e4eedbc1afe": ["Instale a ferramenta de linha de comando do GitHub (", ["cli"], ") em ", ["url"], " ou pelo seu gerenciador de pacotes (por exemplo, ", ["command"], ")."],
   "6f62a89b8062fabc": ["Instale a ferramenta de linha de comando do GitLab (", ["cli"], ") em ", ["url"], " ou pelo seu gerenciador de pacotes (por exemplo, ", ["command"], ")."],
   "d5cc844bdcc7fde5": ["Instale as ferramentas de linha de comando do Azure (", ["cli"], ") e ative o suporte ao Azure DevOps com ", ["command"], "."],
->>>>>>> upstream/main
   "9596ea2497ab3328": "Adicione um token do Bitbucket em Configurações → Controle de versão e issues.",
   "671c73d3ed8f966e": "Adicione a URL do seu servidor Bitbucket e um token de acesso HTTP em Configurações → Controle de versão e issues.",
   "6af062189346cfa1": ["Instale a CLI do Origin com ", ["install"], " e execute ", ["login"], "."],
@@ -3276,11 +3117,8 @@
   "883d489d2c10e9c0": ["Aceito para ", ["machine"]],
   "9438f05ee269d191": "Recusado",
   "d507ee6caf81d7fd": "Fechado",
-<<<<<<< HEAD
-=======
   "127f416f5b8ac336": "O macOS pode incluir os agentes locais e suas ferramentas no uso de memória do T3 Code.",
   "0720c6a62e83b5b4": ["Os agentes locais e suas ferramentas usam cerca de ", ["usage"], ". O macOS pode incluir essa memória no total do T3 Code."],
->>>>>>> upstream/main
   "cd1f04ec5213bc69": ["fechou esta issue como ", ["reason"]],
   "37e7b53aa3d58048": "fechou esta issue",
   "1dde5015333c008e": "reabriu esta issue",
@@ -3340,18 +3178,6 @@
   "961568ec31c542e9": [["first"], " e ", ["second"]],
   "ece098da718ddc46": [["first"], " e ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
-<<<<<<< HEAD
-  "a56e3e20dab4c59a": "Depois de autorizar o acesso, copie o endereço da página que abrir no navegador. Ele começa com http://127.0.0.1. Cole-o abaixo.",
-  "55da00df0dbbf59c": "Endereço após a autorização",
-  "64693157191fd75c": "Primeiro, autorize o acesso na página de login. Depois, cole o endereço para o qual ela redirecionar você. Ele começa com http://127.0.0.1.",
-  "69659a3fa46c14fe": "Aguardando sua autorização no navegador…",
-  "c0c61fa8c91af55f": "Concluindo o login…",
-  "83539dbd653bb165": "A tentativa de login continua ativa depois que você fecha esta janela.",
-  "8a12d2f274fdde93": "O login foi recusado.",
-  "dfa1215519decf8a": "A tentativa de login expirou.",
-  "9ba66f2a14778651": "Falha no login.",
-  "6853c0a9f8970396": "Delega para subagentes por conta própria, por isso custa mais",
-=======
   "c11300489c517d29": "O T3 Code já tem um servidor com este nome.",
   "4c8fdccc2aa47bd4": "Use letras minúsculas, dígitos, - e _, começando com uma letra.",
   "8adcfd90f83553fa": "Digite o comando que inicia o servidor.",
@@ -3363,7 +3189,6 @@
   "ea8581ebb8f9741b": "Este nome já está em uso acima.",
   "053e2daa6d09b84c": "Digite um valor ou remova-o.",
   "d0ac7748c5bef346": ["Escreva ", ["reference"], " para ler um valor das variáveis do ambiente em vez de salvá-lo aqui."],
->>>>>>> upstream/main
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " ativado"],
   "c3ebf54d06929c29": [["label"], " desativado"],
@@ -3558,748 +3383,6 @@
   "27a4488b496300ab": [["count", "plural", { "one": ["Tentou desvincular ", ["count"], " issue"], "other": ["Tentou desvincular ", ["count"], " issues"] }]],
   "6ce488aca787e6c3": "Verificou as issues vinculadas",
   "85bc02790a389d5b": "Tentou verificar as issues vinculadas",
-<<<<<<< HEAD
-  "c5e8abebeb78e918": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Verificou as issues vinculadas ", ["count"], " vez"],
-        "other": ["Verificou as issues vinculadas ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "3ba884d2d1a3bf41": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou verificar as issues vinculadas ", ["count"], " vez"],
-        "other": ["Tentou verificar as issues vinculadas ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "323f1084062c25e2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Pré-visualizou ", ["count"], " página HTML"],
-        "other": ["Pré-visualizou ", ["count"], " páginas HTML"]
-      }
-    ]
-  ],
-  "0d15945149507ad6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou pré-visualizar ", ["count"], " página HTML"],
-        "other": ["Tentou pré-visualizar ", ["count"], " páginas HTML"]
-      }
-    ]
-  ],
-  "610a9e5faa8b697b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Renderizou ", ["count"], " página HTML"],
-        "other": ["Renderizou ", ["count"], " páginas HTML"]
-      }
-    ]
-  ],
-  "d3a26798256de86d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou renderizar ", ["count"], " página HTML"],
-        "other": ["Tentou renderizar ", ["count"], " páginas HTML"]
-      }
-    ]
-  ],
-  "1d546bd53594cdaa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Usou as ferramentas de mídia do gateway ", ["count"], " vez"],
-        "other": ["Usou as ferramentas de mídia do gateway ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "c2e951e78e6110f5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou usar as ferramentas de mídia do gateway ", ["count"], " vez"],
-        "other": ["Tentou usar as ferramentas de mídia do gateway ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "2fdb19ea67ff5c1b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Enviou ", ["count"], " mensagem"],
-        "other": ["Enviou ", ["count"], " mensagens"]
-      }
-    ]
-  ],
-  "d614e1263207ab30": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou enviar ", ["count"], " mensagem"],
-        "other": ["Tentou enviar ", ["count"], " mensagens"]
-      }
-    ]
-  ],
-  "c526cee4c3185383": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Escreveu ", ["count"], " relatório de feedback do LibraOS"],
-        "other": ["Escreveu ", ["count"], " relatórios de feedback do LibraOS"]
-      }
-    ]
-  ],
-  "7dd91efd02e5a433": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou escrever ", ["count"], " relatório de feedback do LibraOS"],
-        "other": ["Tentou escrever ", ["count"], " relatórios de feedback do LibraOS"]
-      }
-    ]
-  ],
-  "d48ad84ce6f3da56": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Pesquisou ferramentas do LibraOS Next ", ["count"], " vez"],
-        "other": ["Pesquisou ferramentas do LibraOS Next ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "6fddc33981a11e2a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou pesquisar ferramentas do LibraOS Next ", ["count"], " vez"],
-        "other": ["Tentou pesquisar ferramentas do LibraOS Next ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "8c1d2bab52241228": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listou as threads ", ["count"], " vez"],
-        "other": ["Listou as threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "5939640a1b139c05": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou listar as threads ", ["count"], " vez"],
-        "other": ["Tentou listar as threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "231ec63090e5651e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Verificou o status de tarefas ", ["count"], " vez"],
-        "other": ["Verificou o status de tarefas ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "89dca2d0c13ec76a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou verificar o status de tarefas ", ["count"], " vez"],
-        "other": ["Tentou verificar o status de tarefas ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "52e7d684c3a53745": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Atualizou esperas em segundo plano ", ["count"], " vez"],
-        "other": ["Atualizou esperas em segundo plano ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "2658f051a485969e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou atualizar esperas em segundo plano ", ["count"], " vez"],
-        "other": ["Tentou atualizar esperas em segundo plano ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "6f4cb98b3a822d5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listou as tarefas agendadas ", ["count"], " vez"],
-        "other": ["Listou as tarefas agendadas ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "acd0b76e854c9b6a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou listar as tarefas agendadas ", ["count"], " vez"],
-        "other": ["Tentou listar as tarefas agendadas ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "da775c6c76a38780": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Verificou a configuração da thread ", ["count"], " vez"],
-        "other": ["Verificou a configuração da thread ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "3594cfa554c8f4b0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou verificar a configuração da thread ", ["count"], " vez"],
-        "other": ["Tentou verificar a configuração da thread ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "98dfe529fd9613c5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Definiu o modelo da thread ", ["count"], " vez"],
-        "other": ["Definiu o modelo da thread ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "473d15fff51f041c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou definir o modelo da thread ", ["count"], " vez"],
-        "other": ["Tentou definir o modelo da thread ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "30547d1f4715abfa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Pesquisou threads ", ["count"], " vez"],
-        "other": ["Pesquisou threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "5431f3353811fbc6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou pesquisar threads ", ["count"], " vez"],
-        "other": ["Tentou pesquisar threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "dabd13e188044e64": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Verificou transferências de threads ", ["count"], " vez"],
-        "other": ["Verificou transferências de threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "0b91b4754f5ddaf2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou verificar transferências de threads ", ["count"], " vez"],
-        "other": ["Tentou verificar transferências de threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "4b4e3f89847aaaef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Organizou as threads ", ["count"], " vez"],
-        "other": ["Organizou as threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "7fecb313008b2173": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou organizar as threads ", ["count"], " vez"],
-        "other": ["Tentou organizar as threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "901b600a8745a9c2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listou as mensagens na fila ", ["count"], " vez"],
-        "other": ["Listou as mensagens na fila ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "e2a5ea3bb6e884e5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou listar as mensagens na fila ", ["count"], " vez"],
-        "other": ["Tentou listar as mensagens na fila ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "d7b4952ef93ee5dd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listou as perguntas pendentes ", ["count"], " vez"],
-        "other": ["Listou as perguntas pendentes ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "a29774445a8e0403": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou listar as perguntas pendentes ", ["count"], " vez"],
-        "other": ["Tentou listar as perguntas pendentes ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "f42bf953e876c4e4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listou os branches do workspace ", ["count"], " vez"],
-        "other": ["Listou os branches do workspace ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "48af782b161a950c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou listar os branches do workspace ", ["count"], " vez"],
-        "other": ["Tentou listar os branches do workspace ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "7190e762ca0ec658": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Verificou o status do worktree ", ["count"], " vez"],
-        "other": ["Verificou o status do worktree ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "375a956a303bff4e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou verificar o status do worktree ", ["count"], " vez"],
-        "other": ["Tentou verificar o status do worktree ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "7a33b77a76b6f518": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listou os projetos ", ["count"], " vez"],
-        "other": ["Listou os projetos ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "70adb681adb3ebd4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou listar os projetos ", ["count"], " vez"],
-        "other": ["Tentou listar os projetos ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "728106cc0344e6fd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Verificou as preferências do ambiente ", ["count"], " vez"],
-        "other": ["Verificou as preferências do ambiente ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "81c1f92a33fcdda4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou verificar as preferências do ambiente ", ["count"], " vez"],
-        "other": ["Tentou verificar as preferências do ambiente ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "a6d75673728ca8b7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Atualizou as preferências do ambiente ", ["count"], " vez"],
-        "other": ["Atualizou as preferências do ambiente ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "4c021f76b1e2d51b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou atualizar as preferências do ambiente ", ["count"], " vez"],
-        "other": ["Tentou atualizar as preferências do ambiente ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "5c1b76d71d997bd9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Verificou os temas ", ["count"], " vez"],
-        "other": ["Verificou os temas ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "1b154eba05367b3e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou verificar os temas ", ["count"], " vez"],
-        "other": ["Tentou verificar os temas ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "bc21d23c12125114": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Definiu o tema ", ["count"], " vez"],
-        "other": ["Definiu o tema ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "7a12d0cdae17179b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou definir o tema ", ["count"], " vez"],
-        "other": ["Tentou definir o tema ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "aef5df95b3f3c660": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Verificou os servidores MCP ", ["count"], " vez"],
-        "other": ["Verificou os servidores MCP ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "888e374f90f72c5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou verificar os servidores MCP ", ["count"], " vez"],
-        "other": ["Tentou verificar os servidores MCP ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "e9b9f9db57cc859f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Configurou ", ["count"], " servidor MCP"],
-        "other": ["Configurou ", ["count"], " servidores MCP"]
-      }
-    ]
-  ],
-  "f80b4b6d124f8863": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou configurar ", ["count"], " servidor MCP"],
-        "other": ["Tentou configurar ", ["count"], " servidores MCP"]
-      }
-    ]
-  ],
-  "b4bd920198f2446f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Removeu ", ["count"], " servidor MCP"],
-        "other": ["Removeu ", ["count"], " servidores MCP"]
-      }
-    ]
-  ],
-  "b9a1b086b2f18ed6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou remover ", ["count"], " servidor MCP"],
-        "other": ["Tentou remover ", ["count"], " servidores MCP"]
-      }
-    ]
-  ],
-  "615176df27d7c853": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Listou os ambientes vinculados ", ["count"], " vez"],
-        "other": ["Listou os ambientes vinculados ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "995c7e349939f9f2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou listar os ambientes vinculados ", ["count"], " vez"],
-        "other": ["Tentou listar os ambientes vinculados ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "26cb6119cdefb0ca": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Usou o navegador ", ["count"], " vez"],
-        "other": ["Usou o navegador ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "b66ced4e55bae19f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou usar o navegador ", ["count"], " vez"],
-        "other": ["Tentou usar o navegador ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "d8865a052fc68f70": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Usou os controles do dispositivo ", ["count"], " vez"],
-        "other": ["Usou os controles do dispositivo ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "527bcefa90d24de5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou usar os controles do dispositivo ", ["count"], " vez"],
-        "other": ["Tentou usar os controles do dispositivo ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "44ffe89f0d8b4186": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Verificou os recursos de orquestração ", ["count"], " vez"],
-        "other": ["Verificou os recursos de orquestração ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "6bf6b4a1004d24fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou verificar os recursos de orquestração ", ["count"], " vez"],
-        "other": ["Tentou verificar os recursos de orquestração ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "53f35f1717b3e5fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Leu ", ["count"], " thread"],
-        "other": ["Leu ", ["count"], " threads"]
-      }
-    ]
-  ],
-  "ad6fe1d968fa5d25": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou ler ", ["count"], " thread"],
-        "other": ["Tentou ler ", ["count"], " threads"]
-      }
-    ]
-  ],
-  "5266106ddeaa19ff": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Leu threads ", ["count"], " vez"],
-        "other": ["Leu threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "77f45b0b20bc504c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou ler threads ", ["count"], " vez"],
-        "other": ["Tentou ler threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "e8f4e957f9f64340": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Aguardou ", ["count"], " thread"],
-        "other": ["Aguardou ", ["count"], " threads"]
-      }
-    ]
-  ],
-  "5ae22d360954ed5e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou aguardar ", ["count"], " thread"],
-        "other": ["Tentou aguardar ", ["count"], " threads"]
-      }
-    ]
-  ],
-  "8a7223f16f4cb7a3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Aguardou threads ", ["count"], " vez"],
-        "other": ["Aguardou threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "051ac11e2729216e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tentou aguardar threads ", ["count"], " vez"],
-        "other": ["Tentou aguardar threads ", ["count"], " vezes"]
-      }
-    ]
-  ],
-  "a1c16be2b0604f00": [
-    [
-      "threads",
-      "plural",
-      {
-        "one": ["Enviou mensagens para ", ["threads"], " thread"],
-        "other": ["Enviou mensagens para ", ["threads"], " threads"]
-      }
-    ]
-  ],
-  "87b62d18b0d19c65": [
-    [
-      "threads",
-      "plural",
-      {
-        "one": ["Tentou enviar mensagens para ", ["threads"], " thread"],
-        "other": ["Tentou enviar mensagens para ", ["threads"], " threads"]
-      }
-    ]
-  ],
-=======
   "c5e8abebeb78e918": [["count", "plural", { "one": ["Verificou as issues vinculadas ", ["count"], " vez"], "other": ["Verificou as issues vinculadas ", ["count"], " vezes"] }]],
   "3ba884d2d1a3bf41": [["count", "plural", { "one": ["Tentou verificar as issues vinculadas ", ["count"], " vez"], "other": ["Tentou verificar as issues vinculadas ", ["count"], " vezes"] }]],
   "323f1084062c25e2": [["count", "plural", { "one": ["Pré-visualizou ", ["count"], " página HTML"], "other": ["Pré-visualizou ", ["count"], " páginas HTML"] }]],
@@ -4368,7 +3451,6 @@
   "051ac11e2729216e": [["count", "plural", { "one": ["Tentou aguardar threads ", ["count"], " vez"], "other": ["Tentou aguardar threads ", ["count"], " vezes"] }]],
   "a1c16be2b0604f00": [["threads", "plural", { "one": ["Enviou mensagens para ", ["threads"], " thread"], "other": ["Enviou mensagens para ", ["threads"], " threads"] }]],
   "87b62d18b0d19c65": [["threads", "plural", { "one": ["Tentou enviar mensagens para ", ["threads"], " thread"], "other": ["Tentou enviar mensagens para ", ["threads"], " threads"] }]],
->>>>>>> upstream/main
   "be844013061314d2": [
     [
       "messages",
@@ -4566,19 +3648,9 @@
   "01072a167f10eb08": "Compactando…",
   "cd7b04b6cf312a8e": "Compactado automaticamente antes de o cache expirar",
   "29996e99c60908c9": "Contexto compactado antes do envio",
-<<<<<<< HEAD
-  "4c3673a98ae1ad74": "Link this environment to the hosted relay for a public URL.",
-  "f78c7e3ba5d0ceef": "Only this computer can call this address. Link the hosted relay for a public URL.",
-  "5aa65a611c5e9d43": "Works wherever this environment's address is reachable, for example over Tailscale or your own proxy. Link the hosted relay for a public URL.",
-  "50bf2c8a1914d74d": "Não está mais registrado neste servidor",
-  "ff740b9a85183f7a": "Executa como parte de outros workflows",
-  "3a22d6e521b377c5": "Iniciado manualmente",
-  "8aa55921887920b0": ["Inicia com ", ["triggers"]],
-=======
   "b4dc01021faf4127": "Vincule este ambiente ao T3 Connect para ter uma URL pública.",
   "c197c95f5ed66584": "Só este computador pode acessar este endereço. Vincule o T3 Connect para ter uma URL pública.",
   "656bc2938fa43ab7": "Funciona onde o endereço deste ambiente for acessível, por exemplo pelo Tailscale ou pelo seu próprio proxy. Vincule o T3 Connect para ter uma URL pública.",
->>>>>>> upstream/main
   "8f12754030c723ca": "Trabalhando",
   "4e534d11043e22f2": "Dormindo",
   "02f1544098540869": "Na fila",
@@ -4601,176 +3673,36 @@
   "96e261ec462ae465": "Concluída",
   "8ba17ef39c0af4ea": "Encerrada antes do fim",
   "714fc58594f960e9": [["seconds"], "s"],
-<<<<<<< HEAD
-  "cf640d931f079bd3": "Entre no LibraOS para acessar seus computadores.",
-  "24dfca6468943dba": "Não foi possível conectar ao LibraOS. Verifique sua conexão e tente novamente.",
-  "f80d16ee5937d0cd": "O LibraOS não conseguiu iniciar o login. Tente novamente em instantes.",
-  "4985b4457f392613": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "A cada minuto",
-        "other": ["A cada ", ["count"], " minutos"]
-      }
-    ]
-  ],
-  "c76706455dc25d78": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["A cada hora, no minuto ", ["minute"]],
-        "other": ["A cada ", ["count"], " horas, no minuto ", ["minute"]]
-      }
-    ]
-  ],
-  "183402731118d359": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["A cada minuto em ", ["months"]],
-        "other": ["A cada ", ["count"], " minutos em ", ["months"]]
-      }
-    ]
-  ],
-  "394fc5c3738ac30d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["A cada hora, no minuto ", ["minute"], ", em ", ["months"]],
-        "other": ["A cada ", ["count"], " horas, no minuto ", ["minute"], ", em ", ["months"]]
-      }
-    ]
-  ],
-  "49c1ce369aafedd3": ["Na programação ", ["cron"]],
-  "ecf4b14b120e526d": ["Todo dia em ", ["months"], " às ", ["time"]],
-  "9cdb84133fe30f83": ["De segunda a sexta em ", ["months"], " às ", ["time"]],
-  "c3cc84b177f54d48": ["Toda semana: ", ["days"], ", em ", ["months"], ", às ", ["time"]],
-  "d2d6520c5ad182c0": ["No dia ", ["day"], " de ", ["months"], " às ", ["time"]],
-  "eb08ecdb00b8a2eb": ["Todo dia às ", ["time"]],
-  "43930b29acfca6f4": ["De segunda a sexta às ", ["time"]],
-  "86d9a1a2f5d2a841": ["Toda semana: ", ["days"], ", às ", ["time"]],
-  "a902cb225bf9509a": ["No dia ", ["day"], " de todo mês às ", ["time"]],
-  "2fd85db867bb9ef3": ["Meses sem o dia ", ["day"], " são pulados."],
-  "9c2b4531b541e1d6": "Desconhecido",
-  "b33170f529f000d0": "Este computador",
-  "4a0d961c6042952b": "Só executa com este computador ligado",
-  "fb613b2de704aefe": "Nuvem",
-  "70efb03945625a66": "Inicia quando este computador está ligado",
-  "b4d8a71b4cf5c5e4": "Executa com este computador desligado",
-  "11fb7979a1dd7046": "Ativada",
-  "81ff05863c824ea5": "Desativada",
-  "53426ea02fd3edbd": "Em execução",
-  "d9a52cb58892d43e": "Pausada: o limite de gastos foi atingido",
-  "8cd90ec5aa2727a5": "Pausada: precisa ser ativada novamente",
-  "ae29f5ce57135414": "Pausada: não é possível acessar o Cloud Workers",
-  "b153ba11b13829e6": [
-    "Aprove este dispositivo em ",
-    ["host"],
-    ". Ele mostra o código ",
-    ["verificationCode"],
-    "."
-  ],
-=======
   "b153ba11b13829e6": ["Aprove este dispositivo em ", ["host"], ". Ele mostra o código ", ["verificationCode"], "."],
->>>>>>> upstream/main
   "f2364cf2e915fb11": "Não foi possível criar a prova de autorização do websocket.",
   "fa218ed09d743bea": "Seu login na nuvem mudou. Entre novamente para autorizar o ambiente.",
-  "be5ae7bccd21760b": "Aguardando o login do hosted relay carregar.",
+  "b333695edbedd54d": "Aguardando o login do T3 Connect carregar.",
   "84d2e00915e85ac4": "Não foi possível criar a prova de autorização do ambiente.",
   "bb92b468263bf828": "Não foi possível carregar a chave de autorização do ambiente.",
   "10a08bee0ec77b65": "Tempo esgotado ao renovar a credencial do ambiente.",
-<<<<<<< HEAD
-  "9c707077ee352c90": [
-    "Este cliente não é compatível com este servidor. Atualize o app ou use uma versão compatível para se conectar a ",
-    ["host"],
-    "."
-  ],
-  "fd25cb1f356a1fa0": [
-    "Este cliente exige um servidor mais recente. Atualize o LibraOS Next em ",
-    ["host"],
-    " para se conectar."
-  ],
-=======
   "9c707077ee352c90": ["Este cliente não é compatível com este servidor. Atualize o app ou use uma versão compatível para se conectar a ", ["host"], "."],
   "c74f5d4944999841": ["Este cliente exige um servidor mais recente. Atualize o T3 Code em ", ["host"], " para se conectar."],
->>>>>>> upstream/main
   "061db4286660c980": "Este dispositivo está offline",
-  "56c10de5d05e637c": "Este dispositivo ainda está carregando o login do hosted relay",
+  "7ada273df5553bca": "Este dispositivo ainda está carregando o login do T3 Connect",
   "bc1e9f13486ec3a5": [["host"], " está aguardando alguém aprovar este dispositivo"],
-  "2c4f90373f8726e1": [["host"], " usa uma versão antiga do LibraOS Next"],
+  "48914c27b7c236c1": [["host"], " usa uma versão antiga do T3 Code"],
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
-<<<<<<< HEAD
-=======
   "7f1fbbeca06af652": [["host"], " não está vinculado à sua conta do T3 Connect"],
   "a74cb03733de05dd": "O T3 Connect retornou um erro",
   "1c4e7e2f24933ff0": ["O T3 Code em ", ["host"], " retornou um erro"],
->>>>>>> upstream/main
   "9cb566bb725d2984": ["O túnel de ", ["host"], " ainda está sendo configurado"],
-  "595704ed4d7535c7": ["The hosted relay is not turned on for ", ["host"]],
+  "57dea97fc7fb406f": ["O T3 Connect não está ativado em ", ["host"]],
   "ec84381209552a7a": ["O túnel de ", ["host"], " está offline"],
-  "e320d39c4fe425ed": ["O túnel funciona, mas o LibraOS Next em ", ["host"], " não respondeu"],
-  "3fba5fdff54114f9": ["O LibraOS Next em ", ["host"], " enviou uma resposta inesperada"],
+  "ff7dd3aab2eb7853": ["O túnel funciona, mas o T3 Code em ", ["host"], " não respondeu"],
+  "d5e292bd317ce0f5": ["O T3 Code em ", ["host"], " enviou uma resposta inesperada"],
   "1eaee247ae41504e": ["O endereço do túnel de ", ["host"], " não foi resolvido"],
   "e10f24b8aaffb6cc": ["A conexão segura com o túnel de ", ["host"], " falhou"],
   "89afd6fd3f7e1da0": ["O túnel de ", ["host"], " recusou a conexão"],
   "b55a208cde6310e5": [["host"], " não respondeu a tempo"],
   "0e7c41f9168ff3d4": "Este dispositivo não conseguiu preparar a conexão",
-  "82d3d8c391056035": "The hosted relay did not accept this device's sign-in",
-  "55616719f01721c6": "This device can't reach the hosted relay",
+  "232d79ff914c910d": "O T3 Connect não aceitou o login deste dispositivo",
+  "c987a6d0235cc6c4": "Este dispositivo não consegue acessar o T3 Connect",
   "8f820ec6dbabefd2": ["Este dispositivo não consegue acessar o túnel de ", ["host"]],
-<<<<<<< HEAD
-  "f2f19cf38e8afc9c": ["The hosted relay could not reach ", ["host"], "'s tunnel"],
-  "d8acbd125d2486c5": [
-    "Em um dispositivo já conectado a ",
-    ["host"],
-    ", abra Configurações > Compartilhamento e acesso e aprove o dispositivo que mostra ",
-    ["code"],
-    "."
-  ],
-  "da67210520c11ad7": [
-    "Em um dispositivo já conectado a ",
-    ["host"],
-    ", abra Configurações > Compartilhamento e acesso e aprove este dispositivo."
-  ],
-  "e3dde37621a2e002": [
-    "Ou execute `lnext auth connect-device approve ",
-    ["code"],
-    "` em ",
-    ["host"],
-    "."
-  ],
-  "54a02dc27c06a19f": ["Atualize o LibraOS Next em ", ["host"], "."],
-  "1bac9f2b328d0f1a": [
-    "Ative data e hora automáticas neste dispositivo e em ",
-    ["host"],
-    " e tente novamente."
-  ],
-  "2efd5c2344564fd5": [
-    "This device's session on ",
-    ["host"],
-    " expired. Retry, or sign out of the hosted relay and sign in again."
-  ],
-  "e3f82d69d5f4af68": "Se continuar falhando, copie o diagnóstico e relate o problema.",
-  "caa867869b4df602": ["Verifique se ", ["host"], " está ativo e com o LibraOS Next em execução."],
-  "39eb7a38b5f05efa": [
-    "Uma VPN ou um exit node do Tailscale em ",
-    ["host"],
-    " pode bloquear o túnel (porta 7844). Desative-o ou libere o túnel."
-  ],
-  "4931fc71be9d23e9": ["Abra ou reinicie o LibraOS Next em ", ["host"], "."],
-  "9bf7e48e6694d2cf": ["Verifique se ", ["host"], " está ativo e online."],
-  "3b383180541e66eb": "Reinicie o LibraOS Next neste dispositivo.",
-  "a06bdd94d9a766d7": [
-    "Se continuar falhando, remova ",
-    ["host"],
-    " deste dispositivo e adicione-o novamente."
-  ],
-  "9d5a9180a068e43d": "Sign out of the hosted relay and sign in again.",
-=======
   "5ec39810fe974f5c": ["O T3 Connect não conseguiu acessar o túnel de ", ["host"]],
   "51ae508ed80acee6": ["O T3 Code em ", ["host"], " não aceitou este dispositivo"],
   "0bdc021cb93821d7": ["O T3 Code em ", ["host"], " não respondeu"],
@@ -4797,32 +3729,15 @@
   "66be29976146fa46": "Reinicie o T3 Code neste dispositivo.",
   "a06bdd94d9a766d7": ["Se continuar falhando, remova ", ["host"], " deste dispositivo e adicione-o novamente."],
   "a300aff809415eee": "Saia do T3 Connect e entre novamente.",
->>>>>>> upstream/main
   "e074b845dd506894": "Verifique a conexão com a internet deste dispositivo.",
-  "c610457d0185c815": "A VPN, firewall, or ad blocker on this device can block the hosted relay.",
+  "886730f4461ac81a": "Uma VPN, um firewall ou um bloqueador de anúncios neste dispositivo pode bloquear o T3 Connect.",
   "78e71c35396e1200": "Uma VPN, um firewall ou um filtro de DNS neste dispositivo pode bloquear o túnel.",
   "1a91e028fcc66d25": "Tente outra rede ou adicione uma rota direta, como um endereço do Tailscale.",
-<<<<<<< HEAD
-  "c8a31759a803142c": [
-    "This device's sign-in to ",
-    ["host"],
-    " does not grant the required access. Retry, or sign out of the hosted relay and sign in again."
-  ],
-  "a13e24621d73dee1": [
-    "O login deste dispositivo em ",
-    ["host"],
-    " expirou ou foi revogado. Pareie-o novamente com um novo link de pareamento de ",
-    ["host"],
-    "."
-  ],
-  "8b1fa0fc620e6b57": ["Verifique se o LibraOS Next está em execução em ", ["host"], "."],
-=======
   "a13e24621d73dee1": ["O login deste dispositivo em ", ["host"], " expirou ou foi revogado. Pareie-o novamente com um novo link de pareamento de ", ["host"], "."],
   "af6e26f55b8534f4": ["Verifique se o T3 Code está em execução em ", ["host"], "."],
->>>>>>> upstream/main
   "908211dc25baaa25": "Tente novamente. Se continuar falhando, copie o diagnóstico.",
   "febd60fc49e52e52": ["Túnel de ", ["host"]],
-  "c759b9091d245aa5": ["LibraOS Next em ", ["host"]],
+  "77cf0dd437e97fc8": ["T3 Code em ", ["host"]],
   "19525502f7f9d83d": "Causa",
   "142615b813f083e3": "Status HTTP",
   "5097e97ca9105f0b": "Tentativas",
@@ -4836,17 +3751,7 @@
   "1a0b465bc6ae14a6": [["host"], " não respondeu em nenhuma rota salva."],
   "f5ab5f07f6647836": ["O perfil de conexão ", ["connectionId"], " não está disponível."],
   "1b71a62f4551088c": ["A credencial de conexão ", ["connectionId"], " não está disponível."],
-<<<<<<< HEAD
-  "4280a6e412bacef0": [
-    "Este endereço agora executa outra instalação do LibraOS Next (",
-    ["actual"],
-    ", não ",
-    ["expected"],
-    "). Remova esta conexão e adicione-a novamente."
-  ],
-=======
   "14c3786a3f156c23": ["Este endereço agora executa outra instalação do T3 Code (", ["actual"], ", não ", ["expected"], "). Remova esta conexão e adicione-a novamente."],
->>>>>>> upstream/main
   "6a7eefcdebd51956": "A credencial do ambiente é inválida.",
   "0a923bdf389555ac": "A credencial do ambiente não concede o acesso necessário.",
   "b554ce38015db36b": "O ambiente rejeitou a solicitação de autenticação.",
@@ -4854,42 +3759,6 @@
   "4ae4eca99dafb0dc": "Este dispositivo está aguardando aprovação no host.",
   "c168c9fffdde7ad8": "O ambiente não conseguiu autorizar a conexão.",
   "306dc7a7b3d1ea18": [["host"], " travou por ", ["seconds"], "s"],
-<<<<<<< HEAD
-  "3fefb8cc98706b0e": [
-    "A CPU está sobrecarregada (carga ",
-    ["load"],
-    " em ",
-    [
-      "cpuCount",
-      "plural",
-      {
-        "one": [["cpuCount"], " núcleo"],
-        "other": [["cpuCount"], " núcleos"]
-      }
-    ],
-    ")."
-  ],
-  "aa5043e330d20d6b": ["O LibraOS Next em ", ["host"], " estava ocupado demais para responder."],
-  "8abbb805af80b2a5": "Os detalhes de pareamento são inválidos.",
-  "f0d1a3ad1f6a872f": [
-    "Esse endereço leva a ",
-    ["host"],
-    ", outra máquina. Adicione-a como um ambiente próprio."
-  ],
-  "01afc4954e940197": "O computador não abriu uma sessão para esta conta.",
-  "e0e73f5be0057889": "Este app não consegue acessar computadores pelo relay.",
-  "f05cae8680fbc113": "Aguardando aprovação nesse computador.",
-  "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
-  "9e0bfb0117e752dd": "A URL do ambiente é inválida.",
-  "78b74c9039fcde9a": "Só é possível editar ambientes bearer salvos.",
-  "3aebd53b885b54da": "A credencial bearer salva não está disponível.",
-  "2e02a17cd6abacea": [
-    "Atualize o LibraOS Next em ",
-    ["host"],
-    " manualmente; ele não consegue se atualizar sozinho."
-  ],
-  "622ee8bc4f5cd1d1": [["host"], " não voltou em uma versão compatível do LibraOS Next."],
-=======
   "3fefb8cc98706b0e": ["A CPU está sobrecarregada (carga ", ["load"], " em ", ["cpuCount", "plural", { "one": [["cpuCount"], " núcleo"], "other": [["cpuCount"], " núcleos"] }], ")."],
   "c8b5aa11f271a13f": ["O T3 Code em ", ["host"], " estava ocupado demais para responder."],
   "8abbb805af80b2a5": "Os detalhes de pareamento são inválidos.",
@@ -4899,7 +3768,6 @@
   "3aebd53b885b54da": "A credencial bearer salva não está disponível.",
   "b621c5f18bf15dbe": ["Atualize o T3 Code em ", ["host"], " manualmente; ele não consegue se atualizar sozinho."],
   "eb5348123c451d7e": [["host"], " não voltou em uma versão compatível do T3 Code."],
->>>>>>> upstream/main
   "967e098b5f1cd486": "Disponível",
   "e5178e2feb17b236": "Conectando...",
   "fc6c336587b4276a": "Aguardando aprovação no host",
@@ -4947,7 +3815,7 @@
   "4f334daae8d6f5fd": "Este navegador não consegue receber o stream WebRTC do dispositivo.",
   "f1b60a28c714227b": "Este navegador não consegue decodificar o stream do Android (WebCodecs indisponível).",
   "65dacd78e64ee408": "Este navegador não consegue decodificar o stream deste dispositivo (WebCodecs indisponível).",
-  "650164360bc7313b": "Your DNS or firewall may be blocking the hosted relay. Try another network, such as a different Wi-Fi or mobile data.",
+  "d3136d981487784d": "Seu DNS ou firewall pode estar bloqueando o T3 Connect. Tente outra rede, como outro Wi-Fi ou dados móveis.",
   "6fe2a1d2cdd2b639": "Ele pode estar sobrecarregado, em repouso ou fora da rede.",
   "94bf1f38fc8b649e": [["host"], " não confirmou a mensagem em 60 segundos."],
   "43f8b64a91308514": "URL do Git",
@@ -4979,36 +3847,20 @@
   "c0f95819f7b40c4a": "O relay rejeitou a solicitação autenticada.",
   "d97bd3895f42af39": "O relay rejeitou uma prova de vínculo de ambiente expirada.",
   "ef1c3cc4ca798ef0": ["O relay rejeitou a prova de vínculo do ambiente (", ["reason"], ")."],
-  "ac3a602e611ce855": "Relay has no active link for this environment. If it was deregistered from the hosted relay, link it again on that machine.",
-  "f7c4b5199f6674b4": "O túnel do hosted relay do ambiente ainda está sendo configurado.",
-  "fcad27aace60a1f4": "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, open Settings > Sharing & access and turn the hosted relay on.",
+  "f1d9007e232392b0": "O relay não tem vínculo ativo para este ambiente. Se ele foi removido do T3 Connect, vincule-o novamente naquela máquina.",
+  "8589743dd6d95593": "O túnel do T3 Connect do ambiente ainda está sendo configurado.",
+  "7ce2293d65777d54": "Este ambiente está vinculado apenas para publicar a atividade dos agentes, então não aceita conexões. Naquele computador, abra Configurações > Compartilhamento e acesso e ative o T3 Connect.",
   "0185144978496216": ["O relay rejeitou a solicitação de conexão do ambiente (", ["reason"], ")."],
   "7862e9408c2e2094": "O relay rejeitou a solicitação de conexão do ambiente.",
   "a7ae4d73f8f95762": ["O relay não conseguiu acessar o endpoint do ambiente (", ["reason"], ")."],
   "7de1163e87f29054": "O relay atingiu o tempo limite ao contatar o endpoint do ambiente.",
   "cb03dfc4be3fd1f0": ["O relay não conseguiu vincular o ambiente (", ["reason"], ")."],
-<<<<<<< HEAD
-  "b476062918884875": [
-    "O relay não consegue provisionar o endpoint gerenciado (",
-    ["reason"],
-    "). Etapa com falha: ",
-    ["stage"],
-    "."
-  ],
-  "0eb6b4d6d8d550e8": [
-    "O relay não consegue provisionar o endpoint gerenciado (",
-    ["reason"],
-    ")."
-  ],
-  "fa84a8c444fdffb5": [
-=======
   "b476062918884875": ["O relay não consegue provisionar o endpoint gerenciado (", ["reason"], "). Etapa com falha: ", ["stage"], "."],
   "0eb6b4d6d8d550e8": ["O relay não consegue provisionar o endpoint gerenciado (", ["reason"], ")."],
   "9d908d3bc33e3492": [
->>>>>>> upstream/main
     "O relay recusou o vínculo: esta conta já atingiu o máximo de ",
     ["maxTunnels"],
-    " túneis gerenciados. Desvincule um ambiente ou vincule uma conta paga do T3 Chat nas configurações da sua conta do hosted relay na web ou no desktop. O Pro aumenta o limite padrão para ",
+    " túneis gerenciados. Desvincule um ambiente ou vincule uma conta paga do T3 Chat nas configurações da sua conta do T3 Connect na web ou no desktop. O Pro aumenta o limite padrão para ",
     ["pro"],
     " e o Premier para ",
     ["premier"],
@@ -5020,7 +3872,7 @@
   "95690dfe04bff138": ["O relay encontrou um erro interno (", ["reason"], ")."],
   "451052f59781a678": "O relay atingiu o tempo limite antes de concluir a solicitação (HTTP 504). Tente novamente em alguns minutos. Se continuar falhando, copie o ID de rastreamento ao relatar o problema.",
   "cd1b7f7fe4209f60": ["O relay retornou um HTTP ", ["status"], " inesperado."],
-  "0e0370243cf4643d": "Ficou offline por um tempo, então o túnel do hosted relay foi removido. Inicie o LibraOS Next naquele computador e atualize-o para a versão mais recente para reconectar.",
+  "9aaa21da01497d8d": "Ficou offline por um tempo, então o túnel do T3 Connect foi removido. Inicie o T3 Code naquele computador e atualize-o para a versão mais recente para reconectar.",
   "2047a3b7ca77f365": "Não foi possível carregar a chave de prova DPoP do relay.",
   "9516251633488486": "A troca do token de acesso DPoP do relay atingiu o tempo limite.",
   "1860144bdea16f13": "A listagem de ambientes do relay atingiu o tempo limite.",
@@ -5071,15 +3923,14 @@
   "732a89aba392f0e2": "O relay concedeu escopos inesperados ao token de acesso DPoP.",
   "5f452876d6f22e93": "Não foi possível criar a prova DPoP do token do relay.",
   "5ccb5d6ac62fb4c4": "Não foi possível criar a prova DPoP da solicitação ao relay.",
-  "a6b684039c03d815": "Não foi possível obter o token de sessão do hosted relay.",
-  "c045f96466aa30f4": "Tempo esgotado ao obter o token de sessão do hosted relay.",
-  "590d0c5c91c87b9e": "O token de sessão do hosted relay não está disponível.",
-  "03f3976e35c5a682": "Sign in to the hosted relay before deregistering an environment.",
-  "9d505947b9179f9d": "Sign in to the hosted relay before linking T3 Chat.",
-  "df240d5644062dc9": "Sign in to the hosted relay before unlinking T3 Chat.",
-  "257a60a9d549bac9": "Sign in to the hosted relay before adding or rejecting a machine.",
-  "bb7aa53776d48ad4": "Sign in to the hosted relay before loading relay data.",
-  "53b27f3d7f1a8b45": "Could not load the hosted relay data.",
+  "6901989f53524711": "Não foi possível obter o token de sessão do T3 Connect.",
+  "33a1468c910c1c59": "Tempo esgotado ao obter o token de sessão do T3 Connect.",
+  "8d8c6560ae7c6983": "O token de sessão do T3 Connect não está disponível.",
+  "5dcd1920bf4390e5": "Entre no T3 Connect antes de cancelar o registro de um ambiente.",
+  "90eecee7de5a621f": "Entre no T3 Connect antes de vincular o T3 Chat.",
+  "165d0f587b040a74": "Entre no T3 Connect antes de desvincular o T3 Chat.",
+  "4ab74e5b04bcbbdb": "Entre no T3 Connect antes de carregar os dados do relay.",
+  "f50c2c167df8c59e": "Não foi possível carregar os dados do T3 Connect.",
   "3d04fa76db44a4c8": ["Esta conexão exige ", ["scope"], "."],
   "849d98121b8e81c5": [["host"], " não está conectado."],
   "0521142bfed308ba": ["O endpoint do ambiente remoto ", ["url"], " retornou o status não declarado ", ["status"], "."],
@@ -5103,7 +3954,7 @@
   "2aabcddd7a2b2a6b": ["'", ["name"], "' excede o limite de anexo de ", ["limit"], " MB pelo T3 Connect. Conecte-se por LAN ou Tailscale para anexar arquivos de até ", ["directLimit"], " GB."],
   "41bbc658cf19dbe0": ["'", ["name"], "' excede o limite de anexo de ", ["limit"], " MB nesta conexão. Conecte-se por LAN ou Tailscale para anexar arquivos de até ", ["directLimit"], " GB."],
   "b4761d662bed1fc9": "Não é possível criar um fork a partir da última resposta.",
-  "b55f24ad6389141e": "Could not reach that environment through the hosted relay with this account.",
+  "7a852a806bf97a90": "Não foi possível acessar esse ambiente pelo T3 Connect com esta conta.",
   "2cab5cc58b8bf952": "As versões das ferramentas de dispositivo não foram verificadas.",
   "faf9a54c3da0cfa0": "Hub de dispositivos",
   "dd60f32ec278b01d": "Ferramentas do agente",
@@ -5113,7 +3964,7 @@
   "805d4132c9755233": "As versões não foram verificadas. Reconecte o host e verifique as versões.",
   "ee8f10f9673d9aa2": "Atualização pendente. As ferramentas necessárias serão instaladas automaticamente no próximo uso. O host precisa de acesso à rede; uma instalação antiga não é usada como alternativa.",
   "97ecf466ac79272d": "As ferramentas necessárias são instaladas automaticamente quando preciso. Verificar as versões não instala nem inicia nada.",
-  "671576d72bdc6e83": "This environment's LibraOS Next server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
+  "6f99299bcc321604": "O servidor T3 deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
   "eb6ece736b73c30b": "Não há um assinante DPoP disponível para autorizar a solicitação ao ambiente.",
   "1cc3606699b32265": "Não foi possível criar a prova de autorização da solicitação ao ambiente.",
   "b99d23b1147d1483": "Não há um serviço de autorização do relay disponível para a solicitação ao ambiente.",
@@ -5252,36 +4103,24 @@
   "94e485621988ab44": ["Caminho: ", ["path"]],
   "ff56417bdb195448": ["Ambiente: ", ["environment"]],
   "d4c2ae84e841347e": ["Isto remove ", ["count"], " entradas de projeto agrupadas."],
-  "82ebffaccf014ce7": "Essas threads e as threads arquivadas são excluídas do LibraOS Next. As sessões do provedor são mantidas.",
-  "f57b88f5fd167cdd": "As threads arquivadas são excluídas do LibraOS Next. As sessões do provedor são mantidas.",
+  "883dcb0264d65bf1": "Essas threads e as threads arquivadas são excluídas do T3 Code. As sessões do provedor são mantidas.",
+  "f8991a490732b907": "As threads arquivadas são excluídas do T3 Code. As sessões do provedor são mantidas.",
   "bebcd316dae945d9": "Isto remove apenas as entradas do projeto, não os arquivos no disco.",
   "35dbd4fa0d95b57e": "As outras entradas deste projeto agrupado não são afetadas.",
   "0e54bead1984a4c7": "Esta ação não pode ser desfeita.",
+  "fc2ffe5f298d89fa": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o T3 Code.",
   "f35ed412353e4761": "O ambiente não respondeu à solicitação do PR.",
   "fbd8f6c6e68baa18": "O ambiente foi removido.",
   "d08ccb18ce9f350f": "A conexão HTTP do ambiente não está pronta.",
   "bc5b3e98befaf0e5": ["O ambiente ", ["environmentId"], " está offline."],
   "a73d2c3ed489108b": ["O ambiente ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["O ambiente ", ["environmentId"], " não está conectado."],
-<<<<<<< HEAD
-  "fe4e9f42fe2b589a": [
-    "Não foi possível confirmar que o servidor voltou em LibraOS Next ",
-    ["version"],
-    ". Reconecte para verificar o resultado da atualização."
-  ],
-  "5b4529e93367a817": [
-    "A atualização LibraOS Next ",
-    ["version"],
-    " terminou antes de o servidor aceitar a reinicialização."
-  ],
-=======
   "90164b8a5bf68c9f": ["Não foi possível confirmar que o servidor voltou em t3@", ["version"], ". Reconecte para verificar o resultado da atualização."],
   "0c081aa150cccda2": ["A atualização t3@", ["version"], " terminou antes de o servidor aceitar a reinicialização."],
->>>>>>> upstream/main
   "a21dc78925a16ea3": "O app para desktop voltou sem instalar a atualização preparada.",
-  "5dcb7d15751ad236": ["A atualização LibraOS Next ", ["version"], " foi aplicada."],
-  "1b0155a2cc7e039a": ["A atualização LibraOS Next ", ["version"], " foi revertida."],
-  "5214e4349dda1442": ["A atualização LibraOS Next ", ["version"], " falhou."],
+  "a39fc2719a7760d6": ["A atualização t3@", ["version"], " foi aplicada."],
+  "94a4108f41bb9fa7": ["A atualização t3@", ["version"], " foi revertida."],
+  "b0e78051d0f50f7d": ["A atualização t3@", ["version"], " falhou."],
   "271334d88b8554f9": "Falha ao atualizar o servidor.",
   "65a0c52354e19a48": [
     "Esta build ",
@@ -5295,7 +4134,7 @@
     "."
   ],
   "bea831d808c58a30": "Falha ao atualizar o servidor:",
-  "bc7219222b34fdd0": "Ferramentas do LibraOS Next",
+  "806f44c2bf6a1aa6": "Ferramentas do T3 Code",
   "4794fd5ae2302a97": ["Sempre permitidas: ", ["count"]],
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "1f18ce565b54190e": [["count", "plural", { "one": [["count"], " subagente iniciado"], "other": [["count"], " subagentes iniciados"] }]],
@@ -5390,44 +4229,10 @@
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
-<<<<<<< HEAD
-  "bc3ad87f7c822270": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O LibraOS Next não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
-  "1c7d050a23500052": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Em ", ["count"], " dia"],
-        "other": ["Em ", ["count"], " dias"]
-      }
-    ]
-  ],
-  "f228c092eb51cc3b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Em ", ["count"], " hora"],
-        "other": ["Em ", ["count"], " horas"]
-      }
-    ]
-  ],
-  "7df4770ed2f899a2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Em ", ["count"], " minuto"],
-        "other": ["Em ", ["count"], " minutos"]
-      }
-    ]
-  ],
-=======
   "ec72bcb7a2beb08b": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O T3 Code não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
   "1c7d050a23500052": [["count", "plural", { "one": ["Em ", ["count"], " dia"], "other": ["Em ", ["count"], " dias"] }]],
   "f228c092eb51cc3b": [["count", "plural", { "one": ["Em ", ["count"], " hora"], "other": ["Em ", ["count"], " horas"] }]],
   "7df4770ed2f899a2": [["count", "plural", { "one": ["Em ", ["count"], " minuto"], "other": ["Em ", ["count"], " minutos"] }]],
->>>>>>> upstream/main
   "6a19ec67db3fa549": "Domingo",
   "469ccff3173ec636": "Segunda-feira",
   "f3076e7057c87fa6": "Terça-feira",
@@ -5503,13 +4308,8 @@
   "b657e8b493467eb8": ["Reconectando a ", ["environment"]],
   "d4efac8239be04b7": [["count", "plural", { "one": ["Reconectando ", ["count"], " ambiente"], "other": ["Reconectando ", ["count"], " ambientes"] }]],
   "06a6837ef2355d03": "Verificando os ambientes salvos neste dispositivo.",
-  "a48ab4209dbb68cf": "Pareie com seu computador",
-  "cfb066b94d7da814": [
-    "No seu computador, execute ",
-    ["command"],
-    " ou abra Configurações → Compartilhamento e acesso e depois escaneie o código."
-  ],
   "476fd625ccf17b09": "Nenhum ambiente conectado",
+  "e5739bec88e46560": "Adicione um ambiente para carregar projetos e iniciar sessões de programação.",
   "b0a2aea74890dbd9": "Ambiente indisponível",
   "a1b1ad7638c27b05": "O ambiente salvo está offline. Verifique a URL ou inicie o ambiente e tente novamente.",
   "4232ec1946495fe2": "Carregando threads",
@@ -5765,129 +4565,6 @@
     [
       "status",
       "select",
-<<<<<<< HEAD
-      {
-        "completed": "Pediu a exclusão de uma tarefa agendada",
-        "declined": "Recusou-se a excluir uma tarefa agendada",
-        "failed": "Falha ao excluir uma tarefa agendada",
-        "inProgress": "Excluindo uma tarefa agendada",
-        "other": "Excluindo uma tarefa agendada",
-        "stopped": "Parou de excluir uma tarefa agendada"
-      }
-    ]
-  ],
-  "ff6c7578d7672602": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Pediu um segredo",
-        "declined": "Recusou-se a pedir um segredo",
-        "failed": "Falha ao pedir um segredo",
-        "inProgress": "Pedindo um segredo",
-        "other": "Pedindo um segredo",
-        "stopped": "Parou de pedir um segredo"
-      }
-    ]
-  ],
-  "11b2523f60504224": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Created LibraOS Next threads",
-        "declined": "Declined to create LibraOS Next threads",
-        "failed": "Failed to create LibraOS Next threads",
-        "inProgress": "Creating LibraOS Next threads",
-        "other": "Creating LibraOS Next threads",
-        "stopped": "Stopped creating LibraOS Next threads"
-      }
-    ]
-  ],
-  "eecbdd1826735b40": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Started a LibraOS Next thread",
-        "declined": "Declined to start a LibraOS Next thread",
-        "failed": "Failed to start a LibraOS Next thread",
-        "inProgress": "Starting a LibraOS Next thread",
-        "other": "Starting a LibraOS Next thread",
-        "stopped": "Stopped starting a LibraOS Next thread"
-      }
-    ]
-  ],
-  "05e97fd3ef25ce04": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Listed LibraOS Next threads",
-        "declined": "Declined to list LibraOS Next threads",
-        "failed": "Failed to list LibraOS Next threads",
-        "inProgress": "Listing LibraOS Next threads",
-        "other": "Listing LibraOS Next threads",
-        "stopped": "Stopped listing LibraOS Next threads"
-      }
-    ]
-  ],
-  "a601d422cc3222c8": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Read a LibraOS Next thread",
-        "declined": "Declined to read a LibraOS Next thread",
-        "failed": "Failed to read a LibraOS Next thread",
-        "inProgress": "Reading a LibraOS Next thread",
-        "other": "Reading a LibraOS Next thread",
-        "stopped": "Stopped reading a LibraOS Next thread"
-      }
-    ]
-  ],
-  "cf345a86a2e40a2a": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Sent to a LibraOS Next thread",
-        "declined": "Declined to send to a LibraOS Next thread",
-        "failed": "Failed to send to a LibraOS Next thread",
-        "inProgress": "Sending to a LibraOS Next thread",
-        "other": "Sending to a LibraOS Next thread",
-        "stopped": "Stopped sending to a LibraOS Next thread"
-      }
-    ]
-  ],
-  "c033fff87a9c8f28": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Waited for a LibraOS Next thread",
-        "declined": "Declined to wait for a LibraOS Next thread",
-        "failed": "Failed to wait for a LibraOS Next thread",
-        "inProgress": "Waiting for a LibraOS Next thread",
-        "other": "Waiting for a LibraOS Next thread",
-        "stopped": "Stopped waiting for a LibraOS Next thread"
-      }
-    ]
-  ],
-  "f4dc2a76137673b2": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Pediu a parada de um workflow",
-        "declined": "Recusou-se a parar um workflow",
-        "failed": "Falha ao parar um workflow",
-        "inProgress": "Parando um workflow",
-        "other": "Parando um workflow",
-        "stopped": "Desistiu de parar um workflow"
-      }
-    ]
-=======
       { "completed": "Pediu a exclusão de uma tarefa agendada", "declined": "Recusou-se a excluir uma tarefa agendada", "failed": "Falha ao excluir uma tarefa agendada", "inProgress": "Excluindo uma tarefa agendada", "other": "Excluindo uma tarefa agendada", "stopped": "Parou de excluir uma tarefa agendada" }
     ]
   ],
@@ -5907,7 +4584,6 @@
   ],
   "3632732db1ce1416": [
     ["status", "select", { "completed": "Aguardou uma thread do T3", "declined": "Recusou-se a aguardar uma thread do T3", "failed": "Falha ao aguardar uma thread do T3", "inProgress": "Aguardando uma thread do T3", "other": "Aguardando uma thread do T3", "stopped": "Parou de aguardar uma thread do T3" }]
->>>>>>> upstream/main
   ],
   "f4dc2a76137673b2": [["status", "select", { "completed": "Pediu a parada de um workflow", "declined": "Recusou-se a parar um workflow", "failed": "Falha ao parar um workflow", "inProgress": "Parando um workflow", "other": "Parando um workflow", "stopped": "Desistiu de parar um workflow" }]],
   "9570b80e9d58c1e2": [
@@ -5924,22 +4600,11 @@
       }
     ]
   ],
-  "e8a1532ba2094ab0": [
+  "0f51af35ebc9e0b0": [
     [
       "status",
       "select",
-<<<<<<< HEAD
-      {
-        "completed": "Requested an interrupt of a LibraOS Next thread",
-        "declined": "Declined to interrupt a LibraOS Next thread",
-        "failed": "Failed to interrupt a LibraOS Next thread",
-        "inProgress": "Interrupting a LibraOS Next thread",
-        "other": "Interrupting a LibraOS Next thread",
-        "stopped": "Stopped interrupting a LibraOS Next thread"
-      }
-=======
       { "completed": "Pediu a interrupção de uma thread do T3", "declined": "Recusou-se a interromper uma thread do T3", "failed": "Falha ao interromper uma thread do T3", "inProgress": "Interrompendo uma thread do T3", "other": "Interrompendo uma thread do T3", "stopped": "Parou de interromper uma thread do T3" }
->>>>>>> upstream/main
     ]
   ],
   "71f02ff85485981b": [
@@ -6418,22 +5083,18 @@
       { "completed": "Leu transferências de threads", "declined": "Recusou-se a ler transferências de threads", "failed": "Falha ao ler transferências de threads", "inProgress": "Lendo transferências de threads", "other": "Lendo transferências de threads", "stopped": "Parou de ler transferências de threads" }
     ]
   ],
-<<<<<<< HEAD
-  "aa16660ea731e674": [
-=======
   "cf89376931edc8a4": [["status", "select", { "completed": "Organizou uma thread", "declined": "Recusou-se a organizar uma thread", "failed": "Falha ao organizar uma thread", "inProgress": "Organizando uma thread", "other": "Organizando uma thread", "stopped": "Parou de organizar uma thread" }]],
   "8b317df13b514c87": [
->>>>>>> upstream/main
     [
       "status",
       "select",
       {
-        "completed": "Updated LibraOS Next thread metadata",
-        "declined": "Declined to update LibraOS Next thread metadata",
-        "failed": "Failed to update LibraOS Next thread metadata",
-        "inProgress": "Updating LibraOS Next thread metadata",
-        "other": "Updating LibraOS Next thread metadata",
-        "stopped": "Stopped updating LibraOS Next thread metadata"
+        "completed": "Atualizou os metadados da thread do T3",
+        "declined": "Recusou-se a atualizar os metadados da thread do T3",
+        "failed": "Falha ao atualizar os metadados da thread do T3",
+        "inProgress": "Atualizando os metadados da thread do T3",
+        "other": "Atualizando os metadados da thread do T3",
+        "stopped": "Parou de atualizar os metadados da thread do T3"
       }
     ]
   ],
@@ -6584,38 +5245,7 @@
   "2a97245638df3df5": [
     ["status", "select", { "completed": "Renderizou uma página HTML", "declined": "Recusou-se a renderizar uma página HTML", "failed": "Falha ao renderizar uma página HTML", "inProgress": "Renderizando uma página HTML", "other": "Renderizando uma página HTML", "stopped": "Parou de renderizar uma página HTML" }]
   ],
-<<<<<<< HEAD
-  "26676991c1f0bf68": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Escreveu feedback do LibraOS",
-        "declined": "Recusou-se a escrever feedback do LibraOS",
-        "failed": "Falha ao escrever feedback do LibraOS",
-        "inProgress": "Escrevendo feedback do LibraOS",
-        "other": "Escrevendo feedback do LibraOS",
-        "stopped": "Parou de escrever feedback do LibraOS"
-      }
-    ]
-  ],
-  "b0b1c28b0343be2b": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Pesquisou ferramentas do LibraOS Next",
-        "declined": "Recusou-se a pesquisar ferramentas do LibraOS Next",
-        "failed": "Falha ao pesquisar ferramentas do LibraOS Next",
-        "inProgress": "Pesquisando ferramentas do LibraOS Next",
-        "other": "Pesquisando ferramentas do LibraOS Next",
-        "stopped": "Parou de pesquisar ferramentas do LibraOS Next"
-      }
-    ]
-  ],
-=======
   "cee760b7b971a842": [["status", "select", { "completed": "Enviou uma mensagem", "declined": "Recusou-se a enviar uma mensagem", "failed": "Falha ao enviar uma mensagem", "inProgress": "Enviando uma mensagem", "other": "Enviando uma mensagem", "stopped": "Parou de enviar uma mensagem" }]],
->>>>>>> upstream/main
   "e9425ec49c42b470": "Raciocínio",
   "547f96861c267f10": "Leu o arquivo",
   "7e2c9d593ebbeb07": [["path"], " e mais ", ["count"]],
@@ -6640,7 +5270,6 @@
   "dd4c9171aa1932db": "Contexto transferido",
   "93518930036bf744": "Thread ramificada",
   "680804065f42e3a9": "Thread criada",
-  "372ada7c21124b2e": "Feedback para a equipe do LibraOS Next",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Chamada de ferramenta",
   "91fd96002f12aebc": "Plano atualizado",
@@ -6703,9 +5332,9 @@
   "db5c97ba37b447fc": "Ver relay",
   "ab1791be94df42b5": "Inspecionar a conectividade do relay gerenciado.",
   "c4753af3e09f2b90": "Gerenciar relay",
-  "7bba0ae0521eee68": "Atualize as preferências do relay ou desvincule o relay hospedado.",
+  "33b60e0f1fb5dd0a": "Atualize as preferências do relay ou desvincule o T3 Connect.",
   "131302c65dab486f": "Configurar relay (admin)",
-  "69d5d614c94918da": "Configure ou substitua o relay hospedado, incluindo seu emissor confiável de credenciais de pareamento.",
+  "e1b7c11173f4c01a": "Configure ou substitua o T3 Connect, incluindo o emissor confiável de credenciais de pareamento.",
   "b71c623f6b725126": "Conecte-se a este ambiente para ver as permissões desta sessão.",
   "e15223b5e89cdd51": "Este ambiente não aceitou sua sessão. Reconecte para tentar novamente.",
   "599f8a0035749616": "Não foi possível verificar suas permissões. Tentando novamente automaticamente.",
@@ -6772,29 +5401,6 @@
   "b6696b946a92478c": [["name"], " (setup, ao concluir)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (ao concluir)"],
-<<<<<<< HEAD
-  "1a62e88a2fd2c3ec": [
-    "Este prompt tem mais de ",
-    ["maxLength"],
-    " caracteres, então o LibraOS Next não o abriu."
-  ],
-  "e62450194cdf20b0": "Este prompt tinha apenas caracteres ocultos e pode ser malicioso. O LibraOS Next não o abriu.",
-  "1fd7c0cb1d18a70e": "Este link aponta para um pull request que o LibraOS Next não consegue ler.",
-  "7e2a2a42f64ae9aa": "Este link não tem prompt.",
-  "2a155246d7273fde": "Este link aponta para um repositório que o LibraOS Next não consegue ler.",
-  "674e03e553451b3d": [
-    "Depois que você parar, ",
-    ["environment"],
-    " envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O LibraOS Next solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança."
-  ],
-  "3dddfb8a85fbfab9": [
-    "Depois que você parar, ",
-    ["environment"],
-    " envia sua gravação e as dicas de vocabulário, incluindo nomes de projetos, para ",
-    ["provider"],
-    "."
-  ],
-=======
   "1d532ae8b2574e59": ["Este prompt tem mais de ", ["maxLength"], " caracteres, então o T3 Code não o abriu."],
   "6c259b0d84925fb1": "Este prompt tinha apenas caracteres ocultos e pode ser malicioso. O T3 Code não o abriu.",
   "5ce2e1997e265e92": "Este link aponta para um pull request que o T3 Code não consegue ler.",
@@ -6802,7 +5408,6 @@
   "a1c2c8fb58478ef7": "Este link aponta para um repositório que o T3 Code não consegue ler.",
   "f6dd82054d2c8b75": ["Depois que você parar, ", ["environment"], " envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O T3 solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança."],
   "3dddfb8a85fbfab9": ["Depois que você parar, ", ["environment"], " envia sua gravação e as dicas de vocabulário, incluindo nomes de projetos, para ", ["provider"], "."],
->>>>>>> upstream/main
   "dd12e4956281f080": "Vincular um pull request",
   "ed7f90b692b42cde": "Vincular pull requests",
   "766eecc1c2a407e8": "Desvincular um pull request",
@@ -6839,15 +5444,15 @@
   "40c8e225eed10ca7": "Atualizar uma tarefa agendada",
   "0e50139ae52e8574": "Excluir uma tarefa agendada",
   "426e688beafeafb5": "Pedir um segredo",
-  "cc7f3031cc705f09": "Create LibraOS Next threads",
-  "42512c5d707b06ca": "Start a LibraOS Next thread",
-  "7bd6dc44db31b87e": "List LibraOS Next threads",
-  "14b684c6b82f3258": "Read a LibraOS Next thread",
-  "114ee6503a5285a2": "Send to a LibraOS Next thread",
-  "171d4cd43605830e": "Wait for a LibraOS Next thread",
+  "65c6ae1b8c479bd9": "Criar threads do T3",
+  "0bf893cf81f4d690": "Iniciar uma thread do T3",
+  "991645bf3b64de7e": "Listar threads do T3",
+  "fd3ad10da61be23e": "Ler uma thread do T3",
+  "a4ec28193a956093": "Enviar para uma thread do T3",
+  "aff5dac41c1f2c66": "Aguardar uma thread do T3",
   "6c0f36e93d8e8707": "Parar um workflow",
   "ad9eee7524568002": "Atualizar esperas em segundo plano",
-  "747a2c25f8c4471a": "Interrupt a LibraOS Next thread",
+  "19b48fcc52328f1a": "Interromper uma thread do T3",
   "c2df5bdda884d8bc": "Transferir a thread para um worktree do git",
   "d27ed5407327d529": "Obter o status do worktree da thread",
   "fc504215ae399b8d": "Obter o status do navegador de pré-visualização",
@@ -6894,7 +5499,7 @@
   "b8f026420851a65e": "Pesquisar o conteúdo das threads",
   "5f92fd5ae0997594": "Ler transferências de threads",
   "51dba0dc3fafe4af": "Organizar uma thread",
-  "d3d47d10f428da86": "Update LibraOS Next thread metadata",
+  "aabc7679b1936396": "Atualizar os metadados da thread do T3",
   "bfe15d7f26aa7012": "Listar os branches do workspace",
   "509b376752a0aaac": "Listar as abas de pré-visualização",
   "289a225a6b746ff3": "Fechar uma aba de pré-visualização",
@@ -6975,8 +5580,6 @@
   "897828fd7229e34a": "Grok, Composer e Auto usam esta cota.",
   "d434264a12bbb47c": "Outros modelos",
   "8fd193dc021bfb86": "Cota de uso para modelos de terceiros, como Claude, GPT e Gemini.",
-  "0a51a8c72c0a277e": "Minutos de worker",
-  "9c99a88fed431c52": ["Restam ", ["left", "number"], " de ", ["included", "number"], " min"],
   "0f3a7823d6ec8641": [["provider"], " em ", ["environment"]],
   "bab82f0afb2e27af": "Permita o acesso ao uso para mostrar os limites deste agente.",
   "8d4299c18369f2e4": "Esta conta não tem limites de assinatura.",
@@ -6984,7 +5587,6 @@
   "7f885e0e9626b3d2": "Nenhum limite informado.",
   "0c6e1cc420310b66": [["source"], ": nenhuma conta do Codex, Claude ou Grok. Ignorados: ", ["providers"], "."],
   "ae26cde57e70ff51": [["source"], ": nenhuma conta informada."],
-  "3ec170d86237fb63": [["agent"], ": Limites de uso indisponíveis. Este agente não os informa."],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " restantes · expira em ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " restantes"],
@@ -7003,11 +5605,8 @@
   "5a9071da109c45cb": "Esse arquivo de tema não é um JSON válido.",
   "891e0ec4c7b45484": "Tema do VS Code",
   "a7bcc4ed3e4e3383": "Esse tema do VS Code não tem a cor \"editor.background\", então não há base para criar uma paleta.",
-  "7bf80b0f25115d02": "Tarefa",
   "816a5b426cba009e": "Arquivados",
   "16da8b4d8924a6a2": "Chat",
-  "a2c3bbdba86926f3": "Conta LibraOS",
-  "ed03a451c79296dc": "Excluir conta",
   "e16a5f04ad34bea6": "Editar tarefa agendada",
   "fc4d22d805be5987": "Conta",
   "62a91d7d9601d676": "Componentes de interface",
@@ -7018,9 +5617,9 @@
   "398d542a78877bd4": "Comentar citação",
   "cf063d4a1ffd5c6e": "Este comentário deixa a mensagem longa demais para enviar. Encurte-o para salvar e fechar.",
   "359a378d204fef31": "Dev",
-  "5d4dcc8a1fbee6bf": "Prévia",
+  "5d4dcc8a1fbee6bf": "Preview",
   "72204cfcf2944f48": "Controle móvel dos seus ambientes de programação ativos",
-  "0458f6be43284457": "LibraOS Next, Threads",
+  "4dff75c6cde64b6e": "T3 Code, Threads",
   "fef8fba3d31d6e90": ["Tentar enviar ", ["name"], " novamente"],
   "c487d01b5d9e8bf4": ["Enviando ", ["name"], ", ", ["percent"], "%"],
   "b7fc3c8b11777d62": ["Abrir ", ["name"]],
@@ -7071,8 +5670,6 @@
   "bfaab8aec0d2ab23": "Não foi possível atualizar a citação",
   "614b0a0f5533606c": "Este comentário deixa a mensagem longa demais para enviar. Encurte o comentário ou o rascunho.",
   "b9cf50b7e7b1bc54": "Copiando contexto…",
-  "ce99757e34a5c625": "Assinatura",
-  "a4f71f9177c883e4": "Seu login",
   "b0e384c4d238a8ab": "Configurações de modelo e raciocínio",
   "e56ad0fd25259308": "Servidor",
   "ad68fc61081a248e": "VM na nuvem",
@@ -7142,23 +5739,7 @@
   "06e3ce911dc8cc02": "Modelo desativado neste projeto",
   "daa3a3fe99993cdb": "Ative-o novamente pela web ou pelo desktop, ou escolha outro modelo.",
   "95893f3af79e8bf9": ["Modelo do ", ["provider"], " indisponível"],
-<<<<<<< HEAD
-  "26192bf14d0bf04d": [
-    "Configure o ",
-    ["provider"],
-    " pela web ou pelo desktop, ou escolha outro modelo."
-  ],
-  "6695d29034c6fe27": "Sua chave do LibraOS Gateway não permite mais este modelo. Escolha outro modelo.",
-  "03eee480631582b4": [
-    "No plano Enterprise, este modelo roda no ",
-    ["agent"],
-    ". Inicie uma nova thread no ",
-    ["agent"],
-    "."
-  ],
-=======
   "26192bf14d0bf04d": ["Configure o ", ["provider"], " pela web ou pelo desktop, ou escolha outro modelo."],
->>>>>>> upstream/main
   "76dd7a460d949bda": "O servidor não retornou um PDF. Verifique a conexão e tente novamente.",
   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " anexo"], "other": [["count"], " anexos"] }]],
   "5c096da59920f00f": "Marcador",
@@ -7389,7 +5970,6 @@
   "25d449961765212f": "Falha ao ler as permissões de notificação.",
   "e2609c7786505d7f": "Falha ao solicitar as permissões de notificação.",
   "6a23e2b2e563f467": "Alertas de agentes",
-  "4823ccd183e30468": "As visualizações de apps estão desativadas neste ambiente. O resultado em texto da ferramenta é mostrado no lugar.",
   "8483b7ab8af1d10a": "Opções de threads arquivadas",
   "28c0be74dd5fad3b": "Atualizar threads arquivadas",
   "ef5fd3138f95f318": "Não foi possível carregar todos os arquivos",
@@ -7413,31 +5993,8 @@
   "701803815df46b6e": "Abre a aba do navegador em tela cheia",
   "bdfd50409fc94532": "Fechar a pré-visualização flutuante",
   "50a3f1ad686cf15d": "Acompanhe e controle as abas do navegador abertas nesta thread",
-<<<<<<< HEAD
-  "d600a23042aca16a": {
-    "t": "Select",
-    "i": 1,
-    "d": {
-      "b": {
-        "singular": "Uma aba aberta",
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " abas abertas"
-        ]
-      },
-      "t": "s"
-    }
-  },
-  "e4f7d59562ea9a6e": "Retransmissão hospedada",
-  "2c68930c91af95c0": ["Sign in to your account to set up ", ["product"], "."],
-  "c3d20d3120b6a184": "Ajuda a equipe do LibraOS Next a corrigir problemas de conexão. Os traces incluem tempos, tipos de erro, um ID desta sessão do app e a versão do app, nunca suas conversas, prompts ou código. Você pode mudar isso em Configurações > Sobre o LibraOS Next > Diagnóstico.",
-=======
   "d600a23042aca16a": { "t": "Select", "i": 1, "d": { "b": { "singular": "Uma aba aberta", "other": [{ "i": 2, "v": "v" }, " abas abertas"] }, "t": "s" } },
   "bb42e5259b4a0da4": "Ajuda a equipe do T3 Code a corrigir problemas de conexão. Os traces incluem tempos, tipos de erro, um ID desta sessão do app e a versão do app, nunca suas conversas, prompts ou código. Você pode mudar isso em Configurações > Sobre o T3 Code > Diagnóstico.",
->>>>>>> upstream/main
   "303f9e0e53a6ce33": ["Ações de ", ["environment"]],
   "380ac33a4ff9f22e": "Carregando ambientes",
   "5db99c0d6e154509": "As conexões deste dispositivo são gerenciadas em Configurações.",
@@ -7470,15 +6027,7 @@
   "ce40c21be0818962": "Copia o ID do trace",
   "c084c4ddc415080e": ["Copiar ID do trace ", ["traceId"]],
   "5cfe84c84ebab779": ["Conectar a ", ["environment"]],
-<<<<<<< HEAD
-  "5904a97f03d0b96a": [
-    "Crie um código de pareamento em ",
-    ["environment"],
-    ", em Configurações → Compartilhamento e acesso ou com `lnext auth pairing create`, e insira-o aqui."
-  ],
-=======
   "063bcb497a48e505": ["Crie um código de pareamento em ", ["environment"], ", em Configurações → Compartilhamento e acesso ou com `t3 auth pairing create`, e insira-o aqui."],
->>>>>>> upstream/main
   "7faad0b047fe4aa9": "Escanear QR code",
   "5aecefdf7630f733": "Toque para escanear",
   "230a7de3117292db": "Ou use o relay gerenciado",
@@ -7527,189 +6076,13 @@
   "7464b878a45eda77": "Os registros de falhas na inicialização só são mantidos nas builds da loja e do TestFlight.",
   "b769ecfb64585798": "Relatórios de falhas",
   "dc7bb245682702c3": "Enviar relatórios de falhas",
-<<<<<<< HEAD
-  "fc1234977aca50bb": [
-    "Quando o app se conecta a um computador pelo ",
-    ["product"],
-    ", ele envia à equipe do LibraOS Next quanto tempo cada etapa levou, o tipo de erro, um ID desta sessão do app e a versão do app. Os traces nunca incluem suas conversas, prompts ou código."
-  ],
-=======
   "e98d7b1583b5057c": ["Quando o app se conecta a um computador pelo ", ["product"], ", ele envia à equipe do T3 Code quanto tempo cada etapa levou, o tipo de erro, um ID desta sessão do app e a versão do app. Os traces nunca incluem suas conversas, prompts ou código."],
->>>>>>> upstream/main
   "93eb8ae0bf209025": "Lendo log de falhas…",
   "4429ccae147b2b2f": "Cole o relatório em uma issue do GitHub. Ele contém a versão do app, a mensagem de erro do JavaScript e a pilha de componentes. As mensagens de erro podem citar valores do app, então revise antes de compartilhar.",
-  "82b95af16887a728": "Quando o app falha ou encontra um erro, ele envia a mensagem de erro, o stack trace, a versão do app e o modelo e a versão do sistema do dispositivo à equipe do LibraOS Next. Cada inicialização também envia os tempos de inicialização. Os relatórios levam um ID aleatório desta instalação.",
+  "58df920ec2681250": "Quando o app falha ou encontra um erro, ele envia a mensagem de erro, o stack trace, a versão do app e o modelo e a versão do sistema do dispositivo à equipe do T3 Code. Cada inicialização também envia os tempos de inicialização. Os relatórios levam um ID aleatório desta instalação.",
   "1dd993097b000338": "Não foi possível exibir o diff",
   "9f5803fbf9c4c9f2": "Tente carregar a visualização do diff novamente.",
   "6303d25312581389": "Tentar o diff novamente",
-  "941d97cd30fb60e9": "Esta conexão não consegue ler o LibraOS Engine.",
-  "b5e1d24c67ee4ace": "O LibraOS Next deste computador ainda não consegue listar automações. Atualize-o.",
-  "6a8124ba8b98039f": "As automações precisam de um LibraOS Engine mais recente. Atualize o LibraOS Engine.",
-  "979a3302cf4a6bf6": "Não foi possível ler as automações do LibraOS Engine.",
-  "1b039f691e43a5e7": "Ainda não há automações. Peça a um agente no chat para configurar uma.",
-  "78807d2cfb173b59": "Automações",
-  "bf3b342fa3bef005": "Só quem pode executar tarefas aqui pode ativar ou desativar automações.",
-  "e1491e5aac31af7e": ["Próxima: ", ["time"]],
-  "8916498a80a9625a": ["Última execução: ", ["state"], " · ", ["time"]],
-  "6b82f77180f6539b": "De .agentd/tasks.toml: altere ou remova nesse arquivo.",
-  "54cc409f4767ddae": ["Excluir ", ["name"], "?"],
-  "2c0d5c16f7bce9e0": "O LibraOS Engine exclui esta automação. Para tê-la de novo, peça a um agente no chat.",
-  "68a60737d5cf0718": "Excluir",
-  "7fa71921d9b414d1": "Mostrar o objetivo completo",
-  "a743074ea6f564b8": "Ative em um terminal no seu computador:",
-  "f459f1a81052824a": "Iniciada. A execução aparece aqui em instantes.",
-  "b9ac48e1864cb850": "Abrir a tarefa",
-  "609a2218792d0099": "Executar agora",
-  "bde7b6c93d288f0e": "Desativar",
-  "d5cd69a7fd631be9": "Ativar",
-  "fcd9df5ef50dccf0": "Nenhuma tarefa ainda",
-  "688fefe633059e3b": "Aprovações",
-  "b5fc41a870889c58": "Base de conhecimento hospedada",
-  "05541571677992c2": "Ative ou desative no LibraOS Next no seu computador.",
-  "fce3186f2c5f5146": "Parar esta tarefa em segundo plano?",
-  "9365343721e022da": "Parar",
-  "862c3a3d7cf1649b": "Não foi possível parar a tarefa.",
-  "8ce8de303ddd34bc": "Parada solicitada",
-  "8f6aae5fde1722bc": "O relatório não foi enviado",
-  "334522341b07f78e": "Relatório enviado. Obrigado.",
-  "f9b941a90d917fa9": "Problemas recorrentes",
-  "0c5a43b048653cef": "Agrupa os erros dos logs do app e dos registros do LibraOS Engine neste computador, sem nomes, caminhos e tokens. Nada sai do computador até você revisar um relatório e tocar em Enviar.",
-  "7a80a7cd49e0f7dd": "Procurar problemas recorrentes",
-  "bdef441b250015e3": [["count"], "×"],
-  "0be84e5b4d2f0a85": "Ocultar relatório",
-  "38da8d1771fff3c4": "Revisar relatório",
-  "ef43ffc6e137b02b": "Este computador já enviou os relatórios de hoje.",
-  "2fe02eab29a207f5": ["Relatórios restantes hoje: ", ["left"]],
-  "a692a9b19071c2ff": "Nenhum problema recorrente nos últimos sete dias.",
-  "edcf78d2f2113618": "Isto é exatamente o que Enviar envia, com a conta LibraOS deste computador, para que a equipe possa contar o mesmo problema em vários computadores.",
-  "d47c5c65ae5ee25f": "Esta conexão não pode enviar relatórios deste computador.",
-  "cc83e78e8a28b219": "Não foi possível ler esta tarefa do LibraOS Engine.",
-  "6522807e51cb29f1": "Estado",
-  "b725d5af5e6ac805": "Worker",
-  "901353009dc6d345": "Verificação",
-  "bc67f00fee4e1d27": "sem verificação",
-  "bd5324bc98d86ec6": "Orçamento",
-  "8bcb2174415df170": "Resultado",
-  "2336aeedb9bb9c14": "Nota",
-  "562f55db46891945": "O LibraOS Engine não concluiu o comando.",
-  "209ad3228229dad1": ["Salvar o workspace ", ["name"], "?"],
-  "eb5bbfdba54d8c28": "Para a máquina e mantém o disco. Reative-a para continuar.",
-  "24a7d7303afa38dc": "Salvar",
-  "327681699b706e04": "Workspaces",
-  "2ec3f1febc3ad7c2": "Abrir",
-  "98b3a7167174f473": "Reativar",
-  "7a4f912472279370": "Descartada. Ela não vai executar.",
-  "94a873a0a28701f4": "O LibraOS Next deste computador ainda não pode ativar automações. Atualize-o.",
-  "8df8dba363eb58a7": [
-    "Não foi possível ler o LibraOS Engine, então este rascunho não pode ser ativado nem descartado aqui: ",
-    ["reason"]
-  ],
-  "c9d4ccf9ef6b0bcb": "Configurar uma automação no chat exige um LibraOS Engine mais recente. Atualize o LibraOS Engine e peça de novo.",
-  "7f68ccde237ae827": "Este rascunho não está mais no LibraOS Engine.",
-  "34d07c8858b9e496": "Este rascunho mudou desde então. Ative o mais recente neste chat ou em Automações.",
-  "d5dbe955bae9a05e": "Este cartão não corresponde à automação que o LibraOS Engine guarda, então ela não pode ser ativada nem descartada aqui. Leia-a em Automações.",
-  "026c339a435dd600": "Ativada. Ela é executada conforme o agendamento.",
-  "cf691bd6ea4a3955": "Automações na nuvem ainda não estão disponíveis. Peça ao agente para executar esta neste computador.",
-  "20da2feace75803e": "Parte desta automação não pode ser mostrada aqui, então ela não pode ser ativada aqui.",
-  "7f9be6e1e0830c3b": "O LibraOS Engine não informou qual versão deste rascunho guarda, então ele não pode ser ativado por este cartão.",
-  "354a9c921dbc833b": ["Descartar ", ["name"], "?"],
-  "37b8c47dcbb6d8cc": "O LibraOS Engine apaga este rascunho. Para tê-lo de novo, peça ao agente.",
-  "77c01cebbb9ed520": "Descartar",
-  "8dd91c2d17198e18": ["verificação: ", ["check"]],
-  "6dd352add5f748bc": ["Cada execução: até ", ["budget"]],
-  "2fb0b3569a27c200": ["Limite de gastos: ", ["cap"]],
-  "14d21bff5addf5b7": "Rascunho de automação",
-  "daafbf7a980df160": "Rascunho de automação",
-  "9d6ef878ed6e822f": "Editar no chat",
-  "81593443aa16858e": ["Alterar a automação ", ["name"], ": "],
-  "d3287679a6193a80": "Em execução",
-  "26ea1bc60a71e117": "Aguardando você",
-  "88c006afe247d287": "Oferecidas",
-  "0011e4e04d8aa331": "Concluídas",
-  "f2f6763258900afd": ["Configure o ", ["product"], " no seu computador"],
-  "46223dd39a7b694a": ["Não foi possível acessar o ", ["product"], " neste computador."],
-  "1a3eec3cbb054bbe": ["Não foi possível ler as tarefas do ", ["product"], "."],
-  "bf53fc9cece2c6a7": "Não foi possível ler as aprovações",
-  "2c2b24a14425fd39": "Nada aguarda você",
-  "504f8e0cbd74c594": "Responda no seu computador",
-  "fce103ab2726287d": [
-    "Não foi possível ler a base de conhecimento hospedada pelo ",
-    ["product"],
-    "."
-  ],
-  "330b8d8eb7851a1b": "Desativada. Pesquisar e perguntar usam apenas o registro do seu computador.",
-  "747b5782cf919a7f": [
-    "Ativada: ",
-    [
-      "documents",
-      "plural",
-      {
-        "one": [["documents"], " documento"],
-        "other": [["documents"], " documentos"]
-      }
-    ],
-    ", ",
-    ["size"]
-  ],
-  "35f9c69365766714": [
-    "O Contrato de Usuário Final do ",
-    ["product"],
-    " não foi aceito no seu computador. Aceite-o lá executando ",
-    ["command"],
-    "."
-  ],
-  "dd38290644746406": [
-    "Esta versão do ",
-    ["product"],
-    " não consegue ativá-la. Atualize-a no seu computador com ",
-    ["command"],
-    "."
-  ],
-  "16c178483a122432": [
-    "Há um Runtime local configurado, então o ",
-    ["product"],
-    " pesquisa nele e não envia nada ao LibraOS."
-  ],
-  "4ee14793ba006bc3": [
-    "Sua chave do LibraOS não tem o escopo ",
-    ["scope"],
-    ". Adicione-o na página de chaves de API do Console."
-  ],
-  "984bfdca346a813b": ["O ", ["product"], " não conseguiu ler a base de conhecimento hospedada."],
-  "dc6ec0aa3573761c": "O LibraOS Engine não informou qual versão desta automação ele guarda.",
-  "2058c9070cf85d5b": "Esta automação mudou desde que você a leu, então nada foi feito. Ela está assim agora.",
-  "bd1faca9b555c13a": "Criando",
-  "ff379dff39a814c8": "Iniciando",
-  "71fabbfb4d5a6e3a": "Em execução",
-  "dcd02be791ebae4c": "Salvando",
-  "0f9e5f41e8cb1567": "Salvo",
-  "93f5d449d5604fd9": "Reativando",
-  "32d62c7332b4382d": "Salvo no limite de gastos",
-  "1144616c0a1c350c": "Inacessível",
-  "05e9d81e013c1199": [["spent"], " do limite diário de ", ["limit"]],
-  "05b150ee3e8a1c79": [["spent"], " do limite mensal de ", ["limit"]],
-  "7a2f71104813a0a1": [["spent"], " hoje"],
-  "7662e89318d70ee1": [["spent"], " este mês"],
-  "57ec20ed0215b814": "Aberto em outro computador. Gerencie-o de lá.",
-  "a31ea9b50bb1433b": "Ele pode ser aberto quando estiver em execução.",
-  "22caf3a42b763f3f": "Ele está sendo salvo, então não pode ser aberto.",
-  "48c26efccc5c842c": "Ele está salvo. Reative-o para abri-lo.",
-  "33d2c16b50deb89c": "O gateway o salvou no limite de gastos. Ele pode ser reativado quando o limite permitir.",
-  "5757502329833091": "O gateway não consegue alcançá-lo, então ele não pode ser aberto.",
-  "775c44f999d274b4": "O Computing Gateway conectado está com os workspaces desativados.",
-  "13ac0a085358ff92": "Esta conexão não tem permissão para ver workspaces.",
-  "15d81fa86343ff1d": ["Não foi possível ler os workspaces do ", ["product"], "."],
-  "dfa0fa0fc5f1ce21": [
-    "Este ",
-    ["product"],
-    " não tem workspaces. Atualize-o no seu computador com ",
-    ["command"],
-    "."
-  ],
-  "b53179f755af4587": "Nenhum workspace. Abra um no LibraOS Next no seu computador.",
-  "d29b34f603b84187": "Esta conexão não pode abrir, salvar nem reativar workspaces.",
-  "63fb3b1e51993017": "Esta conexão não pode salvar nem reativar workspaces.",
-  "1e871b3e6516bc9c": "Esta conexão não pode abrir o terminal de um workspace.",
   "053322d31afcd8d2": "Abrindo no visualizador de arquivos...",
   "cf8945adc42c2347": "Arquivo parcial",
   "9aaf46b24c3eeb6f": "Pré-visualização limitada ao primeiro 1 MB. Salve ou compartilhe o arquivo para lê-lo por completo.",
@@ -7811,7 +6184,6 @@
   "6fe4f3dc8564a2e4": "Carregando mais issues",
   "916ef61df1b2381a": "Tentar carregar mais issues novamente",
   "ceb3277ddbff1866": "Carregar mais issues",
-  "b9c752fc64e90490": "Atualize o servidor do LibraOS Next do ambiente para navegar pelas issues.",
   "c0a2d58ea50122a3": "O rastreador recusou.",
   "f101ed3586e8039c": "Fechar paleta de comandos",
   "fc080539514cc277": "Pesquisar comandos, projetos e threads",
@@ -7867,44 +6239,10 @@
   "25aabb11cf5057a7": "Testes",
   "5adf6b20efd9050f": "Mocks",
   "a797a614624e676b": "Gerados",
-<<<<<<< HEAD
-  "287c3a4af473530e": "Documentação",
-  "9813ea2974604fdf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " arquivo visível"],
-        "other": [["count"], " arquivos visíveis"]
-      }
-    ]
-  ],
-  "1fa5848811dcc79d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " arquivo visto oculto"],
-        "other": [["count"], " arquivos vistos ocultos"]
-      }
-    ]
-  ],
-  "3305c46717f8dac4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " arquivo de teste oculto"],
-        "other": [["count"], " arquivos de teste ocultos"]
-      }
-    ]
-  ],
-=======
   "287c3a4af473530e": "Docs",
   "9813ea2974604fdf": [["count", "plural", { "one": [["count"], " arquivo visível"], "other": [["count"], " arquivos visíveis"] }]],
   "1fa5848811dcc79d": [["count", "plural", { "one": [["count"], " arquivo visto oculto"], "other": [["count"], " arquivos vistos ocultos"] }]],
   "3305c46717f8dac4": [["count", "plural", { "one": [["count"], " arquivo de teste oculto"], "other": [["count"], " arquivos de teste ocultos"] }]],
->>>>>>> upstream/main
   "31de93afb846448c": "Arquivos de teste incluídos",
   "f7847c0b477ec483": ["Ver diff de ", ["path"], ", ", ["additions", "plural", { "=1": [["additions"], " adição"], "other": [["additions"], " adições"] }], ", ", ["deletions", "plural", { "=1": [["deletions"], " exclusão"], "other": [["deletions"], " exclusões"] }], ", visualizado"],
   "1e4d27a0e233f62a": ["Ver diff de ", ["path"], ", ", ["additions", "plural", { "=1": [["additions"], " adição"], "other": [["additions"], " adições"] }], ", ", ["deletions", "plural", { "=1": [["deletions"], " exclusão"], "other": [["deletions"], " exclusões"] }]],
@@ -8130,26 +6468,8 @@
   "0f8f21eb6c71c604": "Limpar os caches nunca remove conexões de ambientes, credenciais, dados da conta ou preferências de aparência.",
   "66c6b478f21bc67a": "O armazenamento do cliente está temporariamente indisponível. Tente novamente depois de reiniciar o app.",
   "d1ea933de69c01dd": "Atualizar ambiente?",
-<<<<<<< HEAD
-  "c83f1bb3e7755ff6": [
-    "Instalar ",
-    ["product"],
-    " ",
-    ["version"],
-    ". O app desktop vai fechar e abrir novamente. As threads em execução podem ser interrompidas."
-  ],
-  "11f1a4ff0c4d7992": [
-    "Instalar ",
-    ["product"],
-    " ",
-    ["version"],
-    ". O servidor vai reiniciar e se reconectar. As threads em execução podem ser interrompidas."
-  ],
-  "0127e16f16f62f1a": "Tarefas em segundo plano e aprovações aguardando você",
-=======
   "c83f1bb3e7755ff6": ["Instalar ", ["product"], " ", ["version"], ". O app desktop vai fechar e abrir novamente. As threads em execução podem ser interrompidas."],
   "11f1a4ff0c4d7992": ["Instalar ", ["product"], " ", ["version"], ". O servidor vai reiniciar e se reconectar. As threads em execução podem ser interrompidas."],
->>>>>>> upstream/main
   "cc6d88f9820517a8": "Atualize o app desktop nesta máquina.",
   "41b67c1c5549c994": ["Atualize e reinicie o ", ["product"], " nesta máquina."],
   "3ca016f9b59fd6a9": "Status dos provedores atualizado.",
@@ -8174,14 +6494,7 @@
   "99d18c196f32dd0e": ["Ocultar ", ["tab"]],
   "93e4cb5e21ff0d3c": ["Mover ", ["tab"], " para cima"],
   "4f64e3b547e31a00": ["Mover ", ["tab"], " para baixo"],
-  "23a5550362cf1ab2": ["As notificações chegam enquanto o ", ["product"], " está aberto."],
-  "e39ff25073710a4c": "Ative ou desative as notificações dos seus computadores na página da sua conta LibraOS.",
-  "707efc4d8ddae748": [
-    "Entre na sua conta LibraOS para receber notificações quando o ",
-    ["product"],
-    " estiver fechado. Até lá, elas chegam enquanto ele estiver aberto."
-  ],
-  "f06736f577b23af6": "Entrar no LibraOS",
+  "2e6a07a7d9171845": ["As notificações exigem ", ["product"], " nesta build do app."],
   "ef321515d35aa916": "Instale uma build mais nova do app para ativar as notificações",
   "a4003c18149ab034": "As notificações de agentes não estão disponíveis nesta plataforma.",
   "5446e5374cd0f737": "Pesquisar licenças de código aberto",
@@ -8263,20 +6576,8 @@
   "377aa4ea24aa0c3b": "Salve a tarefa para obter a URL do webhook.",
   "b10990191d5d5b76": "Verificação de assinatura configurada no desktop/web.",
   "adae883fd7189da7": "Carregando tarefas…",
-<<<<<<< HEAD
-  "3c2bc9e956ca3e16": [
-    "A última execução falhou: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "36eb46d032f229d8": "Os agentes não enviam feedback para a equipe do LibraOS.",
-  "f892186c565a989b": "Os agentes também relatam por conta própria os problemas que encontram no LibraOS Next.",
-=======
   "3c2bc9e956ca3e16": ["A última execução falhou: ", { "i": 1, "v": "v" }],
   "a36c546f930bd744": "Começar com um exemplo",
->>>>>>> upstream/main
   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
   "3df28e6504fad0c4": "Use o filtro acima para selecionar um ambiente conectado.",
   "9bf3f927c52d0234": "Esta conta não está mais configurada em nenhum ambiente conectado.",
@@ -8340,7 +6641,6 @@
   "fa08b2e229482baf": ["Continua em: ", ["environments"]],
   "5debd2174f396089": "Os checkouts de projeto selecionados usam valores diferentes",
   "2e07ac73a545eb58": "Os ambientes selecionados usam valores diferentes",
-  "158ae0246c1f282b": "Os relatórios vão para a equipe do LibraOS. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
   "3c65f5fcf5915911": "Misto",
   "373a91e6afc23b7b": ["Algumas configurações são gerenciadas por ", { "i": 1, "v": "v" }, " e não podem ser alteradas aqui."],
   "ce2136b36f87b655": "Conecte este ambiente para alterar as configurações dele.",
@@ -8382,16 +6682,12 @@
   "1c86fec6cd534e04": ["Mover ", ["item"], " para depois"],
   "7a9aecbb0df4bf6b": ["Mover ", ["item"], " para ", ["line"]],
   "2c1b72057929c0eb": ["Remover ", ["item"]],
-  "77047002ac470dc7": "On a Mac, clone new worktrees from a checkout cached in the LibraOS Next home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "c8c52fccfab3ed12": "Dias inativos",
   "bd1801b4c1402c9f": "Os padrões de conclusão automática diferem",
   "a39859173ceced06": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas.",
-<<<<<<< HEAD
-=======
   "f5b1b8a844c0bd76": "URL do endpoint",
   "49d25a72875dfca5": "URL do hub",
   "3a260203f2c67208": "Os relatórios vão para a equipe do T3. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
->>>>>>> upstream/main
   "dd96626316161779": ["Baixar ", ["model"], "?"],
   "99efdf5c165f63db": [["environment"], " vai baixar ", ["size"], " e usá-lo como modelo de transcrição."],
   "75aebd806f505fd2": "Não foi possível baixar o modelo",
@@ -8400,33 +6696,8 @@
   "43585b71a2f6edd2": "Verificando download…",
   "97e8846a95676d83": [["percent"], "% baixado · Toque para cancelar"],
   "ad4b2266be8e33a7": ["Progresso do download de ", ["model"]],
-<<<<<<< HEAD
-  "9a31254219130c6a": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "t": "Text",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
-    " ",
-    "(",
-    {
-      "i": 4,
-      "v": "v"
-    },
-    "% de erro)"
-  ],
-=======
   "9a31254219130c6a": [{ "i": 1, "v": "v" }, " ", { "t": "Text", "i": 2, "c": { "i": 3, "v": "v" } }, " ", "(", { "i": 4, "v": "v" }, "% de erro)"],
   "ac6e291d0364e865": ["Não foi possível verificar as versões (", ["status"], "). Tente novamente."],
->>>>>>> upstream/main
   "fd5639b545281ae6": "Não foi possível verificar atualizações.",
   "caa740edef55246a": "A verificação de atualizações demorou demais. Tente novamente.",
   "843add799b088347": "tamanho da fonte",
@@ -8527,7 +6798,7 @@
   "df5fdc7a4d8c2be3": ["em ", { "i": 1, "v": "v" }],
   "cd33167e7c49cac0": "Esta ação precisa de uma thread salva.",
   "bd011a70a5d3a000": "Não foi possível fazer pull",
-  "d1be1efe7bc69a89": "Enviar este relatório para a equipe do LibraOS Next?",
+  "4e0710d19dfc2e7e": "Enviar este relatório para a equipe do T3?",
   "bddfc683c21e1362": "Isto é tudo o que sai da sua máquina. Nada é enviado até você tocar em Enviar.",
   "bf19826f81484328": "Incluir a conversa",
   "ddb7e6f8ce99e657": "Somente quem pode executar agentes nesta máquina pode enviar ou recusar o relatório.",
@@ -8568,53 +6839,6 @@
   "bdbb9f9945e2b8cf": "Sair da tela cheia",
   "d3a4862f72c90c1e": "Este app não pode ser exibido.",
   "993cd6be4bbfd191": ["App ", ["server"]],
-<<<<<<< HEAD
-  "e9c0acfbae2d8a4e": [
-    "O app ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " está aberto em tela cheia"
-  ],
-  "dfc9e11501adf0a2": [
-    "O app ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " foi fechado"
-  ],
-  "7989f0baf0758d24": [
-    "O app ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " precisa de um servidor ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " mais recente neste ambiente. Atualize o servidor para usá-lo."
-  ],
-  "d71d9f0421ae5254": [
-    "O app ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " saiu da página e foi interrompido"
-  ],
-  "453dc3b2f0e25df0": [
-    "Não foi possível carregar o app ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "03266c0790a8be16": ["Sessão iniciada em ", ["server"]],
-=======
   "e9c0acfbae2d8a4e": ["O app ", { "i": 1, "v": "v" }, " está aberto em tela cheia"],
   "dfc9e11501adf0a2": ["O app ", { "i": 1, "v": "v" }, " foi fechado"],
   "7989f0baf0758d24": ["O app ", { "i": 1, "v": "v" }, " precisa de um servidor ", { "i": 2, "v": "v" }, " mais recente neste ambiente. Atualize o servidor para usá-lo."],
@@ -8622,7 +6846,6 @@
   "453dc3b2f0e25df0": ["Não foi possível carregar o app ", { "i": 1, "v": "v" }],
   "22061afc7cad5f74": "Endereço da página que o navegador abriu",
   "8aecbd38f1facf71": "Aprove o acesso no navegador. Depois ele abre uma página que pode não carregar: copie o endereço dessa página e cole aqui.",
->>>>>>> upstream/main
   "4740c38b2edd194d": "Somente leitura. Estes subagentes não aceitam mensagens.",
   "5a0125dd9241cdec": "Carregando…",
   "292cccd1075abd6e": "O provedor não tem registro de quais subagentes esta chamada iniciou.",
@@ -8975,14 +7198,8 @@
   "6548d89073d94bb4": [{ "i": 1, "v": "v" }, ". Abra o ChatGPT com a conta que você conectou."],
   "1f8486f9b5a75976": "Não foi possível salvar o acesso ao uso",
   "411d9136c9e0dae3": "Mostrar o uso dos agentes?",
-<<<<<<< HEAD
-  "eecaa297be39df13": "O LibraOS Next lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
-  "16d1331d666983ae": "Você pode mudar isso para cada agente em Configurações → Provedores, na web ou no desktop.",
-  "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
-=======
   "099d3beda52fbffc": "Escolha os agentes cujo uso o T3 Code pode ler.",
   "203a9c38bae061ea": "Você pode alterar isso em Configurações → Provedores.",
->>>>>>> upstream/main
   "a4620bf76d66be52": "Permitir",
   "25c7d7571a5d3ccf": "Não permitir",
   "f1a98f131e72cfba": "offline",
@@ -9044,160 +7261,16 @@
   "7b24d6356be51736": "Iniciar ditado",
   "6cd19936ba9f9f89": "Tentar o ditado novamente",
   "136e886dfbe5951a": "O gravador de voz não está pronto. Tente novamente.",
-  "5789a72513329d37": "Atualize o LibraOS Next para transcrever em um ambiente.",
+  "8aa3e3ac3bbc5255": "Atualize o T3 Code para transcrever em um ambiente.",
   "60fbd9ca94b40a70": ["Motivo para ", ["title"]],
   "15cf3d003cde7ed7": [{ "i": 1, "v": "v" }, " precisa de um motivo."],
   "9de4e24c9273b496": "Esta conexão pode ler execuções, mas não respondê-las.",
-<<<<<<< HEAD
-  "de0fac3298075778": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · iniciada",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "4706e84535c91ec9": [
-    "por você,",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "182751b6ee839a4a": [
-    "respondida",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9697d26849df3c8d": [
-    "por ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
-  "3225144f794b8aee": "Não foi possível pedir acesso às notificações. Tente de novo.",
-  "9ec4c14f3ee8550d": "O acesso às notificações está ativado, mas este celular ainda não conseguiu se registrar no LibraOS. As notificações começam assim que ele conseguir.",
-  "26ae6612a66dafeb": "As notificações estão desativadas para este app. Abra os Ajustes para permiti-las.",
-  "c6897c16eab61f9e": "Avisar sobre meus agentes",
-  "b87629d4ee30350d": "Quando um agente precisa de você, termina ou falha.",
-  "7928b21cbe6ba109": "Indisponível neste celular.",
-  "13a889242f0d2f33": "Para parar as notificações, desative-as para este app nos Ajustes.",
-  "fef21943cca25e60": "Ocultar nomes nas notificações",
-  "9a2446c8f537ec42": "Uma notificação diz que um agente precisa de você, sem o nome da conversa ou do projeto.",
-  "75b0ece088f1f687": "Não foi possível conectar ao LibraOS.",
-  "e4fdc684e04b5b53": "O código de login expirou. Comece de novo.",
-  "174b19f6aab1b13f": "O login não foi aprovado.",
-  "adaecc6c9109dcb7": "Este dispositivo foi desconectado da sua conta LibraOS. Entre de novo.",
-  "821e6fcdec84ff7e": "O LibraOS não conseguiu concluir o login. Tente de novo.",
-  "a053db9b0952e00b": "Abrir o LibraOS de novo",
-  "10455d86a7958f3d": "Seus computadores",
-  "3afd82f38c67ae75": "Todos os seus computadores estão no app",
-  "1b475b0d9536c63f": "Um computador aparece quando você ativa o acesso remoto nele e ele está online.",
-  "334faade19f3036f": "Aguardando aprovação. Nesse computador, abra os Ajustes, depois Celular, e aprove este dispositivo.",
-  "56ede0b47469eb0a": "Offline. Abra o LibraOS Next nesse computador.",
-  "e574c18a59dfdad6": "O LibraOS não conseguiu verificar este computador.",
-  "40832d7f0db28477": "Entre e todo computador com o acesso remoto ativado aparece neste app, pronto para abrir. Sem código para escanear.",
-  "99f1cd1afd4b1cba": [
-    "Aprove o login no navegador. Confira se a página mostra",
-    " ",
-    {
-      "t": "Text",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "850ae2363ae260c7": "Seus computadores com acesso remoto ativado aparecem no app. Veja quais estão faltando.",
-  "9c8fad5c722ca604": "Todos os seus computadores com acesso remoto ativado aparecem aqui. Sem código para escanear.",
-  "cd0d6312ee316447": "Ou use sua conta LibraOS",
-  "01c044d3cc5eb8d4": "Esse código não confere. Verifique o e-mail e tente de novo.",
-  "7a34ddce15f6aea9": "Esse código expirou. Peça um novo.",
-  "376a730896323f5b": "Sua equipe ainda tem membros. Remova-os no LibraOS Console e depois exclua a conta.",
-  "bc82a4cb6c395b4b": "Muitas tentativas. Aguarde um momento e tente de novo.",
-  "c169856ffea98060": "A exclusão da conta não está disponível aqui. Use o LibraOS Console em um navegador.",
-  "f2c2c89a8744ad08": "O LibraOS não conseguiu fazer isso. Tente de novo.",
-  "6fa4865e2de33193": "Enviar um código por e-mail",
-  "bfb09ac27fe7a4ad": "Código do e-mail",
-  "018515cd12048d96": "Excluir minha conta",
-  "51588e8f608309f2": "Enviar um novo código",
-  "c5f090fb79790062": "Você saiu da equipe",
-  "d6b54e211f76f6af": "Sua conta foi excluída",
-  "5ce2f308903d7978": "Este celular foi desconectado. A conta da equipe e seus computadores continuam.",
-  "0263efcedfb9b44c": [
-    "Este celular foi desconectado. Para recuperar a conta, entre no LibraOS Console em um navegador antes de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Depois desse dia, seus dados pessoais são apagados."
-  ],
-  "08a0a6bfd9e7d2ff": "Excluir sua conta LibraOS desconecta todos os seus dispositivos, tira seus computadores do acesso remoto, revoga suas chaves e cancela qualquer assinatura sem reembolso.",
-  "d86440079dcad5d0": "Por 30 dias você pode recuperar a conta entrando no LibraOS Console. Depois disso, seus dados pessoais são apagados. Seus computadores e o código neles não são afetados.",
-  "1283047db9c030ef": [
-    "Para confirmar, o LibraOS envia um código para ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "a5ddc1b7d527c07a": [
-    "Digite o código de seis dígitos que o LibraOS enviou para ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "b2f30b8585f70632": "Ver seus computadores LibraOS",
-  "4f026c59a11f31e4": [
-    "O acesso remoto não está ativado na sua conta, então este telefone não consegue acessar ",
-    ["host"],
-    " pelo relay. Peça ao seu administrador para ativá-lo."
-  ],
-  "2e3e05b0bb8e0aa4": [
-    ["host"],
-    " já tem tantos celulares e navegadores quanto seu plano do LibraOS permite. Remova um em Configurações → Celular em ",
-    ["host"],
-    " ou escolha um plano com mais."
-  ],
-  "269467287076e542": [
-    ["host"],
-    " não deixa mais este telefone entrar pelo relay. Pareie de novo com um novo link de pareamento de ",
-    ["host"],
-    "."
-  ],
-  "dcd55731ce6abbcb": "Conectado pelo relay",
-  "d4d3d4b16c361413": "Conectado diretamente",
-  "c7c2409fc88fbd80": "Não foi possível salvar as chaves do relay no chaveiro.",
-  "d7fa329613dd1afb": "Esse computador já tem tantos celulares e navegadores quanto seu plano do LibraOS permite. Remova um em Configurações → Celular nesse computador ou escolha um plano com mais.",
-  "e81c35601aa951c1": "O acesso remoto não faz parte do seu plano do LibraOS, então este celular não consegue acessar esse computador pelo relay.",
-=======
   "f1ae872f1ad79221": ["Conectar ", ["machine"]],
   "c91c0d0d26e881d1": "Poucos prompts.",
   "e1b3ecf86793b1be": "Seu ano no T3 Code.",
   "c404674ac931b4cd": "Conectando…",
   "90f46dbf8782cfde": "Conectar",
   "1787dd2b8d4ac56f": "Conectar dispositivos",
->>>>>>> upstream/main
   "f86e230035fbc5eb": "Filtrar issues",
   "34bb3200495d37ad": "Filtrar pull requests",
   "51e4c77f8ed218f0": [["list", "select", { "other": "Não foi possível aplicar a visualização de issues", "pullRequest": "Não foi possível aplicar a visualização de PR" }]],
@@ -9266,10 +7339,6 @@
   "a8820c942835b549": "Remover desta thread",
   "91a95f78cd6ddb01": "O repositório continua rastreado pelo projeto",
   "7972b771c0723991": "Não é um repositório Git",
-  "22f94204f5874297": [
-    ["folder"],
-    " não está em um repositório Git. O projeto funciona, mas worktrees e checkpoints precisam do Git."
-  ],
   "807d91669205d59a": [["branch"], " · Limpo"],
   "208c7decf40ae86b": [["branch"], " · ", ["count", "plural", { "one": [["count"], " arquivo"], "other": [["count"], " arquivos"] }], " · +", ["insertions"], " −", ["deletions"]],
   "dc702d4d869058ac": ["Não foi possível adicionar ", ["name"]],
@@ -9330,6 +7399,7 @@
   "d94081fe7365f85b": "Não foi possível adicionar a máquina:",
   "a91876ba6f77c9da": "Não foi possível rejeitar a máquina.",
   "9d4f6d521e23b390": "Não foi possível rejeitar a máquina:",
+  "92ec6fee3f2afee1": "Entre no T3 Connect antes de adicionar ou rejeitar uma máquina.",
   "53d86c6c1d6bd54c": "Adicione-a apenas se a máquina mostrar este código.",
   "ed5a32eddd489a9d": "Aguardando a máquina se conectar",
   "60886391b6fa0380": "A chave desta solicitação não corresponde. Rejeite-a.",
@@ -9383,82 +7453,6 @@
   "d026e4c5624bd14c": ["Fixar ", ["title"]],
   "4b3c32488aeb6888": ["A sessão deste dispositivo em ", ["host"], " expirou"],
   "4f999b756625e3c9": ["O acesso deste dispositivo a ", ["host"], " foi revogado"],
-<<<<<<< HEAD
-  "dfb03272fb1da129": ["O LibraOS Next em ", ["host"], " não recebeu o login deste dispositivo"],
-  "92478638ecf7be50": "The hosted relay rejected this device's sign-in proof",
-  "59be59f5ebe49880": [
-    "O LibraOS Next em ",
-    ["host"],
-    " rejeitou a prova de login deste dispositivo"
-  ],
-  "7550964eb1777494": [["host"], " não está vinculado à sua conta do hosted relay"],
-  "3d3c3843a5949923": "The hosted relay returned an error",
-  "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
-  "cb322cc4e9e8f8d7": ["O LibraOS Next em ", ["host"], " não aceitou este dispositivo"],
-  "049ff2263e4bbd34": ["O LibraOS Next em ", ["host"], " não respondeu"],
-  "75e7022e0218e49d": [
-    "Em ",
-    ["host"],
-    ", verifique Configurações > Compartilhamento e acesso ou execute `lnext connect status`."
-  ],
-  "1e015b90bc1a3930": "Conecte este dispositivo à internet. O LibraOS Next se reconecta sozinho.",
-  "26a2b760b717a386": "Aguarde um momento. O LibraOS Next tenta novamente sozinho.",
-  "a7f2236d73764c98": "Se continuar aguardando, recarregue ou reinicie o LibraOS Next neste dispositivo.",
-  "296de0abdaad2844": [
-    "A sessão deste dispositivo em ",
-    ["host"],
-    " expirou. Pareie-o novamente com um novo link de pareamento de ",
-    ["host"],
-    "."
-  ],
-  "055014fc8f5555d6": [
-    "O acesso deste dispositivo a ",
-    ["host"],
-    " foi revogado. Tente novamente ou aprove este dispositivo novamente em ",
-    ["host"],
-    "."
-  ],
-  "f74bda2f439dc17e": [
-    "O acesso deste dispositivo a ",
-    ["host"],
-    " foi revogado. Pareie-o novamente com um novo link de pareamento de ",
-    ["host"],
-    "."
-  ],
-  "2b4f86ee2a7a75d7": "Retry. If it keeps failing, sign out of the hosted relay and sign in again.",
-  "16c7db717f07a9cc": [
-    "Verifique se um proxy reverso na frente de ",
-    ["host"],
-    " está removendo o cabeçalho Authorization ou pareie este dispositivo novamente com um novo link de pareamento de ",
-    ["host"],
-    "."
-  ],
-  "f6b8265f592c9ff9": [
-    "Tente novamente. Se continuar falhando, verifique qualquer proxy entre este dispositivo e ",
-    ["host"],
-    " ou pareie este dispositivo novamente."
-  ],
-  "809cd3a1fdded7b2": "Verifique se este dispositivo está conectado à mesma conta do hosted relay que o host.",
-  "12797fd6e9b36e5e": [
-    "On ",
-    ["host"],
-    ", open Settings > Sharing & access and turn the hosted relay on."
-  ],
-  "f71771bf91dbd711": "Aguarde um minuto. O LibraOS Next tenta novamente sozinho.",
-  "872740e605775358": "Aguarde alguns minutos. O LibraOS Next tenta novamente sozinho.",
-  "be9c037310085460": [
-    "O login deste dispositivo em ",
-    ["host"],
-    " não concede o acesso necessário. Pareie-o novamente com um link de pareamento de ",
-    ["host"],
-    " que conceda as permissões necessárias."
-  ],
-  "2f8606bd90a3210c": [
-    "LibraOS Next on ",
-    ["host"],
-    " did not accept this device's sign-in. Retry, or sign out of the hosted relay and sign in again."
-  ],
-=======
   "2c0262f6931c8c4d": ["O T3 Code em ", ["host"], " não recebeu o login deste dispositivo"],
   "96b19540d3b0d48b": "O T3 Connect rejeitou a prova de login deste dispositivo",
   "133b5b6c6db541b9": ["O T3 Code em ", ["host"], " rejeitou a prova de login deste dispositivo"],
@@ -9473,13 +7467,11 @@
   "cfce15ec99663778": ["O login deste dispositivo em ", ["host"], " não concede o acesso necessário. Tente novamente ou saia do T3 Connect e faça login novamente."],
   "be9c037310085460": ["O login deste dispositivo em ", ["host"], " não concede o acesso necessário. Pareie-o novamente com um link de pareamento de ", ["host"], " que conceda as permissões necessárias."],
   "a424fe10a4cfed9d": ["O T3 Code em ", ["host"], " não aceitou o login deste dispositivo. Tente novamente ou saia do T3 Connect e faça login novamente."],
->>>>>>> upstream/main
   "57b997ea239b01eb": "O ambiente não recebeu credenciais para esta solicitação.",
   "4e35f20768655e8d": "A sessão do ambiente expirou.",
   "3db2fe8775c0c11c": "A sessão do ambiente foi revogada.",
   "dfed99393c514126": "Esta sessão do ambiente expirou. Atualize a página ou pareie este dispositivo novamente.",
   "e86e515f1ecc08b7": "Esta sessão do ambiente foi revogada. Pareie este dispositivo novamente para restaurar o acesso.",
-  "649dd139b0eb3484": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o LibraOS Next.",
   "efe351f7ec99eea8": "Não foi possível ler esta resposta.",
   "15dd6ee655517763": "Não foi possível retomar a leitura.",
   "e91952ce5869d80c": "agora",
@@ -9551,7 +7543,7 @@
   "06159fe223ae0433": "Pular blocos de código",
   "95be9183d2878d55": "Parar prévia",
   "92d17671e6a4dff8": "Reproduzir prévia",
-  "3dbccec4272b083c": "Este é o LibraOS Next. A resposta do seu agente está pronta para ser lida em voz alta.",
+  "184c28e16922152d": "Este é o T3 Code. A resposta do seu agente está pronta para ser lida em voz alta.",
   "8ed56457c94b3078": "É executado no ambiente selecionado, então as respostas são lidas sem sair dele.",
   "635dac88b4f0e978": ["Cancelar o download de ", ["name"]],
   "f3df412f1662e110": [["percent"], "% baixado"],
@@ -9622,21 +7614,23 @@
   "3191668c53a48a74": "Parar de gravar vídeo",
   "b3e9819921187846": "Não foi possível abrir a câmera.",
   "ee904ce2d9eb12e8": "Não foi possível carregar esta imagem.",
+  "3b4425712658dc07": "Permita que o T3 Code adicione fotos nos Ajustes.",
   "9cbfb8fc9be6b579": ["Monitorando os pull requests ", ["references"]],
   "8aa9ad39cfb09049": "O relay está limitando as atualizações de atividade do agente deste ambiente.",
+  "a00650204a67f954": "Só é possível parear diretamente um endereço encontrado pelo T3 Connect.",
   "3706b4712aa54731": "Conecte-se a este ambiente antes de parear diretamente.",
-  "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",
-  "638fcf0dbed30eb5": "Atualize o LibraOS Next neste ambiente para parear diretamente.",
+  "19ec7f443ee94399": "Atualize o T3 Code neste ambiente para parear diretamente.",
   "2f27f3ecb9bf8c15": ["O ambiente não conseguiu emitir um código de pareamento: ", ["cause"]],
   "fdf05ae83a79abfe": "Este ambiente não está mais salvo.",
   "515cd49a93147b17": "Este dispositivo não conseguiu assinar a solicitação de pareamento.",
-  "c2cf06416f8ce5e2": "You signed out of the hosted relay while pairing.",
   "e0714695efb14842": "encontrado automaticamente",
   "ef47854ab3206640": "Pareando…",
   "38d7dab5d4d934bd": "Parear diretamente",
+  "4d46008614db6682": "Conecte-se a este ambiente pelo T3 Connect antes de parear diretamente.",
+  "392aee0f679754d8": "Você saiu do T3 Connect durante o pareamento.",
   "7277ba8fdbec9bf4": "pareado diretamente",
   "e5b172ccc7d67441": "Pareado diretamente",
-  "27247ca1d816a065": "Removido quando você sai do LibraOS ou troca de conta.",
+  "58e50732a57c3e94": "Removido quando você sai do T3 Connect ou troca de conta.",
   "5a6ecd53c23f1ef1": [["address"], " · pareado diretamente"],
   "d26940b4c84bc412": "Não foi possível parear diretamente",
   "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
@@ -9694,8 +7688,8 @@
   "36f90da0385c22bf": ["Conectando a ", ["target"], "…"],
   "a225a064cdcfc41a": [["target"], " ainda não aprovou este dispositivo."],
   "9a0dec0467a9d35e": ["Não foi possível conectar a ", ["target"], "."],
-  "c860039bdfaa1b0e": [["target"], " não está online no LibraOS Next."],
-  "20bd36da29dcfe47": "Inicie o LibraOS Next lá e reconecte para vincular sem um código de pareamento.",
+  "308d0f4d21435be5": [["target"], " não está online no T3 Code."],
+  "8b02d3cdb4d6ac64": "Inicie o T3 Code lá e reconecte para vincular sem um código de pareamento.",
   "652e3e4292197762": "Só quando uma thread precisar de você",
   "c484a6192b725afd": "Aprovações, perguntas e falhas. Turnos concluídos ficam em silêncio.",
   "733b1f24386eec96": "Não foi possível atualizar as notificações",
@@ -9721,8 +7715,6 @@
   "3b2d9ef9d4799c03": "Abrir conversas",
   "a4b4399b75cd2179": "Mostra sua última mensagem no topo com a resposta abaixo, em vez de pular para o fim.",
   "b7a6a8d6c37949f6": ["Mover ", ["name"], " para outra máquina"],
-<<<<<<< HEAD
-=======
   "d181b3bad4079daa": [["count", "plural", { "one": ["Escreveu ", ["count"], " relatório de feedback do T3"], "other": ["Escreveu ", ["count"], " relatórios de feedback do T3"] }]],
   "e7c9da1231bedb7a": [["count", "plural", { "one": ["Tentou escrever ", ["count"], " relatório de feedback do T3"], "other": ["Tentou escrever ", ["count"], " relatórios de feedback do T3"] }]],
   "99d5c1ebf7b55fa5": [["status", "select", { "completed": "Escreveu feedback do T3", "declined": "Recusou-se a escrever feedback do T3", "failed": "Falha ao escrever feedback do T3", "inProgress": "Escrevendo feedback do T3", "other": "Escrevendo feedback do T3", "stopped": "Parou de escrever feedback do T3" }]],
@@ -9732,10 +7724,10 @@
     ["status", "select", { "completed": "Pesquisou ferramentas do T3", "declined": "Recusou-se a pesquisar ferramentas do T3", "failed": "Falha ao pesquisar ferramentas do T3", "inProgress": "Pesquisando ferramentas do T3", "other": "Pesquisando ferramentas do T3", "stopped": "Parou de pesquisar ferramentas do T3" }]
   ],
   "5743338afcf5b9ca": "Peça a um agente no T3 Code para criar um widget",
->>>>>>> upstream/main
   "16c8e9fab922a117": "Este widget foi excluído",
   "78ec8705c8d14b46": "Atualizado {time}",
   "90edb9eecfedfd91": "Widgets da Tela de Início",
+  "ae51556a21bc11d2": "Peça um widget a um agente, como “um widget com meus PRs abertos”. Depois, adicione o widget do T3 Code à sua Tela de Início e selecione-o.",
   "c543325e531ea56f": "A conexão caiu antes de os widgets carregarem.",
   "4d7489f5c0d58939": "O servidor deste ambiente ainda não oferece suporte a widgets da Tela de Início.",
   "1a6d5148c6afc7b2": "Carregando widgets…",
@@ -9753,42 +7745,21 @@
   "25bccb6a4e3571f5": "Essa conversa não carregou. Verifique se o ambiente dela está conectado.",
   "159da61a487ae4d0": ["Enviado para ", ["title"], "."],
   "200b4b8a0e780bff": "Esse projeto não carregou. Verifique se o ambiente dele está conectado.",
-<<<<<<< HEAD
-  "102b2f28a7192559": "O LibraOS Next não conseguiu ler as branches do projeto. Tente de novo.",
-  "bde35a67a94a3e42": [
-    "Chat salvo em ",
-    ["project"],
-    ". Ele começa quando o ambiente se conectar."
-  ],
-=======
   "bde35a67a94a3e42": ["Chat salvo em ", ["project"], ". Ele começa quando o ambiente se conectar."],
->>>>>>> upstream/main
   "6310de4b0aa9e385": ["Chat iniciado em ", ["project"], "."],
   "af14d98ea14638ce": [["title"], " iniciado."],
-  "0ebc5be4cbf67eb7": "O LibraOS Next não conseguiu fazer isso.",
+  "96443cf98fb8d972": "O T3 Code não conseguiu fazer isso.",
+  "d1ff4e050cceab22": "Demorou demais, então o T3 Code não fez isso. Tente de novo.",
+  "62fbb03140bb2a52": "O T3 Code não conseguiu ler as branches do projeto. Tente de novo.",
   "f4b11cba3f95acdb": "Widget da Tela de Início",
   "3de27c47288a73e8": "Carregando widget…",
   "79660b93d914e497": "Este widget foi excluído.",
   "c9dfe145a351c5d0": "Widget da Tela de Início",
   "2c8c9a369371dbc7": "Widgets da Tela de Início não são compatíveis com este app.",
   "6759f4c70136add9": "Adicionar à Tela de Início",
-<<<<<<< HEAD
-  "486eb0c0537c44c7": [
-    "Toque e segure um espaço vazio da tela inicial, toque em Widgets e adicione o Custom Widget do LibraOS Next. Depois, escolha “",
-    ["title"],
-    "”."
-  ],
-  "417f45a3dfbd052d": [
-    "Toque e segure um espaço vazio da Tela de Início, toque em Editar e depois em Adicionar Widget. Busque LibraOS Next e adicione Custom Widget. Depois, toque e segure o widget, toque em Editar Widget e escolha “",
-    ["title"],
-    "”."
-  ],
-  "4db0f99622091c2c": "Não foi possível carregar este widget. Verifique se o ambiente dele está conectado.",
-=======
   "24efeff49e81ac53": ["Toque e segure um espaço vazio da Tela de Início, toque em Editar e depois em Adicionar Widget. Busque T3 Code e adicione Custom Widget. Depois, toque e segure o widget, toque em Editar Widget e escolha “", ["title"], "”."],
   "4db0f99622091c2c": "Não foi possível carregar este widget. Verifique se o ambiente dele está conectado.",
   "443675ffe9650859": ["Toque e segure um espaço vazio da tela inicial, toque em Widgets e adicione o Custom Widget do T3 Code. Depois, escolha “", ["title"], "”."],
->>>>>>> upstream/main
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta.",
   "0a0aefcbfebac904": [["hop"], " · Falhou"],

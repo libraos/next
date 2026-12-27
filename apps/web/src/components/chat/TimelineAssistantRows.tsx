@@ -77,8 +77,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     const items = readThreadTurnItems(threadRef);
     const visited = agentWorkingDirectories(items, reply, markdownCwd);
     return {
-      git: () =>
-        agentGitDirectories(items, reply, markdownCwd, [markdownCwd, ...visited]),
+      git: () => agentGitDirectories(items, reply, markdownCwd, [markdownCwd, ...visited]),
       worked: [
         () => visited,
         async () =>
@@ -86,10 +85,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             items,
             reply,
             [markdownCwd, ...visited],
-            await readEnvironmentThreadsWithFamily(
-              threadRef.environmentId,
-              reply.sourceThreadId,
-            ),
+            await readEnvironmentThreadsWithFamily(threadRef.environmentId, reply.sourceThreadId),
           ),
       ],
     };

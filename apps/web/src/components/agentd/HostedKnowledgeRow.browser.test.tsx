@@ -1,4 +1,8 @@
-import { AgentdHostedKnowledgeError, type AgentdHostedKnowledgePreview, type AgentdHostedKnowledgeStatus } from "@t3tools/contracts/agentdHostedKnowledge";
+import {
+  AgentdHostedKnowledgeError,
+  type AgentdHostedKnowledgePreview,
+  type AgentdHostedKnowledgeStatus,
+} from "@t3tools/contracts/agentdHostedKnowledge";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import { expect, it, vi } from "vite-plus/test";

@@ -5,7 +5,11 @@ import { AgentdCommandError, type AgentdCloudSetup } from "@t3tools/contracts/ag
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { libraosOwnerCredits } from "@t3tools/contracts/libraosGateway";
 import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
-import { ProviderDriverKind, type ProviderInstanceConfig, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  ProviderDriverKind,
+  type ProviderInstanceConfig,
+  ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
 import { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { readCustomModelEntries } from "@t3tools/shared/model";
@@ -29,7 +33,9 @@ import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import type * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
 
 import { type AccountKey, makeWorkspaces } from "../agentd/agentdWorkspaces.ts";
 import { AgentdBridge } from "../agentd/AgentdBridge.ts";

@@ -1,5 +1,9 @@
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import type { AgentdWorkspaceCredential, AgentdWorkspaceCredentialHere, AgentdWorkspaceCredentialItem } from "@t3tools/contracts/agentd";
+import type {
+  AgentdWorkspaceCredential,
+  AgentdWorkspaceCredentialHere,
+  AgentdWorkspaceCredentialItem,
+} from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, Var } from "gt-react";
 import { useEffect, useState, type ReactNode } from "react";

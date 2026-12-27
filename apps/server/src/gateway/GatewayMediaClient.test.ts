@@ -2,7 +2,8 @@ import { assert, it } from "@effect/vitest";
 import type { GatewayMediaFailure } from "@t3tools/contracts/gatewayMediaMcp";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpClient from "effect/http/HttpClient";
 
 import {
   detectVideoDialect,

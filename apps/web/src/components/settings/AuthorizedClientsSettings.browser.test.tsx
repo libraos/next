@@ -217,9 +217,7 @@ describe("PairingLinkListRow", () => {
       await expect.element(screen.getByRole("button", { name: "Copied" })).toBeVisible();
       const copied = write.mock.calls[0]![0];
       expect(new URL(copied).origin).toBe(origin);
-      expect(readRelayRouteFromUrl(copied)?.deviceToken).toBe(
-        relayed ? "device-token" : undefined,
-      );
+      expect(readRelayRouteFromUrl(copied)?.deviceToken).toBe(relayed ? "device-token" : undefined);
     } finally {
       vi.unstubAllEnvs();
     }

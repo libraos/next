@@ -1,6 +1,18 @@
 // This computer's server for the folders outside Git and their copies (core#2185): it answers the
 // app from the state a test sets, and keeps what the app asked.
-import { type AgentdFolderSync, type AgentdFolderSyncAnswerDeletionInput, type AgentdFolderSyncCheck, type AgentdFolderSyncDeletionAnswered, AgentdFolderSyncError, AgentdFolderSyncId, type AgentdFolderSyncSave, type AgentdFolderSyncStarted, type AgentdFolderSyncStartInput, type AgentdFolderSyncUndoInput, type AgentdFolderSyncUndone } from "@t3tools/contracts/agentdFolderSync";
+import {
+  type AgentdFolderSync,
+  type AgentdFolderSyncAnswerDeletionInput,
+  type AgentdFolderSyncCheck,
+  type AgentdFolderSyncDeletionAnswered,
+  AgentdFolderSyncError,
+  AgentdFolderSyncId,
+  type AgentdFolderSyncSave,
+  type AgentdFolderSyncStarted,
+  type AgentdFolderSyncStartInput,
+  type AgentdFolderSyncUndoInput,
+  type AgentdFolderSyncUndone,
+} from "@t3tools/contracts/agentdFolderSync";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { WS_METHODS } from "@t3tools/contracts/rpc";

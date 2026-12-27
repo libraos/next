@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { minuteTick, secondTick, toServerClock } from "@t3tools/client-runtime/clock";
-import type { AgentdApproval, AgentdRunsOn, AgentdTask, AgentdTaskRow } from "@t3tools/contracts/agentd";
+import type {
+  AgentdApproval,
+  AgentdRunsOn,
+  AgentdTask,
+  AgentdTaskRow,
+} from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";

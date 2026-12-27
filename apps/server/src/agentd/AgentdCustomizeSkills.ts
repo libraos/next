@@ -1,4 +1,10 @@
-import { AgentdCustomizeError, type AgentdCustomizeErrorReason, type AgentdSkillDetail, type AgentdSkillRef, type AgentdSkillSetEnabledInput } from "@t3tools/contracts/agentdCustomize";
+import {
+  AgentdCustomizeError,
+  type AgentdCustomizeErrorReason,
+  type AgentdSkillDetail,
+  type AgentdSkillRef,
+  type AgentdSkillSetEnabledInput,
+} from "@t3tools/contracts/agentdCustomize";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider, ServerProviderSkill } from "@t3tools/contracts/server";

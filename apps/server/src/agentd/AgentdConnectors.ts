@@ -1,8 +1,33 @@
-import { McpServerName, type McpServerConfig, type ResolvedMcpServer } from "@t3tools/contracts/agentTools";
-import { type AgentdConnector, type AgentdConnectorAddInput, type AgentdConnectorConnectCompleteInput, type AgentdConnectorConnectInput, type AgentdConnectorConnectStarted, type AgentdConnectorProbe, type AgentdConnectorProbeInput, type AgentdConnectorRef, type AgentdConnectors, type AgentdConnectorSetEnabledInput, type AgentdConnectorsListInput, type AgentdCustomizeAgentConnectors, AgentdCustomizeError, type AgentdCustomizeErrorReason, type AgentdConnectorSignIn } from "@t3tools/contracts/agentdCustomize";
+import {
+  McpServerName,
+  type McpServerConfig,
+  type ResolvedMcpServer,
+} from "@t3tools/contracts/agentTools";
+import {
+  type AgentdConnector,
+  type AgentdConnectorAddInput,
+  type AgentdConnectorConnectCompleteInput,
+  type AgentdConnectorConnectInput,
+  type AgentdConnectorConnectStarted,
+  type AgentdConnectorProbe,
+  type AgentdConnectorProbeInput,
+  type AgentdConnectorRef,
+  type AgentdConnectors,
+  type AgentdConnectorSetEnabledInput,
+  type AgentdConnectorsListInput,
+  type AgentdCustomizeAgentConnectors,
+  AgentdCustomizeError,
+  type AgentdCustomizeErrorReason,
+  type AgentdConnectorSignIn,
+} from "@t3tools/contracts/agentdCustomize";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { ClaudeSettings, CodexSettings, resolveProviderInstanceEnabled, type ServerSettings as ServerSettingsValue } from "@t3tools/contracts/settings";
+import {
+  ClaudeSettings,
+  CodexSettings,
+  resolveProviderInstanceEnabled,
+  type ServerSettings as ServerSettingsValue,
+} from "@t3tools/contracts/settings";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";

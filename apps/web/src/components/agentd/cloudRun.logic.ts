@@ -1,4 +1,8 @@
-import { AgentdGitHubRepository, type AgentdWorkspace, type AgentdWorkspaceDefaults } from "@t3tools/contracts/agentd";
+import {
+  AgentdGitHubRepository,
+  type AgentdWorkspace,
+  type AgentdWorkspaceDefaults,
+} from "@t3tools/contracts/agentd";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";

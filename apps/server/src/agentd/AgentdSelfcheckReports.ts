@@ -1,4 +1,10 @@
-import { AgentdCommandError, type AgentdError, type AgentdSelfcheck, type AgentdSelfcheckSendInput, type AgentdSelfcheckSent } from "@t3tools/contracts/agentd";
+import {
+  AgentdCommandError,
+  type AgentdError,
+  type AgentdSelfcheck,
+  type AgentdSelfcheckSendInput,
+  type AgentdSelfcheckSent,
+} from "@t3tools/contracts/agentd";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";

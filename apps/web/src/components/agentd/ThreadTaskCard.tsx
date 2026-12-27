@@ -1,7 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AgentdCommandError, type AgentdHandoffId, type AgentdProgressEvent, type AgentdTask, type AgentdTaskRow, type AgentdWorkerTool } from "@t3tools/contracts/agentd";
+import {
+  AgentdCommandError,
+  type AgentdHandoffId,
+  type AgentdProgressEvent,
+  type AgentdTask,
+  type AgentdTaskRow,
+  type AgentdWorkerTool,
+} from "@t3tools/contracts/agentd";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import { useNavigate } from "@tanstack/react-router";

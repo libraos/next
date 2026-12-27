@@ -4,7 +4,7 @@ import type { AgentdCloudSetup } from "@t3tools/contracts/agentd";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { LibraosCloudRoute, LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

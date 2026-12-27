@@ -11,7 +11,7 @@ import {
   nextLibraosReading,
 } from "@t3tools/shared/usageLimits";
 import { libraosCopy } from "@t3tools/shared/usageLimitsCopy";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react";
 import { useState } from "react";
 

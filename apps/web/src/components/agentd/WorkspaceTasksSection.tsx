@@ -1,4 +1,9 @@
-import type { AgentdTask, AgentdTaskRow, AgentdTaskVerdict, AgentdWorkspaceTasks } from "@t3tools/contracts/agentd";
+import type {
+  AgentdTask,
+  AgentdTaskRow,
+  AgentdTaskVerdict,
+  AgentdWorkspaceTasks,
+} from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";

@@ -102,10 +102,7 @@ import {
   WorkflowIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
-import {
-  openStartTaskDialog,
-  useCanStartTask,
-} from "./agentd/StartTaskDialog";
+import { openStartTaskDialog, useCanStartTask } from "./agentd/StartTaskDialog";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
@@ -3526,8 +3523,7 @@ function OpenCommandPaletteDialog(props: {
   const addShortcutLabel = hasHighlightedBrowseItem ? `${submitModifierLabel} Enter` : "Enter";
   const hasHighlightedNewProjectItem = useStore(
     highlight,
-    ({ value }) =>
-      newProjectFlow !== null && !isChoosingNewProjectFolder && value !== null,
+    ({ value }) => newProjectFlow !== null && !isChoosingNewProjectFolder && value !== null,
   );
   const isPublishToggleHighlighted = useStore(
     highlight,

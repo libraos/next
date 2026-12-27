@@ -8,7 +8,13 @@ import {
   reserveRecord,
   submissionMarker,
 } from "./agentdCloudSubmissions.ts";
-import type { AgentdCloudTaskInput, AgentdConnectAgentInput, AgentdPermissionMode, AgentdStartTaskInput, AgentdWorkerTool } from "@t3tools/contracts/agentd";
+import type {
+  AgentdCloudTaskInput,
+  AgentdConnectAgentInput,
+  AgentdPermissionMode,
+  AgentdStartTaskInput,
+  AgentdWorkerTool,
+} from "@t3tools/contracts/agentd";
 import type { CustomGatewayFormat } from "@t3tools/contracts/customGateway";
 
 // Every agentd command the server runs, as a fixed argument list. Client text reaches one only as a

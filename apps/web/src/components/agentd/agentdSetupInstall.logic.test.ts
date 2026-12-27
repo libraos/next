@@ -1,5 +1,8 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { type DesktopEnvironmentBootstrap, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
+import {
+  type DesktopEnvironmentBootstrap,
+  PRIMARY_LOCAL_ENVIRONMENT_ID,
+} from "@t3tools/contracts/ipc";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { installAgentdBeforeSetup } from "./agentdSetupInstall.logic";

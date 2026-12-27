@@ -1,4 +1,25 @@
-import type { AgentdApproval, AgentdApprovalListJson, AgentdDoctorJson, AgentdHandoffListJsonRow, AgentdHandoffProgressJson, AgentdHandoffShowJson, AgentdHolder, AgentdInboxItem, AgentdInboxListJson, AgentdPerson, AgentdProgressEvent, AgentdRunsOn, AgentdStatus, AgentdTask, AgentdTaskChanges, AgentdTaskProgress, AgentdTaskRow, AgentdUserListJson, AgentdWhoJson, AgentdWorkerTool } from "@t3tools/contracts/agentd";
+import type {
+  AgentdApproval,
+  AgentdApprovalListJson,
+  AgentdDoctorJson,
+  AgentdHandoffListJsonRow,
+  AgentdHandoffProgressJson,
+  AgentdHandoffShowJson,
+  AgentdHolder,
+  AgentdInboxItem,
+  AgentdInboxListJson,
+  AgentdPerson,
+  AgentdProgressEvent,
+  AgentdRunsOn,
+  AgentdStatus,
+  AgentdTask,
+  AgentdTaskChanges,
+  AgentdTaskProgress,
+  AgentdTaskRow,
+  AgentdUserListJson,
+  AgentdWhoJson,
+  AgentdWorkerTool,
+} from "@t3tools/contracts/agentd";
 
 import { cloudJobNote } from "./agentdCloud.ts";
 import { cloudPullRequest } from "./agentdCloudReview.ts";

@@ -3,7 +3,11 @@ import * as NodeFS from "node:fs";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- fstat, fchmod and read on one descriptor.
 import * as NodeFSP from "node:fs/promises";
 
-import { AgentdCommandError, type AgentdCloudKeyFileCheck, type AgentdCloudKeyFileInput } from "@t3tools/contracts/agentd";
+import {
+  AgentdCommandError,
+  type AgentdCloudKeyFileCheck,
+  type AgentdCloudKeyFileInput,
+} from "@t3tools/contracts/agentd";
 import * as Effect from "effect/Effect";
 
 // Which provider's key a Cloud Workers key file holds, read from its first bytes only, before the
