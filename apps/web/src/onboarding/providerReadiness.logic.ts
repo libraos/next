@@ -1,22 +1,16 @@
-<<<<<<< HEAD
 import {
+  makeBinaryPathSetting,
   ClaudeSettings,
   CodexSettings,
-  makeBinaryPathSetting,
-  type ExecutionEnvironmentPlatformOs,
-  type ServerProvider,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import {
   vendorCliInstallCommand,
   type VendorCliInstallDriver,
 } from "@t3tools/shared/vendorCliInstall";
-=======
 import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { ExecutionEnvironmentPlatformOs } from "@t3tools/contracts/environment";
 import type { ServerProvider } from "@t3tools/contracts/server";
-import { ClaudeSettings, CodexSettings, type ServerSettings } from "@t3tools/contracts/settings";
->>>>>>> upstream/main
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

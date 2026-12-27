@@ -1,11 +1,8 @@
-<<<<<<< HEAD
-import { EnvironmentId, PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
 import { createRelayRouter } from "@t3tools/relay-session/deviceRouter";
 import { relayBaseUrl } from "@t3tools/relay-session/route";
 import { makeTestHost } from "@t3tools/relay-session/testing";
-=======
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
->>>>>>> upstream/main
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Atom from "effect/reactivity/Atom";
 import * as AsyncResult from "effect/reactivity/AsyncResult";

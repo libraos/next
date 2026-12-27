@@ -41,15 +41,12 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-<<<<<<< HEAD
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import * as Hex from "effect/encoding/Hex";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-=======
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
->>>>>>> upstream/main
 
 import * as SshAuth from "./auth.ts";
 import {
@@ -720,40 +717,15 @@ T3_RUNTIME_DIR="$HOME/.t3/runtime/versions/$T3_ARCHIVE_VERSION"
 t3_runtime_ready() {
   [ -x "$T3_RUNTIME_DIR/t3" ] && [ "$(cat "$T3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$T3_ARCHIVE_VERSION" ]
 }
-<<<<<<< HEAD
-if ! t3_runtime_ready; then
-  mkdir -p "$HOME/.t3/runtime/versions"
-  T3_LOCK="$HOME/.t3/runtime/versions/.$T3_ARCHIVE_VERSION.install.lock"
-  # uutils mkdir can report success on EEXIST, so use shell noclobber.
-  # An empty lock gets a short grace period for its owner to publish a PID.
-  T3_LOCK_WAITED=0
-  T3_LOCK_UNOWNED=0
-  while ! (set -C; printf '%s\\n' "$$" > "$T3_LOCK") 2>/dev/null; do
-    T3_LOCK_OWNER="$(cat "$T3_LOCK" 2>/dev/null || true)"
-    if [ -n "$T3_LOCK_OWNER" ]; then
-      T3_LOCK_UNOWNED=0
-      if ! kill -0 "$T3_LOCK_OWNER" 2>/dev/null; then
-        rm -rf "$T3_LOCK"
-        continue
-      fi
-    else
-      T3_LOCK_UNOWNED=$((T3_LOCK_UNOWNED + 1))
-      if [ "$T3_LOCK_UNOWNED" -ge 5 ]; then
-        rm -rf "$T3_LOCK"
-        continue
-      fi
-    fi
-    if [ "$T3_LOCK_WAITED" -ge @@T3_ARCHIVE_LOCK_WAIT_SECONDS@@ ]; then
-      printf 'Another LibraOS Next %s installation has held %s for too long.\\n' "$T3_ARCHIVE_VERSION" "$T3_LOCK" >&2
-      exit 1
-    fi
-    sleep 1
-    T3_LOCK_WAITED=$((T3_LOCK_WAITED + 1))
-  done
-  trap 'rm -rf "$T3_LOCK"' EXIT
-fi
-=======
-if t3_runtime_ready; then exec "$T3_RUNTIME_DIR/t3" "$@"; fi
+t3_exec_runtime() {
+  # The engine the archive carries, unless the host's own environment names one.
+  if [ -z "\${AGENTD_BIN:-}" ] && [ -x "$T3_RUNTIME_DIR/engine/libraos-engine" ]; then
+    AGENTD_BIN="$T3_RUNTIME_DIR/engine/libraos-engine"
+    export AGENTD_BIN
+  fi
+  exec "$T3_RUNTIME_DIR/t3" "$@"
+}
+if t3_runtime_ready; then t3_exec_runtime "$@"; fi
 mkdir -p "$HOME/.t3/runtime/versions"
 T3_LOCK="$HOME/.t3/runtime/versions/.$T3_ARCHIVE_VERSION.install.lock"
 T3_STAGING=
@@ -764,8 +736,7 @@ t3_cleanup_install() {
 }
 trap t3_cleanup_install EXIT
 trap 'exit 1' HUP INT PIPE TERM
-t3_acquire_lock "$T3_LOCK" @@T3_ARCHIVE_LOCK_WAIT_SECONDS@@ "t3 $T3_ARCHIVE_VERSION" installation
->>>>>>> upstream/main
+t3_acquire_lock "$T3_LOCK" @@T3_ARCHIVE_LOCK_WAIT_SECONDS@@ "LibraOS Next $T3_ARCHIVE_VERSION" installation
 if ! t3_runtime_ready; then
   # Keep aligned with CLI_ARCHIVE_PLATFORM_KEYS in packages/shared/src/cliRelease.ts.
   case "$(uname -s) $(uname -m)" in
@@ -856,21 +827,9 @@ if ! t3_runtime_ready; then
   rm -rf "$T3_RUNTIME_DIR"
   mv "$T3_STAGING" "$T3_RUNTIME_DIR"
 fi
-<<<<<<< HEAD
-if [ -n "\${T3_LOCK:-}" ]; then
-  rm -rf "$T3_LOCK"
-  trap - EXIT
-fi
-# The engine the archive carries, unless the host's own environment names one.
-if [ -z "\${AGENTD_BIN:-}" ] && [ -x "$T3_RUNTIME_DIR/engine/libraos-engine" ]; then
-  AGENTD_BIN="$T3_RUNTIME_DIR/engine/libraos-engine"
-  export AGENTD_BIN
-fi
-=======
 t3_release_lock "$T3_LOCK"
 trap - EXIT HUP INT PIPE TERM
->>>>>>> upstream/main
-exec "$T3_RUNTIME_DIR/t3" "$@"
+t3_exec_runtime "$@"
 `;
 
 // kill -0 also passes for a zombie, a thread ID, and for root any account's process, so a PID
@@ -962,81 +921,8 @@ elif ! ensure_remote_node_path; then
   fi
   exit 1
 fi
-<<<<<<< HEAD
-# Writing the owner runs only once noclobber has created the file, so a failed
-# write (a full disk) removes this launch's own empty lock and never another's.
-claim_launch_lock() {
-  (set -C; { printf '%s\\n' "$$" || { rm -f "$1"; exit 1; }; } >"$1") 2>/dev/null
-}
-# Recovery runs under its own lock and re-reads the owner there, so a waiter
-# that judged an earlier lock stale cannot remove its successor's lock. No
-# launch removes another's recovery lock: only SIGKILL inside these lines
-# leaves one behind, and the wait below then fails naming it.
-discard_stale_launch_lock() {
-  claim_launch_lock "$LAUNCH_BREAK_LOCK" || return 1
-  if [ "$(cat "$LAUNCH_LOCK" 2>/dev/null || true)" = "$1" ]; then
-    rm -f "$LAUNCH_LOCK"
-  fi
-  rm -f "$LAUNCH_BREAK_LOCK"
-}
-launch_pid_alive() {
-  case "$1" in "" | 0* | *[!0-9]*) return 1 ;; esac
-  kill -0 "$1" 2>/dev/null
-}
-# Concurrent launches share this home's owner lock and may share this record.
-# Hold the lock from comparing the runner until the server is recorded and
-# ready, so a waiting launch reuses that server instead of starting or
-# replacing one.
-LAUNCH_BREAK_UNOWNED=0
-LAUNCH_LOCK_WAITED=0
-LAUNCH_LOCK_UNOWNED=0
-while ! claim_launch_lock "$LAUNCH_LOCK"; do
-  LAUNCH_LOCK_OWNER="$(cat "$LAUNCH_LOCK" 2>/dev/null || true)"
-  if [ -n "$LAUNCH_LOCK_OWNER" ]; then
-    LAUNCH_LOCK_UNOWNED=0
-  else
-    LAUNCH_LOCK_UNOWNED=$((LAUNCH_LOCK_UNOWNED + 1))
-  fi
-  LAUNCH_BREAK_ABANDONED=0
-  if { [ -n "$LAUNCH_LOCK_OWNER" ] && ! launch_pid_alive "$LAUNCH_LOCK_OWNER"; } || [ "$LAUNCH_LOCK_UNOWNED" -ge 5 ]; then
-    if discard_stale_launch_lock "$LAUNCH_LOCK_OWNER"; then
-      LAUNCH_LOCK_UNOWNED=0
-      LAUNCH_BREAK_UNOWNED=0
-      continue
-    fi
-    if LAUNCH_BREAK_OWNER="$(cat "$LAUNCH_BREAK_LOCK" 2>/dev/null)"; then
-      if [ -n "$LAUNCH_BREAK_OWNER" ]; then
-        LAUNCH_BREAK_UNOWNED=0
-        if ! launch_pid_alive "$LAUNCH_BREAK_OWNER" && [ "$(cat "$LAUNCH_BREAK_LOCK" 2>/dev/null || true)" = "$LAUNCH_BREAK_OWNER" ]; then
-          LAUNCH_BREAK_ABANDONED=1
-        fi
-      else
-        LAUNCH_BREAK_UNOWNED=$((LAUNCH_BREAK_UNOWNED + 1))
-        if [ "$LAUNCH_BREAK_UNOWNED" -ge 5 ]; then
-          LAUNCH_BREAK_ABANDONED=1
-        fi
-      fi
-    else
-      LAUNCH_BREAK_UNOWNED=0
-    fi
-  else
-    LAUNCH_BREAK_UNOWNED=0
-  fi
-  if [ "$LAUNCH_BREAK_ABANDONED" = "1" ] || [ "$LAUNCH_LOCK_WAITED" -ge @@T3_LAUNCH_LOCK_WAIT_SECONDS@@ ]; then
-    if [ "$LAUNCH_BREAK_ABANDONED" = "1" ] || [ -e "$LAUNCH_BREAK_LOCK" ]; then
-      printf 'A LibraOS Next server launch stopped while recovering %s. If no launch is running, delete %s.\\n' "$LAUNCH_LOCK" "$LAUNCH_BREAK_LOCK" >&2
-    else
-      printf 'Another LibraOS Next server launch has held %s for too long.\\n' "$LAUNCH_LOCK" >&2
-    fi
-    exit 1
-  fi
-  sleep 1
-  LAUNCH_LOCK_WAITED=$((LAUNCH_LOCK_WAITED + 1))
-done
-=======
 # Hold the home lock until the server is recorded and ready for other launches to reuse.
-t3_acquire_lock "$LAUNCH_LOCK" @@T3_LAUNCH_LOCK_WAIT_SECONDS@@ "T3 server" launch
->>>>>>> upstream/main
+t3_acquire_lock "$LAUNCH_LOCK" @@T3_LAUNCH_LOCK_WAIT_SECONDS@@ "LibraOS Next server" launch
 RUNNER_CHANGED=0
 if [ ! -f "$RUNNER_FILE" ] || ! cmp -s "$RUNNER_NEXT" "$RUNNER_FILE"; then
   RUNNER_CHANGED=1

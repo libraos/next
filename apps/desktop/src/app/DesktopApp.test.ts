@@ -114,11 +114,8 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
         Effect.provideService(ElectronApp.ElectronApp, {
           setPath: () => Effect.void,
           whenReady: stub.record("ready"),
-<<<<<<< HEAD
           on: () => Effect.void,
-=======
           quit: stub.record("quit"),
->>>>>>> upstream/main
         } as unknown as ElectronApp.ElectronApp["Service"]),
         Effect.provideService(ElectronDialog.ElectronDialog, {
           showErrorBox: () => Effect.die("unexpected fatal startup error"),

@@ -368,15 +368,10 @@ const handlerFor = (
     | EventSink.EventSinkV2
     | IdAllocator.IdAllocatorV2
   >,
-<<<<<<< HEAD
   options: {
-    readonly enabled: boolean;
     readonly servers: ReadonlyArray<ResolvedMcpServer>;
     readonly disabledServer?: string;
   },
-=======
-  options: { readonly servers: ReadonlyArray<ResolvedMcpServer> },
->>>>>>> upstream/main
 ) =>
   Effect.acquireRelease(
     Effect.sync(() => {
@@ -496,8 +491,7 @@ const openHeldStream = Effect.fn("openHeldStream")(function* (
   return { reader, first: new TextDecoder().decode(first.value) };
 });
 
-<<<<<<< HEAD
-it.live("with Labs off, serves only servers connected here, to Claude and Codex alike", () =>
+it.live("serves only servers connected here, to Claude and Codex alike", () =>
   Effect.gen(function* () {
     const { services, gateway, upstream, servers, logs } = yield* setup;
     const codex = ProviderInstanceId.make("codex");
@@ -519,7 +513,7 @@ it.live("with Labs off, serves only servers connected here, to Claude and Codex 
     const configured = agentTools(servers, []);
     const newSession = (threadId: ThreadId, provider: ProviderInstanceId, credential: string) =>
       gateway.route({
-        enabled: false,
+        enabled: true,
         providerInstanceId: provider,
         threadId,
         credentialId: credential,
@@ -567,7 +561,7 @@ it.live("with Labs off, serves only servers connected here, to Claude and Codex 
     }
 
     // The relay serves the connected server to both sessions, and refuses the unconnected one.
-    const { handler } = yield* handlerFor(services, { enabled: false, servers });
+    const { handler } = yield* handlerFor(services, { servers });
     for (const bearer of ["session-a", "session-b"]) {
       assert.strictEqual((yield* call(handler, "/mcp/up/logs", { bearer })).status, 200);
       assert.strictEqual((yield* call(handler, "/mcp/up/docs", { bearer })).status, 404);
@@ -578,7 +572,6 @@ it.live("with Labs off, serves only servers connected here, to Claude and Codex 
     );
 
     const { handler: switchedOff } = yield* handlerFor(services, {
-      enabled: false,
       servers,
       disabledServer: "logs",
     });
@@ -610,10 +603,7 @@ it.live("with Labs off, serves only servers connected here, to Claude and Codex 
   }).pipe(Effect.scoped),
 );
 
-it.live("points every agent at the gateway while Labs is on", () =>
-=======
 it.live("points every agent at the gateway while it is on", () =>
->>>>>>> upstream/main
   Effect.gen(function* () {
     const { route, upstream, gateway } = yield* setup;
     {

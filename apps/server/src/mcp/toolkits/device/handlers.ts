@@ -57,13 +57,8 @@ function agentDeviceQuickStart(
     host?.kind === "simlock"
       ? [
           device.physical
-<<<<<<< HEAD
-            ? "This is a real device leased from a Simlock pool (alpha in LibraOS Next). It is not wiped when the lease ends: Simlock removes apps that were not on it when it was enrolled (on an iPhone, not App Store or TestFlight apps) and leaves all other data, including keychain items, so call device_close with shutdown: true when you are done."
-            : "This device is leased from a Simlock pool (alpha in LibraOS Next). The lease returns it to the pool, wiped, when it ends, so call device_close with shutdown: true when you are done. It starts with no apps installed.",
-=======
             ? "This is a real device leased from a Simlock pool. It is not wiped when the lease ends: Simlock removes apps that were not on it when it was enrolled (on an iPhone, not App Store or TestFlight apps) and leaves all other data, including keychain items, so call device_close with shutdown: true when you are done."
             : "This device is leased from a Simlock pool. The lease returns it to the pool, wiped, when it ends, so call device_close with shutdown: true when you are done. It starts with no apps installed.",
->>>>>>> upstream/main
           host.installDirectory
             ? `agent-device accepts install for this lease only when run from ${host.installDirectory}.`
             : "",

@@ -61,21 +61,11 @@ export function SidebarThreadHeader({
   onClearSearch,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
-<<<<<<< HEAD
-  const resultsVisible = searchResultCount > 0;
-  // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
-  const activeResultExists =
-    activeSearchResultIndex >= 0 && activeSearchResultIndex < searchResultCount;
   const newThreadName = tab === "chat" ? gt`New chat` : gt`New thread`;
   const newThreadLabel =
     tab === "code" && newThreadShortcutLabel
       ? gt`New thread (${{ shortcut: newThreadShortcutLabel }})`
       : newThreadName;
-=======
-  const newThreadLabel = newThreadShortcutLabel
-    ? gt`New thread (${{ shortcut: newThreadShortcutLabel }})`
-    : gt`New thread`;
->>>>>>> upstream/main
 
   return (
     <div className="isolate flex items-center gap-1">

@@ -46,12 +46,9 @@ import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepA
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { isShellLessPage } from "../components/sidebar/mainAppLocation";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
-<<<<<<< HEAD
 import { AccountSessionCoordinator } from "../components/agentd/account/AccountSessionCoordinator";
 import { RelayArrivalsCoordinator } from "../components/agentd/relay/RelayArrivalsCoordinator";
-=======
 import { DesktopHostRequestNotice } from "../components/cloud/HostRequests";
->>>>>>> upstream/main
 import { ConnectDeviceApprovalCoordinator } from "../components/ConnectDeviceApprovalCoordinator";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcomeCoordinator";
@@ -233,14 +230,10 @@ function RootRouteBranch() {
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />
       <ProjectCloneToastCoordinator />
-<<<<<<< HEAD
       {hasCloudPublicConfig() ? <ConnectDeviceApprovalCoordinator /> : null}
       {primaryEnvironmentAuthenticated ? <RelayArrivalsCoordinator /> : null}
       <AccountSessionCoordinator />
-=======
-      <ConnectDeviceApprovalCoordinator />
-      {isElectron ? <DesktopHostRequestNotice /> : null}
->>>>>>> upstream/main
+      {isElectron && hasCloudPublicConfig() ? <DesktopHostRequestNotice /> : null}
       <AddProjectToMachineDialogHost />
       <CloudRunConfirmHost />
       <ContinueInCloudHost />

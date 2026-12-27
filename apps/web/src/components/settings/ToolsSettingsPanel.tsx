@@ -15,11 +15,7 @@ import { T3_TOOLS_TITLE, alwaysAllowedCount } from "@t3tools/client-runtime/stat
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
-<<<<<<< HEAD
-import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
-=======
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
->>>>>>> upstream/main
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BuildingIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -64,11 +60,6 @@ import {
   configOf,
   formatAgentSourcesCompact,
   formatAgentSourcesDetail,
-<<<<<<< HEAD
-=======
-  GATEWAY_OFF_MESSAGES,
-  gatewayOffImpact,
->>>>>>> upstream/main
   groupMcpServers,
   isAgentMcpServerInT3,
   MCP_SERVER_GROUP_LABELS,
@@ -508,14 +499,6 @@ function McpServerRows({
 
   return section(
     <>
-<<<<<<< HEAD
-=======
-      {offImpact !== null ? (
-        <p className="px-4 py-2 text-xs text-muted-foreground first:rounded-t-xl">
-          {m(GATEWAY_OFF_MESSAGES[offImpact])}
-        </p>
-      ) : null}
->>>>>>> upstream/main
       {notice}
       <div className="@container/tools-table">
         <div className={gridCols}>
@@ -579,20 +562,6 @@ function McpServerRows({
   );
 }
 
-<<<<<<< HEAD
-function ServerGroupLabel({ group }: { readonly group: McpServerGroup }) {
-  switch (group) {
-    case "signed-in":
-      return <T context="MCP server group heading">Signed in</T>;
-    case "needs-sign-in":
-      return <T context="MCP server group heading">Needs sign-in</T>;
-    case "other":
-      return <T context="MCP server group heading">Other servers</T>;
-  }
-}
-
-=======
->>>>>>> upstream/main
 function RemoveMcpServer({
   environmentId,
   name,
@@ -653,23 +622,8 @@ function RemoveMcpServer({
           <AlertDialogHeader>
             <AlertDialogTitle>{gt`Remove ${{ server: name }}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-<<<<<<< HEAD
-              {source !== "agent" && source.projectLabel ? (
-                <span className="block break-all">{source.projectLabel}</span>
-              ) : null}
-              {source === "agent" ? (
-                <T>
-                  Agents in LibraOS Next will stop loading this server. The original config stays in
-                  place. You can turn it back on under Found in your agents.
-                </T>
-              ) : source.transport.type === "http" ? (
-                <T>LibraOS Next signs out unless another configuration uses this sign-in.</T>
-              ) : (
-                <T>Agents stop getting it from LibraOS Next.</T>
-=======
               {projectLabel === undefined ? null : (
                 <span className="block break-all">{projectLabel}</span>
->>>>>>> upstream/main
               )}
               {m(removeMcpServerCopy(source))}
             </AlertDialogDescription>
@@ -976,70 +930,6 @@ function McpServerNoteBadge({
   );
 }
 
-<<<<<<< HEAD
-function mcpServerNoteCopy(
-  note: McpServerNote,
-  project: boolean,
-  gt: ReturnType<typeof useGT>,
-): {
-  readonly label: string;
-  readonly detail: string;
-} {
-  switch (note.kind) {
-    case "signed-in-turned-off":
-      return {
-        label: gt({ context: "MCP server status" })`Turned off`,
-        detail: gt`Turned off in settings. LibraOS Next still holds its sign-in.`,
-      };
-    case "signed-in-local":
-      return {
-        label: gt({ context: "MCP server runs locally as a command" })`Local`,
-        detail: gt`Runs on this machine. LibraOS Next still holds its sign-in.`,
-      };
-    case "signed-in-insecure":
-      return {
-        label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: gt`Plain HTTP to another machine; LibraOS Next won't send it a sign-in. LibraOS Next still holds its sign-in.`,
-      };
-    case "unreachable":
-      return {
-        label: gt({ context: "MCP server did not answer" })`Unreachable`,
-        detail: gt`Couldn't reach it to check for a sign-in.`,
-      };
-    case "headers":
-      return {
-        label: gt({ context: "MCP server authenticates via custom HTTP headers" })`Uses headers`,
-        detail: project
-          ? gt`Uses the headers set here. Every agent in this project gets it.`
-          : gt`Uses the headers set here. Every agent gets it.`,
-      };
-    case "no-sign-in":
-      return {
-        label: gt({ context: "MCP server needs no OAuth sign-in" })`No sign-in`,
-        detail: project
-          ? gt`Needs no sign-in. Every agent in this project gets it.`
-          : gt`Needs no sign-in. Every agent gets it.`,
-      };
-    case "local":
-      return {
-        label: gt({ context: "MCP server runs locally as a command" })`Local`,
-        detail: gt`Runs on this machine; agents start it themselves.`,
-      };
-    case "insecure":
-      return {
-        label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: gt`Plain HTTP to another machine; LibraOS Next won't send it a sign-in.`,
-      };
-    case "turned-off":
-      return {
-        label: gt({ context: "MCP server status" })`Turned off`,
-        detail: gt`Turned off in settings.`,
-      };
-  }
-}
-
-=======
->>>>>>> upstream/main
 function ServerAddressText({ summary }: { readonly summary: string }) {
   return (
     <SharedTooltipTrigger
@@ -1132,13 +1022,8 @@ function AgentMcpServerRows({
       <Button
         size="sm"
         variant="outline"
-<<<<<<< HEAD
         aria-label={gt`Turn ${{ server: name }} back on for agents in LibraOS Next`}
-        disabled={!canSwitch}
-=======
-        aria-label={gt`Turn ${{ server: name }} back on for agents in T3 Code`}
         disabled={!canSwitch || switchLockedReason !== undefined}
->>>>>>> upstream/main
         onClick={() => {
           if (perServerUpdates) {
             void updateSettings({

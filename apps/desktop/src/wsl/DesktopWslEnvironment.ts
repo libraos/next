@@ -1,8 +1,5 @@
-<<<<<<< HEAD
 import { DESKTOP_HOME_DIRECTORY_NAME } from "@t3tools/shared/desktopIdentity";
-=======
 import type * as Cause from "effect/Cause";
->>>>>>> upstream/main
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

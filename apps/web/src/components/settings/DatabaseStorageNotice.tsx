@@ -137,17 +137,11 @@ function ReclaimRow({
     <SettingsRow
       title={gt`${{ amount }} on ${{ environment: label }}`}
       description={
-<<<<<<< HEAD
-        status.reclaimFailure === undefined
-          ? gt`Restarts LibraOS Next there. It will be offline for about ${{ minutes }} min.`
-          : gt`The last attempt failed: ${{ reason: status.reclaimFailure }}`
-=======
         status.reclaimFailure !== undefined
           ? gt`The last attempt failed: ${{ reason: status.reclaimFailure }}`
           : status.incrementalVacuumEnabled
-            ? gt`Shrinks on its own over time. Reclaiming it now restarts T3 Code there. It will be offline for about ${{ minutes }} min.`
-            : gt`Restarts T3 Code there. It will be offline for about ${{ minutes }} min.`
->>>>>>> upstream/main
+            ? gt`Shrinks on its own over time. Reclaiming it now restarts LibraOS Next there. It will be offline for about ${{ minutes }} min.`
+            : gt`Restarts LibraOS Next there. It will be offline for about ${{ minutes }} min.`
       }
       control={
         <>

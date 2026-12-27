@@ -42,12 +42,8 @@
     "@betteroffice/pptx": "0.7.1",
     "@betteroffice/xlsx": "0.7.1",
     "@breezystack/lamejs": "1.2.7",
-<<<<<<< HEAD
-    "@cursor/sdk": "1.5.5",
-    "@earendil-works/pi-coding-agent": "1.6.0",
-=======
     "@cursor/sdk": "1.7.0",
->>>>>>> upstream/main
+    "@earendil-works/pi-coding-agent": "1.6.0",
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@ff-labs/fff-node": "0.11.0",

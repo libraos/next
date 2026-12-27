@@ -1,14 +1,5 @@
-<<<<<<< HEAD
-import type { Msg } from "gt-i18n";
-import type {
-  ModelSelection,
-  ProviderOptionChoice,
-  ProviderOptionDescriptor,
-} from "@t3tools/contracts";
-=======
 import type { ProviderOptionChoice, ProviderOptionDescriptor } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
->>>>>>> upstream/main
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentLabel,
@@ -17,7 +8,7 @@ import {
 } from "@t3tools/shared/model";
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
 import { mSource, msg } from "gt-i18n";
-import type { M } from "gt-i18n";
+import type { M, Msg } from "gt-i18n";
 
 export { selectableProviderOptionChoices } from "@t3tools/shared/model";
 
@@ -67,7 +58,6 @@ export function getDescriptorStringValue(
   return typeof value === "string" ? value : null;
 }
 
-<<<<<<< HEAD
 // Option descriptions the server sends in English, keyed by that text. Codex's Ultra comes first.
 const PROVIDER_OPTION_DESCRIPTIONS: ReadonlyMap<string, string | Msg> = new Map([
   [
@@ -87,18 +77,6 @@ export function providerOptionDescription(
     description === undefined ? undefined : PROVIDER_OPTION_DESCRIPTIONS.get(description);
   return message === undefined ? description : resolve(message);
 }
-
-// Prompt-injected levels such as Ultrathink still work when typed, but pickers do not offer them.
-export function selectableProviderOptionChoices(
-  descriptor: Extract<ProviderOptionDescriptor, { type: "select" }>,
-) {
-  return descriptor.options.filter(
-    (option) => !descriptor.promptInjectedValues?.includes(option.id),
-  );
-}
-
-=======
->>>>>>> upstream/main
 export function getPromptControlledTraits(
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
   prompt: string,

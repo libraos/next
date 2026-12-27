@@ -259,7 +259,6 @@
   ],
   "packageOverrides": [
     {
-<<<<<<< HEAD
       "name": "@earendil-works/pi-coding-agent",
       "version": "1.6.0",
       "sourceUrl": "https://github.com/earendil-works/pi",
@@ -347,14 +346,15 @@
       "generatedNotice": {
         "licenseId": "MIT",
         "copyrights": ["Copyright (c) Nathan Rajlich"]
-=======
+      }
+    },
+    {
       "name": "@microsoft/copilot-sdk",
       "version": "2.0.16",
       "sourceUrl": "https://github.com/github/copilot-sdk",
       "generatedNotice": {
         "licenseId": "MIT",
         "copyrights": ["Copyright GitHub, Inc."]
->>>>>>> upstream/main
       }
     },
     {

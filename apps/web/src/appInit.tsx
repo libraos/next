@@ -325,11 +325,7 @@ export function startAppServices(): AppRouter {
   startBrowserChromeThemeSync(router);
   startDefaultThemeAdoption();
   startModelPreferencesMigration();
-<<<<<<< HEAD
-=======
   startFollowingWorkspaceDefaults();
-  startGitHubStarPromptSync();
->>>>>>> upstream/main
   startAgentOpenedPreviews();
   if (isElectron) startElectronBrowserHost();
   startPreviewTitleRecording();

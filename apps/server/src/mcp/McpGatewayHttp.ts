@@ -231,17 +231,6 @@ const makeHandler = Effect.gen(function* () {
       );
     };
 
-<<<<<<< HEAD
-    // Startup failures live in Settings. Only a failed call mid-turn needs a chat prompt.
-    const handshake = body === undefined || isHandshake(body);
-    const signInRequired = Effect.sync(() => route.setSignInRequired(true)).pipe(
-      Effect.andThen(handshake ? Effect.void : notices.announce(scope.thread.threadId, name)),
-      Effect.as(
-        refuse(401, "mcp_sign_in_required", `Sign in to ${name} in LibraOS Next, then try again.`),
-      ),
-    );
-=======
->>>>>>> upstream/main
     /**
      * Authorization as of now, checked right before anything goes upstream: the credential still
      * resolves to this session, the route is still current, and settings still allow it.
@@ -277,7 +266,7 @@ const makeHandler = Effect.gen(function* () {
         return refuse(
           401,
           "mcp_sign_in_required",
-          `Sign in to ${name} in T3 Code, then try again.`,
+          `Sign in to ${name} in LibraOS Next, then try again.`,
         );
       }),
     ).pipe(Effect.map((result) => result?.value ?? revokedResponse));

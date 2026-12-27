@@ -255,12 +255,6 @@ const startLocalBackend = Effect.gen(function* () {
     yield* logBootstrapWarning("bootstrap found another server owning the LibraOS Next home", {
       owner: Option.getOrNull(owner),
     });
-<<<<<<< HEAD
-    yield* (yield* ElectronDialog.ElectronDialog).showErrorBox(
-      m(msg("This LibraOS Next home is unavailable")),
-      DesktopHomeOwner.homeOwnedMessage(owner, environment.baseDir),
-    );
-=======
     yield* (yield* DesktopApplicationMenu.DesktopApplicationMenu).applySavedLanguage;
     const dialog = yield* ElectronDialog.ElectronDialog;
     if (Option.isSome(owner) && owner.value.serviceManaged) {
@@ -273,11 +267,10 @@ const startLocalBackend = Effect.gen(function* () {
       }
     } else {
       yield* dialog.showErrorBox(
-        m(msg("This T3 home is unavailable")),
+        m(msg("This LibraOS Next home is unavailable")),
         DesktopHomeOwner.homeOwnedMessage(owner, environment.baseDir),
       );
     }
->>>>>>> upstream/main
     yield* (yield* ElectronApp.ElectronApp).quit;
     return false;
   }

@@ -8,6 +8,7 @@ import {
   searchSettings,
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
+  settingsNavGroups,
   type SettingsSearchItem,
 } from "./settingsSearch";
 
@@ -81,7 +82,6 @@ describe("searchSettings", () => {
     }
   });
 
-<<<<<<< HEAD
   it("shows Tools in navigation and finds server sign-in through settings search", () => {
     const navPaths = settingsNavGroups(false).flatMap((group) => group.paths);
     const searchPaths = searchSettings(
@@ -126,8 +126,6 @@ describe("searchSettings", () => {
     }
   });
 
-=======
->>>>>>> upstream/main
   it("finds settings by the section heading they sit under", () => {
     const ids = (query: string) => searchSettings(query).map((item) => item.id);
     expect(ids("creation")).toEqual(

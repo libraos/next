@@ -1125,15 +1125,11 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-<<<<<<< HEAD
 // Upstream's 80 plus our Engine, Skills and resources; it catches files that should not ship.
 // Each server startup chunk adds a server-compile-cache entry, so syncs that split the server
 // bundle raise it (268 entries, 342 files after the 2026-12-20 sync); see agentd/patches/294-*.
+// Web assets over LARGE_ASSET_BYTES count toward this too. Loose files slow NSIS installs.
 export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 360;
-=======
-// Loose files slow NSIS installs. Web assets over LARGE_ASSET_BYTES count toward this too.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 90;
->>>>>>> upstream/main
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
@@ -3621,15 +3617,10 @@ export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(functi
   );
 });
 
-<<<<<<< HEAD
-// Match cliArchiveStem without its circular import. WSL uses the Windows host's architecture.
-export const wslRuntimeArchiveStem = (version: string, arch: typeof BuildArch.Type): string =>
-  `libraos-next-${version}-linux-${arch}`;
-=======
 // A version here would change every tar header, so each Windows update would download the whole
 // archive again. Installers strip this directory. WSL uses the Windows host's architecture.
-export const wslRuntimeArchiveStem = (arch: typeof BuildArch.Type): string => `t3-linux-${arch}`;
->>>>>>> upstream/main
+export const wslRuntimeArchiveStem = (arch: typeof BuildArch.Type): string =>
+  `libraos-next-linux-${arch}`;
 
 export const parseWslRuntimeArchiveMembers = (listing: string): ReadonlyArray<string> =>
   listing
@@ -4750,7 +4741,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime })
   ) {
     // Only the file name carries the archive's version.
-    const expectedName = `t3-${appVersion}-linux-${options.arch}.tar.gz`;
+    const expectedName = `libraos-next-${appVersion}-linux-${options.arch}.tar.gz`;
     if (path.basename(options.wslRuntime) !== expectedName) {
       return yield* new WslRuntimeArchiveNameError({
         archivePath: options.wslRuntime,

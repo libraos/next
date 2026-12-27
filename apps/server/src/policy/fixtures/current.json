@@ -68,11 +68,7 @@
     "hideTaggedThreads": { "value": false, "locked": true },
     "idleCompaction": { "value": "off", "locked": true },
     "keepAwakeWhileAgentsWork": { "value": true, "locked": true },
-<<<<<<< HEAD
     "maxAutomaticContinuations": { "value": 3, "locked": true },
-    "mcpGatewayEnabled": { "value": false, "locked": true },
-=======
->>>>>>> upstream/main
     "mcpServers": { "value": {}, "locked": true },
     "newWorktreesStartFromOrigin": { "value": true, "locked": true },
     "offeredSourceControlProviders": { "value": {}, "locked": true },
@@ -170,11 +166,8 @@
     "previewTunnel": false,
     "worktreeLayoutCommands": false,
     "linkedEnvironments": false,
-<<<<<<< HEAD
     "skillCatalog": false,
-=======
     "mcpGateway": false,
->>>>>>> upstream/main
     "providers": {
       "allowedDrivers": [
         "codex",

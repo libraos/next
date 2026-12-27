@@ -437,7 +437,6 @@ export const VoiceTranscriptionDestination = Schema.Union([
 ]);
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
-<<<<<<< HEAD
 /**
  * Where Hand to a worker starts a task by default, kept on this client: only with an Engine that
  * can't place tasks itself or a Console that sends no route block. Otherwise the account decides.
@@ -457,7 +456,6 @@ const AgentdCloudKeyFiles = Schema.Struct({
   anthropicSavedAt: Schema.optionalKey(Schema.Number),
   openaiSavedAt: Schema.optionalKey(Schema.Number),
 });
-=======
 export const TelemetryTier = Schema.Literals(["off", "minimal", "full"]);
 export type TelemetryTier = typeof TelemetryTier.Type;
 export const isTelemetryTier = Schema.is(TelemetryTier);
@@ -487,7 +485,6 @@ const SavedTelemetryTier = Schema.Unknown.pipe(
   ),
   Schema.withDecodingDefault(Effect.succeed(DEFAULT_TELEMETRY_TIER)),
 );
->>>>>>> upstream/main
 
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
@@ -731,7 +728,6 @@ export const ClientSettingsSchema = Schema.Struct({
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-<<<<<<< HEAD
   agentdSuggestWorkers: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   agentdRunTasksOn: AgentdRunTasksOn.pipe(Schema.withDecodingDefault(Effect.succeed("local"))),
   agentdDefaultBudget: AgentdDefaultBudget.pipe(
@@ -750,12 +746,10 @@ export const ClientSettingsSchema = Schema.Struct({
   agentdAllowancePromptWindow: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   // Cloud Workers setup checklist was finished or dismissed on this client.
   agentdCloudChecklistDone: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-=======
   /** This device's telemetry choice. Unreadable values decode as `off`, never as the default. */
   telemetryTier: SavedTelemetryTier,
   /** When the user made the choice, so a newer choice on a host is not lowered by an older one. */
   telemetryTierUpdatedAt: Schema.optionalKey(IsoDateTime),
->>>>>>> upstream/main
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -911,11 +905,7 @@ export const CodexSettings = makeProviderSettingsSchema(
         title: "Account folder",
         description: "Separate sign-in for a second account.",
         providerSettingsForm: {
-<<<<<<< HEAD
-          placeholder: "~/.codex-agentd/personal",
-=======
           placeholder: "Optional",
->>>>>>> upstream/main
           clearWhenEmpty: "omit",
         },
       }),
@@ -2664,14 +2654,11 @@ export const ServerSettingsPatch = Schema.Struct({
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 
-<<<<<<< HEAD
-/** Clients choose approvals through the request that offered them. Theme tools validate their defaults; custom gateways change through their own RPCs, beside their keys and agents. */
-=======
 /**
  * Clients choose approvals through the request that offered them. Theme tools validate their
- * defaults. Only server.setTelemetryTier checks locks and clears the queue.
+ * defaults; custom gateways change through their own RPCs, beside their keys and agents. Only
+ * server.setTelemetryTier checks locks and clears the queue.
  */
->>>>>>> upstream/main
 export const ClientServerSettingsPatch = ServerSettingsPatch.mapFields(
   Struct.omit([
     "rememberCodexMcpToolApproval",

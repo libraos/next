@@ -4,23 +4,17 @@ import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-<<<<<<< HEAD
-import { EnvironmentId, type ResolvedMcpServer } from "@t3tools/contracts";
-=======
 import type { ResolvedMcpServer } from "@t3tools/contracts/agentTools";
->>>>>>> upstream/main
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as NodeNet from "node:net";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
-<<<<<<< HEAD
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-=======
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
->>>>>>> upstream/main
 
 import { SignInCallbackListen } from "../agentd/mcpSignInCallback.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";

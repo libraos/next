@@ -3,16 +3,12 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
-<<<<<<< HEAD
-import { type EnvironmentId, type ProjectId, type ScopedProjectRef } from "@t3tools/contracts";
-import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
-=======
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
->>>>>>> upstream/main
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -389,6 +385,20 @@ export const sidebarProviderEntriesAtom = Atom.make((get) => {
   return !changed && previous !== null ? previous : next;
 }).pipe(Atom.withLabel("sidebar-provider-entries"));
 
+// Separate from the config map, so a config push that leaves these alone does not render the sidebar.
+const scratchRootsAtom = Atom.make((get) => {
+  const next = new Map<EnvironmentId, string>();
+  for (const [environmentId, config] of get(environmentPresentations.serverConfigsAtom)) {
+    if (config.scratchWorkspaceRoot != null) next.set(environmentId, config.scratchWorkspaceRoot);
+  }
+  const previous = Option.getOrNull(get.self<ReadonlyMap<EnvironmentId, string>>());
+  return previous !== null &&
+    previous.size === next.size &&
+    [...next].every(([environmentId, root]) => previous.get(environmentId) === root)
+    ? previous
+    : next;
+}).pipe(Atom.withLabel("sidebar-scratch-roots"));
+
 // Most sidebar renders, such as each environment's reconnect, leave a row's props unchanged.
 const MemoSortableThreadRow = memo(SortableThreadRow);
 
@@ -554,13 +564,9 @@ function routeThreadOnly(
 function useSidebarThreads(input: {
   readonly projectScopeKey: string | null;
   readonly scopedProjectKeys: ReadonlySet<string> | null;
-<<<<<<< HEAD
   /** Projects whose older settled threads the shelf counts and reads; null is every project. */
   readonly settledProjectKeys: ReadonlySet<string> | null;
-  readonly serverConfigs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>;
-=======
   readonly serverConfigs: ReadonlySet<EnvironmentId>;
->>>>>>> upstream/main
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly threads: readonly EnvironmentThreadShell[];
@@ -1281,10 +1287,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     excludedEnvironmentIds.size === 0
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
+  const scratchRootByEnvironment = useAtomValue(scratchRootsAtom);
   const tabOfThread = (thread: { environmentId: EnvironmentId; projectId: ProjectId }) =>
     sidebarTabForProject(
       projectByKey.get(`${thread.environmentId}:${thread.projectId}`),
-      serverConfigs.get(thread.environmentId)?.scratchWorkspaceRoot,
+      scratchRootByEnvironment.get(thread.environmentId),
     );
   // The open thread's tab wins once per route; until its project is known it reads as Code.
   const routeTabThread =
@@ -1362,11 +1369,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeKey: routeRevealKey,
     routeKeyInPlace,
     isSearching: !showThreadList,
-<<<<<<< HEAD
-    scopedProjectKeys: sidebarTab === "chat" ? null : chosenScopeProjectKeys,
-=======
-    scopedProjectKeys: chosenProjectScope.scopedProjectKeys,
->>>>>>> upstream/main
+    scopedProjectKeys: sidebarTab === "chat" ? null : chosenProjectScope.scopedProjectKeys,
     delegatedUnderParent,
     // An unsent draft's key names no thread, so it never scans the list.
     findThread: (key) =>
@@ -1374,9 +1377,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ? threads.find((candidate) => threadShellKey(candidate) === key)
         : undefined,
   });
-<<<<<<< HEAD
-  const projectScopeKeys = revealWidensScope || sidebarTab === "chat" ? [] : chosenProjectScopeKeys;
-=======
   const revealProjectGroup =
     revealHiddenThread === null
       ? undefined
@@ -1398,10 +1398,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectScopeKeys,
     projectGroups: scopedProjectGroups,
     scopedProjectKeys,
-  } = widenedProjectScopeKeys === null
-    ? chosenProjectScope
-    : resolveProjectScope(widenedProjectScopeKeys);
->>>>>>> upstream/main
+  } = // The Chat tab has no projects to choose, so the saved choice waits for Code.
+    sidebarTab === "chat"
+      ? resolveProjectScope([])
+      : widenedProjectScopeKeys === null
+        ? chosenProjectScope
+        : resolveProjectScope(widenedProjectScopeKeys);
   const projectScopeKey = JSON.stringify([projectScopeKeys, excludedIds]);
   const changeEnvironmentFilter = useStableCallback((next: ReadonlySet<EnvironmentId>) => {
     const keys = filterSidebarProjectScopeKeysByEnvironment({
@@ -1453,14 +1455,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
-<<<<<<< HEAD
-  const scopedProjectGroups = revealWidensScope || sidebarTab === "chat" ? [] : chosenProjectGroups;
   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
-  const scopedProjectKeys =
-    revealWidensScope || sidebarTab === "chat" ? null : chosenScopeProjectKeys;
-=======
-  const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
->>>>>>> upstream/main
   const searchEnvironmentLabels =
     environmentLabelById.size > 1
       ? Object.fromEntries(

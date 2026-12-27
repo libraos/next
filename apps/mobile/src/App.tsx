@@ -401,11 +401,8 @@ function SplashScreenCoordinator({
     settleLaunchSplashHomeRows();
     void SplashScreen.hide();
     markLaunchSplashHidden();
-<<<<<<< HEAD
-    if (Platform.OS === "android") {
-      // hide() lets Android draw. Give the first frame a chance to paint before starting speech.
-      requestAnimationFrame(() => requestAnimationFrame(markLaunchSettled));
-    }
+    // hide() lets Android draw. Give the first frame a chance to paint before other startup work.
+    requestAnimationFrame(() => requestAnimationFrame(markLaunchSettled));
   }, [
     isReady,
     preferencesWaitEnded,
@@ -415,11 +412,6 @@ function SplashScreenCoordinator({
     welcomeHeld,
     welcomePending,
   ]);
-=======
-    // hide() lets Android draw. Give the first frame a chance to paint before other startup work.
-    requestAnimationFrame(() => requestAnimationFrame(markLaunchSettled));
-  }, [isReady, shellCachesRead, homeRowsPending, waitEnded, welcomeHeld, welcomePending]);
->>>>>>> upstream/main
 
   return null;
 }

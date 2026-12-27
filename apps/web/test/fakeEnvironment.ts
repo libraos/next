@@ -1,28 +1,19 @@
 // An in-process environment for app render scenarios: a fetch stub for its HTTP API and a
 // session that answers the shell, thread and config subscriptions from fixtures. Other RPCs
 // stay pending so nothing retries on timers. Everything above the wire is the app's own.
+import {
+  AgentdFolderSyncError,
+  type AgentdFolderSync,
+  type AgentdFolderSyncEvent,
+} from "@t3tools/contracts/agentd";
 import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
 import {
-<<<<<<< HEAD
-  AgentdFolderSyncError,
-  AuthStandardClientScopes,
-=======
->>>>>>> upstream/main
   EnvironmentId,
   MessageId,
   ProjectId,
   RunId,
   ThreadId,
   TurnItemId,
-<<<<<<< HEAD
-  WS_METHODS,
-  WsRpcGroup,
-  type AgentdFolderSync,
-  type AgentdFolderSyncEvent,
-  type VcsStatusStreamEvent,
-  type ModelSelection,
-  type OrchestrationProjectShell,
-=======
 } from "@t3tools/contracts/baseSchemas";
 import {
   ExecutionEnvironmentDescriptor,
@@ -35,7 +26,6 @@ import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestration
 import {
   OrchestrationV2DispatchCommandError,
   ORCHESTRATION_V2_WS_METHODS,
->>>>>>> upstream/main
   type OrchestrationV2Command,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ProjectedTurnItem,
@@ -549,7 +539,6 @@ const subscribe = <A>(first: ReadonlyArray<A>, register?: (queue: Queue.Queue<A>
     }),
   );
 
-<<<<<<< HEAD
 let folderSyncs: ReadonlyArray<AgentdFolderSync> = [];
 const folderSyncSubscribers = new Set<Queue.Queue<AgentdFolderSyncEvent>>();
 /** The folders outside Git that have a copy, told to every client; see `fakeFolderSync.ts`. */
@@ -559,7 +548,8 @@ export function publishFolderSyncs(next: ReadonlyArray<AgentdFolderSync>) {
     Effect.runSync(Queue.offer(subscriber, { kind: "folders", folders: next }));
 }
 
-const handlers: Record<string, (input: never) => unknown> = {
+type RpcHandler = (input: never, environmentId: EnvironmentId) => unknown;
+const handlers: Record<string, RpcHandler> = {
   // As a server that can't say; `fakeFolderSync.ts` answers for one that copies folders.
   [WS_METHODS.agentdFolderSyncCheck]: () =>
     Effect.fail(new AgentdFolderSyncError({ reason: "failed", message: "No answer." })),
@@ -570,10 +560,6 @@ const handlers: Record<string, (input: never) => unknown> = {
         folderSyncSubscribers.delete(queue);
       };
     }),
-=======
-type RpcHandler = (input: never, environmentId: EnvironmentId) => unknown;
-const handlers: Record<string, RpcHandler> = {
->>>>>>> upstream/main
   // Recorded, and accepted only when the scenario asks, since a pending command holds every
   // later command on its thread. Accepted commands' events never arrive.
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>
@@ -743,32 +729,23 @@ export function installFakeEnvironment(
   options?: {
     readonly acceptCommands?: boolean;
     readonly keybindings?: ResolvedKeybindingsConfig;
-<<<<<<< HEAD
-    readonly extraProjects?: ReadonlyArray<Pick<OrchestrationProjectShell, "id" | "title">>;
-    /** The Git remote of `PROJECT_ID`, which has none otherwise. */
-    readonly repositoryIdentity?: OrchestrationProjectShell["repositoryIdentity"];
-    /** The project whose Git remote the server hasn't looked for yet, until `findRemote`. */
-    readonly unreadFolder?: ProjectId;
-=======
     readonly extraProjects?: ReadonlyArray<
       Pick<OrchestrationProjectShell, "id" | "title"> &
         Partial<Pick<OrchestrationProjectShell, "repositoryIdentity">>
     >;
->>>>>>> upstream/main
+    /** The Git remote of `PROJECT_ID`, which has none otherwise. */
+    readonly repositoryIdentity?: OrchestrationProjectShell["repositoryIdentity"];
+    /** The project whose Git remote the server hasn't looked for yet, until `findRemote`. */
+    readonly unreadFolder?: ProjectId;
     /** Commands left unanswered even when accepting, until `rejectPendingCommand`. */
     readonly holdCommand?: (command: OrchestrationV2Command) => boolean;
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
-<<<<<<< HEAD
     /** What the server can open files with; `file-manager` for the system's own way. */
     readonly availableEditors?: ServerConfig["availableEditors"];
     /** More of what the server says it can do. */
     readonly capabilities?: Partial<ServerConfig["environment"]["capabilities"]>;
-=======
-    /** Groups the project with its copy on another machine. */
-    readonly repositoryIdentity?: OrchestrationProjectShell["repositoryIdentity"];
->>>>>>> upstream/main
   },
 ): Disposable {
   threads = fixtures;

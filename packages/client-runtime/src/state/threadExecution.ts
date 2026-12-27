@@ -8,24 +8,17 @@ import {
   usageLimitNoticeResetAt,
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { libraosCreditsRefusal } from "@t3tools/contracts/libraosGateway";
 import { PROVIDER_DISPLAY_NAMES, type ProviderOptionDescriptor } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
   latestProviderTurnForAttempt,
-<<<<<<< HEAD
-  libraosCreditsRefusal,
-  PROVIDER_DISPLAY_NAMES,
-  type ModelSelection,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-=======
   ORCHESTRATION_V2_BACKGROUND_WORK_RUNNING_CODE,
   OrchestrationV2DispatchCommandError,
   orchestrationV2RunWorkStartedAt,
   WORKSPACE_MISSING_ERROR_CODE,
->>>>>>> upstream/main
   type OrchestrationV2NotificationSource,
   type OrchestrationV2PendingBackgroundTask,
   type OrchestrationV2ProviderGoal,
@@ -474,23 +467,16 @@ export function deriveResumableRunId(
   runtime: Pick<ThreadStructureRuntime, "lastErrorClass"> | null,
 ): RunId | null {
   const run = latestExecutedRun(projection.runs);
-<<<<<<< HEAD
   if (run === null) return null;
   const failure = latestRootProviderFailure(run, projection.turnItems);
   const resumable =
     run.status === "interrupted" ||
-    (runtime?.lastErrorClass === "usage_limit" && failure?.class === "usage_limit") ||
-    // agentd: a LibraOS Gateway turn that ran out of credits retries once credits are bought.
-    libraosCreditsRefusal(run.providerInstanceId, failure?.message) === "out-of-credits";
-=======
-  const failure = latestRootProviderFailure(run, projection.turnItems);
-  const resumable =
-    run?.status === "interrupted" ||
-    (run?.status === "failed" &&
+    (run.status === "failed" &&
       ((runtime?.lastErrorClass === "usage_limit" && failure?.class === "usage_limit") ||
         // The provider never saw the message; once the folder is restored or moved, resend it.
-        failure?.code === WORKSPACE_MISSING_ERROR_CODE));
->>>>>>> upstream/main
+        failure?.code === WORKSPACE_MISSING_ERROR_CODE)) ||
+    // agentd: a LibraOS Gateway turn that ran out of credits retries once credits are bought.
+    libraosCreditsRefusal(run.providerInstanceId, failure?.message) === "out-of-credits";
   if (!resumable) return null;
   // Without native resume the server can only resend a message the provider never received.
   if (

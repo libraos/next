@@ -6,20 +6,16 @@ import {
   RunId,
   ProjectId,
   ThreadId,
-<<<<<<< HEAD
-  WS_METHODS,
-  type McpSignInProgress,
-  type McpSignInWatchInput,
-=======
 } from "@t3tools/contracts/baseSchemas";
 import {
   ORCHESTRATION_V2_WS_METHODS,
->>>>>>> upstream/main
   type OrchestrationV2Command,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadFamily,
 } from "@t3tools/contracts/orchestrationV2";
+import type { McpSignInProgress, McpSignInWatchInput } from "@t3tools/contracts/provider";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as SecureRandom from "effect/crypto/SecureRandom";

@@ -37,13 +37,10 @@
       "entry": [
         // These fixture scripts are injected into a browser page by path.
         "fixtures/*/*.js",
-<<<<<<< HEAD
         // Upstream's release workflows ran these; #13 removed the workflows and keeps the scripts for upstream merges.
         "resolve-nightly-release.ts",
         "smoke-cli-archive.ts",
-=======
         "generate-mobile-wrapped.ts",
->>>>>>> upstream/main
         "knip-schemas.ts",
         "linux-after-pack.ts",
         "macos-after-pack.ts",
@@ -128,15 +125,11 @@
       // fixtures run under node.
       "entry": [
         "src/epubPreviewMain.tsx!",
-<<<<<<< HEAD
-        "scripts/warm-dep-cache.ts",
-        "scripts/verify-built-boot.ts",
-        "src/lib/agentdState.ts",
-=======
         "src/components/wrapped/mobileWrappedEntry.tsx!",
         "src/components/wrapped/mobileWrappedUtilsShim.ts!",
         "scripts/warm-dep-cache.ts",
->>>>>>> upstream/main
+        "scripts/verify-built-boot.ts",
+        "src/lib/agentdState.ts",
         "test/fixtures/**/*.mjs",
       ],
       // UI component modules are copied and adapted as cohesive sets. Keep their

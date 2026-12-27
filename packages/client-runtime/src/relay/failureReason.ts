@@ -16,22 +16,13 @@ export function relayFailureReason(cause: unknown, m: M): string | null {
         return m(msg("Could not reach the hosted relay. Check your network."));
       if (current.relayError) {
         return current.relayError._tag === "RelayInternalError"
-<<<<<<< HEAD:apps/web/src/cloud/relayFailureReason.ts
           ? m(msg("The hosted relay is unavailable. Try again."))
-          : relayRequestFailureDetail(current);
+          : relayRequestFailureDetail(current, m);
       }
       if (current.status === 504) return m(msg("Hosted relay timed out. Try again."));
       if ((current.status ?? 0) >= 500)
         return m(msg("The hosted relay is unavailable. Try again."));
-      return relayRequestFailureDetail(current);
-=======
-          ? m(msg("T3 Connect is unavailable. Try again."))
-          : relayRequestFailureDetail(current, m);
-      }
-      if (current.status === 504) return m(msg("T3 Connect timed out. Try again."));
-      if ((current.status ?? 0) >= 500) return m(msg("T3 Connect is unavailable. Try again."));
       return relayRequestFailureDetail(current, m);
->>>>>>> upstream/main:packages/client-runtime/src/relay/failureReason.ts
     }
     current = current.cause;
   }

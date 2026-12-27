@@ -71,9 +71,6 @@ describe("presentConnectionDiagnosis", () => {
     ]);
   });
 
-<<<<<<< HEAD
-  it("stops at the hosted relay when this device cannot reach the relay", () => {
-=======
   it("says the host returned an error when it answered with an internal error", () => {
     const failure = mapRemoteDpopEnvironmentError(
       new EnvironmentInternalError({
@@ -84,12 +81,11 @@ describe("presentConnectionDiagnosis", () => {
       "direct",
     );
     const diagnosis = diagnose(backoff(failure), "direct");
-    expect(diagnosis?.headline).toBe("T3 Code on Mac mini returned an error");
+    expect(diagnosis?.headline).toBe("LibraOS Next on Mac mini returned an error");
     expect(diagnosis?.facts).toContainEqual(["HTTP status", "500"]);
   });
 
-  it("stops at T3 Connect when this device cannot reach the relay", () => {
->>>>>>> upstream/main
+  it("stops at the hosted relay when this device cannot reach the relay", () => {
     const failure = mapManagedRelayError(
       new ManagedRelayRequestFailedError({
         action: "connect relay environment",

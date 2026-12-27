@@ -1,9 +1,6 @@
-<<<<<<< HEAD
-import { DesktopHomeConfig } from "@t3tools/shared/desktopIdentity";
-=======
 import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@t3tools/contracts/auth";
 import { PortSchema } from "@t3tools/contracts/baseSchemas";
->>>>>>> upstream/main
+import { DesktopHomeConfig } from "@t3tools/shared/desktopIdentity";
 import {
   ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_VERSION,

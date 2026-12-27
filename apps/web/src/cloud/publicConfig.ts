@@ -2,12 +2,9 @@ import {
   clerkFrontendApiHostnameFromPublishableKey,
   relayClerkTokenOptions,
 } from "@t3tools/shared/relayAuth";
-<<<<<<< HEAD
 import { HOSTED_RELAY_ENABLED } from "@t3tools/shared/hostedRelay";
-=======
 import type { TelemetryTier } from "@t3tools/contracts/settings";
 import { makeConsent } from "@t3tools/shared/relayTracing";
->>>>>>> upstream/main
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import * as Schema from "effect/Schema";
 

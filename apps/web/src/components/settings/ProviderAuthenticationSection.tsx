@@ -5,17 +5,6 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-<<<<<<< HEAD
-import {
-  PROVIDER_AUTH_WAITING_MESSAGE,
-  type EnvironmentId,
-  type ProviderAuthInteraction,
-  type ProviderAuthRespondInput,
-  type ProviderAuthResponse,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
-=======
 import { signInChoices } from "@t3tools/client-runtime/chatgpt-accounts";
 import {
   isDiscoveringSignInMethods,
@@ -33,14 +22,14 @@ import {
 import { isProviderSnapshotHealthy } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type {
-  ProviderAuthInteraction,
-  ProviderAuthMethod,
-  ProviderAuthRespondInput,
-  ProviderAuthResponse,
+import {
+  PROVIDER_AUTH_WAITING_MESSAGE,
+  type ProviderAuthInteraction,
+  type ProviderAuthMethod,
+  type ProviderAuthRespondInput,
+  type ProviderAuthResponse,
 } from "@t3tools/contracts/providerSetup";
 import type { ServerProvider } from "@t3tools/contracts/server";
->>>>>>> upstream/main
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { CheckIcon, ChevronDownIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
@@ -159,33 +148,6 @@ export function ProviderAuthenticationSection({
   const accountDescription = active
     ? auth?.phase === "starting"
       ? (auth.message ?? (usesCredentials ? gt`Connecting…` : gt`Starting sign-in…`))
-<<<<<<< HEAD
-      : auth?.phase === "verifying"
-        ? usesCredentials
-          ? gt`Checking credentials and loading models…`
-          : gt`Checking your account…`
-        : interaction?.type === "terminal"
-          ? gt`Complete sign-in in the terminal below.`
-          : interaction?.type === "credentials"
-            ? gt`Enter your credentials below.`
-            : gt`Finish signing in in your browser.`
-    : signedIn
-      ? gt`Signed in.`
-      : isDiscovering
-        ? gt`Discovering sign-in methods…`
-        : needsExternalSetup
-          ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
-          : usesCredentials
-            ? gt`Connect on ${{ environment: environmentLabel }} to load models.`
-            : gt`Sign in on ${{ environment: environmentLabel }}.`;
-  const statusMessage =
-    auth?.phase === "failed" ||
-    // A provider's own hint while waiting, such as Claude's blocked-callback fallback.
-    (auth?.phase === "waiting" && auth.message !== PROVIDER_AUTH_WAITING_MESSAGE)
-      ? auth.message
-      : null;
-  const disabled = readOnly || pending || query.error !== null || isDiscovering;
-=======
       : waitsForBrowser
         ? gt`Waiting for you to finish in your browser…`
         : ((interaction ? null : auth?.message) ??
@@ -214,8 +176,14 @@ export function ProviderAuthenticationSection({
           m,
         );
   const problem = error ?? query.error ?? (auth?.phase === "failed" ? auth.message : null);
+  // A provider's own hint while waiting, such as Claude's blocked-callback fallback.
+  const waitingHint =
+    auth?.phase === "waiting" &&
+    auth.message !== PROVIDER_AUTH_WAITING_MESSAGE &&
+    auth.message !== accountDescription
+      ? auth.message
+      : null;
   const disabled = readOnly || pending !== null || query.error !== null || isDiscovering;
->>>>>>> upstream/main
   const draftId = `${auth?.flowId ?? ""}:${interaction?.id ?? ""}`;
   const values = draft.id === draftId ? draft.values : {};
   const url =
@@ -341,6 +309,8 @@ export function ProviderAuthenticationSection({
           <p role="alert" className="text-destructive [overflow-wrap:anywhere]">
             {problem}
           </p>
+        ) : waitingHint ? (
+          <p className="[overflow-wrap:anywhere]">{waitingHint}</p>
         ) : undefined
       }
       control={

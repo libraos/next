@@ -87,13 +87,10 @@ export const ServerProviderAuth = Schema.Struct({
   workspaceId: Schema.optional(TrimmedNonEmptyString),
   /** Origin of the custom endpoint the instance sends its requests to. */
   endpoint: Schema.optional(TrimmedNonEmptyString),
-<<<<<<< HEAD
   /** Sub-providers (model slug `<id>/…`) whose models the key an endpoint is sent decides. */
   endpointProviders: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
-=======
   /** The instance's routing could not be read, so it may send its requests to a custom endpoint. */
   endpointUnknown: Schema.optional(Schema.Boolean),
->>>>>>> upstream/main
 });
 export type ServerProviderAuth = typeof ServerProviderAuth.Type;
 
@@ -1846,7 +1843,7 @@ export type UpdatingTroubleshootingSection = (typeof UPDATING_TROUBLESHOOTING_SE
 
 /** Server update refusals link here as "More info". */
 export function updatingTroubleshootingUrl(section: UpdatingTroubleshootingSection): string {
-  return `https://github.com/pingdotgg/t3code/blob/main/docs/user/updating.md#${section}`;
+  return `https://github.com/libraos/next/blob/main/docs/user/updating.md#${section}`;
 }
 
 export class ServerSelfUpdateError extends Schema.TaggedError<ServerSelfUpdateError>()(

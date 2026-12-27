@@ -15,12 +15,8 @@ import {
   type ChatImageAttachment,
   type UploadChatImageAttachment,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
-<<<<<<< HEAD
-} from "@t3tools/contracts";
-import type { File as ExpoFile } from "expo-file-system";
-=======
 } from "@t3tools/contracts/chatAttachment";
->>>>>>> upstream/main
+import type { File as ExpoFile } from "expo-file-system";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

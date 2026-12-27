@@ -27,19 +27,10 @@ import {
   resolveProactiveSubagentsOfferRevision,
   resolveProactiveTurnDiffRevision,
 } from "./ChatView.logic";
-import { resolveThreadErrorBanner } from "./ChatView.logic";
 import {
   deriveProactiveSubagentsKey,
   reconcileProjectedSubagent,
 } from "./chat/threadSubagentsPanel.logic";
-<<<<<<< HEAD
-import { NodeId, TurnItemId } from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
-import { ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
-import { deriveProviderInstanceEntries } from "../providerInstances";
-import { ensureInlineContextReferences } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-=======
->>>>>>> upstream/main
 import {
   NodeId,
   TurnItemId,

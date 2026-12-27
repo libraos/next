@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-<<<<<<< HEAD
-import { EnvironmentId, ProjectId, type SourceControlDiscoveryResult } from "@t3tools/contracts";
-=======
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type SourceControlDiscoveryResult,
   SourceControlProviderKind,
 } from "@t3tools/contracts/sourceControl";
->>>>>>> upstream/main
 import * as Option from "effect/Option";
 
 import {

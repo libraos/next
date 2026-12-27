@@ -129,12 +129,9 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
-<<<<<<< HEAD
 import { AutomationCapabilities } from "../agentd/AutomationMcpProfile.ts";
-=======
 import * as ServerConfig from "../config.ts";
 import * as ContextHandoffService from "../orchestration-v2/ContextHandoffService.ts";
->>>>>>> upstream/main
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
@@ -1924,11 +1921,7 @@ const make = Effect.gen(function* () {
     scope: McpInvocationScope,
     parent: Pick<OrchestrationV2ThreadProjection, "thread"> | undefined,
     projectId: ProjectId | undefined,
-<<<<<<< HEAD
-    missingMessage = "Pass projectId: this MCP client is not running inside a LibraOS Next thread.",
-=======
     missing = targetRequired(scope, "projectId"),
->>>>>>> upstream/main
   ) =>
     projectId !== undefined
       ? Effect.succeed(projectId)
@@ -4282,16 +4275,12 @@ const make = Effect.gen(function* () {
             scope,
             parent,
             input.projectId,
-<<<<<<< HEAD
-            "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a LibraOS Next thread.",
-=======
             failure(
               "target_required",
               scope.client?.linked === true
                 ? "Pass projectId, or allProjects: true for every project, explicitly for calls to a linked environment."
-                : "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a T3 thread.",
+                : "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a LibraOS Next thread.",
             ),
->>>>>>> upstream/main
           );
       if (!input.allProjects && input.projectId !== undefined) {
         yield* requireProject(input.projectId);

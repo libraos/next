@@ -316,15 +316,10 @@ const withHarness = <A, E>(
   const layerOAuth = Layer.succeed(
     McpClientOAuth.McpClientOAuth,
     McpClientOAuth.McpClientOAuth.of({
-<<<<<<< HEAD
-      start: (server, finish) =>
-        options.t3CantSignIn || options.untrusted
-=======
-      start: (server) => {
+      start: (server, finish) => {
         startCount += 1;
         const untrusted = options.untrusted || (options.untrustedAfterFirst && startCount > 1);
         return options.t3CantSignIn || untrusted
->>>>>>> upstream/main
           ? Effect.fail(
               new McpClientOAuth.McpClientOAuthError({
                 server: server.name,
@@ -334,7 +329,6 @@ const withHarness = <A, E>(
                 ...(untrusted ? { untrusted: true } : {}),
               }),
             )
-<<<<<<< HEAD
           : Effect.sync(() => {
               calls.finish = finish;
               return {
@@ -342,12 +336,9 @@ const withHarness = <A, E>(
                 attemptId: "attempt",
                 listening: true,
               };
-            }),
-      watch: () => Stream.empty,
-=======
-          : Effect.succeed({ authorizationUrl: "https://logs.example/authorize" });
+            });
       },
->>>>>>> upstream/main
+      watch: () => Stream.empty,
       complete: (_server, callbackUrl) =>
         Effect.sync(() => {
           if (holdsToken) return false;
@@ -470,7 +461,6 @@ it.effect("signs a gateway server in through T3, then reopens the idle agent thr
   }),
 );
 
-<<<<<<< HEAD
 it.effect("finishes a thread's sign-in when the browser returns, as a pasted address would", () =>
   withHarness({ enabled: true }, ({ service, calls }) =>
     Effect.gen(function* () {
@@ -490,22 +480,6 @@ it.effect("finishes a thread's sign-in when the browser returns, as a pasted add
   ),
 );
 
-it.effect("keeps the agent's own sign-in when Labs is off or T3 can't sign the server in", () =>
-  Effect.gen(function* () {
-    for (const options of [{ enabled: false }, { enabled: true, t3CantSignIn: true }]) {
-      yield* withHarness(options, ({ service, calls }) =>
-        Effect.gen(function* () {
-          const started = yield* service.start(input);
-          assert.strictEqual(started.authorizationUrl, "https://agent.example/authorize");
-          yield* service.complete({ ...input, callbackUrl });
-          assert.deepStrictEqual(calls.native, ["start", "complete"]);
-          assert.deepStrictEqual(calls.t3Completed, []);
-          assert.strictEqual(calls.released(), 0);
-        }),
-      );
-    }
-  }),
-=======
 it.effect(
   "keeps the agent's own sign-in when the gateway is off or T3 can't sign the server in",
   () =>
@@ -523,7 +497,6 @@ it.effect(
         );
       }
     }),
->>>>>>> upstream/main
 );
 
 it.effect("finishes a sign-in only with the owner that started it", () =>
@@ -872,17 +845,10 @@ it.effect("signs a server in and out from Settings, and only while T3 can serve 
     );
     yield* withToolsHarness(false, {}, ({ service: off }) =>
       Effect.gen(function* () {
-<<<<<<< HEAD
-        assert.strictEqual(
-          (yield* off.gatewaySignInStart(logs)).authorizationUrl,
-          "https://logs.example/authorize",
-        );
-=======
         assert.include((yield* Effect.flip(off.gatewaySignInStart(logs))).detail, "Acme's policy");
->>>>>>> upstream/main
         assert.strictEqual(
           (yield* off.gatewayServers({})).servers.find((s) => s.name === "logs")?.unavailable,
-          undefined,
+          "labs-off",
         );
       }),
     );

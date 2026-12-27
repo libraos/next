@@ -1,10 +1,3 @@
-<<<<<<< HEAD
-=======
-import {
-  t3ConnectTroubleshootingUrl,
-  type T3ConnectTroubleshootingSection,
-} from "@t3tools/contracts/environmentHttp";
->>>>>>> upstream/main
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import * as DateTime from "effect/DateTime";
 
@@ -33,11 +26,6 @@ export interface ConnectionDiagnosis {
   readonly hops: ReadonlyArray<ConnectionDiagnosisHop>;
   readonly steps: ReadonlyArray<string>;
   readonly facts: ReadonlyArray<readonly [label: string, value: string]>;
-<<<<<<< HEAD
-=======
-  /** The troubleshooting guide section for this failure. Null for direct routes, except a missing T3 Connect sign-in. */
-  readonly moreInfoUrl: string | null;
->>>>>>> upstream/main
 }
 
 export interface ConnectionDiagnosisInput {
@@ -115,13 +103,9 @@ function headline(
     case "offline":
       return resolve(msg("This device is offline"));
     case "session_pending":
-<<<<<<< HEAD
       return resolve(msg("This device is still loading its hosted relay sign-in"));
-=======
-      return resolve(msg("This device is still loading its T3 Connect sign-in"));
     case "sign_in_missing":
-      return resolve(msg("This device's T3 Connect sign-in did not load"));
->>>>>>> upstream/main
+      return resolve(msg("This device's hosted relay sign-in did not load"));
     case "approval_pending":
       return resolve(msg`${{ host }} is waiting for someone to approve this device`);
     case "outdated":
@@ -141,13 +125,9 @@ function headline(
     case "not_linked":
       return resolve(msg`${{ host }} is not linked to your hosted relay account`);
     case "relay_error":
-<<<<<<< HEAD
       return resolve(msg("The hosted relay returned an error"));
-=======
-      return resolve(msg("T3 Connect returned an error"));
     case "server_error":
-      return resolve(msg`T3 Code on ${{ host }} returned an error`);
->>>>>>> upstream/main
+      return resolve(msg`LibraOS Next on ${{ host }} returned an error`);
     case "tunnel_pending":
       return resolve(msg`${{ host }}'s tunnel is still being set up`);
     case "tunnel_not_enabled":
@@ -217,8 +197,8 @@ function steps(
       ];
     case "sign_in_missing":
       return [
-        resolve(msg("Reload or restart T3 Code on this device.")),
-        resolve(msg("If it still does not load, sign in to T3 Connect again in Settings.")),
+        resolve(msg("Reload or restart LibraOS Next on this device.")),
+        resolve(msg("If it still does not load, sign in to the hosted relay again in Settings.")),
       ];
     case "approval_pending": {
       const code =
@@ -302,9 +282,9 @@ function steps(
       ];
     case "server_error":
       return [
-        resolve(msg`Retry. If it keeps failing, restart T3 Code on ${{ host }}.`),
+        resolve(msg`Retry. If it keeps failing, restart LibraOS Next on ${{ host }}.`),
         resolve(
-          msg`If that doesn't help, copy the diagnostics and check T3 Code's log on ${{ host }} for the trace ID.`,
+          msg`If that doesn't help, copy the diagnostics and check LibraOS Next's log on ${{ host }} for the trace ID.`,
         ),
       ];
     case "tunnel_not_enabled":
@@ -388,72 +368,7 @@ function steps(
   }
 }
 
-<<<<<<< HEAD
 const T3_CONNECT_NAME = "Hosted relay";
-=======
-function helpSection(
-  located: Located,
-  failure: ConnectionAttemptError | null,
-): T3ConnectTroubleshootingSection {
-  switch (located.cause) {
-    case "offline":
-      return "this-device-cant-reach-t3-connect";
-    case "outdated":
-      return "the-host-runs-an-older-t3-code";
-    case "clock_skew":
-      return "the-clock-is-off";
-    case "session_pending":
-    case "sign_in_missing":
-    case "approval_pending":
-    case "session_expired":
-    case "session_revoked":
-    case "missing_credential":
-    case "dpop_proof_rejected":
-    case "not_linked":
-    case "tunnel_not_enabled":
-      return "sign-in-account-or-link-problems";
-    case "relay_error":
-      return "t3-connect-returned-an-error";
-    case "released":
-    case "tunnel_down":
-    case "tunnel_pending":
-      return "the-hosts-tunnel-is-offline";
-    case "server_error":
-      return "t3-code-on-the-host-returned-an-error";
-    case "origin_unreachable":
-    case "invalid_response":
-      return "the-tunnel-works-but-t3-code-does-not-answer";
-    case "dns":
-    case "tls":
-    case "refused":
-    case "timeout":
-    case "unknown":
-      return "the-t3-connect-address-does-not-resolve-or-answer";
-    case null:
-      break;
-  }
-  const onThisDevice =
-    failure?.reason === "network" ||
-    failure?.reason === "transport" ||
-    failure?.reason === "timeout";
-  switch (located.hop) {
-    case "device":
-      return "this-device-cant-reach-t3-connect";
-    case "relay":
-      return failure?.reason === "authentication"
-        ? "sign-in-account-or-link-problems"
-        : "this-device-cant-reach-t3-connect";
-    case "tunnel":
-      return onThisDevice ? "this-device-cant-reach-t3-connect" : "the-hosts-tunnel-is-offline";
-    case "server":
-      return failure?.reason === "authentication" || failure?.reason === "permission"
-        ? "sign-in-account-or-link-problems"
-        : "the-tunnel-works-but-t3-code-does-not-answer";
-  }
-}
-
-const T3_CONNECT_NAME = "T3 Connect";
->>>>>>> upstream/main
 
 const HOP_ORDER = {
   relay: ["device", "relay", "tunnel", "server"],
@@ -540,13 +455,6 @@ export function presentConnectionDiagnosis(
     hops,
     steps: steps(host, located, failure, relayPath, resolve),
     facts,
-<<<<<<< HEAD
-=======
-    moreInfoUrl:
-      relayPath || located.cause === "session_pending" || located.cause === "sign_in_missing"
-        ? t3ConnectTroubleshootingUrl(helpSection(located, failure))
-        : null,
->>>>>>> upstream/main
   };
 }
 

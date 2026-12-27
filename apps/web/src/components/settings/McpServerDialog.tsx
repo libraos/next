@@ -466,41 +466,7 @@ function Field({
 }
 
 function ProblemText({ problem }: { readonly problem: McpServerDraftProblem }) {
-<<<<<<< HEAD
-  const message = (() => {
-    switch (problem.field) {
-      case "name":
-        return problem.reason === "taken" ? (
-          <T>LibraOS Next already has a server with this name.</T>
-        ) : (
-          <T>Use lowercase letters, digits, - and _, starting with a letter.</T>
-        );
-      case "command":
-        return <T>Enter the command that starts the server.</T>;
-      case "url":
-        return problem.reason === "missing" ? (
-          <T>Enter the server's URL.</T>
-        ) : (
-          <T>Enter an http:// or https:// URL.</T>
-        );
-      case "clientId":
-        return <T>Enter the client ID you registered.</T>;
-      case "issuer":
-      case "tokenEndpoint":
-        return <T>Enter an http:// or https:// URL.</T>;
-      case "variable":
-        return problem.reason === "name" ? (
-          <T>Give it a name without spaces.</T>
-        ) : problem.reason === "duplicate" ? (
-          <T>This name is already used above.</T>
-        ) : (
-          <T>Enter a value, or remove it.</T>
-        );
-    }
-  })();
-=======
   const m = useMessages();
->>>>>>> upstream/main
   return (
     <span role="alert" className="text-xs text-destructive-foreground">
       {m(draftProblemCopy(problem))}

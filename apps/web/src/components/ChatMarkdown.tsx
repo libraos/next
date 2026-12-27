@@ -470,25 +470,7 @@ type MarkdownComponents = {
 };
 
 const parseChatThreadLinkHref = (href: string, environmentId: EnvironmentId | null) =>
-<<<<<<< HEAD
-  parseThreadLinkHref(href, [
-    window.location.origin,
-    configuredHostedAppUrl() ?? "",
-    ...(environmentId ? [readPreparedConnection(environmentId)?.httpBaseUrl ?? ""] : []),
-  ]);
-
-function markdownUrlTransform(href: string) {
-  if (parseAssistantCitationHref(href)) return href;
-  if (parseComposerContextHref(href)) return href;
-  if (parseThreadLinkHref(href)) return href;
-  if (isWindowsDrivePathHref(href)) return href;
-  if (isLocalEditorFileHref(href)) return href;
-  if (parseMarkdownSandboxFileLink(href)) return href;
-  return rewriteMarkdownFileUriHref(href) ?? safeUrl(href);
-}
-=======
   parseThreadLinkHref(href, threadLinkOrigins(environmentId));
->>>>>>> upstream/main
 
 const NO_MARKDOWN_EDITORS: ReadonlyArray<EditorId> = [];
 

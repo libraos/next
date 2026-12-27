@@ -104,8 +104,7 @@ const expandsTo = (configured: unknown, routed: unknown): boolean => {
 
 /**
  * Whether current settings still give a thread this server, configured exactly as it was routed with. Routes and sign-ins are recorded when a session is
- * prepared; settings and the thread's switches may have changed since. Labs isn't asked: with it
- * off, only servers T3 holds a grant for are routed, and the relay still needs that grant.
+ * prepared; settings and the thread's switches may have changed since.
  */
 export const gatewayStillAllows = (
   settings: ServerSettings,
@@ -116,16 +115,9 @@ export const gatewayStillAllows = (
   upstream: McpGatewayUpstream | StdioServer,
 ): boolean => {
   if (thread === null) return false;
-<<<<<<< HEAD
-  const server = resolveAgentTools(settings, thread.projectId, thread.toolOverrides).servers.find(
-    (candidate) => candidate.name === upstream.name,
-  );
-  if (server?.transport.type !== "http") return false;
-=======
   const tools = resolveAgentTools(settings, thread.projectId, thread.toolOverrides);
   const server = tools.servers.find((candidate) => candidate.name === upstream.name);
   if (!server) return false;
->>>>>>> upstream/main
   // The whole effective configuration, secrets included: a rotated or removed header or client
   // secret ends the route just as a new address does, so a route never outlives its credentials.
   // Routes hold the expanded config sessions use; settings keep the `${NAME}` references.

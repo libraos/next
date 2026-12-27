@@ -1,12 +1,5 @@
 import {
   MessageId,
-<<<<<<< HEAD
-  type ModelSelection,
-  type OrchestrationV2ProviderSession,
-  type OrchestrationV2ProviderThread,
-  ProviderDriverKind,
-=======
->>>>>>> upstream/main
   ProviderThreadId,
   ProviderTurnId,
   TurnItemId,
@@ -17,7 +10,7 @@ import type {
   OrchestrationV2ProviderSession,
   OrchestrationV2ProviderThread,
 } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

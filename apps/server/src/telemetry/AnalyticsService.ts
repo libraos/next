@@ -115,15 +115,8 @@ function retryDelayMs(failures: number, random: number): number {
 }
 
 const TelemetryEnvConfig = Config.all({
-<<<<<<< HEAD
   posthogKey: Config.String("T3CODE_POSTHOG_KEY").pipe(Config.option),
   posthogHost: Config.String("T3CODE_POSTHOG_HOST").pipe(Config.option),
-  enabled: Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(Config.option),
-=======
-  ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(
-    Config.withDefault("https://ingest.t3.codes"),
-  ),
->>>>>>> upstream/main
   flushBatchSize: Config.Number("T3CODE_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
   maxBufferedEvents: Config.Number("T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
     Config.withDefault(1_000),
@@ -226,40 +219,13 @@ function serverOsFromNodePlatform(platform: string): ClientOs {
 /** @public */
 export const make = Effect.gen(function* () {
   const telemetryConfig = yield* TelemetryEnvConfig;
-<<<<<<< HEAD
   const endpoint = Option.all({
     key: Option.filter(telemetryConfig.posthogKey, (key) => key.trim() !== ""),
     host: Option.filter(telemetryConfig.posthogHost, (host) => host.trim() !== ""),
   });
-=======
   // Desktop shell discovery updates this record in place, so it is read again for each status.
->>>>>>> upstream/main
   const hostEnvironment = yield* HostProcess.Environment;
   // A managed policy can switch analytics off over the environment, never on.
-<<<<<<< HEAD
-  const policyAllows =
-    ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry") === undefined;
-  // A cached PATH does not establish consent from the current login shell.
-  const telemetryEnabled = Effect.suspend(() => {
-    if (
-      Option.isNone(endpoint) ||
-      !enabledAtStartup ||
-      !policyAllows ||
-      isDoNotTrackSet(hostEnvironment)
-    )
-      return Effect.succeed(false);
-    if (!awaitingShellConsent) return Effect.succeed(true);
-    if (hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1")
-      return Effect.succeed(false);
-    const preference = hostEnvironment.T3CODE_TELEMETRY_ENABLED;
-    return Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(
-      Config.withDefault(enabledByDefault),
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromEnv({
-          env: preference === undefined ? {} : { T3CODE_TELEMETRY_ENABLED: preference },
-        }),
-=======
   const deniedByPolicy = ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry");
   const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
   // A saved choice that cannot be read never turns telemetry on.
@@ -269,11 +235,19 @@ export const make = Effect.gen(function* () {
       service.getSettings.pipe(
         Effect.map((saved): TelemetryTier | undefined => saved.telemetryTier),
         Effect.orElseSucceed((): TelemetryTier => "off"),
->>>>>>> upstream/main
       ),
   });
   const resolveStatus = (configuredTier: TelemetryTier | undefined): ServerTelemetryStatus => {
     const status = resolveTelemetryStatus({ env: hostEnvironment, configuredTier, deniedByPolicy });
+    // Without an endpoint no choice can turn telemetry on, so the host reports itself locked off.
+    if (Option.isNone(endpoint) && status.effectiveTier !== "off") {
+      return {
+        effectiveTier: "off",
+        configuredTier: status.configuredTier,
+        lockedBy: "environment",
+        lockDetail: "LIBRAOS_NEXT_POSTHOG_HOST",
+      };
+    }
     // A cached PATH does not establish consent from the current login shell.
     return hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1" &&
       status.effectiveTier !== "off"
@@ -323,46 +297,6 @@ export const make = Effect.gen(function* () {
   /** What `events` may still send at `tier`: Full events lose their Full fields at Minimal. */
   const fitToTier = (
     events: ReadonlyArray<BufferedAnalyticsEvent>,
-<<<<<<< HEAD
-  ) {
-    if (Option.isNone(endpoint) || !(yield* telemetryEnabled) || !distinctId) return;
-
-    const payload = {
-      api_key: endpoint.value.key,
-      batch: events.map((event) => ({
-        uuid: event.uuid,
-        event: event.event,
-        distinct_id: event.anonymous ? event.uuid : distinctId,
-        properties: event.anonymous
-          ? {
-              ...event.properties,
-              $process_person_profile: false,
-              t3CodeVersion: packageJson.version,
-              telemetryChannel: ServerConfig.telemetryChannel,
-            }
-          : {
-              ...event.properties,
-              ...(installId === null ? {} : { installId }),
-              $process_person_profile: false,
-              platform: hostPlatform,
-              wsl: wslDistro,
-              arch: hostArchitecture,
-              t3CodeVersion: packageJson.version,
-              telemetryChannel: ServerConfig.telemetryChannel,
-              clientType,
-              serverOs: serverOsFromNodePlatform(hostPlatform),
-              serverArch: hostArchitecture,
-              serverWslDistro: wslDistro,
-              serverAppVersion: packageJson.version,
-              serverMode: serverConfig.mode,
-            },
-        timestamp: event.capturedAt,
-      })),
-    };
-
-    yield* HttpClientRequest.post(`${endpoint.value.host}/batch/`).pipe(
-      HttpClientRequest.bodyJson(payload),
-=======
     tier: TelemetryTier,
   ): ReadonlyArray<BufferedAnalyticsEvent> => {
     if (tier === "off") return [];
@@ -436,21 +370,26 @@ export const make = Effect.gen(function* () {
   }
 
   const postEvents = (tier: SendingTier, events: ReadonlyArray<BufferedAnalyticsEvent>) => {
-    const installId = events[0]?.installId ?? null;
-    return HttpClientRequest.post(`${telemetryConfig.ingestHost}/v2/events`).pipe(
+    if (Option.isNone(endpoint)) return Effect.void;
+    // PostHog's batch API, which the configured host speaks; upstream's own ingest format does not.
+    return HttpClientRequest.post(`${endpoint.value.host}/batch/`).pipe(
       HttpClientRequest.bodyJson({
-        schemaVersion: 2,
-        tier,
-        installId,
-        context: installId === null ? releaseContext : hostContext,
-        events: events.map((event) => ({
+        api_key: endpoint.value.key,
+        batch: events.map((event) => ({
           uuid: event.uuid,
           event: event.event,
+          distinct_id: event.installId ?? event.uuid,
           timestamp: event.capturedAt,
-          properties: event.properties,
+          properties: {
+            ...event.properties,
+            telemetryTier: tier,
+            ...(event.installId === null ? {} : { installId: event.installId }),
+            // Nested: client events have their own `os` and `arch`.
+            context: event.installId === null ? releaseContext : hostContext,
+            $process_person_profile: false,
+          },
         })),
       }),
->>>>>>> upstream/main
       Effect.flatMap(httpClient.execute),
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.timeout(SEND_TIMEOUT),

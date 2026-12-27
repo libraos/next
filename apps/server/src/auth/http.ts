@@ -547,20 +547,13 @@ export const layer = HttpApiBuilder.group(
             if (bindToSessionKey && !session.proofKeyThumbprint) {
               return yield* failEnvironmentInvalidRequest("session_key_required");
             }
-<<<<<<< HEAD
             return yield* serverAuth
               .issuePairingCredential(
                 args.payload,
                 bindToSessionKey ? session.proofKeyThumbprint : undefined,
+                session.sessionId,
               )
               .pipe(Effect.flatMap(addRelayRoute));
-=======
-            return yield* serverAuth.issuePairingCredential(
-              args.payload,
-              bindToSessionKey ? session.proofKeyThumbprint : undefined,
-              session.sessionId,
-            );
->>>>>>> upstream/main
           },
           Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, (error) =>
             failEnvironmentAuthInvalid(

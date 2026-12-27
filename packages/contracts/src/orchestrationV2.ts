@@ -1576,18 +1576,16 @@ export const OrchestrationV2ContextHandoff = Schema.Struct({
       coverage: Schema.String,
       omittedItems: NonNegativeInt,
       omittedItemIds: Schema.optional(Schema.Array(TurnItemId)),
-<<<<<<< HEAD
       /** What was attached to the covered messages, selected or omitted: their text names no files. */
       files: Schema.optional(
         Schema.Array(Schema.Struct({ itemId: TurnItemId, attachment: ChatAttachment })),
-=======
+      ),
       /**
        * Tool items too old to fit, counted in `omittedItems` but not listed by ID: every item of
        * the run through this ordinal is covered. A restarted run can gain later ones.
        */
       omittedRuns: Schema.optional(
         Schema.Array(Schema.Struct({ runId: RunId, throughOrdinal: Schema.Number })),
->>>>>>> upstream/main
       ),
     }),
   ),

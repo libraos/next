@@ -49,31 +49,20 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
-<<<<<<< HEAD
   AuthFilesystemWriteScope,
-  type FilesystemBrowseEntry,
-  FilesystemCreateFolderError,
-  type DesktopWslState,
-  type EnvironmentId,
-  type FilesystemBrowseResult,
-  libraosCompanyGateway,
-  libraosMemberCredits,
-  SourceControlProviderKind,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  type Project,
-  resolveEnvironmentMachineKind,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
-=======
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { FilesystemBrowseResult } from "@t3tools/contracts/filesystem";
+import {
+  type FilesystemBrowseEntry,
+  FilesystemCreateFolderError,
+  type FilesystemBrowseResult,
+} from "@t3tools/contracts/filesystem";
 import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
+import { libraosCompanyGateway, libraosMemberCredits } from "@t3tools/contracts/libraosGateway";
 import type { Project } from "@t3tools/contracts/project";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
->>>>>>> upstream/main
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
@@ -85,11 +74,8 @@ import {
   ActivityIcon,
   CalendarClockIcon,
   ChartNoAxesColumnIcon,
-<<<<<<< HEAD
   CreditCardIcon,
-=======
   GiftIcon,
->>>>>>> upstream/main
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
@@ -118,7 +104,6 @@ import {
 import { openThreadFind } from "./chat/threadFindStore";
 import {
   openStartTaskDialog,
-  StartTaskDialogHost,
   useCanStartTask,
 } from "./agentd/StartTaskDialog";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -174,14 +159,10 @@ import { vcsEnvironment } from "../state/vcs";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
-<<<<<<< HEAD
-import { pickTriageEnvironment } from "../lib/triageTarget";
 import { useLibraosCredits } from "../lib/libraosGatewayState";
 import { useSwitchTeamPaletteItem } from "./agentd/useSwitchTeamPaletteItem";
 import { productProfile } from "../productProfile";
-=======
 import { pickTriageEnvironment } from "@t3tools/client-runtime/state/triage-target";
->>>>>>> upstream/main
 import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
@@ -393,64 +374,6 @@ function isRunningCustomFrontend(): boolean {
   return runningCustomFrontend;
 }
 
-<<<<<<< HEAD
-export function CommandPalette({ children }: { children: ReactNode }) {
-  useCommandPaletteMount();
-  const state = useCommandPaletteStore();
-  const setOpen = (open: boolean) => dispatchCommandPalette({ _tag: "SetOpen", open });
-  const openChildSearch = (mode: "files" | "content", context: CommandPaletteReturnContext) =>
-    dispatchCommandPalette({ _tag: "OpenChildSearch", mode, context });
-  const composerHandleRef = useRef<ChatComposerHandle | null>(null);
-  const submenuEscapeRef = useRef<(() => boolean) | null>(null);
-
-  return (
-    <ComposerHandleContext value={composerHandleRef}>
-      <ThreadContextDragGhost />
-      <CommandDialog
-        open={state.open}
-        onOpenChange={(open, eventDetails) => {
-          // Held Escape emits repeat keydowns; only a fresh press should step back or close.
-          if (!open && eventDetails.reason === "escape-key" && eventDetails.event.repeat) {
-            eventDetails.cancel();
-            return;
-          }
-          if (!open && eventDetails.reason === "escape-key" && state.mode !== "command") {
-            eventDetails.cancel();
-            dispatchCommandPalette({ _tag: "BackToCommand" });
-            return;
-          }
-          if (
-            !open &&
-            eventDetails.reason === "escape-key" &&
-            state.mode === "command" &&
-            submenuEscapeRef.current?.()
-          ) {
-            eventDetails.cancel();
-            return;
-          }
-          setOpen(open);
-        }}
-      >
-        <div className="contents" inert={state.open}>
-          {children}
-        </div>
-        <CommandPaletteDialog
-          mode={state.mode}
-          session={state.session}
-          openIntent={state.openIntent}
-          setOpen={setOpen}
-          openChildSearch={openChildSearch}
-          initialContext={state.restoredSearch}
-          submenuEscapeRef={submenuEscapeRef}
-        />
-      </CommandDialog>
-      <StartTaskDialogHost />
-    </ComposerHandleContext>
-  );
-}
-
-=======
->>>>>>> upstream/main
 function CommandPalettePopupMountMarker() {
   useCommandPalettePopupMount();
   return null;
@@ -2283,7 +2206,18 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-<<<<<<< HEAD
+  if (productProfile.wrapped)
+    actionItems.push({
+      kind: "action",
+      value: "action:wrapped",
+      searchTerms: ["wrapped", "year", "recap", "review", "2026", "stats", "share"],
+      title: gt`Open Wrapped 2026`,
+      icon: <GiftIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/wrapped" });
+      },
+    });
+
   if (!libraosBuysNothing)
     actionItems.push({
       kind: "action",
@@ -2369,16 +2303,6 @@ function OpenCommandPaletteDialog(props: {
     icon: <PuzzleIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/plugins" });
-=======
-  actionItems.push({
-    kind: "action",
-    value: "action:wrapped",
-    searchTerms: ["wrapped", "year", "recap", "review", "2026", "stats", "share"],
-    title: gt`Open Wrapped 2026`,
-    icon: <GiftIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/wrapped" });
->>>>>>> upstream/main
     },
   });
 
@@ -3556,16 +3480,11 @@ function OpenCommandPaletteDialog(props: {
     return true;
   });
   useImperativeHandle(props.submenuEscapeRef, () => handleSubmenuEscape, [handleSubmenuEscape]);
-<<<<<<< HEAD
-  const hasHighlightedBrowseItem =
-    isNamingNewFolder || (highlightedItemValue?.startsWith("browse:") ?? false);
-=======
   // Subscribe only to what the input and footer show, so an ordinary move renders just its rows.
   const hasHighlightedBrowseItem = useStore(
     highlight,
-    ({ value }) => value?.startsWith("browse:") ?? false,
+    ({ value }) => isNamingNewFolder || (value?.startsWith("browse:") ?? false),
   );
->>>>>>> upstream/main
   const canWriteSourceControl = useEnvironmentScope(
     addProjectCloneFlow?.environmentId ?? null,
     AuthSourceControlWriteScope,
@@ -3605,19 +3524,15 @@ function OpenCommandPaletteDialog(props: {
           ? gt`Create & Add`
           : gt`Add`;
   const addShortcutLabel = hasHighlightedBrowseItem ? `${submitModifierLabel} Enter` : "Enter";
-<<<<<<< HEAD
-  const hasHighlightedNewProjectItem =
-    newProjectFlow !== null && !isChoosingNewProjectFolder && highlightedItemValue !== null;
-=======
   const hasHighlightedNewProjectItem = useStore(
     highlight,
-    ({ value }) => newProjectFlow !== null && value !== null,
+    ({ value }) =>
+      newProjectFlow !== null && !isChoosingNewProjectFolder && value !== null,
   );
   const isPublishToggleHighlighted = useStore(
     highlight,
     ({ value }) => newProjectFlow !== null && value === newProjectPublishToggleValue,
   );
->>>>>>> upstream/main
   const createShortcutLabel = hasHighlightedNewProjectItem
     ? `${submitModifierLabel} Enter`
     : "Enter";
@@ -4127,16 +4042,10 @@ function OpenCommandPaletteDialog(props: {
       />
     ) : null;
 
-<<<<<<< HEAD
   const footerActionLabel = isChoosingNewProjectFolder
     ? gt`Select`
     : newProjectFlow !== null
-      ? highlightedItemValue === null
-=======
-  const footerActionLabel =
-    newProjectFlow !== null
       ? !hasHighlightedNewProjectItem
->>>>>>> upstream/main
         ? gt`Create`
         : isPublishToggleHighlighted
           ? gt`Toggle`
@@ -4178,29 +4087,17 @@ function OpenCommandPaletteDialog(props: {
       inputProps={{
         className:
           hasHighlightedNewProjectItem || workspaceFolder !== null
-<<<<<<< HEAD
-            ? "*:data-[slot=autocomplete-input]:pe-38!"
+            ? "*:data-[slot=autocomplete-input]:pr-38!"
             : isChoosingNewProjectFolder
-              ? "*:data-[slot=autocomplete-input]:pe-56!"
+              ? "*:data-[slot=autocomplete-input]:pr-56!"
               : addProjectCloneFlow?.step === "repository" || newProjectFlow !== null
-                ? "*:data-[slot=autocomplete-input]:pe-32!"
+                ? "*:data-[slot=autocomplete-input]:pr-32!"
                 : isBrowsing
                   ? browseInputEndPaddingClass({
                       willCreateProjectPath,
                       hasHighlightedBrowseItem,
                     })
                   : undefined,
-=======
-            ? "*:data-[slot=autocomplete-input]:pr-38!"
-            : addProjectCloneFlow?.step === "repository" || newProjectFlow !== null
-              ? "*:data-[slot=autocomplete-input]:pr-32!"
-              : isBrowsing
-                ? browseInputEndPaddingClass({
-                    willCreateProjectPath,
-                    hasHighlightedBrowseItem,
-                  })
-                : undefined,
->>>>>>> upstream/main
         placeholder: inputPlaceholder,
         "aria-describedby": inputAccessory ? submitButtonId : undefined,
         ...(isBrowsing ? { dir: "ltr" } : {}),

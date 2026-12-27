@@ -157,7 +157,6 @@ function LocalSettingsRouteScreen() {
   return (
     <SettingsList
       connections={[
-<<<<<<< HEAD
         {
           id: "SettingsAccount",
           icon: "person.crop.circle",
@@ -166,10 +165,7 @@ function LocalSettingsRouteScreen() {
           onPress: () => navigation.navigate("SettingsAccount"),
         },
         environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
-=======
-        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
         accessRow(gt`Sharing & access`, Object.keys(savedConnectionsById).length),
->>>>>>> upstream/main
       ]}
     />
   );

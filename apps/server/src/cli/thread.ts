@@ -1298,7 +1298,7 @@ const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(func
   if (requestId === undefined) return null;
   if (fresh) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on a question, so --fresh can't start a new session. Answer the question first (send without --fresh, or in T3 Code).`,
+      detail: `Thread ${threadId} is waiting on a question, so --fresh can't start a new session. Answer the question first (send without --fresh, or in LibraOS Next).`,
     });
   }
   if (others.length > 0) {
@@ -1375,11 +1375,7 @@ const threadSendCommand = Command.make("send", {
               : Console.log("Answered.");
           }
           const sent = yield* tools.call(
-<<<<<<< HEAD
             "thread_send",
-            { threadId, message, mode: "queue", ...output },
-=======
-            "t3_thread_send",
             {
               threadId,
               message,
@@ -1387,7 +1383,6 @@ const threadSendCommand = Command.make("send", {
               ...(flags.fresh ? { freshContext: true } : {}),
               ...output,
             },
->>>>>>> upstream/main
             OrchestratorMcpThreadSendResult,
           );
           if (flags.wait) {
@@ -1548,7 +1543,7 @@ const makeSettlementCommand = (action: "settle" | "unsettle") =>
         yield* withThreadTools(
           flags,
           Effect.fn("cli.thread.organize")(function* (tools) {
-            yield* tools.call("t3_thread_organize", { threadId, action }, ThreadOrganized);
+            yield* tools.call("thread_organize", { threadId, action }, ThreadOrganized);
             yield* flags.json
               ? printJson({ threadId, settled: action === "settle" })
               : Console.log(action === "settle" ? "Settled." : "Unsettled.");

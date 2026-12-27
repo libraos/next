@@ -79,13 +79,11 @@ const releaseHttpClient = (
         ).join("");
         return HttpClientResponse.fromWeb(
           request,
-<<<<<<< HEAD
-          new Response(`${hex}  libraos-next-1.1.0-linux-x64.tar.gz\n`),
-=======
           new Response(
-            versions.map((version) => `${hex}  t3-${version}-linux-x64.tar.gz\n`).join(""),
+            versions
+              .map((version) => `${hex}  libraos-next-${version}-linux-x64.tar.gz\n`)
+              .join(""),
           ),
->>>>>>> upstream/main
         );
       }
       if (beforeDownload) yield* beforeDownload;

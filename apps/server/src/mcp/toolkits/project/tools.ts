@@ -70,12 +70,9 @@ const shared = {
     SecureRandom.SecureRandom,
   ],
 };
-<<<<<<< HEAD
-const ProjectListTool = Tool.make("project_list", {
-=======
 /**
  * A listed project. Clients outside a thread get every `Project` field. An agent's rows only
- * identify the project; `t3_project_read` returns the rest.
+ * identify the project; `project_read` returns the rest.
  */
 const ProjectListRow = Schema.Struct({
   ...Project.fields,
@@ -94,8 +91,7 @@ const ProjectListRow = Schema.Struct({
   ),
 });
 export type ProjectListRow = typeof ProjectListRow.Type;
-const ProjectListTool = Tool.make("t3_project_list", {
->>>>>>> upstream/main
+const ProjectListTool = Tool.make("project_list", {
   ...shared,
   description: "List projects. Pages can shift.",
   parameters: Schema.Struct({

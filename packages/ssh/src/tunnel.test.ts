@@ -1852,11 +1852,6 @@ describe("SSH launch during desktop update", () => {
         assert.deepEqual(result.output, { remotePort: 5999, serverKind: "managed" });
         assert.equal(result.now, expectedNow);
         assert.isTrue(result.breakLockExists);
-<<<<<<< HEAD
-        assert.include(result.stderr, "A LibraOS Next server launch stopped while recovering");
-        assert.include(result.stderr, ".launch.lock.break");
-=======
->>>>>>> upstream/main
       }),
   );
 

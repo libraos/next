@@ -134,12 +134,8 @@ describe("collectServerUpdateTargets", () => {
       ["no-scope", "no permission"],
       ["busy", "already updating"],
       ["manual", "needs a manual update"],
-<<<<<<< HEAD
       ["wsl-backend", "update LibraOS Next on that machine"],
-=======
-      ["wsl-backend", "update T3 Code on that machine"],
       ["refused", "old launcher"],
->>>>>>> upstream/main
     ]);
   });
 });

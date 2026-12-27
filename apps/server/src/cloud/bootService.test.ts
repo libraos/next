@@ -308,15 +308,11 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                 ...(insideService
                   ? {
                       T3_BOOT_SERVICE_UNIT:
-<<<<<<< HEAD
-                        platform === "win32" ? "agentd-desktop-task.xml" : "agentd-desktop.service",
-=======
                         platform === "win32"
-                          ? "t3code-task.xml"
+                          ? "agentd-desktop-task.xml"
                           : platform === "darwin"
-                            ? "com.t3tools.t3code.service.plist"
-                            : "t3code.service",
->>>>>>> upstream/main
+                            ? "ai.libraos.agentd-desktop.service.plist"
+                            : "agentd-desktop.service",
                     }
                   : {}),
                 ...(underSudo ? { SUDO_USER: "julius" } : {}),
@@ -1301,7 +1297,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect(repaired).toMatchObject({ _tag: "Success", value: "repaired" });
       expect(commands).toContain(`${TASKKILL} /PID 4242 /F`);
       expect(control.task).toMatchObject({ enabled: true });
-      expect(commands.at(-1)).toBe(`${SCHTASKS} /Run /TN t3code-PC-theo`);
+      expect(commands.at(-1)).toBe(`${SCHTASKS} /Run /TN agentd-desktop-PC-theo`);
     }),
   );
 

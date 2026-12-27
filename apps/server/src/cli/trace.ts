@@ -1,9 +1,5 @@
-<<<<<<< HEAD
-import { DesktopHomeConfig } from "@t3tools/shared/desktopIdentity";
-import { NonBlankString, PositiveInt } from "@t3tools/contracts";
-=======
 import { PositiveInt } from "@t3tools/contracts/baseSchemas";
->>>>>>> upstream/main
+import { DesktopHomeConfig } from "@t3tools/shared/desktopIdentity";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";

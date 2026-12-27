@@ -5,11 +5,8 @@ import {
   limitRecoveryOwnsSnooze,
   threadLimitNoticeResetAt,
 } from "@t3tools/client-runtime/state/thread-execution";
-<<<<<<< HEAD
-import { type EnvironmentId, USAGE_HELD_CODE } from "@t3tools/contracts";
-=======
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
->>>>>>> upstream/main
+import { USAGE_HELD_CODE } from "@t3tools/contracts/customGateway";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_USAGE_URL,

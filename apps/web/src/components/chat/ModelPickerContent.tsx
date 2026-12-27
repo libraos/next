@@ -1,28 +1,18 @@
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { customGatewayIdOfInstance, isGatewayInstanceId } from "@t3tools/contracts/customGateway";
 import {
-<<<<<<< HEAD
-  ANTIGRAVITY_DEFAULT_MODEL,
-  type ProviderInstanceId,
-  type EnvironmentId,
-  ProviderDriverKind,
-  type ResolvedKeybindingsConfig,
-  MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
-  customGatewayIdOfInstance,
-  isGatewayInstanceId,
-  isLibraosGatewayInstanceId,
-  isManagedDriverAllowed,
-  isProviderDriverOffered,
-  LIBRAOS_GATEWAY_DRIVERS,
-} from "@t3tools/contracts";
-=======
   type ResolvedKeybindingsConfig,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts/keybindings";
+import {
+  isLibraosGatewayInstanceId,
+  LIBRAOS_GATEWAY_DRIVERS,
+} from "@t3tools/contracts/libraosGateway";
+import { isManagedDriverAllowed, isProviderDriverOffered } from "@t3tools/contracts/managedPolicy";
 import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
-import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
->>>>>>> upstream/main
+import { type ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { resolveSelectableModel } from "@t3tools/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -111,11 +101,7 @@ import {
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
-<<<<<<< HEAD
-import { providerModelKey } from "../../modelOrdering";
-=======
-import { providerModelKey, sortProviderModelItems } from "@t3tools/client-runtime/model-ordering";
->>>>>>> upstream/main
+import { providerModelKey } from "@t3tools/client-runtime/model-ordering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
 import {
   readExpandedModelPickerSections,
@@ -1635,7 +1621,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                         </ComboboxItem>
                       );
                     }
-<<<<<<< HEAD
                     const vendorHeader = layout.vendorHeaderByKey.get(modelKey);
                     if (vendorHeader !== undefined) {
                       return (
@@ -1807,6 +1792,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                         providerBadgeText={badgeTextByInstanceId.get(model.instanceId)}
                         showNewBadge={model.badge === "new"}
                         unavailable={model.isUnavailable === true}
+                        notice={model.notice}
                         jumpLabel={isVariant ? null : (modelJumpLabelByKey.get(modelKey) ?? null)}
                         disabledReason={disabledReason}
                         onToggleFavorite={
@@ -1862,17 +1848,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     kind={libraosNoModels.kind}
                     team={libraosNoModels.team}
                     onRequestClose={onRequestClose}
-=======
-                    favoriteStarOnHover={selectedInstanceId === "favorites" && !isSearching}
-                    showInstanceBadge={badgedInstanceIds.has(model.instanceId)}
-                    providerBadgeText={badgeTextByInstanceId.get(model.instanceId)}
-                    showNewBadge={model.badge === "new"}
-                    unavailable={model.isUnavailable === true}
-                    notice={model.notice}
-                    jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
-                    disabledReason={disabledReason}
-                    onToggleFavorite={toggleFavorite}
->>>>>>> upstream/main
                   />
                 ) : null}
                 {props.listFooter}

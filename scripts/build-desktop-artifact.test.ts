@@ -12,14 +12,8 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Path from "effect/Path";
-<<<<<<< HEAD
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-=======
-import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { fromYaml } from "@t3tools/shared/schemaYaml";
->>>>>>> upstream/main
 
 import {
   buildDesktopBundles,
@@ -107,9 +101,6 @@ const makeLinuxCliArchiveFixture = Effect.fn("test.makeLinuxCliArchiveFixture")(
   return path.join(input.root, archiveName);
 });
 
-<<<<<<< HEAD
-const WINDOWS_PAYLOAD_FIXTURE_VERSION = "1.2.3";
-
 // The shipped Pi's CLI as the bundle self-check runs it; `source` stands in for the real script.
 const writeShippedPiStub = Effect.fn("test.writeShippedPiStub")(function* (
   sourceDir: string,
@@ -125,8 +116,6 @@ const writeShippedPiStub = Effect.fn("test.writeShippedPiStub")(function* (
   yield* fs.writeFileString(cli, source);
 });
 
-=======
->>>>>>> upstream/main
 const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(function* (input: {
   readonly copyUnpackedNatives: boolean;
   readonly serverEntrySource?: string;
@@ -1426,7 +1415,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-wsl-runtime-stage-" });
         const sourceArchivePath = yield* makeLinuxCliArchiveFixture({
           root,
-          stem: "libraos-next-1.2.3-linux-x64",
+          stem: "libraos-next-linux-x64",
         });
         const stageAppDir = path.join(root, "app");
         const archivePath = path.join(stageAppDir, WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE.from);

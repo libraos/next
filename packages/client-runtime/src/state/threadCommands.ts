@@ -1,19 +1,3 @@
-<<<<<<< HEAD
-import * as Option from "effect/Option";
-import { followStreamInEnvironment } from "./runtime.ts";
-import { subscribe } from "../rpc/client.ts";
-import * as Stream from "effect/Stream";
-import { CommandId, type ModelSelection, type RunId, type ThreadId } from "@t3tools/contracts";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Effect from "effect/Effect";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
-import {
-  WS_METHODS,
-  type EnvironmentId,
-  type McpSignInWatchInput,
-  type OrchestrationV2ShellSnapshot,
-} from "@t3tools/contracts";
-=======
 import {
   CommandId,
   type RunId,
@@ -22,17 +6,19 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
+import type { McpSignInWatchInput } from "@t3tools/contracts/provider";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg } from "gt-i18n";
->>>>>>> upstream/main
 
 import { translatableMessage } from "../errors/translatable.ts";
-import { EnvironmentRpcUnavailableError, isLostTransportCause } from "../rpc/client.ts";
+import { EnvironmentRpcUnavailableError, isLostTransportCause, subscribe } from "../rpc/client.ts";
 import { createOptimisticThreadLifecycle } from "./threadLifecycle.ts";
 import { type EnvironmentShellState, shellCommandHistoryInvalidated } from "./environmentShells.ts";
 
@@ -42,6 +28,7 @@ import {
   createEnvironmentCommand,
   createEnvironmentRpcCommand,
   createRuntimeCommand,
+  followStreamInEnvironment,
   environmentConnectionAtom,
   provideAtomRuntime,
 } from "./runtime.ts";

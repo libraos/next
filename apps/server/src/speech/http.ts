@@ -143,13 +143,9 @@ const escapeHtml = (text: string) =>
 const signInTemplate = rawAsset("speech/signIn.raw.html");
 
 function signInPage(title: string, detail: string) {
-<<<<<<< HEAD
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>LibraOS Next</title><style>body{font-family:system-ui;display:grid;place-items:center;min-height:90vh;margin:0}main{max-width:360px;padding:32px}h1{font-size:24px}p{line-height:1.6;opacity:.7}</style></head><body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(detail)}</p></main></body></html>`;
-=======
   return signInTemplate.replace(/__(title|detail)__/g, (_, key) =>
     escapeHtml(key === "title" ? title : detail),
   );
->>>>>>> upstream/main
 }
 
 export const speechHttpApiLayer = HttpApiBuilder.group(

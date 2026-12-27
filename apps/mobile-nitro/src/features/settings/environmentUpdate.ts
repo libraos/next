@@ -1,10 +1,5 @@
 import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
-<<<<<<< HEAD
-=======
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
->>>>>>> upstream/main
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 

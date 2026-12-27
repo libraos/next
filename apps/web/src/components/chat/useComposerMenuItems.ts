@@ -59,6 +59,7 @@ import {
   slashCommandItemsForPromptPosition,
 } from "./composerSlashCommandSearch";
 import { threadOpens } from "~/state/threadOpens";
+import { productProfile } from "~/productProfile";
 
 const COMPOSER_PULL_REQUEST_LIST_LIMIT = 99;
 const COMPOSER_PULL_REQUEST_RESULT_LIMIT = 12;
@@ -69,7 +70,7 @@ const SIDE_COMMAND_DESCRIPTION = msg("Ask a side question in a new side chat");
 const BTW_COMMAND_DESCRIPTION = msg("Same as /side");
 const FORK_COMMAND_DESCRIPTION = msg("Fork from the last response");
 const CLEAR_COMMAND_DESCRIPTION = msg("Start a fresh session; earlier messages stay visible");
-const WRAPPED_COMMAND_DESCRIPTION = msg("Open your T3 Code Wrapped 2026");
+const WRAPPED_COMMAND_DESCRIPTION = msg("Open your Wrapped 2026");
 const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> =
   [];
 
@@ -296,7 +297,6 @@ export function useComposerMenuItems({
           label: "/model",
           description: messages(MODEL_COMMAND_DESCRIPTION),
         },
-<<<<<<< HEAD
         ...(handToWorkerAvailable
           ? [
               handToWorkerSlashItem(
@@ -310,14 +310,18 @@ export function useComposerMenuItems({
                 gt`Open this thread on your phone or the web; add off or status`,
               ),
             ]
-=======
-        {
-          id: "slash:wrapped",
-          type: "slash-command",
-          command: "wrapped",
-          label: "/wrapped",
-          description: messages(WRAPPED_COMMAND_DESCRIPTION),
-        },
+          : []),
+        ...(productProfile.wrapped
+          ? ([
+              {
+                id: "slash:wrapped",
+                type: "slash-command",
+                command: "wrapped",
+                label: "/wrapped",
+                description: messages(WRAPPED_COMMAND_DESCRIPTION),
+              },
+            ] as const)
+          : []),
         ...(secretAvailable
           ? ([
               {
@@ -328,7 +332,6 @@ export function useComposerMenuItems({
                 description: messages(SECRET_COMMAND_DESCRIPTION),
               },
             ] as const)
->>>>>>> upstream/main
           : []),
         ...(sideChatAvailable
           ? ([

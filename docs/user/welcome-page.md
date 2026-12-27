@@ -102,7 +102,6 @@ to finish them later.
 
 ## API keys and gateways
 
-<<<<<<< HEAD
 **Use an API key or custom gateway**, below the agents, lets you choose **LibraOS Gateway** and the agent to
 use it with, then **Sign in with LibraOS**: your browser opens to sign in or
 create a LibraOS account and approve a code, and LibraOS makes a key for this
@@ -117,12 +116,6 @@ unless the key also lists the bare id (`gpt-5.5`) as a route of its own: the
 catalog-named row then runs that route. Claude Code leaves out the few ids
 it would run as another model, such as `best`, `default` or a name ending in
 `[1m]`; Codex still lists them.
-=======
-- Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects). Use **Review all** to customize the selection.
-- Your home directory, the system temporary directory, and `Downloads` are never offered on their own. Add one as a project first, for example `t3 project add ~`, and it appears in **Review all** with its conversations.
-- Codex chats kept in its scratch folder count toward their Codex project.
-- Conversations active in the last 30 days are imported so you can continue them in T3 Code.
->>>>>>> upstream/main
 
 The **LibraOS** card at the top of **Settings → Account** shows which account
 is signed in, or that a pasted API key is connected.

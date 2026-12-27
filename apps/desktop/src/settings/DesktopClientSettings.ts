@@ -1,13 +1,6 @@
-<<<<<<< HEAD
-import {
-  ClientSettingsSchema,
-  type ClientSettings,
-  withStoredCloudKeyFiles,
-} from "@t3tools/contracts";
-=======
+import { withStoredCloudKeyFiles } from "@t3tools/contracts/agentd";
 import { ClientSettingsSchema, type ClientSettings } from "@t3tools/contracts/settings";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
->>>>>>> upstream/main
 import { decodeClientSettingsJson } from "@t3tools/shared/clientSettingsFile";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
@@ -157,26 +150,15 @@ export const make = Effect.gen(function* () {
   return DesktopClientSettings.of({
     get: get.pipe(Effect.withSpan("desktop.clientSettings.get")),
     set: Effect.fn("desktop.clientSettings.set")(function (settings) {
-<<<<<<< HEAD
       return Effect.gen(function* () {
         const stored = yield* get.pipe(Effect.orElseSucceed(Option.none));
-        const suffix = (yield* random.uuidV4()).replace(/-/g, "");
         yield* writeClientSettings({
           fileSystem,
           path,
           settingsPath: environment.clientSettingsPath,
           settings: withStoredCloudKeyFiles(Option.getOrNull(stored), settings),
-          suffix,
         });
       }).pipe(writes.withPermits(1));
-=======
-      return writeClientSettings({
-        fileSystem,
-        path,
-        settingsPath: environment.clientSettingsPath,
-        settings,
-      });
->>>>>>> upstream/main
     }),
   });
 });

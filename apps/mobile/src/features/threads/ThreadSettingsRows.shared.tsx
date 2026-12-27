@@ -49,12 +49,8 @@ export function ModelRowContent(
         accessibilityLabel={[
           props.option.label,
           props.showProvider ? props.option.providerLabel : null,
-<<<<<<< HEAD
           subProviderLabel,
-=======
-          props.option.subtitle,
           props.option.notice,
->>>>>>> upstream/main
         ]
           .filter(Boolean)
           .join(", ")}

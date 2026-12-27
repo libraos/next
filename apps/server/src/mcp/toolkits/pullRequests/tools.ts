@@ -298,7 +298,7 @@ export const CHILD_PULL_REQUEST_REPORT_NEXT =
 
 /** Small models link despite the standing instructions, but act on what a call just returned. */
 export const OPENED_PULL_REQUEST_NEXT =
-  "T3 linked this PR to the thread, so do not call link_pull_request. If the user wants this thread open after merges, make both calls before merging: unlink_pull_request, then t3_thread_organize unsettle. If they want no PR links, call unlink_pull_request.";
+  "LibraOS Next linked this PR to the thread, so do not call link_pull_request. If the user wants this thread open after merges, make both calls before merging: unlink_pull_request, then thread_organize unsettle. If they want no PR links, call unlink_pull_request.";
 
 export const LinkPullRequestResult = Schema.Struct({
   ...PullRequestIdentity,
@@ -326,7 +326,7 @@ export type LinkPullRequestsResult = typeof LinkPullRequestsResult.Type;
 
 /** A PR opened from a CLI never shows OPENED_PULL_REQUEST_NEXT. */
 export const UNLINKED_PULL_REQUEST_NEXT =
-  "Do not link it again. Its merge can still settle this thread: if the user wants the thread open, call t3_thread_organize unsettle before merging.";
+  "Do not link it again. Its merge can still settle this thread: if the user wants the thread open, call thread_organize unsettle before merging.";
 
 export const UnlinkPullRequestResult = Schema.Struct({
   host: Schema.String,
@@ -415,11 +415,7 @@ export type ListThreadPullRequestsResult = typeof ListThreadPullRequestsResult.T
 
 const LinkPullRequestTool = Tool.make("link_pull_request", {
   description:
-<<<<<<< HEAD
-    "Link a PR to this thread. LibraOS Next shows its status. For several PRs, use `link_pull_requests`.",
-=======
     "Link a PR to this thread. Needs url or number. For several, use `link_pull_requests`.",
->>>>>>> upstream/main
   parameters: PullRequestTargetInput,
   success: LinkPullRequestResult,
   failure: PullRequestToolError,

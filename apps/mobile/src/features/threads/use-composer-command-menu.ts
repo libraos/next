@@ -1,7 +1,4 @@
 import { threadPullRequestKeyOf } from "@t3tools/client-runtime/thread-pull-requests";
-<<<<<<< HEAD
-import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
-=======
 import {
   composerSearchQuery,
   type ComposerTriggerSnapshot,
@@ -9,7 +6,7 @@ import {
   sameComposerTrigger,
   settleComposerSearch,
 } from "@t3tools/client-runtime/composer-editor/trigger-continuation";
->>>>>>> upstream/main
+import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
 import * as Dialog from "../../components/ui/Dialog";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { COMPOSER_CONTEXT_MAX_RECORDS } from "@t3tools/contracts/composerContext";
@@ -186,7 +183,7 @@ export function buildComposerSlashCommandItems(
       type: "slash-command",
       command: "wrapped",
       label: "/wrapped",
-      description: resolve(msg("Open your T3 Code Wrapped 2026")),
+      description: resolve(msg("Open your LibraOS Next Wrapped 2026")),
     });
   }
 

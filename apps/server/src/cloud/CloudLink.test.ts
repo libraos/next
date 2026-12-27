@@ -358,29 +358,6 @@ it.effect("unlinks on startup and refuses to link when the policy turns Connect 
         assert.isTrue(Option.isNone(yield* secrets.get(CLOUD_LINKED_USER_ID)));
         assert.deepEqual(appliedConfigs, [null]);
 
-<<<<<<< HEAD
-      const applyError = yield* link
-        .applyRelayConfig({
-          relayUrl: "https://relay.test",
-          cloudUserId: "user-1",
-          environmentCredential: "credential",
-          cloudMintPublicKey: cloudMintKeys.publicKey,
-          endpointRuntime: null,
-        })
-        .pipe(Effect.flip);
-      const mintError = yield* link.mintCredential({ proof: "unused-proof" }).pipe(Effect.flip);
-      assert.equal(applyError.message, "Example Corp's policy does not allow the hosted relay.");
-      assert.equal(mintError._tag, "ManagedPolicyRefusedError");
-    }).pipe(
-      Effect.provide(
-        CloudLink.layerWithAwarenessCatchUp().pipe(
-          Layer.provideMerge(EnvironmentKeys.layer),
-          Layer.provideMerge(layerDependencies),
-        ),
-      ),
-    );
-  }),
-=======
         const applyError = yield* link
           .applyRelayConfig({
             relayUrl: "https://relay.test",
@@ -391,11 +368,10 @@ it.effect("unlinks on startup and refuses to link when the policy turns Connect 
           })
           .pipe(Effect.flip);
         const mintError = yield* link.mintCredential({ proof: "unused-proof" }).pipe(Effect.flip);
-        assert.equal(applyError.message, "Example Corp's policy does not allow T3 Connect.");
+        assert.equal(applyError.message, "Example Corp's policy does not allow the hosted relay.");
         assert.equal(mintError._tag, "ManagedPolicyRefusedError");
       }),
   ),
->>>>>>> upstream/main
 );
 
 it.effect("clears and cancels pending host enrollment on unlink and skips stale host links", () => {

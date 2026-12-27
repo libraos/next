@@ -1,6 +1,4 @@
-<<<<<<< HEAD
 import { setRelayRouteOnUrl } from "@t3tools/relay-session/route";
-=======
 import {
   type AccessPairingLink,
   accessScopeCountLabel,
@@ -19,7 +17,6 @@ import {
   togglePairingScopeSelection,
 } from "@t3tools/client-runtime/environment-access";
 import { toServerClock } from "@t3tools/client-runtime/clock";
->>>>>>> upstream/main
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { formatExpiresInLabel } from "@t3tools/client-runtime/relative-time";
 
@@ -34,16 +31,10 @@ import {
   type AuthEnvironmentScope,
   type AuthGrantScope,
   type AuthPairingCredentialResult,
-<<<<<<< HEAD
   type AuthPairingRelayRoute,
-  type AdvertisedEndpoint,
-  type EnvironmentId,
-} from "@t3tools/contracts";
-=======
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
->>>>>>> upstream/main
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -52,19 +43,8 @@ import {
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
-<<<<<<< HEAD
-import { formatElapsedDurationLabel, formatExpiresInLabel } from "../../timestampFormat";
-import { resolveDesktopPairingUrl, resolveHostedPairingUrl } from "./pairingUrls";
 import { libraosHostedPairingUrl } from "../agentd/relay/relayPairingLink";
-import {
-  canRevokeOtherClients,
-  isQrShareableEndpoint,
-  selectQrEndpointOption,
-  togglePairingScopeSelection,
-} from "./ConnectionsSettings.logic";
-=======
-import { configuredHostedAppUrl } from "../../hostedPairing";
->>>>>>> upstream/main
+import { buildHostedPairingUrl, configuredHostedAppUrl } from "../../hostedPairing";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import { Input } from "../ui/input";
 import { Checkbox } from "../ui/checkbox";
@@ -161,7 +141,7 @@ type PairingLinkListRowProps = {
   mayBeUsed?: boolean;
   credential: string | undefined;
   /** Set when the server's relay can carry this link's device. */
-  relay: AuthPairingRelayRoute | undefined;
+  relay?: AuthPairingRelayRoute | undefined;
   defaultShareOpen: boolean;
   /** Whether this page is served by the environment the link pairs with. */
   servedByEnvironment: boolean;
@@ -204,60 +184,55 @@ export const PairingLinkListRow = memo(function PairingLinkListRow({
   const [qrEndpointId, setQrEndpointId] = useState<string | null>(null);
   const qrPanelId = useId();
 
-<<<<<<< HEAD
   const routed = <Url extends string | null>(url: Url): Url =>
     relay && url !== null ? (setRelayRouteOnUrl(url, relay) as Url) : url;
-  const currentOriginPairingUrl = credential
-    ? routed(resolveCurrentOriginPairingUrl(credential))
-    : null;
-  const hostedPairingUrl =
-    credential && endpointUrl != null && endpointUrl !== ""
-      ? routed(resolveHostedPairingUrl(endpointUrl, credential, relay !== undefined))
-=======
   const hostedAppUrl = configuredHostedAppUrl();
+  // A relay route reaches the computer whatever its address, so its link always opens the hosted app.
+  const relayPairingUrl = (host: string) =>
+    relay && credential ? routed(buildHostedPairingUrl({ host, token: credential })) : null;
   const currentOriginPairingUrl = credential
-    ? resolveCurrentOriginPairingUrl(credential, window.location.href)
+    ? routed(resolveCurrentOriginPairingUrl(credential, window.location.href))
     : null;
   const hostedPairingUrl =
     credential && endpointUrl != null && endpointUrl !== ""
-      ? resolveHostedPairingUrl(endpointUrl, credential, hostedAppUrl)
->>>>>>> upstream/main
+      ? (relayPairingUrl(endpointUrl) ??
+        (hostedAppUrl === undefined
+          ? null
+          : routed(resolveHostedPairingUrl(endpointUrl, credential, hostedAppUrl))))
       : null;
   const endpointPairingUrl = (() => {
     const endpoint = selectPairingEndpoint(endpoints, defaultEndpointKey);
-    return endpoint && credential
-<<<<<<< HEAD
-      ? routed(resolveAdvertisedEndpointPairingUrl(endpoint, credential, relay !== undefined))
-      : null;
+    if (!endpoint || !credential) return null;
+    return (
+      relayPairingUrl(endpoint.httpBaseUrl) ??
+      routed(
+        hostedAppUrl === undefined
+          ? resolveDirectPairingUrl(endpoint.httpBaseUrl, credential)
+          : resolveAdvertisedEndpointPairingUrl(endpoint, credential, hostedAppUrl),
+      )
+    );
   })();
-  const endpointCopyOptions = (() => {
-    const options: Array<{
-      readonly id: string;
-      readonly preferenceKey: string;
-      readonly label: string;
-      readonly url: string;
-      readonly detail: string;
-      readonly qrShareable: boolean;
-    }> = [];
-    if (!credential) return options;
-    for (const endpoint of endpoints) {
-      if (endpoint.status === "unavailable") {
-        continue;
-      }
-      const url = routed(
-        resolveAdvertisedEndpointPairingUrl(endpoint, credential, relay !== undefined),
-      );
-      options.push({
-        id: endpoint.id,
-        preferenceKey: endpointDefaultPreferenceKey(endpoint),
-        label: endpoint.label,
-        url,
-        detail: endpointShareHint(endpoint, url, m),
-        qrShareable: isQrShareableEndpoint(endpoint),
-      });
-    }
-    return options;
-  })();
+  const endpointCopyOptions = credential
+    ? endpoints.flatMap((endpoint) => {
+        const hosted = relayPairingUrl(endpoint.httpBaseUrl);
+        // Without a hosted app no address is one it can open, so every link is direct.
+        const listed: AdvertisedEndpoint =
+          hostedAppUrl === undefined
+            ? {
+                ...endpoint,
+                compatibility: { ...endpoint.compatibility, hostedHttpsApp: "unknown" },
+              }
+            : endpoint;
+        return pairingShareOptions(
+          { endpoints: [listed], credential, hostedAppUrl: hostedAppUrl ?? "" },
+          m,
+        ).map((option) =>
+          hosted === null
+            ? { ...option, url: routed(option.url) }
+            : { ...option, url: hosted, detail: gt`Opens the hosted app, no install needed` },
+        );
+      })
+    : [];
   const libraosPairingUrl = credential
     ? libraosHostedPairingUrl({
         host: endpointUrl || (servedByEnvironment ? window.location.origin : ""),
@@ -265,23 +240,12 @@ export const PairingLinkListRow = memo(function PairingLinkListRow({
         relay,
       })
     : null;
-=======
-      ? resolveAdvertisedEndpointPairingUrl(endpoint, credential, hostedAppUrl)
-      : null;
-  })();
-  const endpointCopyOptions = credential
-    ? pairingShareOptions({ endpoints, credential, hostedAppUrl }, m)
-    : [];
->>>>>>> upstream/main
+
   const shareablePairingUrl =
     libraosPairingUrl ??
     endpointPairingUrl ??
     (credential && endpointUrl != null && endpointUrl !== ""
-<<<<<<< HEAD
-      ? (hostedPairingUrl ?? routed(resolveDesktopPairingUrl(endpointUrl, credential)))
-=======
-      ? (hostedPairingUrl ?? resolveDirectPairingUrl(endpointUrl, credential))
->>>>>>> upstream/main
+      ? (hostedPairingUrl ?? routed(resolveDirectPairingUrl(endpointUrl, credential)))
       : servedByEnvironment
         ? currentOriginPairingUrl
         : null);
@@ -813,84 +777,6 @@ export const CreatePairingLink = memo(function CreatePairingLink({
           </DialogFooter>
         </DialogPopup>
       </Dialog>
-<<<<<<< HEAD
-    </div>
-  );
-});
-
-type PairingClientsListProps = {
-  servedByEnvironment: boolean;
-  endpointUrl: string | null | undefined;
-  endpoints: ReadonlyArray<AdvertisedEndpoint>;
-  defaultEndpointKey: string | null;
-  isLoading: boolean;
-  pairingLinks: ReadonlyArray<ServerPairingLinkRecord>;
-  createdPairingCredentials: ReadonlyMap<string, AuthPairingCredentialResult>;
-  sharedPairingLinkId: string | null;
-  clientSessions: ReadonlyArray<ServerClientSessionRecord>;
-  revokingPairingLinkId: string | null;
-  revokingClientSessionId: string | null;
-  onRevokePairingLink: (id: string) => void;
-  onRevokeClientSession: (sessionId: ServerClientSessionRecord["sessionId"]) => void;
-  canRevoke: boolean;
-};
-
-export const PairingClientsList = memo(function PairingClientsList({
-  servedByEnvironment,
-  endpointUrl,
-  endpoints,
-  defaultEndpointKey,
-  isLoading,
-  pairingLinks,
-  createdPairingCredentials,
-  sharedPairingLinkId,
-  clientSessions,
-  revokingPairingLinkId,
-  revokingClientSessionId,
-  onRevokePairingLink,
-  onRevokeClientSession,
-  canRevoke,
-}: PairingClientsListProps) {
-  const broadcasting = useBroadcastModeEnabled();
-  const canRevokeRow = canRevoke && !broadcasting;
-  return (
-    <>
-      {pairingLinks.map((pairingLink) => (
-        <PairingLinkListRow
-          key={pairingLink.id}
-          pairingLink={pairingLink}
-          credential={createdPairingCredentials.get(pairingLink.id)?.credential}
-          relay={createdPairingCredentials.get(pairingLink.id)?.relay}
-          defaultShareOpen={pairingLink.id === sharedPairingLinkId}
-          servedByEnvironment={servedByEnvironment}
-          endpointUrl={endpointUrl}
-          endpoints={endpoints}
-          defaultEndpointKey={defaultEndpointKey}
-          revokingPairingLinkId={revokingPairingLinkId}
-          onRevoke={onRevokePairingLink}
-          canRevoke={canRevokeRow}
-        />
-      ))}
-
-      {clientSessions.map((clientSession) => (
-        <ConnectedClientListRow
-          key={clientSession.sessionId}
-          clientSession={clientSession}
-          revokingClientSessionId={revokingClientSessionId}
-          onRevokeSession={onRevokeClientSession}
-          canRevoke={canRevokeRow}
-        />
-      ))}
-
-      {pairingLinks.length === 0 && clientSessions.length === 0 && !isLoading ? (
-        <div className={ITEM_ROW_CLASSNAME}>
-          <p className="text-xs text-muted-foreground/60">
-            <T>No pairing links or client sessions.</T>
-          </p>
-        </div>
-      ) : null}
-=======
->>>>>>> upstream/main
     </>
   );
 });

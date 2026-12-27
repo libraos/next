@@ -1,8 +1,5 @@
-<<<<<<< HEAD
 import { m } from "../i18n/messages";
-=======
 import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
->>>>>>> upstream/main
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -61,47 +58,16 @@ import {
   sanitizeThreadErrorMessage,
   thrownErrorMessage,
 } from "@t3tools/client-runtime/errors";
-<<<<<<< HEAD
-import type { EnvironmentThread, ThreadStructure } from "@t3tools/client-runtime/state/shell";
+import { isGatewayInstanceId } from "@t3tools/contracts/customGateway";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type AssetCreateUrlInput,
-  type AssetCreateUrlResult,
-  type ChatFileAttachment,
-  type CommandId,
-  type EnvironmentId,
-  isProviderDriverKind,
-  isGatewayInstanceId,
-  isLibraosGatewayInstanceId,
-  ProjectId,
-  type MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type PreviewAnnotationPayload,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ProviderThreadId,
-  type ServerProvider,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-  type EnvironmentContextRecord,
-  type ResponseContextRecord,
-  type ThreadId,
-  type ThreadLinkedPullRequest,
-  type RunId,
-  type WorktreeSetupSnapshot,
-} from "@t3tools/contracts";
-=======
-import type {
-  EnvironmentThread,
-  ThreadOutline,
-  ThreadRunSummary,
-  ThreadStructure,
-  ThreadStructureRuntime,
+  type EnvironmentThread,
+  type ThreadOutline,
+  type ThreadRunSummary,
+  type ThreadStructure,
+  type ThreadStructureRuntime,
+  presentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
->>>>>>> upstream/main
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import * as DateTime from "effect/DateTime";
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
@@ -111,7 +77,6 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { readComposerImageBytes } from "./chat/composerAttachmentFiles";
 import { videoMimeType } from "@t3tools/shared/video";
-import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   type ChatMessage,
   isFileAttachment,

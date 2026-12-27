@@ -24,11 +24,8 @@ import type { MediaActionsSource } from "../../lib/mediaActionsSource";
 import { useImageAssetUrlState } from "../../state/assets";
 import { WorkspaceMutationIdContext } from "./workspaceMutationIdContext";
 import { ZoomableImagePressable } from "./ZoomableImagePressable";
-<<<<<<< HEAD
-import { assetImageCacheKey, useLocalImageUri } from "../../lib/assetImageSource";
+import { useLocalImageUri } from "../../lib/assetImageSource";
 import { isRelayAssetUrl, relayFetch } from "../agentd/relay/relayAssets";
-=======
->>>>>>> upstream/main
 import { filePreviewSourceIdentifier } from "../../lib/filePreviewGallery";
 import {
   decodeDataUriComponent,

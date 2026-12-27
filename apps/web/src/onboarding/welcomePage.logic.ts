@@ -1,18 +1,10 @@
 import {
-<<<<<<< HEAD
-  isProviderAvailable,
   defaultInstanceIdForDriver,
-  type ProviderInstanceConfig,
   ProviderDriverKind,
   ProviderInstanceId,
-=======
-  managedCapabilityDenial,
-  type ManagedPolicySummary,
-} from "@t3tools/contracts/managedPolicy";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@t3tools/contracts/providerInstance";
 import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
 import {
->>>>>>> upstream/main
   resolveProjectProviderInstanceEnabled,
   type ServerSettings,
 } from "@t3tools/contracts/settings";
@@ -151,26 +143,7 @@ export function groupWelcomeAgents(
   };
 }
 
-<<<<<<< HEAD
-/** Older settings can also keep `enabled: false` inside `config`, which still turns the agent off. */
-export function turnedOnInstance(instance: ProviderInstanceConfig): ProviderInstanceConfig {
-  const { config } = instance;
-  const configOff =
-    typeof config === "object" &&
-    config !== null &&
-    "enabled" in config &&
-    config.enabled === false;
-  return {
-    ...instance,
-    enabled: true,
-    ...(configOff ? { config: { ...config, enabled: true } } : {}),
-  };
-}
-
-/** A CLI the server knows is too old or otherwise broken for AgentD Next; Settings updates it. */
-=======
-/** A CLI the server knows is too old or otherwise broken for T3 Code; Settings updates it. */
->>>>>>> upstream/main
+/** A CLI the server knows is too old or otherwise broken for LibraOS Next; Settings updates it. */
 export function isBrokenVersion(provider: ServerProvider) {
   return provider.installed && provider.compatibilityAdvisory?.status === "broken";
 }

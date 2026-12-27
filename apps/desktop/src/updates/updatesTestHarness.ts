@@ -12,11 +12,8 @@ import * as DesktopAlwaysOn from "../backend/DesktopAlwaysOn.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
-<<<<<<< HEAD
-import * as ElectronShell from "../electron/ElectronShell.ts";
-=======
 import * as DesktopNetworkCost from "../app/DesktopNetworkCost.ts";
->>>>>>> upstream/main
+import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";

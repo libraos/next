@@ -31,10 +31,6 @@ import {
   PREVIEW_ZOOM_LEVELS,
   type PreviewAppearancePreference,
   type PreviewViewportSetting,
-<<<<<<< HEAD
-} from "@t3tools/contracts";
-import { APP_BASE_NAME } from "~/branding";
-=======
 } from "@t3tools/contracts/preview";
 import {
   type BrowserLinkTarget,
@@ -46,7 +42,7 @@ import {
   DEFAULT_BROWSER_VIEWPORT,
   DEFAULT_SERVER_SETTINGS,
 } from "@t3tools/contracts/settings";
->>>>>>> upstream/main
+import { APP_BASE_NAME } from "~/branding";
 import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { productProfile } from "~/productProfile";
 import { isValidSearchUrlTemplate } from "@t3tools/shared/preview";

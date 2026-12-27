@@ -611,16 +611,13 @@ export function resolveT3McpToolDefinition(
     const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
     if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
   }
-<<<<<<< HEAD
   if (name === "mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
-=======
-  if (name === "t3_mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
   if (
-    name === "t3_thread_configure" &&
+    name === "thread_configure" &&
     fields &&
     (fields.modelSelection ?? asSummaryInput(fields.args)?.modelSelection) === undefined
   ) {
-    return T3_MCP_TOOLS.t3_thread_configuration!;
+    return T3_MCP_TOOLS.thread_configuration!;
   }
   if (
     name === "schedule_task" &&
@@ -628,7 +625,6 @@ export function resolveT3McpToolDefinition(
   ) {
     return T3_MCP_TOOLS.update_scheduled_task!;
   }
->>>>>>> upstream/main
   const action = fields?.action;
   const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(T3_MCP_TOOLS, actionTool)
@@ -636,19 +632,6 @@ export function resolveT3McpToolDefinition(
     : T3_MCP_TOOLS[name]!;
 }
 
-<<<<<<< HEAD
-/** Tools whose summary depends on which fields a call sets. */
-const ACTION_SUMMARIES: Readonly<
-  Record<string, (input: SummaryInput) => T3McpToolSummaryAction | undefined>
-> = {
-  thread_configure: ({ modelSelection }) =>
-    modelSelection === undefined ? "thread-configuration" : "thread-configure",
-  schedule_task: ({ scheduledTaskId }) =>
-    scheduledTaskId === undefined ? "schedule-create" : "schedule-update",
-};
-
-=======
->>>>>>> upstream/main
 export function resolveT3McpSummaryAction(
   toolName: string | null | undefined,
   input: unknown,

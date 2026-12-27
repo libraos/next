@@ -1,14 +1,10 @@
-<<<<<<< HEAD
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import {
   gitHubCliInstallHint,
   gitLabCliInstallHint,
   jujutsuInstallHint,
 } from "@t3tools/source-control-core/shared/installHints";
 import { mSource, type M } from "gt-i18n";
-=======
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
->>>>>>> upstream/main
 import { describe, expect, it } from "vite-plus/test";
 
 import { sourceControlInstallHintText } from "./contractLabels.ts";

@@ -5,13 +5,9 @@ import {
   isTailnetHost,
   normalizeHostname,
 } from "@t3tools/shared/hostClassification";
-<<<<<<< HEAD
-import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
 import { relayHostLabelOfUrl } from "@t3tools/relay-session/route";
-=======
 import { parseUrl } from "@t3tools/shared/url";
 import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
->>>>>>> upstream/main
 import * as Option from "effect/Option";
 
 import {
@@ -267,11 +263,7 @@ function routeAddressKey(route: ConnectionRoute): string | null {
   }
 }
 
-<<<<<<< HEAD
-const T3_CONNECT_NAME = "Hosted relay";
-=======
-export const T3_CONNECT_NAME = "T3 Connect";
->>>>>>> upstream/main
+export const T3_CONNECT_NAME = "Hosted relay";
 
 /** What a direct address is called; a public one by its hostname. */
 export function addressLabelText(

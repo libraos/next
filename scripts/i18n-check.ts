@@ -13,16 +13,9 @@ import * as Command from "effect/cli/Command";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-<<<<<<< HEAD
 import { checkUpstreamNames } from "./agentd-upstream-names.ts";
 
-const APPS = ["apps/web", "apps/mobile", "apps/desktop"];
-const root = NodePath.resolve(import.meta.dirname, "..");
-let failed = false;
-let drifted = false;
-=======
 const APPS = ["apps/web", "apps/mobile", "apps/desktop"] as const;
->>>>>>> upstream/main
 
 export const checkCatalogs = Effect.fn("i18nCheck")(function* (apps: ReadonlyArray<string>) {
   const fs = yield* FileSystem.FileSystem;
@@ -67,26 +60,19 @@ export const checkCatalogs = Effect.fn("i18nCheck")(function* (apps: ReadonlyArr
   });
   yield* Effect.forEach(new Set(apps), check, { concurrency: "unbounded", discard: true });
 
-<<<<<<< HEAD
-const upstreamNames = checkUpstreamNames();
-for (const finding of upstreamNames) {
-  console.error(
-    `${finding.app} ${finding.locale}.json ${finding.key} names upstream: ${finding.message}`,
-  );
-}
-if (upstreamNames.length > 0) {
-  failed = true;
-  console.error(
-    "\nSay LibraOS Next instead, or add the key to agentd/upstream-names.allow.json with the reason it stays.",
-  );
-}
-
-if (failed) {
-  if (drifted) {
-    console.error(
-      "\nIf catalogs drifted, run `vp run i18n:generate` in the app and translate any new keys.",
+  const upstreamNames = yield* Effect.sync(checkUpstreamNames);
+  for (const finding of upstreamNames) {
+    yield* Console.error(
+      `${finding.app} ${finding.locale}.json ${finding.key} names upstream: ${finding.message}`,
     );
-=======
+  }
+  if (upstreamNames.length > 0) {
+    failed = true;
+    yield* Console.error(
+      "\nSay LibraOS Next instead, or add the key to agentd/upstream-names.allow.json with the reason it stays.",
+    );
+  }
+
   if (failed) {
     if (drifted) {
       yield* Console.error(
@@ -96,7 +82,6 @@ if (failed) {
     yield* Effect.sync(() => (process.exitCode = 1));
   } else {
     yield* Console.log(`i18n catalogs match the source in ${apps.join(", ")}.`);
->>>>>>> upstream/main
   }
 });
 

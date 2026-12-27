@@ -1,7 +1,8 @@
+import type { AgentdCloudPlanUsage, AgentdCloudSetup } from "@t3tools/contracts/agentd";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
   UsageLimitsReport,
   ProviderConsumeResetCreditInput,
@@ -12,20 +13,6 @@ import type {
   UsageLimitSourceSnapshots,
 } from "@t3tools/contracts/providerUsageLimits";
 import {
-<<<<<<< HEAD
-  type AgentdCloudPlanUsage,
-  type AgentdCloudSetup,
-  type EnvironmentId,
-  ProviderDriverKind,
-  type ModelSelection,
-  type ServerSettings,
-  type ProjectId,
-  resolveProjectProviderInstanceEnabled,
-  type UsageLimitsReport,
-  type ProviderInstanceId,
-  type ProviderConsumeResetCreditInput,
-=======
->>>>>>> upstream/main
   type ServerProviderSlashCommand,
   type ServerProvider,
   isProviderAvailable,

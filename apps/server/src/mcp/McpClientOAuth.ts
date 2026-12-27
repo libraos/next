@@ -1,11 +1,8 @@
 // LibraOS Next signs agents' MCP servers in itself and keeps the tokens in its secret store.
 // Only the MCP gateway reads them, to add them to the upstream request; they never reach
 // provider config, logs, transcripts or tool output.
-<<<<<<< HEAD
-import type { McpSignInProgress, ResolvedMcpServer } from "@t3tools/contracts";
-=======
 import type { ResolvedMcpServer } from "@t3tools/contracts/agentTools";
->>>>>>> upstream/main
+import type { McpSignInProgress } from "@t3tools/contracts/provider";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -28,16 +25,13 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-<<<<<<< HEAD
 import {
   SignInCallbackListen,
   signInCallbackResult,
   type SignInCallbackListener,
 } from "../agentd/mcpSignInCallback.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-=======
 import { transportErrorCode, UNTRUSTED_CERTIFICATE_CODES } from "../httpClientErrors.ts";
->>>>>>> upstream/main
 import { parseCredentialDestination } from "./mcpUpstreamDestination.ts";
 
 /** Safe to show: never carries a URL with a code, a token or a secret. */
@@ -969,23 +963,15 @@ const make = Effect.gen(function* () {
           ),
         );
         unsaved.delete(key);
-<<<<<<< HEAD
         yield* settle(key, attempt, {
           state: "signed-in",
           listening: false,
           signedInAt: DateTime.formatIso(DateTime.makeUnsafe(now)),
         });
-      }).pipe(Effect.uninterruptible),
-    );
-    yield* keepFresh(key, server, grant);
-    return true;
-=======
-        // A newer sign-in may have started while this one saved; leave its attempt alone.
-        if (pending.get(key) === attempt) pending.delete(key);
         yield* keepFresh(key, server, grant);
       }).pipe(Effect.uninterruptible),
     );
->>>>>>> upstream/main
+    return true;
   });
 
   /**
@@ -1199,13 +1185,7 @@ const make = Effect.gen(function* () {
     onLocalSignOut: Effect.Effect<void> = Effect.void,
   ) {
     const key = yield* keyOf(server);
-<<<<<<< HEAD
-    backgroundGrants.delete(key);
-    yield* FiberMap.remove(backgroundRefreshes, key);
     const dropped = yield* refreshLock.withLock(
-=======
-    yield* refreshLock.withLock(
->>>>>>> upstream/main
       key,
       Effect.gen(function* () {
         starting.delete(key);
@@ -1225,17 +1205,14 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(() => fail(server, `Couldn't sign out of ${server.name}.`)));
         // Only now: if the removal failed, a rotated grant held here is still the current one.
         unsaved.delete(key);
-<<<<<<< HEAD
         if (waiting === undefined) {
           attempts.delete(latestAttempt.get(key) ?? "");
           latestAttempt.delete(key);
         }
-        yield* onLocalSignOut;
-        return stored;
-=======
         backgroundGrants.delete(key);
         yield* FiberMap.remove(backgroundRefreshes, key);
->>>>>>> upstream/main
+        yield* onLocalSignOut;
+        return stored;
       }).pipe(Effect.uninterruptible),
     );
     // Outside the lock, so a slow issuer holds no other request to this server.

@@ -28,13 +28,10 @@ export const setClientSettings = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.clientSettings.set")(function* (settings) {
     const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
     const snapShot = yield* DesktopSnapShot.DesktopSnapShot;
-<<<<<<< HEAD
+    const tray = yield* DesktopTray.DesktopTray;
     const before = Option.getOrNull(
       yield* clientSettings.get.pipe(Effect.orElseSucceed(Option.none)),
     );
-=======
-    const tray = yield* DesktopTray.DesktopTray;
->>>>>>> upstream/main
     yield* clientSettings.set(settings);
     // First-run consent was just given: install agentd and its Skills now, not before.
     if (before?.onboardingCompletedAt == null && settings.onboardingCompletedAt != null) {

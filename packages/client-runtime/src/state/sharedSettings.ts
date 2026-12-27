@@ -13,9 +13,6 @@ export function supportsSharedSettingsSync(environment: SettingsEnvironmentState
   return environment.connection.phase === "connected" && environment.serverConfig !== null;
 }
 
-<<<<<<< HEAD
-export const T3_TOOLS_TITLE = msg("LibraOS Next tools");
-=======
 /** Connecting, or connected with its server config still arriving. */
 export function isServerConfigPending(environment: SettingsEnvironmentState): boolean {
   return (
@@ -62,8 +59,7 @@ export function isSettingsScopeConfigPending(
   return isSettingsConfigPending(inScope);
 }
 
-export const T3_TOOLS_TITLE = msg("T3 Code tools");
->>>>>>> upstream/main
+export const T3_TOOLS_TITLE = msg("LibraOS Next tools");
 export const alwaysAllowedCount = (count: number) => msg`${{ count }} always allowed`;
 
 export function projectToolApprovals(

@@ -75,11 +75,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
       <EmptyState
         variant="plain"
         title={gt`Show agent usage?`}
-<<<<<<< HEAD
-        detail={gt`LibraOS Next reads these from each agent, system-wide. Pick which agents to allow.`}
-=======
-        detail={gt`Pick the agents whose usage T3 Code may read.`}
->>>>>>> upstream/main
+        detail={gt`Pick the agents whose usage LibraOS Next may read.`}
       />
       <View className="gap-5">
         <SettingsSection separated footer={gt`You can change this in Settings → Providers.`}>

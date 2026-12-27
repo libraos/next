@@ -3104,7 +3104,6 @@ const make = Effect.gen(function* () {
       // another T3 home can own refs in the same Git repository.
       const prefixes = [`refs/t3/checkpoints/${Base64Url.encode(row.threadId)}/turn/`];
       if (row.scopeId !== null) {
-<<<<<<< HEAD
         const ref = yield* checkpointRefForScopeOrdinal({
           scopeId: CheckpointScopeId.make(row.scopeId),
           ordinalWithinScope: 0,
@@ -3118,16 +3117,7 @@ const make = Effect.gen(function* () {
           prefixes.push(legacyPrefix);
           scopeIdByPrefix.set(legacyPrefix, row.scopeId);
         }
-=======
-        prefixes.push(
-          (yield* checkpointRefForScopeOrdinal({
-            scopeId: CheckpointScopeId.make(row.scopeId),
-            ordinalWithinScope: 0,
-          })).slice(0, -1),
-        );
-        scopeIdByPrefix.set(prefixes[1]!, row.scopeId);
         ownerByScope.set(row.scopeId, row);
->>>>>>> upstream/main
         if (row.cwd !== null && !isWslSharePath(row.cwd)) {
           const scopeCwd = path.resolve(row.cwd);
           const own = checkouts.get(scopeCwd) ?? [];
@@ -3200,34 +3190,21 @@ const make = Effect.gen(function* () {
       );
     }
     for (const [commonDir, { cwd, prefixes, scopeIds }] of repositories) {
-<<<<<<< HEAD
-      yield* Effect.gen(function* () {
-        yield* CheckpointCaptureIndex.removeForScopes(fs, path, commonDir, prefixes);
-        // Small sets of deleted scopes need not enumerate active threads' refs.
-        // For large sets, retain the single broad query rather than spawning
-        // multiple Git processes or building an unbounded command line.
-        const patterns =
-          prefixes.size <= 64
-            ? [...prefixes].map((prefix) => prefix.slice(0, -1))
-            : [
-                "refs/t3/checkpoints/",
-                "refs/t3/orchestration-v2/checkpoints/",
-                CHECKPOINT_REFS_PREFIX,
-              ];
-        const result = yield* git.execute({
-=======
       // Small sets of deleted scopes need not enumerate active threads' refs.
       // For large sets, retain the single broad query rather than spawning
       // multiple Git processes or building an unbounded command line.
       const patterns =
         prefixes.size <= 64
           ? [...prefixes].map((prefix) => prefix.slice(0, -1))
-          : ["refs/t3/checkpoints/", "refs/t3/orchestration-v2/checkpoints/"];
+          : [
+              "refs/t3/checkpoints/",
+              "refs/t3/orchestration-v2/checkpoints/",
+              CHECKPOINT_REFS_PREFIX,
+            ];
       // Live threads' refs can outgrow any output cap, so keep only owned refs as lines arrive.
       const ownedRefs: string[] = [];
       const result = yield* git
         .execute({
->>>>>>> upstream/main
           operation: "StorageCleanup.listCheckpointRefs",
           cwd,
           args: ["for-each-ref", "--format=%(refname)", ...patterns],

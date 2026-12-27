@@ -229,7 +229,6 @@ function quitFromSignal(
   );
 }
 
-<<<<<<< HEAD
 const MAC_BUNDLE_EXECUTABLE = /^(.+\.app)\/Contents\/MacOS\/[^/]+$/;
 
 // Electron's macOS relauncher spawns execPath directly, outside LaunchServices, and the
@@ -245,11 +244,7 @@ function relaunchOptions(
   return { execPath: "/usr/bin/open", args: ["-n", bundlePath, "--args", ...args] };
 }
 
-/** @public */
-export const make = DesktopLifecycle.of({
-=======
 const make = (quit: QuitState): DesktopLifecycle["Service"] => ({
->>>>>>> upstream/main
   relaunch: Effect.fn("desktop.lifecycle.relaunch")(function* (reason, channelSwitch) {
     const electronApp = yield* ElectronApp.ElectronApp;
     const environment = yield* DesktopEnvironment.DesktopEnvironment;

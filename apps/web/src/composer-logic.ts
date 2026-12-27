@@ -29,20 +29,14 @@ export {
 } from "@t3tools/shared/composerTrigger";
 export type ComposerSlashCommand =
   | "model"
-<<<<<<< HEAD
-=======
   | "secret"
->>>>>>> upstream/main
   | "side"
   | "btw"
   | "clear"
   | "fork"
-<<<<<<< HEAD
+  | "wrapped"
   | "hand-to-worker"
   | "remote-control";
-=======
-  | "wrapped";
->>>>>>> upstream/main
 export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
 
 /** Past a space, an `@` search that no name fits may be prose, so it shows no menu and owns no keys. */

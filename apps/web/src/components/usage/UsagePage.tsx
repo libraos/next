@@ -89,13 +89,9 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
-<<<<<<< HEAD
 import { useAmountsHidden } from "../agentd/amounts";
-import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
-=======
 import type { UsageAccessPrompt } from "@t3tools/client-runtime/state/usage-access";
 import { UsageAccessQuestion } from "./UsageAccessDialog";
->>>>>>> upstream/main
 import { UsageLimitsSection } from "./UsageLimits";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
 import { UsageProviderChart } from "./UsageProviderChart";

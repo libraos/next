@@ -1,17 +1,8 @@
-<<<<<<< HEAD
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type AcpRegistrySearchAgent,
-  type ManagedPolicySummary,
-  type UnifiedSettings,
-} from "@t3tools/contracts";
-=======
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
->>>>>>> upstream/main
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -149,10 +140,11 @@ const choose = (provider: string) =>
   );
 const signInStep = () => document.querySelector('[aria-label="Sign-in step"]');
 
-const radio = (label: string) =>
-  [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find(
-    (element) => element.textContent?.trim() === label,
+const offered = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="radio"]')].map(
+    (tile) => tile.textContent?.trim() ?? "",
   );
+const offers = (provider: string) => offered().some((text) => text.startsWith(provider));
 
 function setup(showOtherAgents = false) {
   actions.canManageProviders = true;
@@ -192,7 +184,6 @@ describe("AddProviderInstanceDialog environment routing", () => {
     });
   });
 
-<<<<<<< HEAD
   it.each([false, true])(
     "honors a managed driver allow-list with Show other agents=%s",
     async (showOtherAgents) => {
@@ -203,14 +194,34 @@ describe("AddProviderInstanceDialog environment routing", () => {
         limits: { providers: { allowedDrivers: [ProviderDriverKind.make("pi")] } },
       });
       await using _screen = await render(dialog());
-      expect(radio("Pi")).toBeDefined();
-      expect(radio("Codex")).toBeUndefined();
-      expect(document.body.textContent).not.toContain("Show more");
+      expect(offers("Pi")).toBe(true);
+      expect(offers("Codex")).toBe(false);
+      expect(document.body.textContent).not.toContain("Use Kilo Code");
     },
   );
 
   it("offers only Claude, Codex, and OpenCode until other agents are enabled", async () => {
-=======
+    setup();
+    await using screen = await render(dialog());
+    expect(offered()).toHaveLength(3);
+    for (const provider of ["Claude", "Codex", "OpenCode"]) {
+      expect(offers(provider), provider).toBe(true);
+    }
+    expect(document.body.textContent).not.toContain("Use Kilo Code");
+
+    settingsHooks.read.mockReturnValue({ providerInstances: {}, showOtherAgents: true });
+    await screen.rerender(dialog());
+    button("Use Kilo Code");
+    await choose("fx");
+    await click("Next");
+    await click("Add provider");
+    expect(settingsHooks.mutate).toHaveBeenCalledWith({
+      operation: "create",
+      instanceId: "fx",
+      instance: { driver: "fx", enabled: true, displayName: "fx" },
+    });
+  });
+
   // regression: #2813 the wizard advanced past an invalid instance id
   it("opens Advanced on an invalid ID, then keeps a failed save open with its reason", async () => {
     setup();
@@ -248,35 +259,6 @@ describe("AddProviderInstanceDialog environment routing", () => {
     await click("Back");
     await click("Next");
     expect(input("#add-provider-instance-id").value).toBe("claude_work");
-  });
-
-  it("awaits an atomic create before closing and retains prepared ACP metadata", async () => {
->>>>>>> upstream/main
-    setup();
-    await using screen = await render(dialog());
-    expect(
-      [...document.querySelectorAll('[role="radio"]')]
-        .map((element) => element.textContent?.trim())
-        .sort(),
-    ).toEqual(["Claude", "Codex", "OpenCode"]);
-    expect(document.body.textContent).not.toContain("Show more");
-
-    settingsHooks.read.mockReturnValue({ providerInstances: {}, showOtherAgents: true });
-    await screen.rerender(dialog());
-    expect(radio("fx")).toBeUndefined();
-    expect(document.body.textContent).not.toContain("Use Kilo Code");
-
-    await click("Show more");
-    button("Use Kilo Code");
-    await act(async () => radio("fx")!.click());
-    await click("Next");
-    await click("Next");
-    await click("Add instance");
-    expect(settingsHooks.mutate).toHaveBeenCalledWith({
-      operation: "create",
-      instanceId: "fx",
-      instance: { driver: "fx", enabled: true, displayName: "fx" },
-    });
   });
 
   it("awaits an atomic create before closing and retains prepared ACP metadata", async () => {

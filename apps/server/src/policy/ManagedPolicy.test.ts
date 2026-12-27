@@ -1,9 +1,4 @@
-<<<<<<< HEAD
-import { isProviderDriverOffered } from "@t3tools/contracts";
-import { withAcpRegistryDiscovery } from "./managedProviders.ts";
-=======
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
->>>>>>> upstream/main
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -14,6 +9,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import {
+  isProviderDriverOffered,
   ManagedPolicyLimits,
   ManagedProviderInstance,
   ManagedProviderLimits,
@@ -26,7 +22,11 @@ import { ManagedPolicyFileError } from "@t3tools/shared/managedPolicyFile";
 
 import { BUILT_IN_DRIVERS } from "../provider/builtInDrivers.ts";
 import * as ManagedPolicy from "./ManagedPolicy.ts";
-import { disallowedDriverReason, providerHostEnvironment } from "./managedProviders.ts";
+import {
+  disallowedDriverReason,
+  providerHostEnvironment,
+  withAcpRegistryDiscovery,
+} from "./managedProviders.ts";
 import { listManageableSettings } from "./managedSettings.ts";
 
 const layerPolicy = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.layer);
