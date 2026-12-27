@@ -1444,7 +1444,8 @@ export default function ChatView(props: ChatViewProps) {
     (!embedded &&
       (activeRightPanelSurface?.kind === "background-tasks" ||
         activeRightPanelSurface?.kind === "file" ||
-        activeRightPanelSurface?.kind === "files"));
+        activeRightPanelSurface?.kind === "files" ||
+        activeRightPanelSurface?.kind === "thread"));
   const rightPanelPresent = rightPanelSurfaceShown && rightPanelPresence.present;
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
@@ -4404,10 +4405,13 @@ export default function ChatView(props: ChatViewProps) {
     }
   };
   const handleUnreadyDroppedImagesStable = useStableCallback(handleUnreadyDroppedImages);
+  // A chat's panel hides the diff, so a diff opened there would only hide its side chat.
+  const openToolDiff = activeProjectIsScratch ? undefined : onOpenToolDiffStable;
+  const timelineToolDiff = parentPanel ? parentPanel.openToolDiff : openToolDiff;
   // Above the early return, where React Compiler can cache it for the side chat pane.
   const sideChatParentPanel = {
     hostRef: scopeThreadRef(environmentId, threadId),
-    openToolDiff: onOpenToolDiffStable,
+    openToolDiff,
     runShellCommand: runSideChatShellCommandStable,
   };
 
@@ -4747,7 +4751,7 @@ export default function ChatView(props: ChatViewProps) {
                   routeThreadKey={displayedTimelineKey}
                   displayThreadKey={displayedTimelineKey}
                   announceTurnStatus={!isProviderSubagent}
-                  onOpenToolDiff={parentPanel?.openToolDiff ?? onOpenToolDiffStable}
+                  {...(timelineToolDiff ? { onOpenToolDiff: timelineToolDiff } : {})}
                   {...(canForkInView ? { onForkFromRun: onForkFromRunStable } : {})}
                   onOpenThread={onOpenRelatedThreadStable}
                   subagentRequests={subagentRequests}
@@ -5396,7 +5400,7 @@ export default function ChatView(props: ChatViewProps) {
           backgroundTasksAvailable={activeThreadRef !== null}
           subagentsAvailable={subagentsSurfaceAvailable}
           subagentsStatus={subagentsTabStatus}
-          sideChatAvailable={showCodeSurfaces && sideChat.available}
+          sideChatAvailable={sideChat.available}
           sideChatDisabledReason={sideChatDisabledReason}
         >
           {rightPanelContent}

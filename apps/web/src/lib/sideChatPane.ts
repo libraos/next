@@ -30,7 +30,7 @@ export function isInSideChatPane(target: EventTarget | null): boolean {
 export interface SideChatParentPanel {
   /** The thread whose panel shows the embedded one. */
   readonly hostRef: ScopedThreadRef;
-  readonly openToolDiff: (target: ToolCallDiffTarget) => void;
+  readonly openToolDiff: ((target: ToolCallDiffTarget) => void) | undefined;
   readonly runShellCommand: (command: string) => void;
 }
 
