@@ -4,8 +4,8 @@ import type {
   AgentdBlockingTask,
   AgentdStartTaskResult,
   AgentdWorkerTool,
-  EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { useReasonText } from "./amounts";

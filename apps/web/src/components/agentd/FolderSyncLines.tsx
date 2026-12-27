@@ -3,10 +3,9 @@ import type {
   AgentdFolderSync,
   AgentdFolderSyncDeletion,
   AgentdFolderSyncSave,
-  EnvironmentId,
-  RunId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentdFolderSync";
+import type { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { part, plural, useGT, T, useLocale } from "gt-react";
 import { FolderCheckIcon, FolderClockIcon, FolderXIcon, XIcon } from "lucide-react";
 import { Fragment, type ReactNode, use, useState } from "react";

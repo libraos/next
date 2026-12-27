@@ -1,4 +1,4 @@
-import type { AgentdHandoffShowJson, AgentdTask } from "@t3tools/contracts";
+import type { AgentdHandoffShowJson, AgentdTask } from "@t3tools/contracts/agentd";
 import * as Effect from "effect/Effect";
 
 // A cloud job uploaded from a checkout comes back only as its branch in that checkout, never on

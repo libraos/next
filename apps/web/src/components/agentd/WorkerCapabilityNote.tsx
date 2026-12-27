@@ -1,4 +1,4 @@
-import { AGENTD_WORKER_CAPABILITIES, type AgentdWorkerTool } from "@t3tools/contracts";
+import { AGENTD_WORKER_CAPABILITIES, type AgentdWorkerTool } from "@t3tools/contracts/agentd";
 import { T } from "gt-react";
 
 export function WorkerCapabilityNote({ worker }: { readonly worker: AgentdWorkerTool | null }) {

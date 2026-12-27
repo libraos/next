@@ -2,7 +2,7 @@ import {
   ServerNpmReleaseError,
   ServerNpmReleaseInput,
   type ServerNpmRelease,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   CLI_RELEASE_BASE_URL_ENV,
@@ -14,11 +14,12 @@ import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as ProcessRunner from "../processRunner.ts";
 
@@ -84,10 +85,8 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
   });
   // npm loads the whole package history per lookup, so a burst of specs must not spawn one each.
   const npmPermits = yield* Semaphore.make(2);
-  const cache = yield* Cache.make({
-    capacity: 32,
-    timeToLive: Duration.minutes(1),
-    lookup: Effect.fn("NpmRelease.lookup")(function* (spec: string) {
+  const cache = yield* Cache.makeWith(
+    Effect.fn("NpmRelease.lookup")(function* (spec: string) {
       // Without npm there is no configured registry to honor, so use the public one.
       const npmPath = yield* resolveCommandPath("npm");
       if (npmPath === null) return yield* lookupPublic(spec);
@@ -123,7 +122,11 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
       }
       return yield* toRelease(spec, output.stdout);
     }),
-  });
+    {
+      capacity: 32,
+      timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.minutes(1) : Duration.zero),
+    },
+  );
   return NpmRelease.of({
     get: Effect.fn("NpmRelease.get")(function* (input) {
       const { spec } = yield* decodeInput(input).pipe(

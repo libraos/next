@@ -24,14 +24,10 @@ import {
   type AgentdPluginSetup,
   type AgentdPlugins,
   type AgentdPluginsListInput,
-  ChatAttachmentId,
-  type ChatAttachment,
-  type CommandId,
-  type MessageId,
-  type OrchestrationV2Command,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentdPlugins";
+import type { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ChatAttachmentId, type ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
 import type { ClaudePluginFolder, PluginSkills } from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath, resolveCommandPaths } from "@t3tools/shared/shell";
@@ -46,8 +42,10 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import { identity } from "effect/Function";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as Function from "effect/Function";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -181,7 +179,7 @@ const getWithToken = Effect.fn("AgentdPlugins.getWithToken")(function* (
           ? "application/vnd.github+json"
           : "application/vnd.github.raw+json",
       ),
-      carry ? HttpClientRequest.bearerToken(token) : identity,
+      carry ? HttpClientRequest.bearerToken(token) : Function.identity,
     );
     const response = yield* http.execute(request).pipe(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),

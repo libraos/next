@@ -6,13 +6,12 @@ import {
   type AgentdBlockingTask,
   type AgentdProviderRefusal,
   AgentdCommandError,
-  type AgentdRunTasksOn,
-  type EnvironmentId,
-  type MessageId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { EnvironmentId, MessageId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { AgentdRunTasksOn } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { type ReactNode, useId, useState } from "react";
 

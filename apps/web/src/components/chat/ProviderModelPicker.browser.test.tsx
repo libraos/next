@@ -1,12 +1,9 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ServerConfig,
-  type ServerProvider,
-} from "@t3tools/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ServerConfig, type ServerProvider } from "@t3tools/contracts/server";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 import { type ComponentProps, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";

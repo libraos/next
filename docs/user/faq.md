@@ -4,7 +4,7 @@
 
 LibraOS Next is an open-source interface for coding agents installed on your computer or server. LibraOS Engine owns tasks, approvals and worker state. The app displays that state and drives agent tools. It calls a model API itself only if you add a [text generator](./text-generation.md) for titles and commit messages.
 
-Use Claude Code, Codex, Cursor, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, or an [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers).
+Use Claude Code, Codex, Cursor, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot, or an [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers).
 
 ## Can I use my existing subscription?
 
@@ -32,11 +32,11 @@ Code and prompts go from the host to your chosen agent provider. Remote clients 
 
 ## Why is my provider not showing up?
 
-Install and sign in to its CLI on the **server machine**, then check its `PATH`. Use `codex login` or `claude auth login` there, and set **Binary path** in **Settings → Providers** if needed.
+Install and sign in to its CLI on the **server machine**, then check its `PATH`. Use `codex login` or `claude auth login` there, and set **Command** in **Settings → Providers** if needed.
 
 ## Worktrees are eating my disk. How do I clean them up?
 
-Use automatic cleanup or **Delete now** in **Settings → Worktrees → Cleanup**. See [Storage cleanup](./project-settings.md#storage-cleanup).
+Turn on automatic cleanup in **Settings → Worktrees → Cleanup**, or run **Delete now** in **Settings → Maintenance → Cleanup**. See [Storage cleanup](./project-settings.md#storage-cleanup).
 
 ## Does it work on Windows, Mac, and Linux?
 

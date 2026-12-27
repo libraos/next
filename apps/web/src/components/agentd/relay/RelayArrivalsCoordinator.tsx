@@ -1,4 +1,5 @@
-import type { EnvironmentId, RelayHostStatus } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { RelayHostStatus } from "@t3tools/contracts/relayHost";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef } from "react";

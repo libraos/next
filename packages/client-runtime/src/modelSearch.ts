@@ -1,9 +1,9 @@
-import { normalizeSearchQuery, scoreQueryMatch } from "@t3tools/shared/searchRanking";
+import { foldSearchText } from "@t3tools/shared/path";
+import { scoreQueryMatch, scoreSubsequenceMatch } from "@t3tools/shared/searchRanking";
 
 import { readableModelName } from "./agentd/modelNames.ts";
 
-// Model names and typed queries can mix precomposed and decomposed accents.
-const normalizeModelSearchText = (value: string) => normalizeSearchQuery(value).normalize("NFC");
+const normalizeModelSearchText = (value: string) => foldSearchText(value.trim());
 
 export type ModelPickerSearchableModel = {
   driverKind: string;
@@ -17,6 +17,9 @@ export type ModelPickerSearchableModel = {
 
 const MODEL_PICKER_FAVORITE_SCORE_BOOST = 24;
 const MODEL_PICKER_EXACT_NAME_SCORE = -1000;
+const IGNORE_POSITION = { ignorePosition: true } as const;
+
+const normalizeOptionalField = (value?: string) => (value ? normalizeModelSearchText(value) : "");
 
 /** The name the picker shows for a raw id (`claude-haiku-5-5` is "Claude Haiku 5.5"), if another. */
 function readableName(model: ModelPickerSearchableModel): string | undefined {
@@ -26,27 +29,26 @@ function readableName(model: ModelPickerSearchableModel): string | undefined {
 
 // Each field keeps its slot's weight even when an earlier optional field is missing. A raw id's
 // readable name weighs as the name, so "Haiku 5.5" finds the row the picker shows by that name.
-function getModelPickerSearchFields(model: ModelPickerSearchableModel) {
-  const readable = readableName(model);
+function getModelPickerSearchFields(
+  model: ModelPickerSearchableModel,
+  name: string,
+  readable: string,
+  shortName: string,
+  slug: string,
+) {
   return [
-    model.name,
-    model.shortName,
-    model.subProvider,
-    model.driverKind,
-    model.providerDisplayName,
-    buildModelPickerSearchText(model),
-    model.slug,
-  ].flatMap((value, index) => [
-    ...(value ? [[normalizeModelSearchText(value), index * 10] as const] : []),
-    ...(index === 0 && readable ? [[normalizeModelSearchText(readable), 0] as const] : []),
-  ]);
+    [name, 0],
+    [readable, 0],
+    [shortName, 10],
+    [normalizeOptionalField(model.subProvider), 20],
+    [normalizeOptionalField(model.driverKind), 30],
+    [normalizeOptionalField(model.providerDisplayName), 40],
+    [buildModelPickerSearchText(model), 50],
+    [slug, 60],
+  ] as const;
 }
 
-function scoreModelPickerSearchToken(
-  field: string,
-  token: string,
-  fieldBase: number,
-): number | null {
+function scoreNonFuzzyQueryMatch(field: string, token: string, fieldBase: number): number | null {
   return scoreQueryMatch({
     value: field,
     query: token,
@@ -54,14 +56,11 @@ function scoreModelPickerSearchToken(
     prefixBase: fieldBase + 2,
     boundaryBase: fieldBase + 4,
     includesBase: fieldBase + 6,
-    ...(token.length >= 3 ? { fuzzyBase: fieldBase + 100 } : {}),
     ignorePosition: true,
   });
 }
 
-function normalizeModelName(name: string): string {
-  return normalizeModelSearchText(name).replace(/\s+/gu, " ");
-}
+const collapseSearchWhitespace = (value: string) => value.replace(/\s+/gu, " ");
 
 function buildModelPickerSearchText(model: ModelPickerSearchableModel): string {
   return normalizeModelSearchText(
@@ -87,7 +86,7 @@ export function modelPickerAgentPhrases(providerDisplayNames: Iterable<string>):
   const phrases = new Set<string>();
   for (const displayName of providerDisplayNames) {
     for (const part of displayName.split("·")) {
-      const phrase = normalizeModelName(part);
+      const phrase = collapseSearchWhitespace(normalizeModelSearchText(part));
       if (phrase.includes(" ")) phrases.add(phrase);
     }
   }
@@ -124,29 +123,41 @@ function scoreModelPickerTokens(
   model: ModelPickerSearchableModel,
   tokens: ReadonlyArray<string>,
 ): number | null {
-  if (tokens.length === 0) {
-    return 0;
-  }
+  if (tokens.length === 0) return 0;
 
   const normalizedQuery = tokens.join(" ");
+  const name = normalizeOptionalField(model.name);
+  const readable = normalizeOptionalField(readableName(model));
+  const shortName = normalizeOptionalField(model.shortName);
+  const slug = normalizeOptionalField(model.slug);
   if (
-    normalizedQuery === normalizeModelName(model.name) ||
-    normalizedQuery === normalizeModelName(readableName(model) ?? "") ||
-    normalizedQuery === normalizeModelName(model.shortName ?? "")
+    normalizedQuery === collapseSearchWhitespace(name) ||
+    normalizedQuery === collapseSearchWhitespace(readable) ||
+    normalizedQuery === collapseSearchWhitespace(shortName) ||
+    normalizedQuery === collapseSearchWhitespace(slug)
   ) {
     return MODEL_PICKER_EXACT_NAME_SCORE;
   }
 
-  const fields = getModelPickerSearchFields(model);
+  const fields = getModelPickerSearchFields(model, name, readable, shortName, slug);
   let score = 0;
 
   for (const token of tokens) {
     let best = Number.POSITIVE_INFINITY;
-    for (const [field, fieldBase] of fields) {
-      // A field never scores below its base and bases ascend, so no later field can win.
-      if (fieldBase >= best) break;
-      const fieldScore = scoreModelPickerSearchToken(field, token, fieldBase);
-      if (fieldScore !== null) best = Math.min(best, fieldScore);
+    // Direct hits score at most base + 6 and fuzzy hits at least 100, so the first slot hit wins.
+    for (const [field, base] of fields) {
+      if (base > best) break;
+      if (!field) continue;
+      const hit = scoreNonFuzzyQueryMatch(field, token, base);
+      if (hit !== null) best = Math.min(best, hit);
+    }
+    if (best === Number.POSITIVE_INFINITY && token.length >= 3) {
+      for (const [field, base] of fields) {
+        if (base + 100 >= best) break;
+        if (!field) continue;
+        const fuzzy = scoreSubsequenceMatch(field, token, IGNORE_POSITION);
+        if (fuzzy !== null) best = Math.min(best, base + 100 + fuzzy);
+      }
     }
     if (best === Number.POSITIVE_INFINITY) return null;
     score += best;

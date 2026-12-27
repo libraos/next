@@ -1,7 +1,8 @@
 import { Toolbar } from "@base-ui/react/toolbar";
 import { gatewayNameOfInstance } from "@t3tools/client-runtime/providerSubProviders";
 import { providerInstanceInitials } from "@t3tools/client-runtime/state/provider-instance-display";
-import { customGatewayIdOfInstance, isLibraosGatewayInstanceId } from "@t3tools/contracts";
+import { customGatewayIdOfInstance } from "@t3tools/contracts/customGateway";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
 import { useGT } from "gt-react";
 import { Fragment, type KeyboardEvent, type Ref } from "react";
 

@@ -16,7 +16,7 @@ import {
   type AgentdCloudTaskInput,
   type AgentdError,
   type AgentdStartTaskResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 import * as Cache from "effect/Cache";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

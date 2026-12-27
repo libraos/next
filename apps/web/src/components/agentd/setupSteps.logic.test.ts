@@ -1,4 +1,4 @@
-import type { AgentdConnectorScope } from "@t3tools/contracts";
+import type { AgentdConnectorScope } from "@t3tools/contracts/agentdCustomize";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -21,19 +21,15 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import {
-  type AgentdWorkspaceActionInput,
-  type AgentdWorkspaceError,
-  EnvironmentId,
-  isLibraosGatewayInstanceId,
-  type ModelSelection,
-  repositoryGroupingKeyOf,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+import type { AgentdWorkspaceActionInput, AgentdWorkspaceError } from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { repositoryGroupingKeyOf, type ScopedProjectRef } from "@t3tools/contracts/environment";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-react";
 import { create } from "zustand";
 
@@ -727,6 +723,7 @@ async function cloneProjectOn(
         getCloneDirectoryPath(remoteUrl, settings?.ghqCloneLayout === true),
       ),
       files: [],
+      base64: false,
     },
     { waitUntilReady: true },
   );

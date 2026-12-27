@@ -1,4 +1,4 @@
-import type { AgentdWorkspace, AgentdWorkspaceActionInput } from "@t3tools/contracts";
+import type { AgentdWorkspace, AgentdWorkspaceActionInput } from "@t3tools/contracts/agentd";
 
 const WARN_AT = 0.85;
 

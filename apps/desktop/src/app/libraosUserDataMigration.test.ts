@@ -4,7 +4,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import type { PlatformError } from "effect/PlatformError";
+import type * as PlatformError from "effect/PlatformError";
 
 import { copyLegacyUserData } from "./libraosUserDataMigration.ts";
 
@@ -15,7 +15,10 @@ const snapshot = Effect.fn(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const files: Record<string, string> = {};
-  const walk = (directory: string, prefix: string): Effect.Effect<void, PlatformError> =>
+  const walk = (
+    directory: string,
+    prefix: string,
+  ): Effect.Effect<void, PlatformError.PlatformError> =>
     Effect.gen(function* () {
       const entries = yield* fs.readDirectoryEntries(directory);
       for (const entry of entries.toSorted((a, b) => a.name.localeCompare(b.name))) {

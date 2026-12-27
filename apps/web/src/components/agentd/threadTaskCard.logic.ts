@@ -3,8 +3,8 @@ import type {
   AgentdTask,
   AgentdTaskChanges,
   AgentdTaskRow,
-  LibraosCloudRoute,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
 import type {
   AgentdHandoffOffer,
   AgentdOfferGitHubRefusal,

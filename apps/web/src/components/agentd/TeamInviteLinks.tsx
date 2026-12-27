@@ -1,4 +1,5 @@
-import type { EnvironmentId, LibraosTeamSentInvite } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LibraosTeamSentInvite } from "@t3tools/contracts/libraosTeams";
 import { useGT } from "gt-react";
 import { CheckIcon, CopyIcon, TriangleAlertIcon } from "lucide-react";
 import { useId, useState } from "react";

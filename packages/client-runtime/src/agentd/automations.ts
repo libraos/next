@@ -5,7 +5,7 @@ import type {
   AgentdSchedule,
   AgentdScheduleAction,
   AgentdScheduleActionInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentdSchedules";
 
 // Words for LibraOS Engine's automations (its schedules), shared by web and mobile so both say the
 // same. Times are formatted in the host's locale and time zone, as the rest of the app does.

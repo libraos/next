@@ -6,7 +6,7 @@ import type {
   LibraosTeamSentInvite,
   LibraosTeamSummaryRow,
   LibraosTeamsSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosTeams";
 import { msg, part, plural } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";

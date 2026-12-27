@@ -3,9 +3,9 @@ import type {
   AgentdDoctorCheck,
   AgentdWorkerGateway,
   AgentdWorkerTool,
-  CustomGatewaySummary,
-  EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CustomGatewaySummary } from "@t3tools/contracts/customGateway";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

@@ -7,16 +7,14 @@ import {
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  type AgentdWorkspaceError,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderInstanceId,
-  type ScopedThreadRef,
-  type ServerProvider,
-  ThreadHandoffError,
-  type ThreadHandoffQueuedMessage,
-} from "@t3tools/contracts";
+import type { AgentdWorkspaceError } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ThreadHandoffError } from "@t3tools/contracts/peerLink";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ThreadHandoffQueuedMessage } from "@t3tools/contracts/rpc";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
 import { create } from "zustand";

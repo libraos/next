@@ -2,11 +2,11 @@ import {
   AGENTD_MAX_WORKERS_LIMIT,
   type AgentdCloudSetup,
   type AgentdDoctorCheck,
-  type AgentdRunTasksOn,
   type AgentdStatus,
   type AgentdTaskRow,
   type AgentdWorkerTool,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { AgentdRunTasksOn } from "@t3tools/contracts/settings";
 import { parseCompletionStatus } from "@t3tools/shared/orchestrationV2AutoContinuation";
 
 import type { taskBranchProblem } from "./startTask.logic";

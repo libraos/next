@@ -1,10 +1,10 @@
-import {
-  type AgentdError,
-  type AgentdHeldGatewayKey,
-  type AgentdWorkspaceGatewayKey,
-  type AgentdWorkspaceGatewayKeyInput,
-  libraosGatewayOrigin,
-} from "@t3tools/contracts";
+import type {
+  AgentdError,
+  AgentdHeldGatewayKey,
+  AgentdWorkspaceGatewayKey,
+  AgentdWorkspaceGatewayKeyInput,
+} from "@t3tools/contracts/agentd";
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

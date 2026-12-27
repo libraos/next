@@ -4,11 +4,10 @@ import {
   type AgentdSkillDetail,
   type AgentdSkillRef,
   type AgentdSkillSetEnabledInput,
-  type ProjectId,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderSkill,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentdCustomize";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider, ServerProviderSkill } from "@t3tools/contracts/server";
 import type { ProviderInstance, ProviderSkillSwitch } from "@t3tools/provider-core/server/driver";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";

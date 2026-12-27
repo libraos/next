@@ -1,17 +1,18 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   type CustomGatewaySetting,
-  DEFAULT_MODEL_BY_PROVIDER,
-  type EnvironmentId,
-  isLibraosGatewayInstanceId,
   isWorkspaceGatewayInstanceId,
+} from "@t3tools/contracts/customGateway";
+import {
+  isLibraosGatewayInstanceId,
   LIBRAOS_GATEWAY_DRIVERS,
   LIBRAOS_GATEWAY_INSTANCE_IDS,
-  type ModelSelection,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
+import { DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 
 import { originOf } from "./cloudRun.logic";
 import {

@@ -1,24 +1,24 @@
 import {
   AuthAccessWriteScope,
+  AuthMcpRegistrationError,
+  AuthMcpTokenError,
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  MCP_PEER_LINK_SOFTWARE_ID,
+  mcpClientScopes,
+  parseMcpApprovalCode,
   type AuthMcpApprovalDecision,
   type AuthMcpAuthorizationRequest,
   type AuthMcpAuthorizationServerMetadata,
   type AuthMcpClientRegistration,
   type AuthMcpProtectedResourceMetadata,
-  AuthMcpRegistrationError,
-  AuthMcpTokenError,
   type AuthMcpTokenRequest,
   type AuthMcpTokenResult,
   type AuthMcpClientAccess,
   type AuthEnvironmentScope,
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  managedCapabilityDenial,
-  MCP_PEER_LINK_SOFTWARE_ID,
-  mcpClientScopes,
-  parseMcpApprovalCode,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -30,11 +30,13 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import { HttpServerRequest } from "effect/http";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
 import { hostedAppUrlConfig } from "../cloud/publicConfig.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ManagedLimits from "../policy/managedLimits.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as PayloadSigner from "./PayloadSigner.ts";
@@ -628,6 +630,10 @@ export const layerMcpClientAuthenticator = Layer.effect(
     const environmentId = yield* environment.getEnvironmentId;
     // Without a hosted app, outside MCP clients get t3-thread links.
     const hostedAppUrl = Option.getOrUndefined(yield* hostedAppUrlConfig.pipe(Effect.option));
+    const connectAllowed = ManagedLimits.allowsConnect(yield* ManagedPolicy.ManagedPolicy);
+    // Without the hosted relay the hosted app cannot reach this server; link to the origin the client used.
+    const threadLinkOrigin = (request: HttpServerRequest.HttpServerRequest) =>
+      connectAllowed ? hostedAppUrl : requestUrls(request).issuer;
     return McpHttpServer.McpClientAuthenticator.of({
       authenticate: Effect.fn("McpHttpServer.McpClientAuthenticator.authenticate")(
         function (request) {
@@ -644,7 +650,7 @@ export const layerMcpClientAuthenticator = Layer.effect(
                   access: client.access,
                   linked: client.peerLink,
                   linkExpiresAt: client.linkExpiresAt,
-                  ...(client.peerLink ? {} : { hostedAppUrl }),
+                  ...(client.peerLink ? {} : { hostedAppUrl: threadLinkOrigin(request) }),
                 },
                 capabilities: new Set<McpInvocationContext.McpCapability>([
                   "orchestration",

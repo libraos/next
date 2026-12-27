@@ -1,8 +1,5 @@
-import {
-  AGENT_NOT_ALLOWED_CODE,
-  MODEL_NOT_OFFERED_CODE,
-  type OrchestrationV2Run,
-} from "@t3tools/contracts";
+import { AGENT_NOT_ALLOWED_CODE, MODEL_NOT_OFFERED_CODE } from "@t3tools/contracts/libraosGateway";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import { latestExecutedRun } from "@t3tools/shared/orchestrationV2ThreadError";
 

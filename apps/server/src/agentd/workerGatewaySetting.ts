@@ -5,6 +5,8 @@ import {
   AgentdCommandError,
   type AgentdWorkerGateway,
   type AgentdWorkerGatewayInput,
+} from "@t3tools/contracts/agentd";
+import {
   type CustomGatewayCloudProblem,
   type CustomGatewayError,
   type CustomGatewayList,
@@ -13,7 +15,7 @@ import {
   customGatewayCloudEndpoint,
   customGatewayCloudProblem,
   customGatewayWorkerUrl,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/customGateway";
 import * as Effect from "effect/Effect";
 
 import { customGatewayKeySecret } from "../gateway/gatewaySetup.ts";

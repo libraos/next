@@ -178,9 +178,7 @@ To connect the phone, pair it with your computer as described in
 
 ## Providers
 
-Open **Settings → Providers** in the web or desktop app, select the environment,
-and enable the provider you want. Installation, login, and configuration belong
-to that environment's machine, even when you connect from another computer.
+Open **Settings → Providers**, select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**. The mobile app lists each account once for all your environments: tap one, then an environment, to turn it on, sign in, or change its settings and environment variables. **Add provider** adds another account or provider to the environments you choose. If Codex, Claude or Antigravity is missing on an environment, you can install it there as you sign in. The same page updates a provider that is behind, or shows the command to run when LibraOS Next can't update that installation.
 
 | Provider            | Install and authenticate                                                                                                                                       |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -194,10 +192,11 @@ to that environment's machine, even when you connect from another computer.
 | Pi                  | Install [Pi](./providers-pi.md#set-up-pi) with Node.js 22.19 or newer, then run `pi` and `/login`.                                                             |
 | Muse Code           | Install [Muse Code](https://dev.meta.ai/docs/muse-code) on the server, run `muse login`, then enable it in Settings → Providers.                               |
 | fx                  | Install [fx](https://fx.sh) with `curl -fsSL https://fx.sh/setup.sh \| bash`, then run `fx login`.                                                             |
-| ACP Registry agents | Add GitHub Copilot and other [ACP agents](./providers-acp.md#add-an-agent) from **Settings → Providers → Add provider → Show more**.                           |
+| GitHub Copilot      | Install the [Copilot CLI](./providers-copilot.md) with `npm install -g @github/copilot`, then sign in from the Welcome page or Settings.                       |
+| ACP Registry agents | Add other [ACP agents](./providers-acp.md#add-an-agent) from **Settings → Providers → Add provider → More agents**.                                            |
 
 Provider CLIs must be on the server's `PATH`. If LibraOS Next cannot find one, set its
-**Binary path** in provider settings, especially when using a version manager.
+**Command** in provider settings, especially when using a version manager.
 The desktop app carries its own Codex for [gateways](./welcome-page.md#api-keys-and-gateways),
 used when none is on `PATH`.
 
@@ -213,8 +212,8 @@ version or range. When its package manager supports installing a specific versio
 you can install the recommendation there. Otherwise use the provider's installer
 on the environment's machine. An unlisted version is unverified.
 
-When a provider CLI is behind its latest release, its provider card shows the
-available version. **Update now** runs the installer that owns the CLI
+When a provider CLI is behind its latest release, its settings page shows the
+available version. **Update** runs the installer that owns the CLI
 (Homebrew, mise, or a global npm, pnpm, Yarn, Bun, Volta, or Vite+ install), or
 the CLI's own update command when LibraOS Next cannot tell. Claude, Codex, and
 OpenCode installs LibraOS Next cannot identify stay manual: update them through the
@@ -239,7 +238,7 @@ their original values.
 For provider-specific setup and accounts, see [Codex](./providers-codex.md),
 [Claude](./providers-claude.md), [OpenCode](./providers-opencode.md),
 [Antigravity](./providers-antigravity.md), [Kiro](./providers-kiro.md),
-[Pi](./providers-pi.md), [Muse Code](./providers-muse.md), [fx](./providers-fx.md), and
+[Pi](./providers-pi.md), [GitHub Copilot](./providers-copilot.md), [Muse Code](./providers-muse.md), [fx](./providers-fx.md), and
 [ACP Registry agents](./providers-acp.md).
 
 ### Provider check timeouts

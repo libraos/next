@@ -1,10 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderThreadId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ProviderThreadId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
 import { isT3McpServer } from "@t3tools/shared/agentTools";
@@ -34,17 +35,26 @@ import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 
-export interface McpSignInTarget {
-  readonly threadId: ThreadId;
-  readonly providerThreadId: ProviderThreadId;
-  readonly server: string;
-}
+export type McpSignInTarget =
+  | {
+      readonly threadId: ThreadId;
+      readonly providerThreadId: ProviderThreadId;
+      readonly server: string;
+    }
+  /** A server of the environment's or a project's, signed in from Settings → Tools; T3 keeps it. */
+  | { readonly gateway: true; readonly server: string; readonly projectId?: ProjectId };
 
 const quiet = { reportFailure: false, reportDefect: false };
 
+/**
+ * Signs an agent's MCP server in from the notice that says it needs one, or one of the
+ * environment's servers from Settings → Tools. The user approves in a browser, then pastes back
+ * the address it lands on, which is often a localhost page on another machine.
+ */
 export function McpSignInSheet(props: {
   readonly environmentId: EnvironmentId;
   readonly target: McpSignInTarget;
+  readonly onShown?: () => void;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -63,12 +73,28 @@ export function McpSignInSheet(props: {
     reportFailure: false,
     reportDefect: false,
   });
+  const startGateway = useAtomCommand(serverEnvironment.mcpGatewaySignInStart, {
+    label: "start MCP sign-in",
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const completeGateway = useAtomCommand(serverEnvironment.mcpGatewaySignInComplete, {
+    label: "finish MCP sign-in",
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const gateway = "gateway" in target;
+  const gatewayInput = {
+    server,
+    ...(gateway && target.projectId !== undefined ? { projectId: target.projectId } : {}),
+  };
   const canDismiss = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   const dismissedServers = settings?.dismissedMcpSignIns;
   // A server T3 gives agents is switched in Settings; the agent's own one is turned off.
   // Codex config overrides split keys on every dot, so a dotted name cannot be turned off there.
-  const ownServer = settings != null && !isT3McpServer(settings, server) && !server.includes(".");
+  const ownServer =
+    !gateway && settings != null && !isT3McpServer(settings, server) && !server.includes(".");
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     label: "stop MCP sign-in notices",
     reportFailure: false,
@@ -81,6 +107,7 @@ export function McpSignInSheet(props: {
   const [ended, setEnded] = useState(false);
   const attempt = useRef<AbortController | null>(null);
   const closed = useRef(false);
+  const [open, setOpen] = useState(true);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the pending connector sign-in request when the sheet unmounts
   useEffect(() => {
     closed.current = false;
@@ -93,7 +120,7 @@ export function McpSignInSheet(props: {
   const close = () => {
     closed.current = true;
     attempt.current?.abort();
-    props.onClose();
+    setOpen(false);
   };
   const signedIn = () => {
     AccessibilityInfo.announceForAccessibility(gt`Signed in to ${{ server }}`);
@@ -124,7 +151,9 @@ export function McpSignInSheet(props: {
     setBusy("starting");
     setUrl(null);
     setCallbackUrl("");
-    const result = await start({ environmentId, input: target });
+    const result = gateway
+      ? await startGateway({ environmentId, input: gatewayInput })
+      : await start({ environmentId, input: target });
     if (signal.aborted) return;
     setBusy(null);
     if (result._tag === "Failure") {
@@ -142,7 +171,7 @@ export function McpSignInSheet(props: {
     void openOrCopyPage(page, action, signal);
     if (attemptId === undefined) return;
     const terminal = await watch(
-      { environmentId, input: { attemptId }, thread: target },
+      { environmentId, input: { attemptId }, ...(gateway ? {} : { thread: target }) },
       { signal },
     );
     if (signal.aborted || terminal._tag !== "Success" || terminal.value === undefined) return;
@@ -167,10 +196,15 @@ export function McpSignInSheet(props: {
     const signal = attempt.current?.signal;
     setBusy("finishing");
     setError(null);
-    const result = await complete({
-      environmentId,
-      input: { ...target, callbackUrl: pasted },
-    });
+    const result = gateway
+      ? await completeGateway({
+          environmentId,
+          input: { ...gatewayInput, callbackUrl: pasted },
+        })
+      : await complete({
+          environmentId,
+          input: { ...target, callbackUrl: pasted },
+        });
     if (signal?.aborted) return;
     setBusy(null);
     if (result._tag === "Success") signedIn();
@@ -178,7 +212,16 @@ export function McpSignInSheet(props: {
   };
 
   return (
-    <Sheet title={gt`Sign in to ${{ server }}`} onClose={close}>
+    <Sheet
+      title={gt`Sign in to ${{ server }}`}
+      open={open}
+      onShown={props.onShown}
+      onClose={() => {
+        closed.current = true;
+        attempt.current?.abort();
+        props.onClose();
+      }}
+    >
       <ScrollView
         className="flex-1 bg-sheet-solid"
         contentInsetAdjustmentBehavior="automatic"
@@ -300,7 +343,10 @@ export function McpSignInSheet(props: {
             }}
             fullWidth
           />
-        ) : canDismiss && dismissedServers !== undefined && !dismissedServers.includes(server) ? (
+        ) : !gateway &&
+          canDismiss &&
+          dismissedServers !== undefined &&
+          !dismissedServers.includes(server) ? (
           <Button
             label={gt`Don't ask again`}
             tone="secondary"

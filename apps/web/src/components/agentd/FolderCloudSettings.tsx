@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { AgentdFolderSync, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdFolderSync } from "@t3tools/contracts/agentdFolderSync";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

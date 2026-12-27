@@ -1,19 +1,22 @@
 import {
   CommandId,
   EventId,
-  type ChatAttachment,
+  ProjectId,
+  ThreadId,
+  type RunId,
+} from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2LinkOrigin,
+} from "@t3tools/contracts/orchestrationV2";
+import {
   threadMoveMessageId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2LinkOrigin,
   type OrchestratorMcpThreadImportInput,
   type OrchestratorMcpThreadImportResult,
-  type ProviderInteractionMode,
-  ProjectId,
-  type RunId,
-  type RuntimeMode,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -70,6 +73,8 @@ export interface ImportedWorkspace {
   readonly worktreePath: string;
   readonly branch: string | null;
   readonly undo: Effect.Effect<void>;
+  /** Spends resources (such as a pending upload) only after the thread is durably written. */
+  readonly commit?: Effect.Effect<void>;
 }
 
 /** The files an import took for its thread's messages, by the message's place. */
@@ -101,25 +106,26 @@ export class ThreadImportService extends Context.Service<
   }
 >()("t3/orchestration-v2/ThreadImportService") {}
 
+/** The thread an import of `source` creates here, the same on every retry. */
+export const importedThreadId = (
+  crypto: Digest.Digest["Service"],
+  source: OrchestratorMcpThreadImportInput["source"],
+) =>
+  crypto
+    .digest(
+      Digest.sha256,
+      new TextEncoder().encode(`${source.environmentId}\n${source.threadId}\n${source.handoffId}`),
+    )
+    .pipe(
+      Effect.map((digest) => ThreadId.make(`thread:import:${Hex.encode(digest).slice(0, 32)}`)),
+      Effect.orDie,
+    );
+
 const make = Effect.gen(function* () {
   const sink = yield* EventSink.EventSinkV2;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const crypto = yield* Digest.Digest;
   const imports = yield* KeyedLock.make<ThreadId>();
-
-  /** The thread an import of `source` creates here, the same on every retry. */
-  const importedThreadId = (source: OrchestratorMcpThreadImportInput["source"]) =>
-    crypto
-      .digest(
-        Digest.sha256,
-        new TextEncoder().encode(
-          `${source.environmentId}\n${source.threadId}\n${source.handoffId}`,
-        ),
-      )
-      .pipe(
-        Effect.map((digest) => ThreadId.make(`thread:import:${Hex.encode(digest).slice(0, 32)}`)),
-        Effect.orDie,
-      );
 
   const historyEvents = (
     threadId: ThreadId,
@@ -138,17 +144,17 @@ const make = Effect.gen(function* () {
   const importThread: ThreadImportService["Service"]["importThread"] = Effect.fn(
     "ThreadImportService.importThread",
   )(function* (input) {
-    const threadId = yield* importedThreadId(input.source);
+    const threadId = yield* importedThreadId(crypto, input.source);
     const created = yield* imports.withLock(
       threadId,
       Effect.gen(function* () {
         const existing = yield* threads
           .getThreadShell(threadId)
-          .pipe(Effect.orElseSucceed(() => null));
+          .pipe(Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })));
         let landed = existing;
+        let workspace: ImportedWorkspace | undefined;
         if (existing === null) {
-          const workspace =
-            input.workspace === undefined ? undefined : yield* input.workspace(threadId);
+          workspace = input.workspace === undefined ? undefined : yield* input.workspace(threadId);
           const attachments =
             input.attachments === undefined
               ? undefined
@@ -192,8 +198,8 @@ const make = Effect.gen(function* () {
             unsettledAt: null,
             snoozedUntil: null,
             snoozedAt: null,
-            pinnedAt: null,
-            pinOrderKey: null,
+            pinnedAt: input.pin?.pinnedAt ?? null,
+            pinOrderKey: input.pin?.orderKey ?? null,
             activeOrderKey: null,
             lastVisitedAt: null,
             deletedAt: null,
@@ -229,7 +235,9 @@ const make = Effect.gen(function* () {
               // An interrupt can land after the write committed; the thread then owns them.
               Effect.onInterrupt(() =>
                 threads.getThreadShell(threadId).pipe(
-                  Effect.flatMap((written) => (written === null ? undo : Effect.void)),
+                  Effect.flatMap((written) =>
+                    written === null ? undo : (workspace?.commit ?? Effect.void),
+                  ),
                   // A lookup that fails says nothing about the write: keep them.
                   Effect.ignore,
                 ),
@@ -248,6 +256,9 @@ const make = Effect.gen(function* () {
           if (landed.linkOrigin?.sessionId !== input.linkOrigin?.sessionId) {
             return yield* new ThreadImportOtherLinkError({ threadId });
           }
+        }
+        if (workspace?.commit !== undefined) {
+          yield* workspace.commit;
         }
         return landed === null;
       }),

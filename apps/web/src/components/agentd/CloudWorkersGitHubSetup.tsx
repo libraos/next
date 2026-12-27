@@ -1,4 +1,5 @@
-import type { AgentdCloudSetup, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdCloudSetup } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, Var } from "gt-react";
 
 import { Button } from "../ui/button";

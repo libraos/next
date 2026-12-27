@@ -16,6 +16,11 @@ On Windows, a version from 0.4.0 installs only updates signed by Nebula Nova, In
 Your threads, settings and data stay, since the new version uses the same app id
 and data folder.
 
+On a machine that is always on (up about 22 hours a day for two of the last three days),
+the app downloads an update in advance. On other machines, such as laptops and new installs,
+it downloads when you choose to update. It also waits for you when Windows or NetworkManager
+marks the connection as metered.
+
 ### From AgentD Next
 
 LibraOS Next is the new name of AgentD Next, and AgentD Next 0.2.x offers LibraOS
@@ -107,7 +112,8 @@ directory and pair with the running server.
 
 ## Update providers
 
-**Settings → Providers** shows provider updates for the selected environment.
+**Settings → Providers** shows provider updates for the selected environment. Select an
+outdated provider and click **Update**, or use **Update all**.
 **Update all** updates every outdated provider on every connected environment
 at once. Hover it to see which providers it will update. A provider is left out
 when any of its enabled, outdated instances offers only a manual update command,
@@ -121,6 +127,39 @@ clients receive the refreshed catalogs automatically. The model catalog is the
 one bundled with the release; a server downloads a newer one only when
 `LIBRAOS_NEXT_MODEL_MANIFEST_URL` names it and provider update checks are on.
 
+Turn on **Automatically update provider CLIs** (**Automatic updates** on mobile) in
+**Settings → Providers → Advanced** to install compatible updates per environment when no
+agent is working or waiting for your approval. A new release is installed once it has been
+out for a day, and a failed update is retried once a day later (requires provider update
+checks).
+
 Provider updates do not restart running chats. An existing session can keep
 using the previous CLI until it ends. If discovery fails, check the provider
 status and refresh it again.
+
+## Update refused: old service launcher
+
+An update replaces the server, but an older background service launcher keeps running until
+the service restarts. Some older launchers can damage the database if an update rolls back,
+so LibraOS Next refuses the remote update and leaves everything running unchanged.
+
+If the error gives a service restart command, run that command on the server machine, keep its
+`--base-dir` if it has one, wait for the server to reconnect, and update again. You do not
+need the steps below.
+
+Otherwise update by hand on the server machine. This makes **no automatic backup**, so do not
+skip step 4. `<home>` is the server's home directory: `~/.agentd-desktop` by default, or
+`~/.t3` on a host added over SSH. `lnext service status` shows the one the service uses.
+
+1. Disconnect every desktop app that reaches this machine over SSH, so none starts another
+   server on the same database.
+2. Stop the service and keep its definition installed:
+   - **Linux**: `systemctl --user stop agentd-desktop.service`
+   - **macOS**: `launchctl bootout gui/$(id -u)/ai.libraos.agentd-desktop.service`
+   - **Windows**: in Task Scheduler, disable the `agentd-desktop-<domain>-<user>` task, then end it.
+3. Wait until the launcher and the server have both exited.
+4. Copy `<home>/userdata/statev2.sqlite` with any `-wal` and `-shm` files beside it to a new
+   folder, and check that the copy is complete.
+5. In a terminal outside LibraOS Next, run `lnext update --yes --base-dir <home>`. It needs a
+   release mirror ([Update a server](#update-a-server)).
+6. On Windows, enable the task again. Then run `lnext service status` and reconnect your devices.

@@ -1,4 +1,4 @@
-import type { LibraosGatewayCredits, LibraosTeamUsage } from "@t3tools/contracts";
+import type { LibraosGatewayCredits, LibraosTeamUsage } from "@t3tools/contracts/libraosGateway";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

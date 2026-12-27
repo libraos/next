@@ -7,7 +7,8 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as ChildProcess from "effect/process/ChildProcess";
 
 import { PiSettings } from "../settings.ts";
 import { PI_POWERSHELL_TOOL_ARGS, piWindowsShellToolArgs } from "./windowsShell.ts";

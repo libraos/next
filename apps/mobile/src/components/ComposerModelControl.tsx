@@ -1,4 +1,6 @@
-import type { ModelSelection, ProviderDriverKind, ServerProvider } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useGT, useMessages } from "gt-react-native";
 import { composerModelSource } from "@t3tools/client-runtime/providerSubProviders";
 import {

@@ -1,4 +1,5 @@
-import { AgentdCommandError, EnvironmentId, type AgentdCommandOutput } from "@t3tools/contracts";
+import { AgentdCommandError, type AgentdCommandOutput } from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render, stubGlobal } from "../../../test/render";

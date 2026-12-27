@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- model calls stream through node:http and undici both ways, unbuffered.
 import * as NodeHttp from "node:http";
 
-import { libraosGatewayOrigin } from "@t3tools/contracts";
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

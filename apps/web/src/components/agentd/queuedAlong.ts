@@ -4,14 +4,15 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { rereadQuery } from "@t3tools/client-runtime/state/runtime";
-import type { ScopedThreadRef, ThreadHandoffQueuedMessage } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadHandoffQueuedMessage } from "@t3tools/contracts/rpc";
 import {
   replaceComposerContextReferences,
   stripAttachmentOnlyBootstrapPrompt,
 } from "@t3tools/shared/composerContextReferences";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useComposerDraftStore } from "../../composerDraftStore";

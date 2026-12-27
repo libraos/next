@@ -14,8 +14,8 @@ import type {
   AgentdPermissionMode,
   AgentdStartTaskInput,
   AgentdWorkerTool,
-  CustomGatewayFormat,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { CustomGatewayFormat } from "@t3tools/contracts/customGateway";
 
 // Every agentd command the server runs, as a fixed argument list. Client text reaches one only as a
 // validated id, path, URL or task field, never as a flag; the joinTeam ticket goes on stdin.

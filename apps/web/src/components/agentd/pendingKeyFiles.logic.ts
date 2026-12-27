@@ -1,4 +1,5 @@
-import { AgentdCloudTaskInput, EnvironmentId } from "@t3tools/contracts";
+import { AgentdCloudTaskInput } from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 
 import { getLocalStorageItem, setLocalStorageItem } from "~/hooks/useLocalStorage";

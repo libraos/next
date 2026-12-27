@@ -8,8 +8,8 @@ import {
   type AgentdTask,
   type AgentdTaskRow,
   type AgentdWorkerTool,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";

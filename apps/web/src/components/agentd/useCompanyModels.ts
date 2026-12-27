@@ -1,10 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type EnvironmentId,
-  isWorkspaceGatewayInstanceId,
-  type ModelSelection,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isWorkspaceGatewayInstanceId } from "@t3tools/contracts/customGateway";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
 
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";

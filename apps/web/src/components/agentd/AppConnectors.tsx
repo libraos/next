@@ -1,5 +1,6 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { AgentdConnector, AgentdConnectorSignIn, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdConnector, AgentdConnectorSignIn } from "@t3tools/contracts/agentdCustomize";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

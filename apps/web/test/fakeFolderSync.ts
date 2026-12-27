@@ -12,10 +12,10 @@ import {
   type AgentdFolderSyncStartInput,
   type AgentdFolderSyncUndoInput,
   type AgentdFolderSyncUndone,
-  type ProjectId,
-  type ScopedProjectRef,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentdFolderSync";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

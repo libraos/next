@@ -1,4 +1,4 @@
-import type { AgentdTaskRow } from "@t3tools/contracts";
+import type { AgentdTaskRow } from "@t3tools/contracts/agentd";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

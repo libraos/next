@@ -5,8 +5,8 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ResolvedProviderInstanceEnvironment,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import * as Effect from "effect/Effect";

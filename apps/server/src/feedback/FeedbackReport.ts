@@ -1,4 +1,4 @@
-import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts";
+import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts/agentFeedback";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -182,6 +182,8 @@ const CLI_COMMAND_SUBJECTS: ReadonlyArray<string> = [
   "lnext thread send",
   "lnext thread show",
   "lnext thread configure",
+  "lnext thread settle",
+  "lnext thread unsettle",
   "lnext usage",
   "lnext usage limits",
   "lnext usage tokens",
@@ -225,6 +227,7 @@ const CLI_COMMAND_SUBJECTS: ReadonlyArray<string> = [
   "lnext policy check",
   "lnext policy templates",
   "lnext policy settings",
+  "lnext policy sign",
   "lnext triage",
   "lnext connect",
   "lnext connect link",

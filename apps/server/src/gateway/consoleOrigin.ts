@@ -5,7 +5,7 @@ import {
   LIBRAOS_GATEWAY_ORIGIN,
   parseLibraosConsoleOrigin,
   setLibraosDevGatewayOrigin,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 

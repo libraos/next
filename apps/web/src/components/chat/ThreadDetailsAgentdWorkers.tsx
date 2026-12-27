@@ -1,9 +1,6 @@
-import {
-  type AgentdApproval,
-  type AgentdTaskRow,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { AgentdApproval, AgentdTaskRow } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { T, Var, useGT, plural, part } from "gt-react";
 import { BotIcon, ListIcon, UserPlusIcon } from "lucide-react";

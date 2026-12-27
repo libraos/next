@@ -1,4 +1,9 @@
 import {
+  McpServerName,
+  type McpServerConfig,
+  type ResolvedMcpServer,
+} from "@t3tools/contracts/agentTools";
+import {
   type AgentdConnector,
   type AgentdConnectorAddInput,
   type AgentdConnectorConnectCompleteInput,
@@ -14,16 +19,16 @@ import {
   AgentdCustomizeError,
   type AgentdCustomizeErrorReason,
   type AgentdConnectorSignIn,
+} from "@t3tools/contracts/agentdCustomize";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
   ClaudeSettings,
   CodexSettings,
-  McpServerName,
-  type McpServerConfig,
-  type ProjectId,
-  type ProviderInstanceId,
-  type ResolvedMcpServer,
   resolveProviderInstanceEnabled,
   type ServerSettings as ServerSettingsValue,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -498,7 +503,11 @@ const make = Effect.gen(function* () {
         ([name, config]) => appRow(name, config),
         { concurrency: 4 },
       );
-      return { gatewayEnabled: settings.mcpGatewayEnabled, connectors: rows };
+      return {
+        gatewayEnabled:
+          managedCapabilityDenial(serverSettings.managedPolicy, "mcpGateway") === undefined,
+        connectors: rows,
+      };
     },
     Effect.orElseSucceed(() => undefined),
   );

@@ -1,13 +1,14 @@
 import {
   customGatewayIdOfInstance,
-  defaultInstanceIdForDriver,
   isGatewayInstanceId,
-  isLibraosGatewayInstanceId,
   isWorkspaceGatewayInstanceId,
+} from "@t3tools/contracts/customGateway";
+import {
+  isLibraosGatewayInstanceId,
   libraosGatewayOrigin,
-  type ServerProvider,
-  type ServerProviderSubProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
+import { defaultInstanceIdForDriver } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider, ServerProviderSubProvider } from "@t3tools/contracts/server";
 
 export interface SubProviderGroup<Model> {
   readonly subProvider: ServerProviderSubProvider;

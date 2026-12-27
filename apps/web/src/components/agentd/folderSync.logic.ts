@@ -1,18 +1,20 @@
+import type {
+  AgentdFolderSync,
+  AgentdFolderSyncCheck,
+  AgentdFolderSyncDeletion,
+  AgentdFolderSyncRefusal,
+  AgentdFolderSyncSave,
+  AgentdFolderSyncSavedFile,
+  AgentdFolderSyncStays,
+  AgentdFolderSyncWaitReason,
+} from "@t3tools/contracts/agentdFolderSync";
 import {
-  type AgentdFolderSync,
-  type AgentdFolderSyncCheck,
-  type AgentdFolderSyncDeletion,
-  type AgentdFolderSyncRefusal,
-  type AgentdFolderSyncSave,
-  type AgentdFolderSyncSavedFile,
-  type AgentdFolderSyncStays,
-  type AgentdFolderSyncWaitReason,
   type EnvironmentId,
   type ProjectId,
   RunId,
-  type ScopedProjectRef,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import * as Schema from "effect/Schema";
 
 // What the app shows of a folder that isn't in Git and its copy in a workspace (core#2185). This

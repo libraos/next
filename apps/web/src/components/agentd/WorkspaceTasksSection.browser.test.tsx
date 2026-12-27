@@ -1,10 +1,10 @@
-import {
-  EnvironmentId,
-  type AgentdTask,
-  type AgentdTaskRow,
-  type AgentdWorkspaceTask,
-  type AgentdWorkspaceTasks,
-} from "@t3tools/contracts";
+import type {
+  AgentdTask,
+  AgentdTaskRow,
+  AgentdWorkspaceTask,
+  AgentdWorkspaceTasks,
+} from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

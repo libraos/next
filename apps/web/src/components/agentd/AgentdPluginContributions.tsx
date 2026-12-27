@@ -1,4 +1,4 @@
-import type { AgentdPluginListing } from "@t3tools/contracts";
+import type { AgentdPluginListing } from "@t3tools/contracts/agentdPlugins";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

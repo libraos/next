@@ -2,7 +2,7 @@ import {
   resolveSettings,
   type Settings as ClaudeSdkSettings,
 } from "@anthropic-ai/claude-agent-sdk";
-import { libraosGatewayOrigin } from "@t3tools/contracts";
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 import { parseCliArgs } from "@t3tools/shared/cliArgs";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Effect from "effect/Effect";

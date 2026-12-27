@@ -49,6 +49,19 @@ name: Pair with a real server and open the LibraOS Engine screen
 - pressKey: Enter
 # Pairing lands on Settings, which lists environments one level down.
 # iOS reads the row as "Environments, 1", so match the start of the label.
+# Android: the Enter key press moves focus to a row further down, and the list scrolls to it, so
+# "Environments" can be above the screen. Wait for Settings, then scroll back up to the row.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Search settings"
+          timeout: 30000
+      - scrollUntilVisible:
+          element: "Environments.*"
+          direction: UP
+          timeout: 30000
 - extendedWaitUntil:
     visible: "Environments.*"
     timeout: 30000

@@ -1,8 +1,8 @@
-import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ProviderSkillSwitch } from "@t3tools/provider-core/server/driver";
 import * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { withCodexAppServerClient } from "../provider/CodexProvider.ts";
 import { ProviderDriverError } from "../provider/Errors.ts";

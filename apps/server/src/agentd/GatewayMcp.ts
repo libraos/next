@@ -1,4 +1,5 @@
-import { libraosGatewayOrigin, type ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 import type { McpHttpServer } from "@t3tools/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -9,7 +10,9 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";

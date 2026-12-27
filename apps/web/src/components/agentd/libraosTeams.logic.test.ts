@@ -1,4 +1,8 @@
-import type { LibraosTeam, LibraosTeamAccount, LibraosTeamPerson } from "@t3tools/contracts";
+import type {
+  LibraosTeam,
+  LibraosTeamAccount,
+  LibraosTeamPerson,
+} from "@t3tools/contracts/libraosTeams";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

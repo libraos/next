@@ -2,10 +2,10 @@ import {
   AgentdGitHubRepository,
   type AgentdWorkspace,
   type AgentdWorkspaceDefaults,
-  EnvironmentId,
-  ModelSelection,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import { parseGitRemoteRepository } from "@t3tools/shared/git";

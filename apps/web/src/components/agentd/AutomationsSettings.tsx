@@ -3,7 +3,8 @@ import {
   automationStateInWords,
 } from "@t3tools/client-runtime/agentd/automations";
 import { canEnableAgentdSchedule } from "@t3tools/shared/agentdScheduleDraft";
-import type { AgentdSchedule, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdSchedule } from "@t3tools/contracts/agentdSchedules";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages, Var } from "gt-react";

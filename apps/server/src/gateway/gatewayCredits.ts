@@ -18,7 +18,7 @@ import {
   type LibraosTeamMemberUsage,
   type LibraosTeamUsage,
   LibraosPlanResetKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
 
 import * as Schema from "effect/Schema";
 

@@ -5,7 +5,7 @@ import {
   isRelayAddressRoute,
   routeHttpBaseUrl,
 } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { relayHostLabelOfUrl } from "@t3tools/relay-session/route";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";

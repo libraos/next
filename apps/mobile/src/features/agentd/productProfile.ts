@@ -5,6 +5,8 @@ export const mobileProductProfile = {
   scheduledTasks: automationProductProfile.scheduledTasks,
   workflows: true,
   agentFeedback: true,
+  /** Upstream's year in review, which counts and brands its own product. */
+  wrapped: false,
 };
 
 export function mobileSettingsRouteAvailable(name: string): boolean {

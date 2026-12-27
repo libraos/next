@@ -13,4 +13,5 @@ export const productProfile = {
   workflows: true,
   agentFeedback: true,
   browserCookieImport: false,
+  wrapped: false,
 };

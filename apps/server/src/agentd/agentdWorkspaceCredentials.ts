@@ -7,7 +7,7 @@ import {
   type AgentdWorkspaceCredentialInput,
   type AgentdWorkspaceFilled,
   type AgentdWorkspaceToSet,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 import {
   OTHER_REPOSITORY,
   workspaceCheckoutDir,

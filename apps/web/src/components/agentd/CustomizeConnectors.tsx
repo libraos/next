@@ -4,10 +4,9 @@ import type {
   AgentdConnector,
   AgentdConnectorScope,
   AgentdConnectorServer,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentdCustomize";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type * as Cause from "effect/Cause";
 import { T, useGT } from "gt-react";
 import { useState } from "react";

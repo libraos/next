@@ -1,13 +1,13 @@
 // A cloud workspace on the person's own gateway (core#2138) takes its models from it by the key
 // LibraOS Engine inside names for its workers (`~/.config/libraos/workspace-model-key`), which
 // Engine replaces at a later open, wake or new: the server follows the file. It never leaves here.
+import { DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  DEFAULT_MODEL_BY_PROVIDER,
-  type ModelSelection,
   ProviderDriverKind,
   type ProviderInstanceConfigMap,
   type ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";

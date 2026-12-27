@@ -1,4 +1,4 @@
-import type { AgentdBackupCreated, AgentdBackupCreateInput } from "@t3tools/contracts";
+import type { AgentdBackupCreated, AgentdBackupCreateInput } from "@t3tools/contracts/agentd";
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";

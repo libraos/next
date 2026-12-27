@@ -3,7 +3,7 @@ import {
   LIBRAOS_GATEWAY_INSTANCE_IDS,
   libraosGatewayOrigin,
   libraosCreditsRefusal,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
 
 import { consoleCreditsUrl } from "../gateway/consoleOrigin.ts";
 

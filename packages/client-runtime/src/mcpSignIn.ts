@@ -1,4 +1,4 @@
-import type { McpSignInProgress } from "@t3tools/contracts";
+import type { McpSignInProgress } from "@t3tools/contracts/provider";
 import { msg } from "gt-i18n";
 
 export const mcpSignInCopy = {

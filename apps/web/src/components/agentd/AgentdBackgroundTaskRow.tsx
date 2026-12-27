@@ -5,8 +5,8 @@ import type {
   AgentdRunsOn,
   AgentdTask,
   AgentdTaskRow,
-  EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { CheckIcon } from "lucide-react";

@@ -1,4 +1,4 @@
-import type { LibraosGatewayCredits } from "@t3tools/contracts";
+import type { LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
 import type { LibraosReading } from "@t3tools/shared/usageLimits";
 
 const NO_MINUTES = {

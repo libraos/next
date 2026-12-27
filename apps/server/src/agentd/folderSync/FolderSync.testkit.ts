@@ -1,19 +1,18 @@
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import type { AgentdFolderSync, AgentdFolderSyncId } from "@t3tools/contracts/agentdFolderSync";
+import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
 import {
-  type AgentdFolderSync,
-  type AgentdFolderSyncId,
-  type AuthMcpClientAccess,
   EnvironmentId,
   EventId,
   MessageId,
-  type OrchestrationV2Run,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

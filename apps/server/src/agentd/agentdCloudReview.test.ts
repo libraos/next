@@ -10,7 +10,7 @@ import type {
   AgentdCloudReviewInput,
   AgentdError,
   AgentdHandoffShowJson,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 import * as Effect from "effect/Effect";
 
 import * as ProcessRunner from "../processRunner.ts";

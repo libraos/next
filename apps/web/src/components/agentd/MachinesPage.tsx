@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationReadScope, resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";

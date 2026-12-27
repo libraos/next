@@ -1,24 +1,25 @@
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { type ChatAttachment, ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
 import {
-  type ChatAttachment,
-  ChatAttachmentId,
   CommandId,
   EnvironmentId,
   EventId,
   NodeId,
-  linkOriginIsFenced,
   MessageId,
-  OrchestratorMcpFailure,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  linkOriginIsFenced,
   OrchestrationV2TurnItem,
   type OrchestrationV2ThreadProjection,
-  type Project,
-  type TaskFolder,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { Project } from "@t3tools/contracts/project";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { TaskFolder } from "@t3tools/contracts/workspaceFolders";
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -31,7 +32,7 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { IsFolderCopy } from "../../agentd/folderSync/folderCopyLookup.ts";
 import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "../../assets/AttachmentUpload.ts";
@@ -174,6 +175,27 @@ const seedProjects = (projects: ReadonlyArray<Project>) =>
             updatedAt: project.updatedAt,
           },
         }),
+      );
+      yield* Effect.forEach(
+        projects.filter((project) => project.archivedAt != null),
+        (project, index) =>
+          store.apply({
+            sequence: projects.length + index + 1,
+            eventId: EventId.make(`archive-project:${project.id}`),
+            aggregateKind: "project",
+            aggregateId: project.id,
+            occurredAt: project.updatedAt,
+            commandId: null,
+            causationEventId: null,
+            correlationId: null,
+            metadata: {},
+            type: "project.meta-updated",
+            payload: {
+              projectId: project.id,
+              archivedAt: project.archivedAt,
+              updatedAt: project.updatedAt,
+            },
+          }),
       );
     }),
   ).pipe(Layer.provide(ProjectStore.layer));
@@ -546,6 +568,31 @@ const idle = (orchestrator: Orchestrator.OrchestratorV2["Service"], id: ThreadId
       ),
   );
 
+it.live("picks the only active project there when another clone is archived", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo, origin, forgeUrl } = yield* makeRepos;
+      const oldRepo = path.join(root, "old");
+      yield* git(root, ["clone", "--quiet", origin, oldRepo]);
+      yield* git(oldRepo, ["remote", "set-url", "origin", forgeUrl]);
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const active = projectAt("project:box", boxRepo);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns, [
+        active,
+        { ...projectAt("project:old", oldRepo), title: "old", archivedAt: active.updatedAt },
+      ]);
+      const a = yield* makeLaptop(laptopRepo, turns);
+      yield* linkTo(a.links, b, "full-access");
+      yield* createThread(a, laptopRepo);
+
+      expect((yield* a.handoff.options(threadId)).options).toMatchObject([
+        { environmentId: box.environmentId, projectId: active.id, reason: null },
+      ]);
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
 it.live("finishes the original thread move after disconnecting during packaging", () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -610,6 +657,13 @@ it.live.each([
         const a = yield* makeLaptop(laptopRepo, laptopTurns, undefined, dropped);
         yield* linkTo(a.links, b, "full-access");
         yield* seedThread(a, laptopRepo);
+        yield* a.orchestrator.dispatch({
+          type: "thread.pin",
+          commandId: CommandId.make("command:pin:laptop-login"),
+          threadId,
+          orderKey: "gm",
+        });
+        const { pinnedAt } = (yield* a.orchestrator.getThreadProjection(threadId)).thread;
 
         // The thread's work on the laptop: an unpushed commit, then uncommitted edits.
         yield* git(laptopRepo, ["checkout", "--quiet", "-b", "fix/login"]);
@@ -653,6 +707,8 @@ it.live.each([
         // On the box: the thread, its history, its first run with that context.
         const there = yield* idle(b.orchestrator, moved.threadId);
         expect(there.thread.historyOrigin).toBe("v1_import");
+        expect(pinnedAt).toBeDefined();
+        expect(there.thread).toMatchObject({ pinnedAt, pinOrderKey: "gm" });
         expect(there.messages.some((message) => message.text.includes("LAPTOP_QUESTION"))).toBe(
           true,
         );
@@ -1165,6 +1221,109 @@ it.live.each([
     ).pipe(Effect.provide(layerTestHost)),
 );
 
+it.live.each([
+  { kind: "folder", when: "replaced", named: ".env.local" },
+  { kind: "folder", when: "restarted", named: ".env" },
+  { kind: "git", when: "restarted", named: ".env" },
+] as const)(
+  "the conversation names what the $kind upload it imports left out, $when",
+  ({ kind, when, named }) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const imports = yield* Ref.make(0);
+        const saved =
+          yield* Ref.make<OrchestrationV2ThreadProjection["thread"]["handoff"]>(undefined);
+        let here: Effect.Success<ReturnType<typeof makeLaptop>> | undefined;
+        const setUp = Effect.gen(function* () {
+          if (kind === "git") {
+            const { root, laptopRepo, boxRepo } = yield* makeRepos;
+            return {
+              cwd: laptopRepo,
+              box: yield* serveBox(boxRepo, path.join(root, "box-state"), turns),
+              laptop: [laptopRepo, [projectAt("project:laptop", laptopRepo)]] as const,
+            };
+          }
+          const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-left-out-handoff-" });
+          const scratch = path.join(root, "laptop-state", "scratch");
+          const cwd = path.join(scratch, "login");
+          yield* fs.makeDirectory(cwd, { recursive: true });
+          yield* fs.makeDirectory(path.join(root, "laptop"));
+          return {
+            cwd,
+            box: yield* serveBox(root, path.join(root, "box-state"), turns, []),
+            laptop: [path.join(root, "laptop"), [projectAt("project:laptop", scratch)]] as const,
+          };
+        });
+        const { cwd, box: b, laptop } = yield* setUp;
+        yield* fs.writeFileString(path.join(cwd, ".env"), "SECRET=1");
+        const a = yield* makeLaptop(
+          laptop[0],
+          turns,
+          undefined,
+          undefined,
+          undefined,
+          laptop[1],
+          undefined,
+          undefined,
+          (tool) =>
+            tool !== "thread_import"
+              ? Effect.void
+              : Effect.gen(function* () {
+                  if ((yield* Ref.getAndUpdate(imports, (count) => count + 1)) > 0) return;
+                  if (when === "replaced") {
+                    // The folder changed and the other machine lost the first upload.
+                    yield* fs
+                      .writeFileString(path.join(cwd, ".env.local"), "SECRET=2")
+                      .pipe(Effect.orDie);
+                    return yield* new OrchestratorMcpFailure({
+                      code: "invalid_request",
+                      message: HandoffImport.UPLOAD_OWNER_REFUSAL,
+                    });
+                  }
+                  // What a restart finds: the saved upload, and nothing of it in memory.
+                  const shown = yield* here!.orchestrator
+                    .getThreadProjection(threadId)
+                    .pipe(Effect.orDie);
+                  yield* Ref.set(saved, shown.thread.handoff);
+                  return yield* new OrchestratorMcpFailure({
+                    code: "invalid_request",
+                    message: "Not now.",
+                  });
+                }),
+        );
+        here = a;
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, cwd);
+        if (when === "restarted") {
+          yield* Effect.flip(a.handoff.start({ threadId, environmentId: box.environmentId }));
+          const departing = yield* Ref.get(saved);
+          expect(departing).toMatchObject({ state: "departing", confirmingImport: true });
+          yield* a.orchestrator.dispatch({
+            type: "thread.handoff.update",
+            commandId: CommandId.make("command:handoff:restarted"),
+            threadId,
+            expected: "failed",
+            handoff: departing ?? null,
+          });
+          yield* a.handoff.settle(threadId);
+        } else {
+          yield* a.handoff.start({ threadId, environmentId: box.environmentId });
+        }
+        const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+        expect(moved?.state).toBe("departed");
+        if (moved?.state !== "departed") return;
+        const arrived = yield* b.orchestrator.getThreadProjection(moved.threadId);
+        const notice = arrived.messages.find(({ text }) =>
+          text.includes("stayed on your computer"),
+        );
+        expect(notice?.text.split(": ")[1]?.slice(0, -1).split(", ") ?? []).toContain(named);
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
 it.live("a failed move keeps which one it was, and says the other machine didn't answer", () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -1186,7 +1345,7 @@ it.live("a failed move keeps which one it was, and says the other machine didn't
         [projectAt("project:laptop", scratch)],
         undefined,
         undefined,
-        () => Effect.fail(PeerMcpClient.transportFailure.sessionNotStarted),
+        () => Effect.fail(PeerMcpClient.PeerTransportFailure.from({ kind: "sessionNotStarted" })),
       );
       yield* linkTo(a.links, b, "full-access");
       yield* seedThread(a, folder);
@@ -1528,7 +1687,7 @@ it.live("a move that fails leaves the queue as it was (core#2258)", () =>
       const releases = yield* Queue.unbounded<void>();
       const { a, send, stop, move, thread, queue } = yield* queueingLaptop(
         Queue.take(releases),
-        () => Effect.fail(PeerMcpClient.transportFailure.sessionNotStarted),
+        () => Effect.fail(PeerMcpClient.PeerTransportFailure.from({ kind: "sessionNotStarted" })),
       );
       const held = yield* send("HELD", "queue_after_active");
       yield* stop;
@@ -1905,7 +2064,7 @@ it.live("a thread still held to a limited link cannot be moved on until it is ad
       const refused = yield* a.handoff
         .start({ threadId, environmentId: box.environmentId })
         .pipe(Effect.flip);
-      expect(refused.message).toContain("limited link");
+      expect(refused.message).toContain("started over a limited link");
       expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toBeUndefined();
 
       yield* a.orchestrator.dispatch({

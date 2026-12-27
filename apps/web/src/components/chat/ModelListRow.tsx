@@ -1,5 +1,5 @@
-import { type ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts";
 import { providerInstanceInitials } from "@t3tools/client-runtime/state/provider-instance-display";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { T, useGT } from "gt-react";
 import { memo, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { CheckIcon, ChevronDownIcon, StarIcon } from "lucide-react";
@@ -13,6 +13,7 @@ import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Kbd } from "../ui/kbd";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -164,6 +165,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
   providerBadgeText?: string | undefined;
   showNewBadge?: boolean;
   unavailable?: boolean;
+  notice?: string | undefined;
   jumpLabel?: string | null;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
@@ -219,63 +221,73 @@ export const ModelListRow = memo(function ModelListRow(props: {
           indicatorBackground="var(--popover)"
         />
       ) : null}
-      <div className="flex min-w-0 flex-auto items-center gap-2 text-left">
-        <div
-          className="min-w-0 truncate text-sm font-normal leading-snug"
-          onPointerEnter={
-            // A name spelled out from a raw id keeps that id on hover.
-            displayName === props.slug
-              ? titleWhenCutOff(displayName)
-              : (event) => {
-                  event.currentTarget.title = props.slug;
-                }
-          }
-        >
-          {displayName}
-          {/* The rail or the icon names the agent, so name it for screen readers. */}
-          <span className="sr-only">, {props.providerDisplayName}</span>
-        </div>
-        {props.subProvider && props.showMaker !== false ? (
-          <span className="min-w-0 shrink-[99999] truncate text-xs text-muted-foreground/70">
-            {subProviderDisplayName(props.subProvider)}
-          </span>
-        ) : null}
-        {props.showNewBadge ? (
-          <span
-            className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
-            aria-label={gt`New model`}
-          >
-            {gt({ context: "badge on a newly added model" })`New`}
-          </span>
-        ) : null}
-        {props.unavailable ? (
-          <Badge variant="outline" size="sm">
-            <T context="badge on a model that cannot be selected">Unavailable</T>
-          </Badge>
-        ) : null}
-        {props.relayHost ? (
-          <SharedTooltipTrigger
-            render={
-              <Badge
-                variant="warning"
-                size="sm"
-                data-model-relay={props.relayHost}
-                aria-label={gt`Third-party endpoint: requests go to ${{ host: props.relayHost }}, not Anthropic`}
-              >
-                {gt({ context: "badge on a Claude model served by a relay" })`Third-party`}
-              </Badge>
+      <div className="min-w-0 flex-auto text-left">
+        <div className="flex min-w-0 items-center gap-2">
+          <div
+            className="min-w-0 truncate text-sm font-normal leading-snug"
+            onPointerEnter={
+              // A name spelled out from a raw id keeps that id on hover.
+              displayName === props.slug
+                ? titleWhenCutOff(displayName)
+                : (event) => {
+                    event.currentTarget.title = props.slug;
+                  }
             }
-            label={gt`Requests go to ${{ host: props.relayHost }}, not Anthropic. A relay can serve another model under a Claude name.`}
-            align="center"
-          />
-        ) : null}
-        {showBilling && props.billingRoute ? (
-          <BillingRouteBadge
-            route={props.billingRoute}
-            source={props.sourceLabel}
-            subscriptionName={props.subscriptionName ?? null}
-            throughLibraos={props.billedThroughLibraos === true}
-          />
+          >
+            {displayName}
+            {/* The rail or the icon names the agent, so name it for screen readers. */}
+            <span className="sr-only">, {props.providerDisplayName}</span>
+          </div>
+          {props.subProvider && props.showMaker !== false ? (
+            <span className="min-w-0 shrink-[99999] truncate text-xs text-muted-foreground/70">
+              {subProviderDisplayName(props.subProvider)}
+            </span>
+          ) : null}
+          {props.showNewBadge ? (
+            <span
+              className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
+              aria-label={gt`New model`}
+            >
+              {gt({ context: "badge on a newly added model" })`New`}
+            </span>
+          ) : null}
+          {props.unavailable ? (
+            <Badge variant="outline" size="sm">
+              <T context="badge on a model that cannot be selected">Unavailable</T>
+            </Badge>
+          ) : null}
+          {props.relayHost ? (
+            <SharedTooltipTrigger
+              render={
+                <Badge
+                  variant="warning"
+                  size="sm"
+                  data-model-relay={props.relayHost}
+                  aria-label={gt`Third-party endpoint: requests go to ${{ host: props.relayHost }}, not Anthropic`}
+                >
+                  {gt({ context: "badge on a Claude model served by a relay" })`Third-party`}
+                </Badge>
+              }
+              label={gt`Requests go to ${{ host: props.relayHost }}, not Anthropic. A relay can serve another model under a Claude name.`}
+              align="center"
+            />
+          ) : null}
+          {showBilling && props.billingRoute ? (
+            <BillingRouteBadge
+              route={props.billingRoute}
+              source={props.sourceLabel}
+              subscriptionName={props.subscriptionName ?? null}
+              throughLibraos={props.billedThroughLibraos === true}
+            />
+          ) : null}
+        </div>
+        {props.notice ? (
+          <div
+            className="mt-1 text-xs font-normal leading-snug text-muted-foreground wrap-break-word"
+            dir={textDirection(props.notice)}
+          >
+            {props.notice}
+          </div>
         ) : null}
       </div>
 

@@ -10,14 +10,16 @@ import {
   type AgentdCloudRepos,
   type AgentdCloudSubscription,
   type AgentdTaskEstimate,
-  type ClientSettings,
+} from "@t3tools/contracts/agentd";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import {
   type CustomGatewayCloudProblem,
   type CustomGatewayFormat,
   type CustomGatewaySummary,
   customGatewayCloudProblem,
-  type MessageId,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/customGateway";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import type { ClientSettings } from "@t3tools/contracts/settings";
 import type { ProviderBillingRoute } from "@t3tools/client-runtime/providerSubProviders";
 import * as Schema from "effect/Schema";
 

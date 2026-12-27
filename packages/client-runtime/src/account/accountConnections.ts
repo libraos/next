@@ -4,7 +4,7 @@
  * when the person signs out.
  */
 import { RelayEnvironmentConnectScope } from "@t3tools/contracts/relay";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";

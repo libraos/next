@@ -1,10 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  LibraosGatewayError,
-  ThreadId,
-  type AgentdCloudSetup,
-  type LibraosGatewayCredits,
-} from "@t3tools/contracts";
+import type { AgentdCloudSetup } from "@t3tools/contracts/agentd";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { LibraosGatewayError, type LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";

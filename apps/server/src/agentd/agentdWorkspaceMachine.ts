@@ -1,4 +1,4 @@
-import type { AgentdWorkspaceError, AgentdWorkspaces } from "@t3tools/contracts";
+import type { AgentdWorkspaceError, AgentdWorkspaces } from "@t3tools/contracts/agentd";
 import { CLI_RELEASE_BASE_URL_ENV, cliArchiveChecksumsFor } from "@t3tools/shared/cliRelease";
 import {
   buildRemoteLaunchScript,

@@ -1,14 +1,14 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
   LibraosGatewayError,
-  WS_METHODS,
   type LibraosGatewayCredits,
   type LibraosGatewaySignIn,
   type LibraosGatewayStatus,
   type LibraosPlanResetUseInput,
   type LibraosPlanResetUseResult,
   type LibraosPlanResets,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

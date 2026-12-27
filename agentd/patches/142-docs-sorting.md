@@ -40,6 +40,7 @@ top line.
 | `docs/internals/15_testing.md`                 | applies       | This file matches upstream in [the December 20 sync](sync-2026-12-20.md).      |
 | `docs/internals/16_performance-regressions.md` | applies       | This file matches upstream in [the December 20 sync](sync-2026-12-20.md).      |
 | `docs/internals/17_scripts.md`                 | applies       |                                                                                |
+| `docs/internals/18_client-parity.md`           | applies       | New in [the December 26 sync](sync-2026-12-26.md), with our product name.      |
 | `docs/internals/adding-a-provider.md`          | applies       |                                                                                |
 
 Why some pages are where they are:

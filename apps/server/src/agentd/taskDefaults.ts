@@ -1,4 +1,4 @@
-import type { AgentdTaskEstimate, AgentdTaskSize } from "@t3tools/contracts";
+import type { AgentdTaskEstimate, AgentdTaskSize } from "@t3tools/contracts/agentd";
 import * as Schema from "effect/Schema";
 
 // What a Start begins with when the person has not said: agentd's estimate for the task's size and

@@ -1,4 +1,4 @@
-import { libraosCreditsRefusal } from "@t3tools/contracts";
+import { libraosCreditsRefusal } from "@t3tools/contracts/libraosGateway";
 import { describe, expect, it } from "@effect/vitest";
 
 import { claudeBillingFailureMessage } from "./claudeBillingFailure.ts";

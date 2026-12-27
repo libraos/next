@@ -2,7 +2,8 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 
-import type { AgentdSkillAgent, AgentdWorkerTool } from "@t3tools/contracts";
+import type { AgentdWorkerTool } from "@t3tools/contracts/agentd";
+import type { AgentdSkillAgent } from "@t3tools/contracts/agentdSkills";
 import * as Schema from "effect/Schema";
 
 // The Skills catalogue's pure parts: its format, the paths it may write, where each agent keeps

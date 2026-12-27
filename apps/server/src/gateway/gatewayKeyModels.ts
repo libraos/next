@@ -1,10 +1,6 @@
-import {
-  type CustomGatewayAgent,
-  type CustomGatewayMediaModel,
-  type CustomModelSetting,
-  libraosGatewayOrigin,
-  type LibraosGatewayModel,
-} from "@t3tools/contracts";
+import type { CustomGatewayAgent, CustomGatewayMediaModel } from "@t3tools/contracts/customGateway";
+import { libraosGatewayOrigin, type LibraosGatewayModel } from "@t3tools/contracts/libraosGateway";
+import type { CustomModelSetting } from "@t3tools/contracts/model";
 import type { EndpointKeyModels } from "@t3tools/provider-core/server/snapshotProbe";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -13,7 +9,9 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Deferred from "effect/Deferred";
 import * as Ref from "effect/Ref";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";

@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LibraosTeamMemberUsage } from "@t3tools/contracts/libraosGateway";
 import type {
-  EnvironmentId,
   LibraosTeam,
   LibraosTeamAccount,
-  LibraosTeamMemberUsage,
   LibraosTeamPerson,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosTeams";
 import { Link } from "@tanstack/react-router";
 import { part, plural, T, useGT, useLocale } from "gt-react";
 import { EyeIcon, UserPlusIcon } from "lucide-react";

@@ -4,7 +4,7 @@ import {
   LIBRAOS_DEV_GATEWAY_ORIGIN_ENV,
   LIBRAOS_GATEWAY_ORIGIN,
   parseLibraosConsoleOrigin,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
 
 /**
  * The Console the app's links open. Only the Vite dev server passes a development origin

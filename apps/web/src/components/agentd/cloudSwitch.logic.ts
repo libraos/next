@@ -4,21 +4,23 @@ import {
 } from "@t3tools/client-runtime/state/peerLinks";
 import { readableModelName } from "@t3tools/client-runtime/agentd/model-names";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   type CustomGatewaySetting,
   customGatewayOffers,
   type CustomGatewayAgent,
-  type EnvironmentId,
   isGatewayInstanceId,
-  isLibraosGatewayInstanceId,
   isWorkspaceGatewayInstanceId,
+} from "@t3tools/contracts/customGateway";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import {
+  isLibraosGatewayInstanceId,
   LIBRAOS_GATEWAY_DRIVERS,
-  type ModelCapabilities,
-  type ModelSelection,
-  ProviderDriverKind,
-  type ScopedThreadRef,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
+import type { ModelCapabilities } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   getProviderOptionCurrentValue,
   getProviderOptionDescriptors,

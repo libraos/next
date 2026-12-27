@@ -2,7 +2,7 @@ import {
   type AgentdConnector,
   type AgentdConnectorServer,
   AgentdCustomizeError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentdCustomize";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

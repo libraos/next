@@ -6,8 +6,8 @@ import {
   AgentdCloudGitHubRefusal,
   AgentdCommandError,
   chmodPrivateCommand,
-  libraosModelUseOnGatewayMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import { libraosModelUseOnGatewayMessage } from "@t3tools/contracts/libraosGateway";
 import * as Schema from "effect/Schema";
 
 const isCommandError = Schema.is(AgentdCommandError);

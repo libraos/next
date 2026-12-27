@@ -1,8 +1,10 @@
+import type {
+  AgentdError,
+  AgentdWorkspaceGatewayKey,
+  AgentdWorkspaceGatewayKeyInput,
+} from "@t3tools/contracts/agentd";
+import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import {
-  type AgentdError,
-  type AgentdWorkspaceGatewayKey,
-  type AgentdWorkspaceGatewayKeyInput,
-  AuthSessionId,
   LIBRAOS_DEVICE_CLIENT_ID,
   LIBRAOS_JOB_API_URL,
   libraosGatewayOrigin,
@@ -20,20 +22,24 @@ import {
   type LibraosGatewaySignIn,
   type LibraosGatewaySignInPurpose,
   type LibraosGatewayStatus,
-  type LibraosNewTeam,
-  type LibraosTeam,
+} from "@t3tools/contracts/libraosGateway";
+import type {
+  LibraosNewTeam,
+  LibraosTeam,
+  LibraosTeamAccounts,
+  LibraosTeamBillingOnlyResult,
+  LibraosTeamInviteByLinkResult,
+  LibraosTeamInviteInput,
+  LibraosTeamInviteResult,
+  LibraosTeamMemberLimitResult,
+  LibraosTeamsSummary,
+  LibraosTeamSwitchResult,
+} from "@t3tools/contracts/libraosTeams";
+import {
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
-  type LibraosTeamAccounts,
-  type LibraosTeamBillingOnlyResult,
-  type LibraosTeamInviteByLinkResult,
-  type LibraosTeamInviteInput,
-  type LibraosTeamInviteResult,
-  type LibraosTeamMemberLimitResult,
-  type LibraosTeamsSummary,
-  type LibraosTeamSwitchResult,
   ProviderDriverKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -55,7 +61,9 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { AgentdBridge } from "../agentd/AgentdBridge.ts";
 import { retryConsoleRateLimit } from "../agentd/consoleRateLimit.ts";
@@ -1097,6 +1105,16 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       yield* settings
         .updateProviderInstance({ operation: "remove", instanceId })
         .pipe(Effect.catch(storageFailure("remove the LibraOS Gateway agents")));
+    }
+    // Removing an instance clears the default naming it; the Gateway's ids come back on the next
+    // connect, so a default the person chose stays (clearFirstRunDefault drops one the app chose).
+    if (
+      current.defaultModelSelection !== null &&
+      Object.values(GATEWAY_INSTANCE_IDS).includes(current.defaultModelSelection.instanceId)
+    ) {
+      yield* settings
+        .updateSettings({ defaultModelSelection: current.defaultModelSelection })
+        .pipe(Effect.catch(storageFailure("keep the default agent")));
     }
     yield* fs
       .remove(keyFile, { force: true })

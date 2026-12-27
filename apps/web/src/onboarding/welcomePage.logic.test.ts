@@ -1,9 +1,6 @@
-import {
-  LIBRAOS_GATEWAY_INSTANCE_IDS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { LIBRAOS_GATEWAY_INSTANCE_IDS } from "@t3tools/contracts/libraosGateway";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { groupWelcomeAgents } from "./welcomePage.logic";

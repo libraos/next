@@ -7,7 +7,7 @@ import {
   AgentdCommandError,
   type AgentdCloudKeyFileCheck,
   type AgentdCloudKeyFileInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 import * as Effect from "effect/Effect";
 
 // Which provider's key a Cloud Workers key file holds, read from its first bytes only, before the

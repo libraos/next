@@ -1,4 +1,5 @@
-import type { AgentdWorkspaceDefaults, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdWorkspaceDefaults } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import { useState, type ReactNode } from "react";

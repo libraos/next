@@ -1,11 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type {
-  AgentdNode,
-  AgentdTaskRow,
-  EnvironmentId,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { AgentdNode, AgentdTaskRow } from "@t3tools/contracts/agentd";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import type { ThreadRouteTarget } from "../../threadRoutes";
 

@@ -1,4 +1,4 @@
-import type { AgentdStartTaskResult } from "@t3tools/contracts";
+import type { AgentdStartTaskResult } from "@t3tools/contracts/agentd";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";

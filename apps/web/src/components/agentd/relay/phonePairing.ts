@@ -1,10 +1,14 @@
-import type { AdvertisedEndpoint, AuthPairingRelayRoute } from "@t3tools/contracts";
+import { resolveDirectPairingUrl } from "@t3tools/client-runtime/environment-access";
+import type { AuthPairingRelayRoute } from "@t3tools/contracts/auth";
+import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import { setRelayRouteOnUrl } from "@t3tools/relay-session/route";
 import { isLoopbackHost } from "@t3tools/shared/preview";
 
-import { isQrShareableEndpoint } from "../../settings/ConnectionsSettings.logic";
-import { resolveDesktopPairingUrl } from "../../settings/pairingUrls";
 import { libraosHostedPairingUrl } from "./relayPairingLink";
+
+/** Never offer loopback URLs as QR targets; scanning devices would connect to themselves. */
+export const isQrShareableEndpoint = (endpoint: AdvertisedEndpoint) =>
+  endpoint.status !== "unavailable" && endpoint.reachability !== "loopback";
 
 const reachesOnlyThisComputer = (url: string) => {
   try {
@@ -34,7 +38,7 @@ export const phonePairingUrl = (input: {
       ? input.serverUrl
       : null);
   if (host === null) return null;
-  const direct = resolveDesktopPairingUrl(host, input.credential);
+  const direct = resolveDirectPairingUrl(host, input.credential);
   return (
     libraosHostedPairingUrl({ host, credential: input.credential, relay: input.relay }) ??
     (input.relay === undefined ? direct : setRelayRouteOnUrl(direct, input.relay))

@@ -1,4 +1,5 @@
-import type { LibraosGatewayModel, ProviderInstanceId } from "@t3tools/contracts";
+import type { LibraosGatewayModel } from "@t3tools/contracts/libraosGateway";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { CommandAvailability } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

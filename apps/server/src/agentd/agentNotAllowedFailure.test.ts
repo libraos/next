@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { libraosCreditsRefusal, ProviderInstanceId } from "@t3tools/contracts";
+import { libraosCreditsRefusal } from "@t3tools/contracts/libraosGateway";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { threadErrorSummary } from "@t3tools/shared/orchestrationV2ThreadError";
 
 import {

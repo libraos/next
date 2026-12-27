@@ -25,7 +25,7 @@ import {
   type AgentdWorkspaceTask,
   type AgentdWorkspaceTaskInput,
   type AgentdWorkspaceTasks,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 import * as Clock from "effect/Clock";
 import * as Option from "effect/Option";
 import * as Duration from "effect/Duration";

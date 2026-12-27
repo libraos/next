@@ -8,10 +8,9 @@ import {
   type LibraosGatewayOwnerCredits,
   type LibraosGatewayPlans,
   type LibraosGatewayStatus,
-  type LibraosTeamAccount,
-  type LibraosTeamRole,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
+import type { LibraosTeamAccount, LibraosTeamRole } from "@t3tools/contracts/libraosTeams";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import { welcomeAgentState } from "../../onboarding/welcomePage.logic";
 import { isLowLibraosBalance } from "./libraosCredits.logic";

@@ -19,7 +19,7 @@ import type {
   AgentdUserListJson,
   AgentdWhoJson,
   AgentdWorkerTool,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 
 import { cloudJobNote } from "./agentdCloud.ts";
 import { cloudPullRequest } from "./agentdCloudReview.ts";

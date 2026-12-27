@@ -3,7 +3,7 @@ import type {
   LibraosTeamGroup,
   LibraosTeamRole,
   LibraosTeamStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosTeams";
 import { useGT } from "gt-react";
 
 /** The words for a Team's roles, groups and states, in the person's language. */

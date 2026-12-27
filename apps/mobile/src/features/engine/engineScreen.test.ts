@@ -4,7 +4,7 @@ import {
   AgentdNotFoundError,
   AgentdStatus,
   AgentdTaskRow,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

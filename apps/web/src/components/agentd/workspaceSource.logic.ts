@@ -1,4 +1,5 @@
-import { type AgentdWorkspaceDefaults, libraosGatewayOrigin } from "@t3tools/contracts";
+import type { AgentdWorkspaceDefaults } from "@t3tools/contracts/agentd";
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
 
 type Defaults = Extract<AgentdWorkspaceDefaults, { state: "read" }>;
 

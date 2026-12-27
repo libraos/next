@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import type { LibraosTeamAccount } from "@t3tools/contracts";
+import type { LibraosTeamAccount } from "@t3tools/contracts/libraosTeams";
 import * as Effect from "effect/Effect";
 
 import { type ConsoleSend, consoleTeamsClient } from "./consoleTeams.ts";

@@ -4,8 +4,8 @@ import {
   AgentdProviderRefusal,
   type AgentdStartTaskResult,
   type AgentdWorkerTool,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";

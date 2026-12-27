@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { AgentdCloudModelSource, AgentdCloudSetup, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdCloudModelSource, AgentdCloudSetup } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { useState } from "react";

@@ -1,10 +1,10 @@
-import {
-  EnvironmentId,
-  type AgentdWorkspace,
-  type AgentdWorkspaceActionInput,
-  type AgentdWorkspaceDefaults,
-  type AgentdWorkspaceMachine,
-} from "@t3tools/contracts";
+import type {
+  AgentdWorkspace,
+  AgentdWorkspaceActionInput,
+  AgentdWorkspaceDefaults,
+  AgentdWorkspaceMachine,
+} from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { relayBaseUrl } from "@t3tools/relay-session/route";
 import type { ReactNode } from "react";
 import { expect, it, onTestFinished, vi } from "vite-plus/test";

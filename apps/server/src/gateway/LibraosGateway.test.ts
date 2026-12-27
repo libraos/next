@@ -1,17 +1,16 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { AgentdCommandError, type AgentdCloudSetup } from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { libraosOwnerCredits } from "@t3tools/contracts/libraosGateway";
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import {
-  AgentdCommandError,
-  type AgentdCloudSetup,
-  ClaudeSettings,
-  EnvironmentId,
-  libraosOwnerCredits,
-  type ManagedPolicyDocument,
   ProviderDriverKind,
   type ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { readCustomModelEntries } from "@t3tools/shared/model";
 import { CommandAvailability } from "@t3tools/shared/shell";
@@ -29,12 +28,14 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
-import { ExitCode } from "effect/process/ChildProcessSpawner";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import type * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
 
 import { type AccountKey, makeWorkspaces } from "../agentd/agentdWorkspaces.ts";
 import { AgentdBridge } from "../agentd/AgentdBridge.ts";
@@ -4210,7 +4211,7 @@ function engineCommands() {
         Effect.map((goes) => (goes === false ? null : run(command, args))),
         Effect.tap(() => (args[1] === "defaults" ? settings.whileAnswering : Effect.void)),
         Effect.map((answer) => ({
-          code: ExitCode(answer === null ? 1 : 0),
+          code: ChildProcessSpawner.ExitCode(answer === null ? 1 : 0),
           stdout: answer === null ? "" : JSON.stringify(answer),
           stderr: "",
           timedOut: false,

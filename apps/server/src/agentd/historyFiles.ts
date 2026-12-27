@@ -1,12 +1,12 @@
 // oxlint-disable effecttsgo/node-builtin-import -- a permission answer compares paths synchronously
 import * as NodePath from "node:path";
 
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import {
-  type ChatAttachment,
   isMovedThreadId,
   type OrchestrationV2ContextHandoff,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import {
   isProviderNativeImageAttachment,
   providerMessageTextWithAttachmentPaths,
@@ -29,7 +29,7 @@ export function historyFilesOf(
   items: ReadonlyArray<OrchestrationV2TurnItem | ProviderSwitchHistoryItem>,
 ): HistoryFiles {
   const files = items.flatMap((item) =>
-    "skipped" in item || item.type !== "user_message"
+    "skipped" in item || "unread" in item || item.type !== "user_message"
       ? []
       : item.attachments.map((attachment) => ({
           itemId: item.id,

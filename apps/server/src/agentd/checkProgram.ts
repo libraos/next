@@ -3,7 +3,7 @@ import * as NodeFS from "node:fs";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- access(2) for the account this server runs as.
 import * as NodeFSP from "node:fs/promises";
 
-import { type AgentdCheckProgram, checkProgramName } from "@t3tools/contracts";
+import { type AgentdCheckProgram, checkProgramName } from "@t3tools/contracts/agentd";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

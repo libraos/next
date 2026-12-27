@@ -6,12 +6,12 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  type AgentdWorkspaceError,
-  type AgentdWorkspaceMachine,
-  type AgentdWorkspaceMachineInput,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type {
+  AgentdWorkspaceError,
+  AgentdWorkspaceMachine,
+  AgentdWorkspaceMachineInput,
+} from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { readRelayRouteFromUrl, relayBaseUrl, relayHostLabel } from "@t3tools/relay-session/route";
 import { msg } from "gt-react";
 

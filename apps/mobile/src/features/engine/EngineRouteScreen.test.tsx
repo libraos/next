@@ -1,10 +1,6 @@
-import {
-  AgentdCommandError,
-  AgentdHostedKnowledgeStatus,
-  AgentdNotFoundError,
-  AgentdStatus,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import { AgentdCommandError, AgentdNotFoundError, AgentdStatus } from "@t3tools/contracts/agentd";
+import { AgentdHostedKnowledgeStatus } from "@t3tools/contracts/agentdHostedKnowledge";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";
 import { act } from "react";

@@ -16,22 +16,23 @@ import {
   type AgentdCheckProgram,
   type AgentdTaskDefaults,
   type AgentdTaskOther,
-  type CustomGatewaySummary,
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentAuthorizationError,
-  EnvironmentId,
-  type ModelSelection,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  ProviderInstanceId,
-  ThreadId,
-  type ExecutionEnvironmentPlatformOs,
-  type LibraosCloudRoute,
-  type LibraosGatewayCredits,
-  type LibraosGatewayOwnerCredits,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import { EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CustomGatewaySummary } from "@t3tools/contracts/customGateway";
+import type { ExecutionEnvironmentPlatformOs } from "@t3tools/contracts/environment";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
+import type {
+  LibraosCloudRoute,
+  LibraosGatewayCredits,
+  LibraosGatewayOwnerCredits,
+} from "@t3tools/contracts/libraosGateway";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -126,7 +127,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("~/hooks/useSettings", async (importOriginal) => {
   const actual = await importOriginal<typeof import("~/hooks/useSettings")>();
-  const { DEFAULT_SERVER_SETTINGS } = await import("@t3tools/contracts");
+  const { DEFAULT_SERVER_SETTINGS } = await import("@t3tools/contracts/settings");
   return {
     ...actual,
     useEnvironmentSettings: (_environmentId: unknown, selector?: (settings: never) => unknown) => {

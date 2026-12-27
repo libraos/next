@@ -1,12 +1,13 @@
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AgentdPluginError, type AgentdPlugins, type EnvironmentId } from "@t3tools/contracts";
+import { AgentdPluginError, type AgentdPlugins } from "@t3tools/contracts/agentdPlugins";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useAgentdPluginCommands } from "../../lib/agentdState";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useAgentdGitHubConnection } from "./AgentdGitHubConnection";
 import {
   AlertDialog,
@@ -162,7 +163,7 @@ export function AgentdPluginSources({
                 <span className="text-muted-foreground text-xs">
                   {gt({
                     context: "when a plugin catalogue was last read, such as 5m ago",
-                  })`Read ${{ when: formatRelativeTimeLabel(source.fetchedAt, undefined, messages) }}`}
+                  })`Read ${{ when: formatRelativeTimeLabel(source.fetchedAt, messages) }}`}
                 </span>
               )}
               {source.official ? null : (

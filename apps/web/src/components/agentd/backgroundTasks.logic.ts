@@ -3,9 +3,9 @@ import type {
   AgentdTask,
   AgentdTaskRow,
   AgentdTaskVerdict,
-  EnvironmentId,
-  RepositoryIdentity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";

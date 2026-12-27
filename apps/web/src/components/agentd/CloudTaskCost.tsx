@@ -1,4 +1,4 @@
-import type { AgentdCloudEstimate, AgentdTask } from "@t3tools/contracts";
+import type { AgentdCloudEstimate, AgentdTask } from "@t3tools/contracts/agentd";
 import { T, useGT, useLocale, Var, plural, part } from "gt-react";
 
 import { useAmountsHidden } from "./amounts";

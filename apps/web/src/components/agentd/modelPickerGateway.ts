@@ -1,4 +1,5 @@
-import { customGatewayIdOfInstance, isLibraosGatewayInstanceId } from "@t3tools/contracts";
+import { customGatewayIdOfInstance } from "@t3tools/contracts/customGateway";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
 
 /**
  * The provider id a gateway's opencode and Pi put in front of its model ids (gatewaySetup.ts). Its

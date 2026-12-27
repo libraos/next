@@ -1,4 +1,4 @@
-import type { RelayHostStatus } from "@t3tools/contracts";
+import type { RelayHostStatus } from "@t3tools/contracts/relayHost";
 import { expect, it } from "vite-plus/test";
 
 import { relayArrivals } from "./relayArrivals";

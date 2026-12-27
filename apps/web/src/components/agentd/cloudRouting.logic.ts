@@ -1,10 +1,9 @@
+import type { AgentdCloudPlanUsage, AgentdPlacement } from "@t3tools/contracts/agentd";
 import type {
-  AgentdCloudPlanUsage,
-  AgentdPlacement,
   LibraosCloudRoute,
   LibraosCloudRouteReason,
   LibraosCloudRouteSetting,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
 import type { AgentdOfferGitHubRefusal } from "@t3tools/shared/agentdHandoffOffer";
 import { msg } from "gt-react";
 

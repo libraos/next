@@ -21,9 +21,8 @@ import {
   type AgentdFolderSyncUndoInput,
   type AgentdFolderSyncUndone,
   type AgentdFolderSyncWaitReason,
-  EnvironmentId,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentdFolderSync";
+import { EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

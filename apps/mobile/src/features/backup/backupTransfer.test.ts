@@ -1,4 +1,4 @@
-import type { AgentdBackupCreated } from "@t3tools/contracts";
+import type { AgentdBackupCreated } from "@t3tools/contracts/agentd";
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";
 import { describe, expect, it } from "vite-plus/test";

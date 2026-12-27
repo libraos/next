@@ -9,7 +9,7 @@ import {
   type AgentdCloudGitHubConnectInput,
   type AgentdCloudGitHubConnectResult,
   type AgentdError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

@@ -1,18 +1,17 @@
 import {
   AgentdCommandError,
   type AgentdError,
-  CommandId,
-  MessageId,
-  type RunId,
-  ThreadId,
   type AgentdHandoffListJsonRow,
   type AgentdLinkThreadTaskInput,
   type AgentdPullTaskBranchInput,
   type AgentdPullTaskBranchResult,
   type AgentdTaskRow,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2Run,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import { CommandId, MessageId, type RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
 import { threadTaskEnded, threadTaskEndPrompt } from "@t3tools/shared/agentdThreadTask";
 import { agentdHandoffFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";

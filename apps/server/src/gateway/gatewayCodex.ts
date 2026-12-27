@@ -1,10 +1,7 @@
-import {
-  type CodexSettings,
-  customGatewayIdOfInstance,
-  isGatewayInstanceId,
-  type ProviderInstallState,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import { customGatewayIdOfInstance, isGatewayInstanceId } from "@t3tools/contracts/customGateway";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ProviderInstallState } from "@t3tools/contracts/providerSetup";
+import type { CodexSettings } from "@t3tools/contracts/settings";
 import { appendPathDirectories } from "@t3tools/provider-core/server/instanceEnvironment";
 import {
   makeManualOnlyProviderMaintenanceCapabilities,
@@ -18,7 +15,9 @@ import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as CodexInstallation from "../provider/CodexInstallation.ts";
 import { CUSTOM_GATEWAY_KEY_ENV } from "./gatewaySetup.ts";

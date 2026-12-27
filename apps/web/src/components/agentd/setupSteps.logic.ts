@@ -1,10 +1,6 @@
-import type {
-  AgentdConnector,
-  AgentdConnectorScope,
-  EnvironmentId,
-  ServerProvider,
-  ServerProviderSkill,
-} from "@t3tools/contracts";
+import type { AgentdConnector, AgentdConnectorScope } from "@t3tools/contracts/agentdCustomize";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider, ServerProviderSkill } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
 
 import type { LibraosConnection } from "./libraosAccount.logic";

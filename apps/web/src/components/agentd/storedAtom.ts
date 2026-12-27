@@ -1,5 +1,5 @@
 import type * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { readLocalStorageValue, subscribeLocalStorageKey } from "../../hooks/useLocalStorage";
 

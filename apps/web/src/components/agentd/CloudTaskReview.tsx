@@ -1,5 +1,6 @@
 import type { CodeViewDiffItem } from "@pierre/diffs/react";
-import type { AgentdTask, AgentdTaskRow, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdTask, AgentdTaskRow } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import { type MouseEvent, useState } from "react";

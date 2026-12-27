@@ -1,12 +1,8 @@
 import "~/index.css";
 
 import { RegistryProvider } from "@effect/atom-react";
-import {
-  EnvironmentId,
-  ThreadId,
-  type AgentdSchedule,
-  type AgentdSchedules,
-} from "@t3tools/contracts";
+import type { AgentdSchedule, AgentdSchedules } from "@t3tools/contracts/agentdSchedules";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   readAgentdScheduleDraft,
   type AgentdScheduleDraft,

@@ -3,8 +3,8 @@ import {
   type LibraosGatewayAccount,
   type LibraosGatewaySignIn,
   type LibraosGatewayStatus,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import type { EnvironmentQueryView } from "../state/query";
 

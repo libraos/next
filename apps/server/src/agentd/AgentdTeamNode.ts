@@ -4,7 +4,7 @@ import {
   AgentdWorkerTool,
   type AgentdTeamNodeInput,
   type AgentdTeamNodeStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";

@@ -1,8 +1,6 @@
-import {
-  isLibraosGatewayInstanceId,
-  PROVIDER_DISPLAY_NAMES,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { isLibraosGatewayInstanceId } from "@t3tools/contracts/libraosGateway";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import { welcomeAgentState } from "../../onboarding/welcomePage.logic";
 

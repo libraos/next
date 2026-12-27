@@ -7,7 +7,7 @@ import {
   type AgentdWorkerProviderInput,
   type AgentdWorkerProviders,
   AgentdWorkerTool,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 import * as Schema from "effect/Schema";
 
 const isTool = Schema.is(AgentdWorkerTool);

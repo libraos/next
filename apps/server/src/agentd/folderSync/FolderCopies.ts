@@ -1,7 +1,6 @@
 import {
   AGENTD_FOLDER_SYNC_MAX_BYTES,
   type AgentdFolderSyncTurn,
-  CommandId,
   type FolderCopyActivity,
   type FolderCopyChange,
   type FolderCopyFile,
@@ -9,10 +8,8 @@ import {
   type FolderCopyOpened,
   type FolderCopyOpenInput,
   type FolderCopyReceived,
-  ProjectId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentdFolderSync";
+import { CommandId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";

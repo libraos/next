@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { AgentdServicesProblem, AgentdStatus, EnvironmentId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { AgentdServicesProblem, AgentdStatus } from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";

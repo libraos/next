@@ -78,6 +78,7 @@ export function hasHostedPairingRequest(url: URL = new URL(window.location.href)
   return hostedPairingSubmitted || readHostedPairingRequest(url) !== null;
 }
 
+/** The hosted app's `/pair` link for a backend, whatever its address; null without a hosted app. */
 export function buildHostedPairingUrl(input: {
   readonly host: string;
   readonly token: string;

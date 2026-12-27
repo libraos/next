@@ -15,33 +15,34 @@ import {
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   AgentdCommandError,
-  AgentdFolderSyncError,
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
   type AgentdWorkspaceError,
-  EnvironmentId,
+} from "@t3tools/contracts/agentd";
+import { AgentdFolderSyncError } from "@t3tools/contracts/agentdFolderSync";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
   type LibraosCompanyGateway,
   LibraosGatewayError,
-  MessageId,
   type LibraosGatewayStatus,
-  type ModelSelection,
-  type OrchestrationProjectShell,
+} from "@t3tools/contracts/libraosGateway";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import {
   type OrchestrationV2ShellStreamItem,
   ORCHESTRATION_V2_WS_METHODS,
-  ProjectId,
-  type ProjectMutation,
-  ProviderInstanceId,
-  type ServerConfig,
-  ThreadHandoffError,
-  ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ThreadHandoffError } from "@t3tools/contracts/peerLink";
+import type { ProjectMutation } from "@t3tools/contracts/project";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
@@ -4906,7 +4907,8 @@ const FOLLOW_UPS: typeof FLOWS = {
       await chooseOwn();
       await expect.element(dialog().getByText("personal@example.test")).toBeVisible();
       await expect.element(dialog().getByText("work@example.test")).toBeVisible();
-      await expect.element(dialog().getByRole("button", { name: "Change account" })).toBeVisible();
+      // Upstream's provider settings moved "Change account" into this account menu.
+      await expect.element(dialog().getByRole("button", { name: "Manage account" })).toBeVisible();
       expect(chats.moves).toEqual([]);
       await userEvent.click(dialog().getByRole("button", { name: "Go on with this account" }));
       await moved(chats, OWN_CLAUDE);

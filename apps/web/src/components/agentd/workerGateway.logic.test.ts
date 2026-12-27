@@ -1,4 +1,5 @@
-import type { AgentdWorkerGateway, CustomGatewaySummary } from "@t3tools/contracts";
+import type { AgentdWorkerGateway } from "@t3tools/contracts/agentd";
+import type { CustomGatewaySummary } from "@t3tools/contracts/customGateway";
 import { expect, it } from "vite-plus/test";
 
 import { workerGatewayNow } from "./workerGateway.logic";

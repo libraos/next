@@ -3,7 +3,7 @@ import type {
   AgentdServiceName,
   AgentdServicesProblem,
   AgentdServicesRepairResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
 import {
   launcherEmbedded,
   rootTaskDefinition,

@@ -2,7 +2,7 @@ import { ConnectionTransientError } from "@t3tools/client-runtime/connection";
 import { makeRelayRouteKeys, makeRelaySessionTransport } from "@t3tools/client-runtime/relay";
 import { browserDeviceSocketFactory } from "@t3tools/relay-session/device";
 import type { RelayRefusal } from "@t3tools/relay-session/deviceRouter";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-react";
 
 import { m } from "../../../i18n/messages";

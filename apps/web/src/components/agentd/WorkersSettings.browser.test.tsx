@@ -1,6 +1,8 @@
 import "~/index.css";
 
-import { DEFAULT_CLIENT_SETTINGS, EnvironmentId, type AgentdCloudSetup } from "@t3tools/contracts";
+import type { AgentdCloudSetup } from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

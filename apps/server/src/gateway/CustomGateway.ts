@@ -5,12 +5,12 @@ import {
   type CustomGatewayList,
   type CustomGatewaySetting,
   type CustomGatewaySummary,
-  type LibraosGatewayModel,
-  type ProviderInstanceConfigMap,
   customGatewayAgentsOf,
   customGatewayOffers,
   defaultGatewayName,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/customGateway";
+import type { LibraosGatewayModel } from "@t3tools/contracts/libraosGateway";
+import type { ProviderInstanceConfigMap } from "@t3tools/contracts/providerInstance";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -18,7 +18,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";

@@ -1,4 +1,4 @@
-import type { AgentdFolderSyncStays } from "@t3tools/contracts";
+import type { AgentdFolderSyncStays } from "@t3tools/contracts/agentdFolderSync";
 
 import { staysHere } from "../../peer/handoff/HandoffGit.ts";
 

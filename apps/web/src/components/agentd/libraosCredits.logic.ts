@@ -1,4 +1,4 @@
-import type { LibraosGatewayOwnerCredits } from "@t3tools/contracts";
+import type { LibraosGatewayOwnerCredits } from "@t3tools/contracts/libraosGateway";
 
 /** Below this, with enforcement on, the balance is shown as a warning. */
 const LOW_BALANCE_USD = 2;

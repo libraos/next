@@ -1,4 +1,5 @@
-import { libraosCompanyGateway, libraosOwnerCredits, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { libraosCompanyGateway, libraosOwnerCredits } from "@t3tools/contracts/libraosGateway";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 import { useId } from "react";

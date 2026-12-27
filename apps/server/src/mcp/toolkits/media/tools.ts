@@ -10,9 +10,11 @@ import {
   GatewayMediaTranscriptResult,
   GatewayMediaVideoInput,
   GatewayMediaVideoStatusInput,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+} from "@t3tools/contracts/gatewayMediaMcp";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import * as Toolkit from "effect/ai/Toolkit";
+import * as Tool from "effect/ai/Tool";
+import * as McpSchema from "effect/ai/McpSchema";
 import * as Schema from "effect/Schema";
 
 import * as GatewayMedia from "../../../gateway/GatewayMedia.ts";

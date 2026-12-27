@@ -1,4 +1,5 @@
-import { libraosGatewayOrigin, type ServerProvider } from "@t3tools/contracts";
+import { libraosGatewayOrigin } from "@t3tools/contracts/libraosGateway";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 const ANTHROPIC_API_HOST = "api.anthropic.com";
 

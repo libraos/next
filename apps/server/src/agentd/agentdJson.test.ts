@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { AgentdHandoffProgressJson, AgentdHandoffShowJson } from "@t3tools/contracts";
+import { AgentdHandoffProgressJson, AgentdHandoffShowJson } from "@t3tools/contracts/agentd";
 import * as Schema from "effect/Schema";
 
 import { agentdTask, agentdTaskRow, routeFields, taskProgress } from "./agentdJson.ts";

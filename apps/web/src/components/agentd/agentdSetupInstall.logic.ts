@@ -1,8 +1,5 @@
-import {
-  type DesktopBridge,
-  type EnvironmentId,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type DesktopBridge, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
 
 /**
  * Before Set up LibraOS Engine runs init: installs the desktop app's bundled agentd and its Skills,

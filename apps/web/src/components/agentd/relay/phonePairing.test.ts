@@ -1,4 +1,5 @@
-import type { AdvertisedEndpoint, AuthPairingRelayRoute } from "@t3tools/contracts";
+import type { AuthPairingRelayRoute } from "@t3tools/contracts/auth";
+import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import { readRelayRouteFromUrl } from "@t3tools/relay-session/route";
 import { expect, it } from "vite-plus/test";
 

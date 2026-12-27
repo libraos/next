@@ -1,4 +1,4 @@
-import { RelayHostError, type RelayHostStatus } from "@t3tools/contracts";
+import { RelayHostError, type RelayHostStatus } from "@t3tools/contracts/relayHost";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

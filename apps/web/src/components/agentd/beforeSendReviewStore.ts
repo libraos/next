@@ -1,4 +1,4 @@
-import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { create } from "zustand";
 
 /** A send that failed while a before-send hook was on; the review dialog asks if one is held. */

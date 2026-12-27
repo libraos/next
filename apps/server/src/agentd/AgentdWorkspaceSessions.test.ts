@@ -14,10 +14,9 @@ import {
   type AgentdWorkspaceDefaults,
   type AgentdWorkspaceMachine,
   type AgentdWorkspaceMachineInput,
-  type LibraosGatewayCredits,
-  LibraosGatewayError,
-  type TerminalAttachStreamEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import { type LibraosGatewayCredits, LibraosGatewayError } from "@t3tools/contracts/libraosGateway";
+import type { TerminalAttachStreamEvent } from "@t3tools/contracts/terminal";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -29,7 +28,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as TestClock from "effect/testing/TestClock";
 import { generateKeyPair } from "@t3tools/relay-session/noise";
 

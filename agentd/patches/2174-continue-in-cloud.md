@@ -7,15 +7,15 @@ Upstream files:
 - `apps/server/src/orchestration-v2/runtimeLayer.ts`: workflows take the shared `layerPeerCalls`.
 - `apps/server/src/server.ts`: the same for clients, agents and moves; `layerServer` is exported for a test of this wiring.
 - `packages/contracts/src/orchestratorMcp.ts`: `thread_import` takes `messageAttachments`.
-- `packages/contracts/src/orchestrationV2.ts`: a failed move says whether it was `quiet` and whether the other machine was `unanswered`.
+- `packages/contracts/src/orchestrationV2.ts`: a failed move says whether it was `quiet` and whether the other machine was `unanswered`; a departing one keeps what its saved upload left out (`sentLeftOut`).
 - `packages/contracts/src/peerLink.ts`: a move's error says the same, and `confirming` while the answer to a sent thread is lost.
 - `packages/contracts/src/rpc.ts`: `threadHandoff.stays`.
 - `packages/client-runtime/src/state/peerLinks.ts`: its query.
 - `apps/server/src/auth/RpcAuthorization.ts`: its scope.
 - `apps/server/src/observability/RpcInstrumentation.ts`: its span.
 - `apps/server/src/ws.ts`: its handler.
-- `apps/server/src/peer/handoff/ThreadHandoff.ts`: uploads the messages' files, names what stays, and words a lost call for a person.
-- `apps/server/src/peer/handoff/ThreadHandoff.test.ts`: the files, an older machine, and an unanswered move.
+- `apps/server/src/peer/handoff/ThreadHandoff.ts`: uploads the messages' files, names what stays (from the upload that is imported, after a replacement or a restart too), and words a lost call for a person.
+- `apps/server/src/peer/handoff/ThreadHandoff.test.ts`: the files, an older machine, an unanswered move, and what stays after a replaced upload or a restart.
 - `apps/server/src/peer/handoff/HandoffImport.ts`: claims those files for the new thread.
 - `apps/server/src/peer/handoff/HandoffGit.ts`: leaves out what `staysHere` names.
 - `apps/server/src/peer/handoff/HandoffGit.test.ts`: the same.
@@ -40,4 +40,4 @@ What to know before changing it:
 - **Files travel beside the messages, not in them.** The tool refuses an unknown top-level argument but drops an unknown key inside a message, so only this way does an older machine say that it can't take them. The move then names them in their messages instead.
 - **A lost answer is not a failure.** After the thread was sent, only its own server finds out whether it arrived, and it keeps asking after a restart. The dialog reads that from the chat (`moveOutcome`) and never says that the chat didn't move before then.
 - **What a call to a peer says is advice for an agent.** `ThreadHandoff` replaces it with words for a person, and `unanswered` lets clients say it in their language.
-- **No move takes `.env`, `.env.*` or `node_modules`** unless they are committed, and then as committed: a change to one stays, staged or not. The conversation names them.
+- **No move takes `.env`, `.env.*` or `node_modules`** unless they are committed, and then as committed: a change to one stays, staged or not. The conversation names them, from the upload the other machine imports: a saved upload keeps its list beside it in the `departing` state, since a retry after a restart packs nothing.

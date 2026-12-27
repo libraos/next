@@ -45,9 +45,6 @@ import {
   type AgentdWorkspaceAgentAccessInput,
   type AgentdWorkspaceCredential,
   type AgentdWorkspaceCredentialInput,
-  type AgentdScheduleActionInput,
-  type AgentdScheduleActionResult,
-  type AgentdSchedules,
   type AgentdWorkspaces,
   type AgentdWorkspaceTask,
   type AgentdWorkspaceTaskInput,
@@ -93,8 +90,13 @@ import {
   type AgentdTaskRow,
   type AgentdTaskOther,
   type AgentdTaskOthersInput,
-  type OrchestrationV2CommandOutputFrame,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type {
+  AgentdScheduleActionInput,
+  AgentdScheduleActionResult,
+  AgentdSchedules,
+} from "@t3tools/contracts/agentdSchedules";
+import type { OrchestrationV2CommandOutputFrame } from "@t3tools/contracts/orchestrationV2";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

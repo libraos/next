@@ -7,10 +7,9 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationReadScope,
-  WS_METHODS,
-  type EnvironmentId,
   type LibraosGatewayAccount,
   type LibraosGatewayCheckout,
   LibraosGatewayError,
@@ -18,9 +17,9 @@ import {
   type LibraosGatewaySignIn,
   type LibraosGatewayStatus,
   type LibraosPlanResetRefusal,
-  type LibraosTeamRole,
-  type RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/libraosGateway";
+import type { LibraosTeamRole } from "@t3tools/contracts/libraosTeams";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";

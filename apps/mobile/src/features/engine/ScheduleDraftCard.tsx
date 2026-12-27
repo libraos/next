@@ -6,7 +6,7 @@ import {
   dueTimeInWords,
 } from "@t3tools/client-runtime/agentd/automations";
 import { rereadQuery } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   agentdScheduleDraftMatches,
   type AgentdScheduleDraft,

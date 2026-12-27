@@ -8,7 +8,8 @@ import * as References from "effect/References";
 import * as Schema from "effect/Schema";
 import * as Stdio from "effect/Stdio";
 import * as Stream from "effect/Stream";
-import { Command, GlobalFlag } from "effect/cli";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as Command from "effect/cli/Command";
 import * as CliError from "effect/cli/CliError";
 
 import packageJson from "../../../package.json" with { type: "json" };

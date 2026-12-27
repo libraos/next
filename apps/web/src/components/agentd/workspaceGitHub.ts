@@ -3,8 +3,8 @@ import type {
   AgentdWorkspaceCredential,
   AgentdWorkspaceCredentialInput,
   AgentdWorkspaceError,
-  EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentd";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { create } from "zustand";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";

@@ -1,4 +1,4 @@
-import type { AgentdTaskRow } from "@t3tools/contracts";
+import type { AgentdTaskRow } from "@t3tools/contracts/agentd";
 import { T } from "gt-react";
 import { ArrowUpRightIcon } from "lucide-react";
 

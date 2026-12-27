@@ -1,4 +1,4 @@
-import type { LibraosGatewayCredits } from "@t3tools/contracts";
+import type { LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
 import { libraosPlanAllowance, type LibraosReading } from "@t3tools/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 

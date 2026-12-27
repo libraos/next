@@ -1,13 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolveProviderSkillsForCwd } from "@t3tools/client-runtime/providerSkills";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ServerProvider,
-  ServerProviderSkill,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider, ServerProviderSkill } from "@t3tools/contracts/server";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

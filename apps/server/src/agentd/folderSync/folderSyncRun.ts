@@ -9,7 +9,7 @@ import {
   type AgentdFolderSyncWaitReason,
   type FolderCopyChange,
   type FolderCopyManifest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentdFolderSync";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

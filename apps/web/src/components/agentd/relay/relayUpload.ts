@@ -1,6 +1,6 @@
 import { translatableError } from "@t3tools/client-runtime/errors";
 import { fileAttachmentTooLargeMessage } from "@t3tools/client-runtime/state/attachments";
-import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
 import type { RelayRequestInit } from "@t3tools/relay-session/device";
 import { getMessages, msg } from "gt-react";
 
