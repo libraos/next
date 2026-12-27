@@ -1199,7 +1199,10 @@ it.live("says the copy has an old version of a file that grew over the limit", (
         ],
       },
     });
-    yield* here.put("Film.bin", "cut");
+    // Saved whole: the look `bring` woke runs now, and could find it emptied, half written.
+    const fs = yield* FileSystem.FileSystem;
+    yield* fs.writeFileString(`${world.top}/Film.bin`, "cut");
+    yield* fs.rename(`${world.top}/Film.bin`, yield* here.at("Film.bin"));
     yield* until(({ status }) => status.state === "in_step");
     expect(yield* there.tree).toEqual({ "Film.bin": "cut" });
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
