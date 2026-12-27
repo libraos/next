@@ -1127,9 +1127,9 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
 
 // Upstream's 80 plus our Engine, Skills and resources; it catches files that should not ship.
 // Each server startup chunk adds a server-compile-cache entry, so syncs that split the server
-// bundle raise it (268 entries, 342 files after the 2026-12-20 sync); see agentd/patches/294-*.
+// bundle raise it (320 entries, 405 files after the 2026-12-26 sync); see agentd/patches/294-*.
 // Web assets over LARGE_ASSET_BYTES count toward this too. Loose files slow NSIS installs.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 360;
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 420;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
