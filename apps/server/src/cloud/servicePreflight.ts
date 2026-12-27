@@ -41,8 +41,10 @@ const PREFLIGHT_TIMEOUT = Duration.minutes(3);
 // Protocol-3 launchers from before this release roll back a trial that is not prepared
 // within 2 minutes; later ones allow 30.
 const FIRST_LAUNCHER_WITH_LONG_TRIAL_DEADLINE = "0.0.46-nightly.20261014.3105";
-// The first nightly whose rollback both snapshots the WAL and restores under a lock.
-const FIRST_LAUNCHER_WITH_SAFE_ROLLBACK = "0.1.17-nightly.20261217.6373";
+// The first LibraOS Next release whose rollback both snapshots the WAL and restores under a lock:
+// the first one built after the 2026-12-20 upstream sync. Upstream's own floor is a version of
+// theirs, which every release of ours sorts above.
+const FIRST_LAUNCHER_WITH_SAFE_ROLLBACK = "0.9.0";
 // Previews share the nightlies' date and run number, but sort after every nightly.
 const rollsBackSafely = (version: string) =>
   isExactServiceVersion(version) &&

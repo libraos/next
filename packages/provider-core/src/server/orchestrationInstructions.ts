@@ -204,8 +204,11 @@ const T3_INSTRUCTIONS_CLOSE = "\n</t3_code_instructions>";
  * Ends the guidance with its digest. Replay can then tell T3's block from one a user pasted and
  * edited, also after an update changes the guidance.
  */
-const signed = (guidance: string) =>
-  `${guidance}\n\n[T3 Code ${NodeCrypto.createHash("sha256").update(guidance).digest("hex").slice(0, 16)}]`;
+const signed = (guidance: string, name = "LibraOS Next") =>
+  `${guidance}\n\n[${name} ${NodeCrypto.createHash("sha256").update(guidance).digest("hex").slice(0, 16)}]`;
+
+/** The names a digest line starts with: ours, and upstream's in sessions written before the rename. */
+const SIGNED_NAMES = ["LibraOS Next", "T3 Code"] as const;
 
 /**
  * ACP lacks system/developer fields; inject context on first prompt and tool/mode changes.
@@ -274,10 +277,13 @@ function requestFirstRange(text: string): readonly [start: number, end: number] 
   const block = text.slice(end + T3_REQUEST_CLOSE.length);
   const blockEnd = block.indexOf(T3_INSTRUCTIONS_CLOSE);
   if (blockEnd === -1) return undefined;
-  const guidanceEnd = block.lastIndexOf("\n\n[T3 Code ", blockEnd);
-  if (guidanceEnd === -1 || block.slice(0, blockEnd) !== signed(block.slice(0, guidanceEnd))) {
-    return undefined;
-  }
+  const isSigned = SIGNED_NAMES.some((name) => {
+    const guidanceEnd = block.lastIndexOf(`\n\n[${name} `, blockEnd);
+    return (
+      guidanceEnd !== -1 && block.slice(0, blockEnd) === signed(block.slice(0, guidanceEnd), name)
+    );
+  });
+  if (!isSigned) return undefined;
   const rest = block.slice(blockEnd + T3_INSTRUCTIONS_CLOSE.length).trimStart();
   return rest === "" || isT3RuntimeBlock(rest) ? [T3_REQUEST_OPEN.length, end] : undefined;
 }

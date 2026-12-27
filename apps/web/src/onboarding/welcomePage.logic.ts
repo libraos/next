@@ -83,7 +83,7 @@ const firstClassAgents = (allowed: ReadonlyArray<ServerProvider>) =>
 const COPILOT_DRIVER = ProviderDriverKind.make("githubCopilot");
 
 /** Welcome cannot install Copilot, so it guides Copilot's sign-in only once the CLI is there. */
-export const welcomeGuidesSignIn = (provider: ServerProvider) =>
+const welcomeGuidesSignIn = (provider: ServerProvider) =>
   provider.driver === COPILOT_DRIVER &&
   provider.installed &&
   provider.auth.status === "unauthenticated" &&

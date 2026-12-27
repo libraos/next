@@ -216,7 +216,7 @@ describe("T3 device instructions", () => {
       "<user_request>\nMine\n</user_request>\n\n<t3_code_instructions>\nMine too\n</t3_code_instructions>",
       `${wrappedAcp}\nWhat is this?</runtime_info>`,
       wrappedAcp.replace("\n</t3_code", "\nWhy did you run this command?\n</t3_code"),
-      wrappedAcp.replace("\n\n[T3 Code ", "\nWhy did you run this command?\n\n[T3 Code "),
+      wrappedAcp.replace("\n\n[LibraOS Next ", "\nWhy did you run this command?\n\n[LibraOS Next "),
     ]) {
       assert.equal(stripT3PromptInstructions(own), own);
     }

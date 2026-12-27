@@ -113,7 +113,7 @@ it.each([
     "an old launcher whose installed service already starts a safe one",
     {
       runningLauncherVersion: "0.1.17-nightly.20261217.6347",
-      nextLauncherVersion: "0.1.18-nightly.20261223.6656",
+      nextLauncherVersion: "0.9.1",
       restartCommand: "t3 service restart --base-dir /home/me/.t3",
     },
     "Run `t3 service restart --base-dir /home/me/.t3`",
@@ -133,7 +133,7 @@ it.each([
     "an unverified running launcher whose installed service starts a safe one",
     {
       runningLauncherVersion: null,
-      nextLauncherVersion: "0.1.18-nightly.20261223.6656",
+      nextLauncherVersion: "0.9.1",
       restartCommand: "t3 service restart",
     },
     "Run `t3 service restart`",

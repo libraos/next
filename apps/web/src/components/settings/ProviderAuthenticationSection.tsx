@@ -807,7 +807,7 @@ export function ProviderAccountMenu({
 }
 
 /** Whether the provider may save the sign-in in a file without encryption. */
-export function ProviderAuthPlaintextChoice({
+function ProviderAuthPlaintextChoice({
   size,
   disabled,
   onChoose,
