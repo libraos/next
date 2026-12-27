@@ -450,7 +450,7 @@ it.live("the server as it is wired calls a workspace at its relay address (core#
           revoke: "none",
         });
       }).pipe(Effect.provide(ServerSecretStore.layer.pipe(Layer.provide(layerHost))));
-      const { layerServer } = yield* Effect.promise(() => import("../server.ts"));
+      const { layerServer } = yield* Effect.promise(() => import("../serverStartup.ts"));
       const scope = yield* Effect.scope;
       const memoMap = yield* Layer.makeMemoMap;
       yield* Layer.buildWithMemoMap(layerServer.pipe(Layer.provide(layerHost)), memoMap, scope);

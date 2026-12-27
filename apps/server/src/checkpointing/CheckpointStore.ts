@@ -282,10 +282,13 @@ export const make = Effect.gen(function* () {
     "CheckpointStore.prepareRestore",
   )(
     function* (input) {
-      const checkpoints = yield* resolveCheckpoints(input.cwd);
-      return checkpoints.prepareRestore === undefined
+      const driver = yield* resolveDriver(input.cwd);
+      return driver.checkpoints.prepareRestore === undefined
         ? undefined
-        : yield* checkpoints.prepareRestore(input);
+        : yield* driver.checkpoints.prepareRestore({
+            ...input,
+            checkpointRef: yield* storedRef(driver, input.cwd, input.checkpointRef),
+          });
     },
     (effect) => effect.pipe(Effect.orElseSucceed(() => undefined)),
   );
@@ -303,8 +306,8 @@ export const make = Effect.gen(function* () {
 
   const saveIndex: CheckpointStore["Service"]["saveIndex"] = Effect.fn("CheckpointStore.saveIndex")(
     function* (cwd) {
-      const checkpoints = yield* resolveCheckpoints(cwd);
-      return yield* checkpoints.saveIndex(cwd);
+      const driver = yield* resolveDriver(cwd);
+      return yield* driver.checkpoints.saveIndex(cwd);
     },
     Effect.orElseSucceed(() => Effect.void),
   );

@@ -7,7 +7,7 @@ import {
   type AuthEnvironmentScope,
   type AuthSessionState,
 } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -1247,9 +1247,9 @@ it("passes vertical scrolling over the import list on to the Welcome page", asyn
   using _now = setup();
   await using _screen = await mountWelcome();
   const review = [...document.querySelectorAll("button")].find((element) =>
-    element.textContent?.trim().startsWith("Review all"),
+    element.textContent?.trim().startsWith("Choose from"),
   );
-  if (!review) throw new Error("Missing button: Review all");
+  if (!review) throw new Error("Missing button: Choose from");
   await act(async () => review.click());
 
   const list = document.querySelector("fieldset [data-slot=scroll-area-viewport]");

@@ -1,5 +1,4 @@
 import * as ScheduledTaskProfile from "../agentd/ScheduledTaskProfile.ts";
-import * as Layer from "effect/Layer";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { expect, it } from "@effect/vitest";
 import { EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";

@@ -1,5 +1,5 @@
 import { isRelayAssetUrl } from "../features/agentd/relay/relayAssets";
-import { assetImageCacheKey } from "../lib/assetImageSource";
+import { assetImageCacheKey } from "@t3tools/client-runtime/state/asset-image-cache-key";
 import { relayImageFile } from "../features/agentd/relay/relayImageCache";
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
 import { useEnvironmentConnection } from "../state/presentation";

@@ -60,7 +60,8 @@ export function filterCommandPaletteItems(
   const candidates = items.filter(
     (item) =>
       (!actionsOnly || item.kind === "action") &&
-      (item.key !== "scheduledTasks" || mobileProductProfile.scheduledTasks),
+      (item.key !== "scheduledTasks" || mobileProductProfile.scheduledTasks) &&
+      (item.key !== "wrapped" || mobileProductProfile.wrapped),
   );
   if (!normalizedQuery) return candidates.filter((item) => item.kind !== "project");
 

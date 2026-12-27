@@ -1,9 +1,8 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { type ChatAttachment, ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
 import {
-  type ChatAttachment,
-  ChatAttachmentId,
   CommandId,
   EnvironmentId,
   EventId,
@@ -1243,7 +1242,7 @@ it.live("a failed move keeps which one it was, and says the other machine didn't
         [projectAt("project:laptop", scratch)],
         undefined,
         undefined,
-        () => Effect.fail(PeerMcpClient.transportFailure.sessionNotStarted),
+        () => Effect.fail(PeerMcpClient.PeerTransportFailure.from({ kind: "sessionNotStarted" })),
       );
       yield* linkTo(a.links, b, "full-access");
       yield* seedThread(a, folder);
@@ -1585,7 +1584,7 @@ it.live("a move that fails leaves the queue as it was (core#2258)", () =>
       const releases = yield* Queue.unbounded<void>();
       const { a, send, stop, move, thread, queue } = yield* queueingLaptop(
         Queue.take(releases),
-        () => Effect.fail(PeerMcpClient.transportFailure.sessionNotStarted),
+        () => Effect.fail(PeerMcpClient.PeerTransportFailure.from({ kind: "sessionNotStarted" })),
       );
       const held = yield* send("HELD", "queue_after_active");
       yield* stop;

@@ -2,6 +2,7 @@ import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
+import { mobileProductProfile } from "../agentd/productProfile";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -525,7 +526,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     onUsageLimits:
       usageLimitsOffered && draftAttachments.length === 0 ? openUsageLimits : undefined,
     onOpenModelPicker: settingsSheetPresentation.open,
-    onOpenWrapped: () => (navigation as { navigate: (name: string) => void }).navigate("Wrapped"),
+    ...(mobileProductProfile.wrapped
+      ? {
+          onOpenWrapped: () =>
+            (navigation as { navigate: (name: string) => void }).navigate("Wrapped"),
+        }
+      : {}),
     modelOptions: mentionModelOptions,
     modelProviders: props.serverConfig?.providers,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),

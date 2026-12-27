@@ -246,10 +246,11 @@ describe("EnvironmentProviderSettings routing", () => {
     await setup();
     await using screen = await render(panel());
     const showOtherAgents = page.getByRole("switch", { name: "Show other agents" });
+    // A row's name is the provider's, then its version and status.
     const selectProvider = (provider: string) =>
-      page.getByRole("button", { name: `Select ${provider}`, exact: true });
+      page.getByRole("navigation").getByRole("button", { name: new RegExp(`^${provider}\\b`) });
     await expect.element(showOtherAgents).not.toBeChecked();
-    await expect.element(selectProvider("OpenCode")).toBeVisible();
+    await expect.element(selectProvider("OpenCode").first()).toBeVisible();
     await expect.element(selectProvider("Pi")).not.toBeInTheDocument();
     await showOtherAgents.click();
     expect(state.updateSettings).toHaveBeenCalledWith({ showOtherAgents: true });
@@ -257,7 +258,7 @@ describe("EnvironmentProviderSettings routing", () => {
     state.settings = { ...DEFAULT_UNIFIED_SETTINGS, showOtherAgents: true };
     await screen.rerender(panel());
     await expect.element(showOtherAgents).toBeChecked();
-    await expect.element(selectProvider("Pi")).toBeVisible();
+    await expect.element(selectProvider("Pi").first()).toBeVisible();
   });
 
   it("does not substitute another account when the requested instance was removed", async () => {

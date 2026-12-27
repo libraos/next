@@ -602,7 +602,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "t3tools/t3code",
           number: 5,
           wasLinked: true,
-          next: expect.stringContaining("t3_thread_organize unsettle"),
+          next: expect.stringContaining("thread_organize unsettle"),
         });
         const missing = yield* harness.call("unlink_pull_request", {
           url: "https://github.com/t3tools/t3code/pull/9",
@@ -622,7 +622,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "t3tools/t3code",
           number: 5,
           wasLinked: true,
-          next: expect.stringContaining("t3_thread_organize unsettle"),
+          next: expect.stringContaining("thread_organize unsettle"),
         });
         expect(
           yield* harness

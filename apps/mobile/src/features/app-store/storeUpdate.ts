@@ -40,6 +40,8 @@ async function readStoreUpdate(): Promise<string | null> {
 }
 
 export function installStoreUpdateChecks(): () => void {
+  // Without a listing to open, an update is never offered.
+  if (storePageUrl(storePlatform) === null) return () => undefined;
   const check = createHourlyCheck(async () => {
     appAtomRegistry.set(storeUpdateAtom, await readStoreUpdate());
   });
@@ -49,5 +51,6 @@ export function installStoreUpdateChecks(): () => void {
 }
 
 export function openStorePage(): void {
-  void tryOpenExternalUrl(storePageUrl(storePlatform));
+  const page = storePageUrl(storePlatform);
+  if (page !== null) void tryOpenExternalUrl(page);
 }

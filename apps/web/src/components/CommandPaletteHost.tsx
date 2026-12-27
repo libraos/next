@@ -9,6 +9,7 @@ import {
 } from "../commandPaletteStore";
 import { ComposerHandleContext } from "../composerHandleContext";
 import type { ChatComposerHandle } from "./chat/ChatComposer";
+import { StartTaskDialogHost } from "./agentd/StartTaskDialog";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
 import type { CommandPaletteReturnContext } from "./CommandPalette.logic";
 import { CommandDialog } from "./ui/command";
@@ -87,6 +88,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
           </Suspense>
         ) : null}
       </CommandDialog>
+      <StartTaskDialogHost />
     </ComposerHandleContext>
   );
 }

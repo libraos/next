@@ -28,7 +28,7 @@ export interface CodexListing {
 }
 
 type Json = Record<string, unknown>;
-type Source = CodexSchema.V2ConfigReadResponse__ConfigLayerSource;
+type Source = CodexSchema.V2ConfigLayerSource;
 const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const objectOr = (value: unknown): Json => (isObject(value) ? value : {});
@@ -202,7 +202,7 @@ export const makeCodexConnectors = (path: {
   const write = (
     api: CodexConfigApi,
     keyPath: string,
-    value: CodexSchema.V2ConfigBatchWriteParams__ConfigEdit["value"],
+    value: CodexSchema.V2ConfigEdit["value"],
     userVersion: string | undefined,
     secrets: ReadonlyArray<string> = [],
   ) =>

@@ -1082,7 +1082,7 @@ it.effect("a client's launch passes over a hidden environment default", () =>
           },
         ],
       });
-      yield* call("t3_thread_launch", { projectId, title: "Hidden default" });
+      yield* call("thread_launch", { projectId, title: "Hidden default" });
       expect(launched[0]?.modelSelection).toEqual({ instanceId, model: "claude-sonnet" });
     }),
   ),

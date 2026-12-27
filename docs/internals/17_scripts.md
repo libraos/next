@@ -18,7 +18,7 @@ Repository and package scripts are written in TypeScript with Effect and `effect
   }
   ```
 
-- **References:** [`scripts/build-npm-launcher.ts`](../../scripts/build-npm-launcher.ts) and [`scripts/generate-release-notes.ts`](../../scripts/generate-release-notes.ts).
+- **References:** [`scripts/build-npm-launcher.ts`](../../scripts/build-npm-launcher.ts) and [`scripts/build-cli-archive.ts`](../../scripts/build-cli-archive.ts).
 
 ## Exceptions
 

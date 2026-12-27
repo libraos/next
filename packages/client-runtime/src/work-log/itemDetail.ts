@@ -94,7 +94,7 @@ export function threadActionReference(
     !named &&
     output.link === undefined &&
     input?.truncated === true &&
-    tool !== "t3_thread_send_attachments"
+    tool !== "thread_send_attachments"
   ) {
     return null;
   }

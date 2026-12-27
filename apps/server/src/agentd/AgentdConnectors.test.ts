@@ -58,7 +58,8 @@ const withService = <A, E>(
     readonly settings: ServerSettings.ServerSettingsService["Service"];
   }) => Effect.Effect<A, E>,
   gatewayMcp?: Layer.Layer<GatewayMcp.GatewayMcpService>,
-  app?: { readonly mcpGatewayEnabled: boolean },
+  /** Whether LibraOS Next's own MCP sign-in runs, with its secrets in a temp folder. */
+  app?: true,
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -94,7 +95,6 @@ const withService = <A, E>(
         [opencodeId]: { driver: "opencode", enabled: true },
         [piId]: { driver: "pi", enabled: true },
       },
-      ...(app === undefined ? {} : { mcpGatewayEnabled: app.mcpGatewayEnabled }),
     });
     const projects = Layer.mock(ProjectStore.ProjectStoreV2)({
       get: (id) =>
@@ -362,12 +362,12 @@ describe("AgentdConnectors", () => {
               expect(removed.app?.connectors).toEqual([]);
             }),
           undefined,
-          { mcpGatewayEnabled: true },
+          true,
         );
       }).pipe(Effect.scoped),
   );
 
-  it.effect("a server without OAuth keeps its headers, and Connect needs no Labs switch", () =>
+  it.effect("a server without OAuth keeps its headers, and Connect needs no setting", () =>
     Effect.gen(function* () {
       const mcp = yield* fakeOAuthMcp;
       yield* withService(
@@ -395,7 +395,7 @@ describe("AgentdConnectors", () => {
               scope: "app",
               server: { transport: "http", url: mcp.url, headers: {} },
             });
-            expect(added.app?.gatewayEnabled).toBe(false);
+            expect(added.app?.gatewayEnabled).toBe(true);
             const unconnected = added.app?.connectors.find((row) => row.name === "casebook");
             expect(unconnected).toMatchObject({ signIn: "needsSignIn", reach: "agent" });
             expect(unconnected?.connectReason).toBeUndefined();
@@ -432,7 +432,7 @@ describe("AgentdConnectors", () => {
             });
           }),
         undefined,
-        { mcpGatewayEnabled: false },
+        true,
       );
     }).pipe(Effect.scoped),
   );

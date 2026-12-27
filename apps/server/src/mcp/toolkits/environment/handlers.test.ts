@@ -317,7 +317,7 @@ it.effect("t3_mcp_server_update sets how a command server starts, in its own sco
       readonly server: { readonly command: string; readonly eager?: boolean };
     }) {
       const result = yield* toolkit
-        .handle("t3_mcp_server_update", { name: "watcher", ...input })
+        .handle("mcp_server_update", { name: "watcher", ...input })
         .pipe(Stream.unwrap, Stream.runCollect);
       return result.at(-1)?.result;
     });

@@ -828,7 +828,6 @@ function WorkspaceSignIn({
         <ProviderSetupSection
           {...shared}
           enabled={provider.enabled}
-          onEnable={() => undefined}
           displayName={provider.displayName ?? provider.driver}
         />
       ) : (

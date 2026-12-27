@@ -22,9 +22,9 @@ import {
   missingProviderProgram,
   signInKeyText,
 } from "@t3tools/client-runtime/provider-instance-settings";
-import { providerModelsForDisplay } from "@t3tools/client-runtime/provider-models";
 import type { AcpRegistryUrlAuthAction } from "@t3tools/contracts/acpRegistry";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { LIBRAOS_GATEWAY_INSTANCE_IDS } from "@t3tools/contracts/libraosGateway";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import {
   isProviderDriverKind,
@@ -51,8 +51,11 @@ import { type ReactNode, useState } from "react";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn } from "../../lib/utils";
+import { listsGatewayModels } from "../../modelSelection";
 import { normalizeProviderAccentColor } from "../../providerInstances";
 import { useManagedPolicy } from "../../state/managedPolicy";
+import { claudeThirdPartyEndpointHost } from "../agentd/claudeEndpoint.logic";
+import { deriveProviderModelsForDisplay } from "../agentd/gatewayModels.logic";
 import { ManagedControl, ManagedNotice } from "../ManagedPolicy";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
@@ -289,6 +292,9 @@ export function ProviderInstanceDetail({
     readInstanceCustomModels(instance),
     (next) => onUpdate(withCustomModels(instance, next)),
   );
+  // The Gateway serves only the key's models, so another slug would fail at the first turn.
+  const gatewayModels = listsGatewayModels(instanceId, provider);
+  const relayHost = enabled && provider ? claudeThirdPartyEndpointHost(provider) : null;
   const readsUsage = Object.values(PROVIDER_PRESENTATION).some(
     (presentation) => presentation.driverKind === instance.driver,
   );
@@ -376,6 +382,21 @@ export function ProviderInstanceDetail({
                 <span aria-hidden> · </span>
                 <span className="tabular-nums">{versionLabel}</span>
               </>
+            ) : null}
+            {relayHost ? (
+              <SharedTooltipTrigger
+                render={
+                  <Badge
+                    variant="warning"
+                    size="sm"
+                    className="ms-1.5 align-middle"
+                    data-provider-relay={relayHost}
+                  >
+                    {gt`Third-party endpoint: ${{ host: relayHost }}`}
+                  </Badge>
+                }
+                label={gt`Requests go to ${{ host: relayHost }}, not Anthropic. A relay can serve another model under a Claude name.`}
+              />
             ) : null}
           </div>
         </div>
@@ -653,7 +674,7 @@ export function ProviderInstanceDetail({
                     <code className="text-foreground">
                       <Var>{String(instance.driver)}</Var>
                     </code>
-                    , which this version of T3 Code doesn't include. Its settings are kept.
+                    , which this version of LibraOS Next doesn't include. Its settings are kept.
                   </T>
                 )
               }
@@ -743,11 +764,32 @@ export function ProviderInstanceDetail({
 
       {driverOption !== undefined ? (
         <ProviderModelsSection
-          canManageCustomModels={!readOnly}
+          canManageCustomModels={!readOnly && !gatewayModels}
           canWritePreferences={canWriteSettings}
           instanceId={instanceId}
           driverKind={isProviderDriverKind(instance.driver) ? instance.driver : null}
-          models={providerModelsForDisplay(provider?.models, customModels)}
+          models={deriveProviderModelsForDisplay({
+            liveModels: provider?.models,
+            customModels,
+            gatewayListed: gatewayModels,
+            liveAuth: provider?.auth,
+          })}
+          modelsSource={
+            !gatewayModels ? undefined : readOnly &&
+              instanceId === LIBRAOS_GATEWAY_INSTANCE_IDS.opencode ? (
+              // Every status check asks the Gateway with the agent's key, but opencode's
+              // inventory, which a key can only narrow, is rewritten by a manager's refresh.
+              <T>
+                These are the models your LibraOS Gateway key allows. A model added in Console shows
+                here after a device that manages providers refreshes.
+              </T>
+            ) : (
+              <T>
+                These are the models your LibraOS Gateway key allows. Change them in Console, then
+                refresh.
+              </T>
+            )
+          }
           customModels={customModels}
           hiddenModels={hiddenModels}
           favoriteModels={favoriteModels}

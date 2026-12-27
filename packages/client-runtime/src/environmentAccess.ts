@@ -241,7 +241,7 @@ export function revokeClientConsequence(
     ? msg("It needs a new pairing link to connect again.")
     : approvalRequired === true
       ? msg("It needs approval to connect again.")
-      : msg("It can sign back in through T3 Connect, because approval is off.");
+      : msg("It can sign back in through the hosted relay, because approval is off.");
   return [...scope, resolve(returns)].join(" ");
 }
 
@@ -479,9 +479,9 @@ export function resolveHostedPairingUrl(
 export function resolveAdvertisedEndpointPairingUrl(
   endpoint: AdvertisedEndpoint,
   credential: string,
-  hostedAppUrl: string,
+  hostedAppUrl: string | undefined,
 ): string {
-  if (endpoint.compatibility.hostedHttpsApp === "compatible") {
+  if (hostedAppUrl !== undefined && endpoint.compatibility.hostedHttpsApp === "compatible") {
     return (
       resolveHostedPairingUrl(endpoint.httpBaseUrl, credential, hostedAppUrl) ??
       resolveDirectPairingUrl(endpoint.httpBaseUrl, credential)
@@ -555,7 +555,7 @@ export function pairingShareOptions(
   input: {
     readonly endpoints: ReadonlyArray<AdvertisedEndpoint>;
     readonly credential: string;
-    readonly hostedAppUrl: string;
+    readonly hostedAppUrl: string | undefined;
   },
   resolve: M = mSource,
 ): ReadonlyArray<PairingShareOption> {

@@ -29,7 +29,7 @@ export function historyFilesOf(
   items: ReadonlyArray<OrchestrationV2TurnItem | ProviderSwitchHistoryItem>,
 ): HistoryFiles {
   const files = items.flatMap((item) =>
-    "skipped" in item || item.type !== "user_message"
+    "skipped" in item || "unread" in item || item.type !== "user_message"
       ? []
       : item.attachments.map((attachment) => ({
           itemId: item.id,

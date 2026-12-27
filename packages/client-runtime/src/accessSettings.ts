@@ -4,10 +4,7 @@ import {
   AuthRelayWriteScope,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import {
-  connectReachabilityHelpUrl,
-  type EnvironmentCloudLinkStateResult,
-} from "@t3tools/contracts/environmentHttp";
+import { type EnvironmentCloudLinkStateResult } from "@t3tools/contracts/environmentHttp";
 import {
   allowsPreviewTunnel,
   isManagedSettingPath,
@@ -55,7 +52,7 @@ export const ACCESS_SETTINGS: ReadonlyArray<{
   {
     id: "approval",
     label: msg("Require approval"),
-    description: msg("New T3 Connect devices wait"),
+    description: msg("New hosted relay devices wait"),
   },
   {
     id: "tunnel",
@@ -374,7 +371,6 @@ export const tunnelProblems = (
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly message: string;
-  readonly helpUrl: string;
 }> =>
   environments.flatMap(({ environment: { environmentId, label }, link, relayProviderKind }) => {
     const found = link?.reachability;
@@ -392,7 +388,6 @@ export const tunnelProblems = (
         message: [found.reason, found.hint, resolve(msg`Fix: ${{ fix: found.fix }}`)]
           .filter(Boolean)
           .join("\n\n"),
-        helpUrl: connectReachabilityHelpUrl(found.cause),
       },
     ];
   });
@@ -503,7 +498,7 @@ export function createAccessSettingWriter(app: {
     }
     const { link, relayProviderKind } = current;
     if (link === null) {
-      return { refused: msg("Wait until the current T3 Connect settings can be read.") };
+      return { refused: msg("Wait until the current hosted relay settings can be read.") };
     }
     const hasScope = (scope: NonNullable<AccessEnvironment["scopes"]>[number]) =>
       read(environmentId)?.environment.scopes?.includes(scope) === true;

@@ -102,7 +102,9 @@ archive=release-cli/libraos-next-$version-$key.tar.gz
 test -s "$archive" || { echo "$0: $archive was not written" >&2; ls -l release-cli >&2; exit 1; }
 # The archive carries the engine where the launcher looks for it: byte for byte the release's on
 # Linux; on macOS signed again with the archive's identity, so only its presence is checked.
-packed=$(tar -xzOf "$archive" "libraos-next-$version-$key/engine/libraos-engine" | {
+# The Linux archive's folder has no version, so the WSL runtime can reuse it.
+if [ "$platform" = linux ]; then folder=libraos-next-linux-$arch; else folder=libraos-next-$version-$key; fi
+packed=$(tar -xzOf "$archive" "$folder/engine/libraos-engine" | {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi
 } | cut -d' ' -f1)
 if [ "$platform" = linux ] && [ "$packed" != "$actual" ]; then

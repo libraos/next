@@ -1,6 +1,6 @@
 import { ArrowDownIcon, ArrowUpIcon, MoreVertical, PlusIcon, StarIcon } from "lucide-react";
 import { part, plural, T, useGT, useMessages } from "gt-react";
-import { memo, useEffect, useId, useRef, useState } from "react";
+import { memo, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderModel } from "@t3tools/contracts/server";
 import {
@@ -43,6 +43,8 @@ interface ProviderModelsSectionProps {
   readonly customModels: ReadonlyArray<CustomModelDefinition>;
   readonly canManageCustomModels: boolean;
   readonly canWritePreferences?: boolean;
+  /** Where the models come from, when settings do not decide them. */
+  readonly modelsSource?: ReactNode;
   readonly hiddenModels: ReadonlyArray<string>;
   readonly favoriteModels: ReadonlyArray<string>;
   readonly modelOrder: ReadonlyArray<string>;
@@ -65,6 +67,7 @@ export function ProviderModelsSection({
   customModels,
   canManageCustomModels,
   canWritePreferences = true,
+  modelsSource,
   hiddenModels,
   favoriteModels,
   modelOrder,
@@ -318,13 +321,14 @@ export function ProviderModelsSection({
     <SettingsSection
       title={gt`Models`}
       description={
-        rows.length === 0 ? (
+        modelsSource ??
+        (rows.length === 0 ? (
           <T>No models yet. They appear here once this provider is set up.</T>
         ) : !canWritePreferences ? (
           <T>This connection lacks permission to change settings on the selected environment.</T>
         ) : builtInModels.length > 0 ? (
           <T>Turn a model off to hide it from the model picker.</T>
-        ) : null
+        ) : null)
       }
       headerAction={
         <div className="flex max-w-full flex-wrap items-center justify-end gap-2">

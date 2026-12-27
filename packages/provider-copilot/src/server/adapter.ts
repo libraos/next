@@ -119,7 +119,7 @@ const STEER_SETTLE_DELAY = "10 seconds";
 const MAX_HELD_NOTICES = 10;
 
 const BACKGROUND_WAIT_INSTRUCTIONS =
-  'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. It returns at once, and you are woken when the shell exits. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.';
+  'To wait for a background shell you started (tests, a build), call `background_wait` with `taskIds: ["<shellId>"]` before you end your turn. It returns at once, and you are woken when the shell exits. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.';
 
 const RESUME_PROMPT = "Continue from where you left off.";
 
@@ -130,7 +130,7 @@ const CONSENT_OPTIONS = [
 
 // Copilot ends this with "update the plan based on this feedback and try again".
 const PLAN_REVIEW_FEEDBACK =
-  "The plan was submitted and the user will review it in T3 Code. It needs no changes now, so do not update or submit it again. Do not start on it. End your turn without calling more tools.";
+  "The plan was submitted and the user will review it in LibraOS Next. It needs no changes now, so do not update or submit it again. Do not start on it. End your turn without calling more tools.";
 
 type RequestItem =
   | Pick<
@@ -1972,7 +1972,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
           // Experimental mode runs a repository's own Copilot extensions without asking.
           extensions: { requireRepositoryTrust: true },
           ...(autoTier === undefined ? {} : { github: { capi: { autoTier } } }),
-          clientName: "t3-code",
+          clientName: "agentd-next",
           workingDirectory: config.cwd,
           enableConfigDiscovery: true,
           systemMessage: { mode: "append", content: config.systemMessage },

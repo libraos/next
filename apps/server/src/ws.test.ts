@@ -2705,6 +2705,7 @@ it.effect("only a provider manager's model refresh rewrites the gateways' agents
       agents: ["pi"],
     } as const;
     const services = Layer.mergeAll(
+      layerTestAnalytics,
       Layer.mock(LibraosGateway.LibraosGateway)({
         refreshModels: Ref.update(gatewayRefreshes, (count) => count + 1),
       }),

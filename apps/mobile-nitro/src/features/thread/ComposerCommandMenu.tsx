@@ -112,6 +112,7 @@ import { fileIconName, Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import { showAlert } from "../../ui/uikit.ts";
+import { nitroProductProfile } from "../../productProfile.ts";
 import { useComposerLocalCommands } from "./composerLocalCommands.ts";
 
 // apps/mobile's useComposerPathSearch.
@@ -323,7 +324,9 @@ function slashItems(input: {
     }
   };
   // Like /model, /wrapped and /secret work anywhere in a message.
-  local("wrapped", resolve(msg("Open your T3 Code Wrapped 2026")));
+  if (nitroProductProfile.wrapped) {
+    local("wrapped", resolve(msg("Open your LibraOS Next Wrapped 2026")));
+  }
   if (input.offersSecret) local("secret", resolve(msg("Add a key or password, kept out of chat")));
   // Providers expand commands only at the start of a message, and T3's own run only there too.
   if (input.atPromptStart && input.local.sideChatUnavailableReason === null) {

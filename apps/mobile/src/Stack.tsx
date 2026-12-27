@@ -1011,7 +1011,8 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     Wrapped: createNativeStackScreen({
       screen: WrappedRouteScreen,
-      linking: "wrapped",
+      if: () => mobileProductProfile.wrapped,
+      ...(mobileProductProfile.wrapped ? { linking: "wrapped" } : {}),
       options: modalRoute({ header: "none" }),
     }),
     Welcome: createNativeStackScreen({

@@ -342,11 +342,12 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     projectTrustChecked = true;
     if (
       ctx.isProjectTrusted() ||
+      env(piMcpConfig.SCRATCH_FOLDER_ENV) ||
       process.argv.some((arg) => arg === "--no-approve" || arg === "-na")
     )
       return;
     ctx.ui.notify(
-      `Pi did not load project settings, extensions, skills, prompts, MCP servers or system prompt files for ${ctx.cwd} because the folder is not trusted. To load them, run the configured Pi binary there with the same PI_CODING_AGENT_DIR (if set), trust the folder or its parent with /trust, then start a new thread in that same worktree. To trust every project, add --approve to Pi's launch arguments in T3 Code settings; to keep them off without this notice, add --no-approve.`,
+      `Pi did not load project settings, extensions, skills, prompts, MCP servers or system prompt files for ${ctx.cwd} because the folder is not trusted. To load them, run the configured Pi binary there with the same PI_CODING_AGENT_DIR (if set), trust the folder or its parent with /trust, then start a new thread in that same worktree. To trust every project, add --approve to Pi's launch arguments in LibraOS Next settings; to keep them off without this notice, add --no-approve.`,
       "warning",
     );
   });
@@ -391,7 +392,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // Only a tier the active model offers is sent; Standard sends none.
   let serviceTier: string | undefined;
   pi.registerCommand(piMcpConfig.SERVICE_TIER_COMMAND, {
-    description: "Set the service tier T3 Code sends with provider requests",
+    description: "Set the service tier LibraOS Next sends with provider requests",
     handler: async (args) => {
       serviceTier = args.trim() || undefined;
     },
@@ -434,7 +435,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     if (event.reason === "reload") invalidateCompaction(undefined, ctx);
   });
   pi.registerCommand(piMcpConfig.COMPACTION_POINT_COMMAND, {
-    description: "Report where Pi compacts, for T3 Code's background compaction",
+    description: "Report where Pi compacts, for LibraOS Next's background compaction",
     handler: async (args, ctx) => {
       reportsCompactionPoint = args.trim() !== "off";
       if (reportsCompactionPoint) reportCompactionPoint(ctx.model, ctx);
@@ -453,7 +454,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   };
   let preparedCompaction: PreparedCompaction | undefined;
   pi.registerCommand(piMcpConfig.PREPARED_COMPACTION_COMMAND, {
-    description: "Hand Pi a compaction T3 Code prepared on a copy of this session",
+    description: "Hand Pi a compaction LibraOS Next prepared on a copy of this session",
     handler: async (args) => {
       const encoded = args.trim();
       preparedCompaction = encoded
@@ -639,7 +640,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       ctx.signal === undefined ? {} : { signal: ctx.signal },
     );
     if (!approved) {
-      return { block: true, reason: `${event.toolName} was declined in T3 Code.` };
+      return { block: true, reason: `${event.toolName} was declined in LibraOS Next.` };
     }
   });
 
@@ -648,7 +649,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   if (endpoint === undefined || token === undefined) {
     pi.on("session_start", async (_event, ctx) => {
       ctx.ui.notify(
-        "t3-code MCP unavailable: T3_MCP_URL or T3_MCP_BEARER_TOKEN is missing.",
+        "agentd-next MCP unavailable: T3_MCP_URL or T3_MCP_BEARER_TOKEN is missing.",
         "warning",
       );
     });
@@ -659,7 +660,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // bridge as the credential owner: mcp.json overrides native registrations.
   const supportsExposure = "registerMcpServer" in pi && typeof pi.registerMcpServer === "function";
   const directTools = new Set(["orchestrator_capabilities", "delegate_task", "task_status"]);
-  const ALIAS_PREFIX = "mcp__t3_code__";
+  const ALIAS_PREFIX = "mcp__agentd_next__";
   let deferOptionalTools = supportsExposure;
   const isDeferred = (name: string) => deferOptionalTools && !directTools.has(name);
   // An alias follows its public tool: gone when --exclude-tools removed it,
@@ -669,8 +670,8 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     registered: ReadonlySet<string>,
     active: ReadonlyArray<string>,
   ) =>
-    registered.has("mcp__t3-code__" + name) &&
-    (isDeferred(name) || active.includes("mcp__t3-code__" + name));
+    registered.has("mcp__agentd-next__" + name) &&
+    (isDeferred(name) || active.includes("mcp__agentd-next__" + name));
   let catalog: ReadonlyArray<McpTool> = [];
 
   const client = createMcpClient(endpoint, token);
@@ -680,7 +681,9 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     // Preserve public names for saved loadouts and tool selectors. The alias,
     // Pi's own MCP name for T3, reserves it against Pi's configured MCP servers.
     // model-only keeps it out of codemode.
-    const prefixes = supportsExposure ? ["mcp__t3-code__", ALIAS_PREFIX] : ["mcp__t3-code__"];
+    const prefixes = supportsExposure
+      ? ["mcp__agentd-next__", ALIAS_PREFIX]
+      : ["mcp__agentd-next__"];
     readOnlyMcpTools.clear();
     for (const tool of catalog) {
       const name = tool.name;
@@ -695,7 +698,9 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
           // Pi records active declarations in the transcript even when hidden, and
           // estimates context from them. The model sees only the public schema;
           // T3's server still validates the arguments.
-          description: isAlias ? "Same as mcp__t3-code__" + name + "." : (tool.description ?? name),
+          description: isAlias
+            ? "Same as mcp__agentd-next__" + name + "."
+            : (tool.description ?? name),
           parameters: jsonSchemaToTypebox(isAlias ? { type: "object" } : tool.inputSchema),
           ...(supportsExposure ? { outputSchema: mcpOutputSchema(tool) } : {}),
           // Pi projects the whole transcript through the active tools' hooks. The
@@ -732,13 +737,13 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
             ) {
               content.push({
                 type: "text",
-                text: "MCP tool t3-code/" + name + " returned an error",
+                text: "MCP tool agentd-next/" + name + " returned an error",
               });
             }
             return {
               content,
               ...(result === undefined ? {} : { structuredContent: mcpScriptResult(result) }),
-              details: { server: "t3-code", tool: name },
+              details: { server: "agentd-next", tool: name },
               ...(isMcpToolError(result) ? { isError: true } : {}),
             };
           },
@@ -781,7 +786,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     const eagerSchemas = ctx?.model?.api === "openai-completions";
     const required = [
       ...(hasToolSearch ? ["tool_search"] : []),
-      ...(eagerSchemas ? catalog.map((tool) => "mcp__t3-code__" + tool.name) : []),
+      ...(eagerSchemas ? catalog.map((tool) => "mcp__agentd-next__" + tool.name) : []),
     ];
     const current = pi.getActiveTools();
     const missing = required.filter((name) => !current.includes(name));
@@ -796,7 +801,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
         (tool) =>
           registered.has(ALIAS_PREFIX + tool.name) &&
           followsPublicTool(tool.name, registered, loaded) &&
-          (!loaded.includes("mcp__t3-code__" + tool.name) ||
+          (!loaded.includes("mcp__agentd-next__" + tool.name) ||
             (!eagerSchemas && isDeferred(tool.name) && loaded.includes(ALIAS_PREFIX + tool.name))),
       )
       .map((tool) => ALIAS_PREFIX + tool.name);
@@ -814,7 +819,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     let renamed = false;
     const content = message.content.map((part) => {
       if (part.type !== "toolCall" || !part.name.startsWith(ALIAS_PREFIX)) return part;
-      const publicName = "mcp__t3-code__" + part.name.slice(ALIAS_PREFIX.length);
+      const publicName = "mcp__agentd-next__" + part.name.slice(ALIAS_PREFIX.length);
       if (!active.includes(publicName)) return part;
       renamed = true;
       return { ...part, name: publicName };
@@ -833,7 +838,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       await ensureStarted();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      ctx.ui.notify(`t3-code MCP unavailable: ${message}`, "warning");
+      ctx.ui.notify(`agentd-next MCP unavailable: ${message}`, "warning");
     }
   });
 
@@ -845,6 +850,8 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       : piMcpConfig.DELEGATE_ONLY_INSTRUCTIONS;
     const instructions =
       orchestration +
+      "\n\n" +
+      piMcpConfig.STATUS_INSTRUCTIONS +
       "\n\n" +
       piMcpConfig.PULL_REQUEST_LINKING_INSTRUCTIONS +
       (env(piMcpConfig.BROWSER_TOOLS_ENV) === "1" ? "\n\n" + piMcpConfig.BROWSER_INSTRUCTIONS : "");

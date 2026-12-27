@@ -4,7 +4,7 @@ import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import { isLoopbackHost } from "@t3tools/shared/preview";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 
-import { isQrShareableEndpoint } from "../../settings/ConnectionsSettings.logic";
+import { isQrShareableEndpoint } from "../relay/phonePairing";
 
 export type RemoteControlAction = "on" | "off" | "status";
 

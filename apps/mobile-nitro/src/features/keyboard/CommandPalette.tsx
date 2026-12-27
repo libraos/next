@@ -95,6 +95,7 @@ import {
   nextPaletteIndex,
 } from "./commandPaletteItems.ts";
 import { type HardwareKeyboardCommand, threadJumpIndex } from "./hardwareKeyboardCommands.ts";
+import { nitroProductProfile } from "../../productProfile.ts";
 
 export const PALETTE_HARDWARE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
@@ -474,13 +475,17 @@ function OpenCommandPaletteContent() {
         searchTerms: ["widget"],
         run: () => openAppLink({ kind: "settings", screen: { name: "HomeWidgets" } }),
       },
-      {
-        key: "wrapped",
-        kind: "action",
-        title: m(msg("Open Wrapped 2026")),
-        searchTerms: ["wrapped", "year", "recap", "review", "stats", "share"],
-        run: () => openTabDetail("UsageTab", "Wrapped"),
-      },
+      ...(nitroProductProfile.wrapped
+        ? [
+            {
+              key: "wrapped",
+              kind: "action" as const,
+              title: m(msg("Open Wrapped 2026")),
+              searchTerms: ["wrapped", "year", "recap", "review", "stats", "share"],
+              run: () => openTabDetail("UsageTab", "Wrapped"),
+            },
+          ]
+        : []),
       {
         key: "usage",
         kind: "action",

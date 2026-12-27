@@ -28,7 +28,7 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
-import { ExitCode } from "effect/process/ChildProcessSpawner";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -4211,7 +4211,7 @@ function engineCommands() {
         Effect.map((goes) => (goes === false ? null : run(command, args))),
         Effect.tap(() => (args[1] === "defaults" ? settings.whileAnswering : Effect.void)),
         Effect.map((answer) => ({
-          code: ExitCode(answer === null ? 1 : 0),
+          code: ChildProcessSpawner.ExitCode(answer === null ? 1 : 0),
           stdout: answer === null ? "" : JSON.stringify(answer),
           stderr: "",
           timedOut: false,

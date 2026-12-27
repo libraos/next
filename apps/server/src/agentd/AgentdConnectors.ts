@@ -21,6 +21,7 @@ import {
   type AgentdConnectorSignIn,
 } from "@t3tools/contracts/agentdCustomize";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   ClaudeSettings,
@@ -502,7 +503,11 @@ const make = Effect.gen(function* () {
         ([name, config]) => appRow(name, config),
         { concurrency: 4 },
       );
-      return { gatewayEnabled: settings.mcpGatewayEnabled, connectors: rows };
+      return {
+        gatewayEnabled:
+          managedCapabilityDenial(serverSettings.managedPolicy, "mcpGateway") === undefined,
+        connectors: rows,
+      };
     },
     Effect.orElseSucceed(() => undefined),
   );

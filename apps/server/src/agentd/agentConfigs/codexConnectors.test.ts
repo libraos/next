@@ -32,7 +32,7 @@ const fakeCodex = (layers: {
   const merge = (
     into: Json,
     from: Json,
-    source: CodexSchema.V2ConfigReadResponse__ConfigLayerSource,
+    source: CodexSchema.V2ConfigLayerSource,
     at: string,
     origins: Json,
   ) => {

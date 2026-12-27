@@ -42,7 +42,7 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import { identity } from "effect/Function";
+import * as Function from "effect/Function";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClient from "effect/http/HttpClient";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -179,7 +179,7 @@ const getWithToken = Effect.fn("AgentdPlugins.getWithToken")(function* (
           ? "application/vnd.github+json"
           : "application/vnd.github.raw+json",
       ),
-      carry ? HttpClientRequest.bearerToken(token) : identity,
+      carry ? HttpClientRequest.bearerToken(token) : Function.identity,
     );
     const response = yield* http.execute(request).pipe(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),

@@ -1,3 +1,4 @@
+import { APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import type {
   ProviderApprovalDecision,
@@ -15,7 +16,7 @@ import type {
   CopilotUserInputRequest,
 } from "./sdk.ts";
 
-export const T3_MCP_SERVER = "t3-code";
+export const T3_MCP_SERVER = APP_MCP_SERVER_NAME;
 
 type PromptRequest = NonNullable<CopilotPermissionInvocation["promptRequest"]>;
 type SessionGrant = Extract<

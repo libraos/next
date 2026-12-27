@@ -25,7 +25,6 @@ import { scopedSwitch } from "@t3tools/client-runtime/scoped-switch";
 import * as Effect from "effect/Effect";
 import { getMessages, msg, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
-import { Linking } from "react-native";
 
 import type { AppSymbolName } from "../../../components/ui/AppSymbol";
 import * as Dialog from "../../../components/ui/Dialog";
@@ -128,7 +127,7 @@ export function AccessSettingsSection(props: {
           />
         );
       })}
-      {tunnelProblems(settings, messages).map(({ environmentId, label, message, helpUrl }) => (
+      {tunnelProblems(settings, messages).map(({ environmentId, label, message }) => (
         <ListRow
           key={environmentId}
           icon="exclamationmark.triangle"
@@ -136,10 +135,7 @@ export function AccessSettingsSection(props: {
           description={label}
           oneLine
           onPress={() =>
-            Dialog.alert(gt`Tunnel not working`, message, [
-              { text: gt`Close`, style: "cancel" },
-              { text: gt`More info`, onPress: () => void Linking.openURL(helpUrl) },
-            ])
+            Dialog.alert(gt`Tunnel not working`, message, [{ text: gt`Close`, style: "cancel" }])
           }
         />
       ))}
@@ -148,13 +144,13 @@ export function AccessSettingsSection(props: {
           <ListRow
             key={environmentId}
             icon="exclamationmark.triangle"
-            label={gt`Couldn't check T3 Connect`}
+            label={gt`Couldn't check the hosted relay`}
             description={linkFailure.retrying ? gt`Checking…` : label}
             oneLine
             disabled={linkFailure.retrying}
             onPress={() =>
               Dialog.alert(
-                gt`Couldn't check T3 Connect`,
+                gt`Couldn't check the hosted relay`,
                 errorDisplayMessage(linkFailure.error, messages) ??
                   gt`The environment request failed.`,
                 [

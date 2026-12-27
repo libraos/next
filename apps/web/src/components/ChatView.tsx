@@ -2633,15 +2633,17 @@ export default function ChatView(props: ChatViewProps) {
     hasActiveSubagents,
     onDiffPanelOpen,
   });
+  const agentWorkPanelsActive =
+    isServerThread &&
+    showCodeSurfaces &&
+    settings.agentWorkPanelsEnabled &&
+    !shouldUsePlanSidebarSheet;
+  const agentWorkTurnItems =
+    useQuietThreadProjection(agentWorkPanelsActive ? routeThreadDetailRef : null)?.projection
+      .turnItems ?? EMPTY_TURN_ITEMS;
   useAgentWorkPanels({
-    threadRef:
-      isServerThread &&
-      showCodeSurfaces &&
-      settings.agentWorkPanelsEnabled &&
-      !shouldUsePlanSidebarSheet
-        ? activeThreadRef
-        : null,
-    turnItems: serverProjection?.turnItems ?? EMPTY_TURN_ITEMS,
+    threadRef: agentWorkPanelsActive ? activeThreadRef : null,
+    turnItems: agentWorkTurnItems,
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consumes a pending maximize request from the right panel store once the panel can maximize
   useEffect(() => {

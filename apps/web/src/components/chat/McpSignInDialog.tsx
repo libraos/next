@@ -4,12 +4,12 @@ import {
   mcpSignInFailure,
 } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isWebUrl } from "@t3tools/shared/url";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, ChevronDownIcon, ClockIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { isWebUrl } from "../../browser/webUrl";
 import { browserClientOs } from "../../connection/clientMetadata";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useMediaQuery } from "../../hooks/useMediaQuery";

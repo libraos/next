@@ -13,7 +13,7 @@ import * as SpawnWorker from "./process/SpawnWorker.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 
-const layerServer = Layer.unwrap(
+const layerStartup = Layer.unwrap(
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
     // Before anything opens the database: one server per T3 home.
@@ -45,9 +45,10 @@ const layerServer = Layer.unwrap(
   }),
 ).pipe(Layer.provide(ProcessRunner.layer));
 
-export const runServer = Layer.launch(
-  layerServer.pipe(
-    // For the application's layers whose spawner requirement is not met by one of them.
-    Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(SpawnWorker.layerServer))),
-  ),
+/** Exported for a test of the server's wiring. */
+export const layerServer = layerStartup.pipe(
+  // For the application's layers whose spawner requirement is not met by one of them.
+  Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(SpawnWorker.layerServer))),
 );
+
+export const runServer = Layer.launch(layerServer);

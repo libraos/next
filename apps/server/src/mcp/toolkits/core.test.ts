@@ -1236,7 +1236,7 @@ it.effect("replays an attachment send after the client loses the reply", () => {
       prefix: "",
       suffix: "",
     })})`;
-    const tooLongPrepared = yield* call("t3_attachment_prepare_upload", { upload });
+    const tooLongPrepared = yield* call("attachment_prepare_upload", { upload });
     const tooLongId = (tooLongPrepared.structuredContent as { readonly attachmentId: string })
       .attachmentId;
     yield* fs.writeFile(path.join(config.attachmentsDir, `${tooLongId}.png`), new Uint8Array(4));
@@ -1252,7 +1252,7 @@ it.effect("replays an attachment send after the client loses the reply", () => {
       message: expect.stringContaining("after expanding quotes"),
     });
     expect(declaredFailure(yield* send(tooLong))).toEqual(rejected);
-    expect((yield* call("t3_attachment_discard", { attachmentId: tooLongId })).isError).toBe(false);
+    expect((yield* call("attachment_discard", { attachmentId: tooLongId })).isError).toBe(false);
     expect(declaredFailure(yield* send(tooLong))).toEqual(rejected);
   }).pipe(
     Effect.provide(

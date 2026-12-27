@@ -29,7 +29,6 @@ import { type ReactNode, useEffect } from "react";
 import { RELAY_URL } from "../../cloud/config.ts";
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
-import { openUrl } from "../../platform/native.ts";
 import { managedRelayQueries, relayEnvironmentDiscovery } from "../../state/cloud.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -147,7 +146,7 @@ export function AccessSettingsSection(props: {
             key={environmentId}
             leading={<Icon name="exclamationmark.triangle" size={22} color={theme.icon} />}
             oneLine
-            title={m(msg("Couldn't check T3 Connect"))}
+            title={m(msg("Couldn't check the hosted relay"))}
             note={{
               tone: "muted",
               text: linkFailure.retrying ? m(msg("Checking…")) : label,
@@ -164,16 +163,14 @@ export function AccessSettingsSection(props: {
 }
 
 async function explainProblem(problem: ReturnType<typeof tunnelProblems>[number]) {
-  const pressed = await showAlert(mNow(msg("Tunnel not working")), problem.message, [
+  await showAlert(mNow(msg("Tunnel not working")), problem.message, [
     { title: mNow(msg("Close")), style: "cancel" },
-    { title: mNow(msg("More info")), style: "default" },
   ]);
-  if (pressed === 1) openUrl(problem.helpUrl);
 }
 
 async function explainFailure(environmentId: EnvironmentId, error: unknown) {
   const pressed = await showAlert(
-    mNow(msg("Couldn't check T3 Connect")),
+    mNow(msg("Couldn't check the hosted relay")),
     errorDisplayMessage(error, mNow) ?? mNow(msg("The environment request failed.")),
     [
       { title: mNow(msg("Close")), style: "cancel" },

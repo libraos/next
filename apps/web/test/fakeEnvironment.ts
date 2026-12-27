@@ -5,7 +5,7 @@ import {
   AgentdFolderSyncError,
   type AgentdFolderSync,
   type AgentdFolderSyncEvent,
-} from "@t3tools/contracts/agentd";
+} from "@t3tools/contracts/agentdFolderSync";
 import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
 import {
   EnvironmentId,

@@ -55,6 +55,7 @@ function AppSettingsSection() {
   const updateState =
     checkState.state === "current" && confirmationExpired ? "idle" : checkState.state;
   const storeUpdate = useAtomValue(storeUpdateAtom);
+  const reviewUrl = storeReviewUrl(storePlatform);
   const updateInFlight = useRef(false);
   const hiddenUpdateTapCount = useRef(0);
 
@@ -141,11 +142,13 @@ function AppSettingsSection() {
           onPress={openStorePage}
         />
       )}
-      <SettingsRow
-        icon="star"
-        label={gt`Rate T3 Code`}
-        onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}
-      />
+      {reviewUrl === null ? null : (
+        <SettingsRow
+          icon="star"
+          label={gt`Rate LibraOS Next`}
+          onPress={() => void tryOpenExternalUrl(reviewUrl)}
+        />
+      )}
       <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
       <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
       <SettingsRow

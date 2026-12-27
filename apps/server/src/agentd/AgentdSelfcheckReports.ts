@@ -7,7 +7,6 @@ import {
 } from "@t3tools/contracts/agentd";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -20,7 +19,12 @@ import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
-import { readSelfcheckReport, recentSends, reportsLeftToday } from "./localSelfcheck.ts";
+import {
+  isDoNotTrackSet,
+  readSelfcheckReport,
+  recentSends,
+  reportsLeftToday,
+} from "./localSelfcheck.ts";
 
 // The local self-check as the clients see it: the server reads the person's switch and
 // DO_NOT_TRACK itself, and keeps the times reports were sent beside its own state, out of the

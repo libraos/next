@@ -33,7 +33,11 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { AuthAccessWriteScope, type AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import {
+  AuthAccessWriteScope,
+  type AuthEnvironmentScope,
+  type AuthPairingCredentialResult,
+} from "@t3tools/contracts/auth";
 import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import { matrixState, matrixStateLabel } from "@t3tools/client-runtime/environment-matrix";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -489,7 +493,7 @@ function LinkTimeLeft(props: {
 export interface PairingLinkSharing {
   readonly newestLinkId: string | null;
   /** The codes of links created on this page, which the server never shows again. */
-  readonly credentials: ReadonlyMap<string, string>;
+  readonly credentials: ReadonlyMap<string, AuthPairingCredentialResult>;
   /** Whether this page is served by the environment the links pair with. */
   readonly servedByEnvironment: boolean;
   readonly endpointUrl: string | null | undefined;
@@ -544,7 +548,8 @@ function LinkDetails(props: {
             environmentId={environmentId}
             pairingLink={row.link}
             mayBeUsed={environment.read !== "ready"}
-            credential={sharing?.credentials.get(row.link.id)}
+            credential={sharing?.credentials.get(row.link.id)?.credential}
+            relay={sharing?.credentials.get(row.link.id)?.relay}
             defaultShareOpen={sharing?.newestLinkId === row.link.id}
             servedByEnvironment={sharing?.servedByEnvironment ?? false}
             endpointUrl={sharing?.endpointUrl}

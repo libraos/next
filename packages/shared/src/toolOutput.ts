@@ -174,10 +174,10 @@ function readEntries<T>(
 
 /** T3 tools whose call writes to, launches or stops one other thread. */
 export const THREAD_ACTION_TOOLS: ReadonlySet<string> = new Set([
-  "t3_thread_send",
-  "t3_thread_send_attachments",
-  "t3_thread_launch",
-  "t3_thread_interrupt",
+  "thread_send",
+  "thread_send_attachments",
+  "thread_launch",
+  "thread_interrupt",
 ]);
 
 export function compactDynamicToolOutput(

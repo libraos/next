@@ -723,6 +723,7 @@ async function cloneProjectOn(
         getCloneDirectoryPath(remoteUrl, settings?.ghqCloneLayout === true),
       ),
       files: [],
+      base64: false,
     },
     { waitUntilReady: true },
   );

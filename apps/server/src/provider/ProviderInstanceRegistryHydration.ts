@@ -1,12 +1,12 @@
 import {
   defaultInstanceIdForDriver,
-  isUnconfiguredDefaultInstanceEnabled,
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
 } from "@t3tools/contracts/providerInstance";
 import {
+  isUnconfiguredDefaultInstanceEnabled,
   providerInstanceConfigEnabledFlag,
   resolveProviderInstanceEnabled,
   ServerSettings,

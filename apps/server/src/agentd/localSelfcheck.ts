@@ -1,7 +1,5 @@
 import * as Schema from "effect/Schema";
 
-import { isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
-
 // The local self-check: agentd's `selfcheck --local --json` groups this machine's problems
 // (its ledger and the app's own logs) by the server self-check's fingerprint and redacts them,
 // reading only and sending nothing. Here the app decides whether it may run, which of its logs it
@@ -27,6 +25,10 @@ export const REPORT_MAX_BYTES = 5000;
 const REPORT_MAX_VERSIONS = 10;
 /** Reports one install may send in a day, so one broken install cannot flood the server. */
 export const REPORTS_PER_DAY = 3;
+
+/** The cross-tool `DO_NOT_TRACK=1` convention; the same spellings of "on" as the telemetry settings. */
+export const isDoNotTrackSet = (env: Readonly<Record<string, string | undefined>>): boolean =>
+  ["true", "yes", "on", "1", "y"].includes(env.DO_NOT_TRACK?.trim().toLowerCase() ?? "");
 
 /**
  * Whether anything may be collected for reporting, or the person prompted about it: only once

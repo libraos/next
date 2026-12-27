@@ -10,7 +10,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import type { SqlError } from "effect/sql/SqlError";
+import type * as SqlError from "effect/sql/SqlError";
 
 import * as ServerConfig from "../../config.ts";
 import { runMigrations } from "../../persistence/Migrations.ts";
@@ -38,8 +38,9 @@ it.live("a server is replaced only when it is older and no chat runs in it (core
         );
         return yield* workspaceUpdateState({ ...config, dbPath, version: "0.9.4" });
       });
-    const change = (statement: (sql: SqlClient.SqlClient) => Effect.Effect<unknown, SqlError>) =>
-      SqlClient.SqlClient.pipe(Effect.flatMap(statement), Effect.provide(layerDatabase));
+    const change = (
+      statement: (sql: SqlClient.SqlClient) => Effect.Effect<unknown, SqlError.SqlError>,
+    ) => SqlClient.SqlClient.pipe(Effect.flatMap(statement), Effect.provide(layerDatabase));
 
     // It can't tell whether a chat runs: that counts as one.
     expect(yield* ask("0.9.3", `${config.dbPath}-missing`)).toEqual({ update: "busy" });
