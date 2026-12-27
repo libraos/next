@@ -240,6 +240,13 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     confirmingImport: Schema.optionalKey(Schema.Literal(true)),
     sentBundle: Schema.optionalKey(OrchestrationV2ThreadHandoffBundle),
     sentScratch: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
+    /** What the saved upload left out, for the conversation to name: the first names and the count. */
+    sentLeftOut: Schema.optionalKey(
+      Schema.Struct({
+        names: Schema.Array(Schema.String).check(Schema.isMaxLength(20)),
+        count: NonNegativeInt,
+      }),
+    ),
   }),
   Schema.Struct({
     state: Schema.Literal("departed"),

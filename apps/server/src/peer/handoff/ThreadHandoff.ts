@@ -219,14 +219,23 @@ const canTravel = (
   attachment: ChatAttachment,
 ): attachment is ChatImageAttachment | ChatFileAttachment => Option.isSome(uploadOf(attachment));
 
+type LeftOut = NonNullable<
+  Extract<OrchestrationV2ThreadHandoff, { readonly state: "departing" }>["sentLeftOut"]
+>;
+/** What an upload left out, as few names as the conversation is told. */
+const leftOutOf = (names: ReadonlyArray<string>): LeftOut => ({
+  names: names.slice(0, 20),
+  count: names.length,
+});
+
 /** Says in the conversation which files of the folder no move takes. */
-const leftOutNotice = (names: ReadonlyArray<string>) =>
-  names.length === 0
+const leftOutNotice = ({ names, count }: LeftOut) =>
+  count === 0
     ? []
     : [
-        `These files stayed on your computer, as they can hold secrets or are installed again: ${names
-          .slice(0, 20)
-          .join(", ")}${names.length > 20 ? ` and ${names.length - 20} more` : ""}.`,
+        `These files stayed on your computer, as they can hold secrets or are installed again: ${names.join(
+          ", ",
+        )}${count > names.length ? ` and ${count - names.length} more` : ""}.`,
       ];
 
 /** The message with the files that don't go along named in it. */
@@ -908,7 +917,7 @@ const make = Effect.gen(function* () {
       readonly bundle: NonNullable<Departing["sentBundle"]>;
       readonly extras: ReadonlyArray<HandoffGit.HandoffExtra>;
       readonly lfs: boolean;
-      readonly leftOut: ReadonlyArray<string>;
+      readonly leftOut: LeftOut;
     };
   }
   const recovering = new Map<ThreadId, Recovery>();
@@ -1012,7 +1021,8 @@ const make = Effect.gen(function* () {
       const saved = replaceBundle || recovery.upload ? undefined : handoff.sentBundle;
       const confirmOnly = saved !== undefined && requested.length > 0;
       let scratch = handoff.sentScratch;
-      let leftOut: ReadonlyArray<string> = [];
+      // A saved upload's left-out files are saved with it: a restart forgets the rest.
+      let leftOut = handoff.sentLeftOut ?? leftOutOf([]);
       const uploadScratch = Effect.gen(function* () {
         if (!project) {
           return yield* new ThreadHandoffError({
@@ -1038,7 +1048,7 @@ const make = Effect.gen(function* () {
               }),
           ),
         );
-        leftOut = archive.leftOut;
+        leftOut = leftOutOf(archive.leftOut);
         // Remember a replacement before POST. Shutdown can lose the reply to a stored archive.
         return yield* upload(
           scope,
@@ -1050,7 +1060,7 @@ const make = Effect.gen(function* () {
                 setHandoff(
                   threadId,
                   "departing",
-                  { ...handoff, confirmingImport: true, sentScratch },
+                  { ...handoff, confirmingImport: true, sentScratch, sentLeftOut: leftOut },
                   `replace-scratch:${sentScratch}`,
                 ).pipe(Effect.uninterruptible),
         );
@@ -1088,7 +1098,7 @@ const make = Effect.gen(function* () {
           bundle: { attachmentId, branch, tip, snapshot },
           extras,
           lfs,
-          leftOut: packed.leftOut,
+          leftOut: leftOutOf(packed.leftOut),
         };
       }
       // Save a reusable replacement before import, even on a retry of a failed state write.
@@ -1101,7 +1111,11 @@ const make = Effect.gen(function* () {
         yield* setHandoff(
           threadId,
           "departing",
-          { ...handoff, sentBundle: recovery.upload.bundle },
+          {
+            ...handoff,
+            sentBundle: recovery.upload.bundle,
+            sentLeftOut: recovery.upload.leftOut,
+          },
           `replace-bundle:${recovery.upload.bundle.attachmentId}`,
         ).pipe(Effect.uninterruptible);
       }
@@ -1124,11 +1138,14 @@ const make = Effect.gen(function* () {
           : extras.some((extra) => extra.commit !== null && extra.lfs)
             ? ` Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
             : "";
-      const { carried } = yield* history(threadId, [
-        ...subagentReports(subagents, extras),
-        ...(handoff.quiet !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
-        ...leftOutNotice(recovery.upload?.leftOut ?? leftOut),
-      ]);
+      // Built again after a replacement upload, which can leave out other files.
+      const conversation = () =>
+        history(threadId, [
+          ...subagentReports(subagents, extras),
+          ...(handoff.quiet !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
+          ...leftOutNotice(recovery.upload?.leftOut ?? leftOut),
+        ]);
+      let { carried } = yield* conversation();
       const messageFiles = Effect.suspend(() => uploadAttachments(scope, handoff, carried)).pipe(
         Effect.map(
           (messageAttachments): Pick<OrchestratorMcpThreadImportInput, "messageAttachments"> =>
@@ -1136,7 +1153,7 @@ const make = Effect.gen(function* () {
         ),
       );
       let files = yield* messageFiles;
-      const importArgs = {
+      let importArgs = {
         source: {
           environmentId: hereId,
           threadId,
@@ -1253,6 +1270,9 @@ const make = Effect.gen(function* () {
             confirmingImport: true,
             ...(bundle === undefined ? {} : { sentBundle: bundle }),
             ...(scratch === undefined ? {} : { sentScratch: scratch }),
+            ...(bundle === undefined && scratch === undefined
+              ? {}
+              : { sentLeftOut: recovery.upload?.leftOut ?? leftOut }),
           },
           "confirming-import",
         ).pipe(
@@ -1293,6 +1313,8 @@ const make = Effect.gen(function* () {
           return yield* replacement.failure;
         }
         scratch = replacement.success;
+        ({ carried } = yield* conversation());
+        importArgs = { ...importArgs, messages: carried.map(({ message }) => message) };
         // The receiver forgot who sent the messages' files too.
         sentFiles.delete(handoff.handoffId);
         files = yield* messageFiles;
