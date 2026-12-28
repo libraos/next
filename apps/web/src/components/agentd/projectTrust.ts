@@ -34,8 +34,9 @@ export function askAddedProjectsTrust(
   });
 }
 
-/** The same for one project, once it has reached this client. */
+/** The same for one project, once it has reached this client; never fails what waits for it. */
 export async function askAddedProjectTrust(ref: ScopedProjectRef): Promise<void> {
   const project = await waitForProject(ref).catch(() => null);
-  if (project !== null) await askAddedProjectsTrust(ref.environmentId, [ref.projectId]);
+  if (project === null) return;
+  await askAddedProjectsTrust(ref.environmentId, [ref.projectId]).catch(() => undefined);
 }

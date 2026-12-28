@@ -18,6 +18,7 @@
 - `apps/server/src/orchestration-v2/ThreadForkService.ts`: a fork doesn't take the refused tasks with it.
 - `apps/server/src/orchestration-v2/ThreadSettlementService.ts`: a thread with a refused task is not settled by itself.
 - `apps/web/src/components/AddProjectToMachineDialog.tsx`: ask for trust once after a project is added, before what waited for the project goes on.
+- `apps/web/src/components/AddProjectToMachineDialog.browser.test.tsx`: its test.
 - `apps/web/src/components/CommandPalette.tsx`: ask for trust once after a project is added.
 - `apps/web/src/components/CommandPalette.composition.browser.test.tsx`: the page in this test has no trust to ask for.
 - `apps/web/src/components/ThreadNotificationCoordinator.logic.ts`: a wait on the person notifies once, not again after each turn.

@@ -162,7 +162,8 @@ const make = Effect.gen(function* () {
       // Before a restart it may have been told cloud: once more is harmless, a stale rule is not.
       const before =
         told.get(threadId) ?? (continued && setup?.routing === true ? "cloud" : undefined);
-      told.set(threadId, mode);
+      // An account that could not be read says nothing of the mode: the next turn asks again.
+      if (setup !== null || told.has(threadId)) told.set(threadId, mode);
       // A resumed provider thread can remember a cloud instruction from before Next restarted.
       if (setting === "missing_scope" || (before === "cloud" && mode === "local"))
         return runTasksOnInstructions({ mode: "local-again" });
