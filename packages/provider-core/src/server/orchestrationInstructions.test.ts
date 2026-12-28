@@ -269,7 +269,7 @@ describe("Run tasks on instructions", () => {
   it("take no accepted offer for a running worker, and chain nothing onto an unfinished task", () => {
     for (const part of [
       "an accepted offer is not a started worker",
-      "only once that task has ended with a branch",
+      "only once it has ended with a branch",
       "not that it is running",
       "say instead that the work has not started",
     ]) {

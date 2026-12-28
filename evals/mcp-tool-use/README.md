@@ -454,7 +454,7 @@ Limits: the shell is simulated, so a CLI's output is the simulator's reading of 
 
 ## LibraOS Engine task cases
 
-`cases/engine-tasks.ndjson` covers code work a thread hands to a LibraOS Engine worker: a start refused because Claude Code does not trust the folder, a follow-up asked before the first task has a branch, and a healthy start as control. `setup.runTasksOn: "cloud"` puts this checkout's Run tasks on rule after the user's messages and lists Engine's `handoff_offer` and `handoff_show`; the message `{{refused:hof-…}}` is this checkout's note about a refused start.
+`cases/engine-tasks.ndjson` covers code work a thread hands to a LibraOS Engine worker: a start refused because Claude Code does not trust the folder (told by a note or by the hand-off's own answer, and changed since the note), a follow-up asked before the first task has a branch, and a healthy start as control. `setup.runTasksOn: "cloud"` puts this checkout's Run tasks on rule after the user's messages and lists Engine's `handoff_offer` and `handoff_show`; the message `{{refused:hof-…}}`, with commas between several ids, is this checkout's note about a refused start.
 
 ```sh
 pnpm mcp-tool-use --cases mcp-tool-use/cases/engine-tasks.ndjson --samples 3 --out runs/engine-tasks

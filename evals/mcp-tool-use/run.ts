@@ -1433,11 +1433,12 @@ const withEngine = (base: Base, testCase: McpToolUseCase): Base =>
         t3: [...base.t3, ...engineTools],
       };
 
-const REFUSED_TASK = /^\{\{refused:(hof-[0-9a-f]+)\}\}$/;
+const REFUSED_TASK = /^\{\{refused:(hof-[0-9a-f]+(?:,hof-[0-9a-f]+)*)\}\}$/;
 /** A user message as LibraOS Next sends it: the rule follows the person's words, not its own note. */
 const userMessage = (sample: Sample, value: string) => {
   const refused = REFUSED_TASK.exec(value)?.[1];
-  if (refused !== undefined) return threadTaskRefusedPrompt({ ids: [refused], untrusted: true });
+  if (refused !== undefined)
+    return threadTaskRefusedPrompt({ ids: refused.split(","), untrusted: true });
   if (sample.testCase.setup.runTasksOn === undefined) return value;
   const { cwd } = sample.base.environment;
   return `${value}\n\n${runTasksOnInstructions({ mode: "cloud", cwd, budget: "30m,$2", worker: "claude" })}`;
