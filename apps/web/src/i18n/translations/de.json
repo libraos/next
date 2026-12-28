@@ -11079,6 +11079,7 @@
   "9b79c2501002ccd0": "Zum Lesen und Wechseln von Skills ist Wartungszugriff auf diese Umgebung erforderlich.",
   "960309000b481419": "Wählen Sie ein Projekt, um diesen Skill umzuschalten; dieser Agent schaltet Skills pro Projekt um.",
   "dd3b73fd8f895c78": "Die Datei ist länger; nur der Anfang wird angezeigt.",
+  "c0d76011c44e92b3": "Cloud-Workspace",
   "5f1f61e11bd5bd1e": "Neue Chats in der Cloud starten",
   "70fef055ab48e462": "Sie arbeiten mit einer Kopie dieses Ordners in deinem Cloud-Workspace. Was der Agent ändert, wird hierher zurückgespeichert.",
   "c60df320e2711d84": ["Änderungen nicht mehr in ", ["name"], " speichern?\nDer Ordner hier und seine Kopie in der Cloud behalten beide ihre Dateien. Chats dort gehen weiter, aber ihre Änderungen kommen nicht mehr zurück."],

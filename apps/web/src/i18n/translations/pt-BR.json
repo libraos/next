@@ -10807,6 +10807,7 @@
   "9b79c2501002ccd0": "Ler e alternar skills exige acesso de manutenção a este ambiente.",
   "960309000b481419": "Escolha um projeto para alternar esta skill; este agente alterna skills por projeto.",
   "dd3b73fd8f895c78": "O arquivo é maior; apenas o início é exibido.",
+  "c0d76011c44e92b3": "Workspace na nuvem",
   "5f1f61e11bd5bd1e": "Iniciar novos chats no Cloud",
   "70fef055ab48e462": "Eles trabalham em uma cópia desta pasta no seu espaço de trabalho na nuvem. O que o agente altera é salvo aqui.",
   "c60df320e2711d84": ["Parar de salvar alterações em ", ["name"], "?\nA pasta daqui e a cópia no Cloud mantêm seus arquivos. Os chats de lá continuam, mas o que eles alteram não volta mais."],

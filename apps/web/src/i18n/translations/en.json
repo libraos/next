@@ -10309,6 +10309,7 @@
   "9b79c2501002ccd0": "Reading and switching skills requires maintain access to this environment.",
   "960309000b481419": "Choose a project to switch this skill; this agent switches skills per project.",
   "dd3b73fd8f895c78": "The file is longer; only its start is shown.",
+  "c0d76011c44e92b3": "Cloud workspace",
   "5f1f61e11bd5bd1e": "Start new chats in Cloud",
   "70fef055ab48e462": "They work on a copy of this folder in your cloud workspace. What the agent changes is saved back here.",
   "c60df320e2711d84": ["Stop saving changes to ", ["name"], "?\nThe folder here and its copy in Cloud both keep their files. Chats there go on, but what they change no longer comes back."],

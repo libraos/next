@@ -10866,6 +10866,7 @@
   "9b79c2501002ccd0": "Leer y cambiar skills requiere acceso de mantenimiento a este entorno.",
   "960309000b481419": "Elige un proyecto para cambiar esta skill; este agente cambia las skills por proyecto.",
   "dd3b73fd8f895c78": "El archivo es más largo; solo se muestra el principio.",
+  "c0d76011c44e92b3": "Espacio de trabajo en la nube",
   "5f1f61e11bd5bd1e": "Iniciar los chats nuevos en Cloud",
   "70fef055ab48e462": "Trabajan con una copia de esta carpeta en tu espacio de trabajo en la nube. Lo que cambia el agente se guarda aquí.",
   "c60df320e2711d84": ["¿Dejar de guardar los cambios en ", ["name"], "?\nLa carpeta de aquí y su copia en Cloud conservan sus archivos. Los chats de allí continúan, pero lo que cambien ya no vuelve."],

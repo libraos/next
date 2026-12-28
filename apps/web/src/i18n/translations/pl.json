@@ -11548,6 +11548,7 @@
   "9b79c2501002ccd0": "Reading and switching skills requires maintain access to this environment.",
   "960309000b481419": "Choose a project to switch this skill; this agent switches skills per project.",
   "dd3b73fd8f895c78": "The file is longer; only its start is shown.",
+  "c0d76011c44e92b3": "Obszar roboczy w chmurze",
   "5f1f61e11bd5bd1e": "Rozpoczynaj nowe czaty w Cloud",
   "70fef055ab48e462": "Pracują na kopii tego folderu w Twoim obszarze roboczym w chmurze. To, co zmieni agent, jest zapisywane tutaj.",
   "c60df320e2711d84": ["Przestać zapisywać zmiany w ", ["name"], "?\nFolder tutaj i jego kopia w Cloud zachowają swoje pliki. Czaty tam będą działać dalej, ale ich zmiany nie będą już wracać."],

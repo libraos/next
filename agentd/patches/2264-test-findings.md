@@ -11,3 +11,8 @@ Without an analytics endpoint the server reports itself locked off, so that no c
 - `apps/server/src/telemetry/AnalyticsService.test.ts`: the status without an endpoint, whole.
 - `apps/web/src/components/settings/TelemetrySettings.tsx`: the sentence in Settings; Welcome and the Legal row keep their own, which say the same.
 - `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx`: one test of both places, for this and for a lock someone set.
+
+## Add project names a Cloud workspace as one
+
+- `apps/web/src/components/CommandPalette.tsx`: the environment list's second line is `EnvironmentIdLine` (1 line and an import), which says "Cloud workspace" in place of the workspace's id. Another machine still shows its id, as upstream.
+- `apps/web/src/components/CommandPalette.composition.browser.test.tsx`: a test of that line.

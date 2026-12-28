@@ -10918,6 +10918,7 @@
   "9b79c2501002ccd0": "La lecture et le changement des skills nécessitent un accès de maintenance à cet environnement.",
   "960309000b481419": "Choisissez un projet pour changer ce skill ; cet agent change de skills par projet.",
   "dd3b73fd8f895c78": "Le fichier est plus long ; seul son début est affiché.",
+  "c0d76011c44e92b3": "Espace de travail cloud",
   "5f1f61e11bd5bd1e": "Démarrer les nouveaux chats dans Cloud",
   "70fef055ab48e462": "Ils travaillent sur une copie de ce dossier dans votre espace de travail cloud. Ce que l’agent modifie est enregistré ici.",
   "c60df320e2711d84": ["Ne plus enregistrer les modifications dans ", ["name"], " ?\nLe dossier d’ici et sa copie dans Cloud gardent tous deux leurs fichiers. Les chats continuent là-bas, mais ce qu’ils modifient ne revient plus."],

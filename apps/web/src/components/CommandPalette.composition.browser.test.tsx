@@ -11,6 +11,7 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { act, render, stubGlobal } from "../../test/render";
+import { workspaceMachineAtom } from "./agentd/cloudAccounts";
 import { CommandPalette } from "./CommandPaletteHost";
 import { toastManager } from "./ui/toast";
 import { openCommandPalette } from "../commandPaletteBus";
@@ -33,6 +34,7 @@ const scopes = vi.hoisted(() => ({
   isRemote: false,
   lookupRepository: vi.fn(),
   hasRemote: false,
+  remoteIsWorkspace: false,
   projects: [] as EnvironmentProject[],
   remoteProviders: [] as ServerProvider[],
   browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
@@ -56,6 +58,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.isRemote = false;
   scopes.sourceControl = sourceControl;
   scopes.hasRemote = false;
+  scopes.remoteIsWorkspace = false;
   scopes.drives = null;
   scopes.createFolder.mockReset();
   scopes.projects = [];
@@ -78,7 +81,11 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
 vi.mock("@effect/atom-react", async (original) => ({
   ...(await original<typeof import("@effect/atom-react")>()),
   useAtomValue: (atom: unknown) =>
-    atom === primaryServerKeybindingsAtom ? DEFAULT_RESOLVED_KEYBINDINGS : [],
+    atom === primaryServerKeybindingsAtom
+      ? DEFAULT_RESOLVED_KEYBINDINGS
+      : atom === workspaceMachineAtom(EnvironmentId.make("remote"))
+        ? scopes.remoteIsWorkspace
+        : [],
 }));
 vi.mock("./ProjectFavicon", async (original) => ({
   ...(await original<typeof import("./ProjectFavicon")>()),
@@ -535,6 +542,21 @@ it.each([
   expect(scopes.openDraft).toHaveBeenLastCalledWith(
     expect.objectContaining({ environmentId, projectId: opened?.input.projectId }),
   );
+});
+
+it("names a Cloud workspace as one in Add project's environments, never by its id", async () => {
+  setup();
+  scopes.hasRemote = true;
+  scopes.remoteIsWorkspace = true;
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+
+  const workspace = page.getByRole("option", { name: /Build machine/ });
+  await expect.element(workspace).toHaveTextContent("Build machineCloud workspace");
+  await expect.element(workspace).not.toHaveTextContent("remote");
+  await expect
+    .element(page.getByRole("option", { name: /^This device/ }))
+    .toHaveTextContent("This deviceThis device");
 });
 
 it("starts a grouped project's thread on the checkout whose machine has a usable provider", async () => {
