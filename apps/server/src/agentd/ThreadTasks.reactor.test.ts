@@ -18,6 +18,7 @@ import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestratio
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -111,6 +112,8 @@ const layerFor = (
   listed: { current: ReadonlyArray<AgentdTaskRow> },
   engineRecord: EngineRecord = { rows: [], created: {} },
   details: { current: Partial<AgentdTask> } = { current: {} },
+  onState: (stateDir: string) => Effect.Effect<void, never, FileSystem.FileSystem> = () =>
+    Effect.void,
 ) => {
   const layerDatabase = SqlitePersistence.layerMemory;
   const layerBase = Layer.mergeAll(
@@ -140,7 +143,9 @@ const layerFor = (
     ),
     Layer.provide(Layer.mock(ProcessRunner.ProcessRunner)({})),
     Layer.provide(
-      Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "agentd-thread-tasks-" })),
+      Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "agentd-thread-tasks-" })).pipe(
+        Layer.tap((context) => onState(Context.get(context, ServerConfig.ServerConfig).stateDir)),
+      ),
     ),
     Layer.provide(NodeServices.layer),
     Layer.provideMerge(ThreadTaskWakes.layer),
@@ -442,6 +447,40 @@ it.effect("shows a refused task as needing the person wherever threads are read 
     yield* orchestrator.noteRefusedTasks({ threadId, tasks: [] });
     assert.deepEqual(yield* waits, [false, false, false]);
   }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("keeps a link file it cannot read aside instead of saving over it", () => {
+  let state = "";
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    const files = (yield* fs.readDirectory(state)).filter((name) =>
+      name.startsWith("agentd-thread-tasks.json"),
+    );
+    const aside = files.filter((name) => name.includes(".unreadable-"));
+    assert.lengthOf(aside, 1);
+    assert.equal(yield* fs.readFileString(`${state}/${aside[0]}`), '{"links":[{"id":"hof-old');
+    assert.include(yield* fs.readFileString(`${state}/agentd-thread-tasks.json`), TASK);
+  }).pipe(
+    Effect.provide(
+      Layer.merge(
+        layerFor(listed, undefined, details, (stateDir) =>
+          Effect.gen(function* () {
+            state = stateDir;
+            const fs = yield* FileSystem.FileSystem;
+            yield* fs.writeFileString(
+              `${stateDir}/agentd-thread-tasks.json`,
+              '{"links":[{"id":"hof-old',
+            );
+          }).pipe(Effect.orDie),
+        ),
+        NodeServices.layer,
+      ),
+    ),
+  );
 });
 
 it.effect("tells a refusal later when the thread could not take the turn at first", () => {
