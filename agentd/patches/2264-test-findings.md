@@ -34,3 +34,7 @@ Upstream files:
 
 - `apps/web/src/components/chat/ChatBannerLane.tsx`: shows the banner in place of the generic one.
 - `apps/web/src/components/chat/TimelineWorkEntryRow.tsx`: the words at the failed turn.
+
+## Texts still in English in the other languages
+
+- `apps/web/src/i18n/translations/*.json`, `apps/mobile/src/i18n/translations/*.json`: every text that was still English in `zh.json` is translated there, and the same keys in the nine other languages where they were English too. Product names, units, examples and the settings' search terms stay as they are. The other languages have more English texts, which Chinese has not; those are not touched.
