@@ -8,7 +8,7 @@ import {
 import { msg, type M, mSource } from "gt-react-native";
 
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { listsGatewayCatalog } from "@t3tools/contracts/customGateway";
+import { isAgentOffered, listsGatewayCatalog } from "@t3tools/contracts/customGateway";
 import {
   isEndpointDecidedModel,
   libraosEnterpriseAgent,
@@ -521,7 +521,10 @@ function computeModelOptions(
       !isProviderEnabledForProject(config, provider, projectId) ||
       !provider.installed ||
       provider.auth.status === "unauthenticated" ||
-      (provider.driver === "antigravity" && provider.availability === "unavailable")
+      (provider.driver === "antigravity" && provider.availability === "unavailable") ||
+      // The thread's own agent stays; any other needs to be one the machine offers.
+      (provider.instanceId !== providerInstanceId &&
+        !isAgentOffered(provider, config?.providers ?? [], config?.settings?.providerInstances))
     ) {
       continue;
     }

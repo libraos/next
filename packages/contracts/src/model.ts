@@ -183,6 +183,9 @@ export const DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER: Partial<
   [OPENCODE_DRIVER_KIND]: "opencode/big-pickle",
 };
 
+/** OpenCode's own hosted models: what is sent to one leaves for opencode.ai (core#2263). */
+export const isOpenCodePublicModel = (model: string): boolean => /^opencode(?:-go)?\//.test(model);
+
 export const MODEL_SLUG_ALIASES_BY_PROVIDER: Partial<
   Record<ProviderDriverKind, Record<string, string>>
 > = {

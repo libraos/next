@@ -36,29 +36,36 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
 
 describe("fallbackTextGenerationModelSelection", () => {
-  it("uses Big Pickle when only OpenCode is enabled", () => {
+  it("never picks OpenCode's public models by itself (core#2263)", () => {
     expect(
       fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "opencode"),
-    ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
-    const threadDefault = {
-      instanceId: ProviderInstanceId.make("opencode"),
-      model: "opencode-go/glm-5.3",
+    ).toBeNull();
+    const openCodeOnly = (id: string, model: string) => {
+      const threadDefault = { instanceId: ProviderInstanceId.make(id), model };
+      const providerInstances = {
+        [id]: { driver: ProviderDriverKind.make("opencode"), config: { customModels: [model] } },
+      };
+      return fallbackTextGenerationModelSelection(
+        providerInstances,
+        (instanceId) => instanceId === id,
+        { defaultModelSelection: threadDefault },
+      );
     };
-    const providerInstances = {
-      [threadDefault.instanceId]: {
-        driver: ProviderDriverKind.make("opencode"),
-        config: { customModels: [threadDefault.model] },
-      },
-    };
-    // An exhausted Go quota leaves the custom model unusable but Big Pickle still works.
+    // Picking one for threads is not picking it for text the app writes by itself.
+    expect(openCodeOnly("opencode", "opencode-go/glm-5.3")).toBeNull();
+    // A gateway's model on its OpenCode is not a public one.
+    expect(openCodeOnly("gw-acme-opencode", "gw_acme/coder")).toEqual({
+      instanceId: "gw-acme-opencode",
+      model: "gw_acme/coder",
+    });
+    // Ready with everything else, OpenCode is passed over for a configured agent.
+    const gateway = ProviderInstanceId.make("gw-workspace-claude");
     expect(
       fallbackTextGenerationModelSelection(
-        providerInstances,
-        (instanceId, _driver, model) =>
-          instanceId === "opencode" && !model.startsWith("opencode-go/"),
-        { defaultModelSelection: threadDefault },
+        { [gateway]: { driver: ProviderDriverKind.make("claudeAgent"), config: {} } },
+        (instanceId) => instanceId === "opencode" || instanceId === gateway,
       ),
-    ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
+    ).toEqual({ instanceId: gateway, model: "claude-haiku-5-5" });
   });
   it("replaces the sidebar row layout whole, so an empty one restores the stock layout", () => {
     const custom = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {

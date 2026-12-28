@@ -184,6 +184,11 @@ switch teams, and when you send a chat there and its models are missing; the mod
 no step of yours. If they still haven't appeared, the message box says so: choose **Retry**, and if
 that doesn't help, save the workspace on **Machines**, then wake it. A workspace connected to your own gateway by an older Next
 moves over the next time it connects or wakes, and the LibraOS key it was given is revoked.
+Chat titles, commit messages and other generated text there use a small model of your gateway, or its
+default model when it lists no small one. To use another, choose it on that workspace in
+**Settings → Threads → Text generation model**. The model picker there leaves out agents that aren't
+on your gateway and that nobody set up, such as OpenCode with its free models. Sign in to one, or
+turn it off and on again in **Settings → Providers**, and it is listed.
 The key is named "LibraOS Next in
 workspace" and the workspace's name on the **API keys** page in LibraOS Console, where you can
 revoke it. **Disconnect** and **Remove** revoke it too. If LibraOS refuses, the app names the key,

@@ -650,6 +650,28 @@ describe("instance-scoped model selection", () => {
   });
 });
 
+it("shows OpenCode as the text model only when a person chose it (core#2263)", () => {
+  const openCode = provider({
+    provider: ProviderDriverKind.make("opencode"),
+    instanceId: "opencode",
+    models: ["opencode/big-pickle"],
+  });
+  const claude = provider({ instanceId: "claude_work", models: ["claude-haiku-5-5"] });
+  const settings = settingsWithProviderInstances();
+  // As the server, which never writes with it by itself.
+  expect(resolveAppModelSelectionState(settings, [openCode])).toEqual(NO_PROVIDER_MODEL_SELECTION);
+  expect(resolveAppModelSelectionState(settings, [openCode, claude]).instanceId).toBe(
+    claude.instanceId,
+  );
+  const chosen = createModelSelection(openCode.instanceId, "opencode/big-pickle");
+  expect(
+    resolveAppModelSelectionState({ ...settings, textGenerationModelSelection: chosen }, [
+      openCode,
+      claude,
+    ]),
+  ).toEqual(chosen);
+});
+
 describe("resolveAppModelSelectionState in a project scope", () => {
   it("skips a provider the project turned off", () => {
     const projectId = ProjectId.make("project");

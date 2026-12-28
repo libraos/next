@@ -3,6 +3,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { listsGatewayCatalog } from "@t3tools/contracts/customGateway";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -143,6 +144,9 @@ export const make = Effect.gen(function* () {
               isProviderTextGenerationCapable(provider) &&
               provider.models.find((candidate) => candidate.slug === model)
                 ?.supportsTextGeneration !== false &&
+              // A gateway refuses a model it doesn't list, such as its agent's usual small one.
+              (!listsGatewayCatalog(instanceId) ||
+                provider.models.some((candidate) => candidate.slug === model)) &&
               (operation !== "generateReviewGuide" || investigates(instanceId)) &&
               !exhaustedUsageWindow(provider, now, model)
             );
@@ -159,11 +163,13 @@ export const make = Effect.gen(function* () {
           "Review guides need a coding agent that can read the checkout. None is ready. Pick Codex or Claude as the review guide model in Settings → Source control & issues.",
       });
     }
-    if (selectedDisabled && selection.instanceId === selected.instanceId) {
+    // Signed out, an agent can still post the text to its maker before it is refused (core#2263).
+    const signedOut = unusable && selected?.auth.status === "unauthenticated";
+    if ((selectedDisabled || signedOut) && selection.instanceId === selected.instanceId) {
       return yield* new TextGenerationError({
         operation,
         detail:
-          "No text generation provider is available. Enable a provider that can generate text in Settings → Providers.",
+          "No text generation provider is available. Enable or sign in to a provider that can generate text in Settings → Providers.",
       });
     }
     return yield* installationGate.execute(

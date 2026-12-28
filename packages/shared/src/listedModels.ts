@@ -1,4 +1,5 @@
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { isAgentOffered } from "@t3tools/contracts/customGateway";
 import {
   isManagedDriverAllowed,
   type ManagedPolicySummary,
@@ -61,7 +62,11 @@ export function firstListedModel(
 ): ModelSelection | null {
   const { settings, providers } = source;
   const listed = providers
-    .filter((provider) => isProviderRunnable(source, projectId, provider))
+    .filter(
+      (provider) =>
+        isProviderRunnable(source, projectId, provider) &&
+        isAgentOffered(provider, providers, settings.providerInstances),
+    )
     .flatMap((provider) => {
       const preferences = settings.providerModelPreferences?.[provider.instanceId];
       const hidden = new Set(preferences?.hiddenModels ?? []);

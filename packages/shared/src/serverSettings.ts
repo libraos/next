@@ -4,6 +4,7 @@ import {
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
+  isOpenCodePublicModel,
 } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
@@ -70,7 +71,10 @@ const TEXT_GENERATION_FALLBACK_DRIVERS = [
   "antigravity",
 ].map((driver) => ProviderDriverKind.make(driver));
 
-/** Configured instances come after every default instance, so they only win when no default qualifies. */
+/**
+ * Configured instances come after every default instance, so they only win when no default qualifies.
+ * OpenCode's public models are never an automatic choice: only a person sends text there (core#2263).
+ */
 export function fallbackTextGenerationModelSelection(
   providerInstances: ServerSettings["providerInstances"],
   isEnabled: (instanceId: ProviderInstanceId, driver: ProviderDriverKind, model: string) => boolean,
@@ -102,7 +106,12 @@ export function fallbackTextGenerationModelSelection(
   ];
   for (const [instanceId, driver] of candidates) {
     for (const selection of selectionsFor(instanceId, driver)) {
-      if (isEnabled(instanceId, driver, selection.model)) return selection;
+      if (
+        !isOpenCodePublicModel(selection.model) &&
+        isEnabled(instanceId, driver, selection.model)
+      ) {
+        return selection;
+      }
     }
   }
   return null;

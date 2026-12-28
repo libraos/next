@@ -4,6 +4,7 @@ import {
   type SessionGrantInput,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { isGatewayInstanceId } from "@t3tools/contracts/customGateway";
 import {
   isManagedDriverAllowed,
   isManagedSettingPath,
@@ -475,7 +476,10 @@ export function withGenericProviderEnvironment(
   ]);
 }
 
-/** The enabled, available provider that writes text such as titles: the chosen one, else the first. */
+/**
+ * The enabled, available provider that writes text such as titles: the chosen one, else the first.
+ * OpenCode off a gateway is only ever chosen, as in `fallbackTextGenerationModelSelection`.
+ */
 export function resolveTextGenerationProvider(
   instanceId: ProviderInstanceId,
   providers: ReadonlyArray<ServerProvider>,
@@ -486,7 +490,12 @@ export function resolveTextGenerationProvider(
       provider.enabled &&
       provider.availability !== "unavailable",
   );
-  return usable.find((provider) => provider.instanceId === instanceId) ?? usable[0];
+  return (
+    usable.find((provider) => provider.instanceId === instanceId) ??
+    usable.find(
+      (provider) => provider.driver !== "opencode" || isGatewayInstanceId(provider.instanceId),
+    )
+  );
 }
 
 /**

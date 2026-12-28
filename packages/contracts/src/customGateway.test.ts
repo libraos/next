@@ -10,6 +10,7 @@ import {
   customGatewayIdOfInstance,
   defaultGatewayName,
   customGatewayWorkerUrl,
+  isAgentOffered,
   isGatewayInstanceId,
   listsGatewayCatalog,
   usageHeldMessage,
@@ -153,5 +154,33 @@ describe("usageHeldMessage", () => {
     expect(usageHeldMessage("gw-company-claude", `API Error: 429 ${owner}`)).toBeNull();
     expect(usageHeldMessage("libraosClaude", `API Error: 429 ${owner}`)).toBeNull();
     expect(usageHeldMessage("claudeAgent", "429 usage_held")).toBeNull();
+  });
+});
+
+describe("isAgentOffered", () => {
+  const agent = (instanceId: string, status: string, anonymous?: boolean) =>
+    ({ instanceId, auth: { status, ...(anonymous ? { anonymous } : {}) } }) as never;
+  const openCode = agent("opencode", "authenticated", true);
+  const gateway = agent("gw-workspace-claude", "unknown");
+
+  it("leaves out what nobody set up, in a workspace on its own gateway only (core#2263)", () => {
+    const codex = agent("codex", "unauthenticated");
+    const unchecked = agent("claudeAgent", "unknown");
+    const signedIn = agent("claudeAgent", "authenticated");
+    const providers = [codex, unchecked, openCode, gateway];
+    const offered = (provider: never, configured = {}) =>
+      isAgentOffered(provider, providers, configured);
+    expect([openCode, codex, unchecked].map((each) => offered(each))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    // The gateway's own, even before their first check, and an agent the person signed in to.
+    expect([gateway, signedIn].map((each) => offered(each))).toEqual([true, true]);
+    expect(offered(openCode, { opencode: { driver: "opencode", enabled: true } })).toBe(true);
+    // On the person's own computer, with or without a gateway added there, nothing changes.
+    for (const others of [[], [agent("gw-acme-claude", "authenticated")]])
+      for (const each of [openCode, codex, unchecked])
+        expect(isAgentOffered(each, [codex, unchecked, openCode, ...others], {})).toBe(true);
   });
 });

@@ -95,6 +95,26 @@ describe("scheduledTaskDefaultModel", () => {
     });
   });
 
+  it("starts on a workspace's own gateway, not on an agent nobody set up (core#2263)", () => {
+    const openCode = provider(
+      ProviderInstanceId.make("opencode"),
+      [{ slug: "opencode/big-pickle", isDefault: true }],
+      { driver: "opencode", auth: { status: "authenticated", anonymous: true } },
+    );
+    const gateway = ProviderInstanceId.make("gw-workspace-claude");
+    const workspace = {
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: { [gateway]: { driver: "claudeAgent" } },
+      },
+      providers: [openCode, provider(gateway, [{ slug: "opus" }])],
+    } as unknown as ServerConfig;
+    expect(scheduledTaskDefaultModel(workspace, null)).toEqual({
+      instanceId: gateway,
+      model: "opus",
+    });
+  });
+
   it("skips a saved default the user hid, unless it is a custom model", () => {
     const withSavedDefault = (isCustom: boolean) =>
       ({

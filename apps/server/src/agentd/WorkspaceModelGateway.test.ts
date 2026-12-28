@@ -5,7 +5,9 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -24,6 +26,7 @@ import {
   WorkspaceModelGateway,
   workspaceDefaultModel,
   workspaceKeyRoute,
+  workspaceTextModel,
 } from "./WorkspaceModelGateway.ts";
 
 const GATEWAY = "https://gateway.example.com";
@@ -164,6 +167,94 @@ describe("workspaceDefaultModel", () => {
   });
 });
 
+describe("workspaceTextModel", () => {
+  const listing = (driver: string, slugs?: ReadonlyArray<string>, enabled = true) => ({
+    driver: ProviderDriverKind.make(driver),
+    enabled,
+    config: slugs === undefined ? {} : { customModels: slugs.map((slug) => ({ slug })) },
+  });
+  const settingsWith = (
+    providerInstances: Record<string, unknown>,
+    chosen: Partial<ServerSettings> = {},
+  ) => ({ ...DEFAULT_SERVER_SETTINGS, providerInstances, ...chosen }) as ServerSettings;
+  const on = (instanceId: string, model: string) => ({
+    instanceId: ProviderInstanceId.make(instanceId),
+    model,
+  });
+  const claude = on("gw-workspace-claude", "claude-haiku-5-5");
+
+  it("takes a small Claude model the gateway lists, else a small GPT model, else the default", () => {
+    const codex = listing("codex", ["gpt-5.6-sol", "gpt-realtime-mini", "openai/gpt-5.6-mini"]);
+    const dear = listing("claudeAgent", ["claude-fable-5-2", "claude-opus-5-6"]);
+    const both = {
+      "gw-workspace-claude": listing("claudeAgent", [
+        "claude-opus-5-6",
+        "anthropic/claude-3-haiku",
+        "anthropic/claude-haiku-5-5",
+      ]),
+      "gw-workspace-codex": codex,
+    };
+    expect(workspaceTextModel(settingsWith(both), null)).toEqual(
+      on("gw-workspace-claude", "anthropic/claude-haiku-5-5"),
+    );
+    const noHaiku = { "gw-workspace-claude": dear, "gw-workspace-codex": codex };
+    expect(workspaceTextModel(settingsWith(noHaiku), null)).toEqual(
+      on("gw-workspace-codex", "openai/gpt-5.6-mini"),
+    );
+    // Neither is small: the workspace's default, never a model the gateway doesn't list.
+    const large = {
+      "gw-workspace-claude": dear,
+      "gw-workspace-codex": listing("codex", ["gpt-5.6-sol"]),
+    };
+    expect(workspaceTextModel(settingsWith(large), null)).toEqual(
+      on("gw-workspace-claude", "claude-opus-5-6"),
+    );
+    const threads = on("gw-workspace-codex", "gpt-5.6-sol");
+    expect(
+      workspaceTextModel(settingsWith(large, { defaultModelSelection: threads }), null),
+    ).toEqual(threads);
+    // Threads on an agent off the gateway don't take text there.
+    const own = { ...large, claudeAgent: listing("claudeAgent") };
+    const ownThreads = { defaultModelSelection: on("claudeAgent", "claude-opus-5-6") };
+    expect(workspaceTextModel(settingsWith(own, ownThreads), null)).toEqual(
+      on("gw-workspace-claude", "claude-opus-5-6"),
+    );
+    // An agent that is off runs nothing, and with no agents yet there is nothing to choose.
+    const off = {
+      ...both,
+      "gw-workspace-claude": listing("claudeAgent", ["claude-haiku-5-5"], false),
+    };
+    expect(workspaceTextModel(settingsWith(off), null)?.instanceId).toBe("gw-workspace-codex");
+    expect(workspaceTextModel(settingsWith({}), null)).toBeNull();
+  });
+
+  it("keeps a choice the person made that still works, and replaces one that went", () => {
+    const instances = {
+      "gw-workspace-claude": listing("claudeAgent", ["claude-opus-5-6", "claude-haiku-5-5"]),
+      "gw-workspace-opencode": listing("opencode"),
+    };
+    const chose = (selection: ModelSelection, made: ModelSelection | null = claude) =>
+      workspaceTextModel(
+        settingsWith(instances, { textGenerationModelSelection: selection }),
+        made,
+      );
+    // On the gateway, on an agent of the person's own, and OpenCode's public model itself.
+    expect(chose(on("gw-workspace-claude", "claude-opus-5-6"), null)).toBeNull();
+    expect(chose(on("gw-workspace-opencode", "gw_workspace/coder"), null)).toBeNull();
+    expect(chose(on("claudeAgent", "claude-sonnet-5-6"), null)).toBeNull();
+    expect(chose(on("opencode", "opencode/big-pickle"), null)).toBeNull();
+    // Settings hold the built-in default and the same model picked by hand alike: it is replaced
+    // once, and stands when it comes back.
+    const { textGenerationModelSelection: builtIn } = DEFAULT_SERVER_SETTINGS;
+    expect(chose(builtIn, null)).toEqual(claude);
+    expect(chose(builtIn)).toBeNull();
+    // Models the gateway no longer lists, and an agent that is gone.
+    expect(chose(on("gw-workspace-claude", "claude-haiku-4-5"))).toEqual(claude);
+    expect(chose(builtIn, on("gw-workspace-claude", "claude-haiku-4-5"))).toEqual(claude);
+    expect(chose(on("libraosClaude", "claude-haiku-5-5"))).toEqual(claude);
+  });
+});
+
 describe("WorkspaceModelGateway", () => {
   /** A workspace's home and this server's state, with Engine's settings as `route` says. */
   const workspace = Effect.gen(function* () {
@@ -177,10 +268,20 @@ describe("WorkspaceModelGateway", () => {
     const synced = yield* Queue.unbounded<{ readonly url: string; readonly key: string }>();
     const answers: Array<CustomGatewaySync> = [];
     let dropped = 0;
+    const settings = yield* Layer.build(
+      ServerSettingsService.layerTest({
+        providerInstances: {
+          [ProviderInstanceId.make("gw-workspace-claude")]: {
+            driver: ProviderDriverKind.make("claudeAgent"),
+            config: { customModels: [{ slug: "claude-opus-5-6" }, { slug: "claude-haiku-5-5" }] },
+          },
+        },
+      }),
+    ).pipe(Effect.map((context) => Context.get(context, ServerSettingsService)));
     const start = Effect.gen(function* () {
       const context = yield* Layer.build(
         Layer.effect(WorkspaceModelGateway, make(Effect.sync(() => route))).pipe(
-          Layer.provide(ServerSettingsService.layerTest({})),
+          Layer.provide(Layer.succeed(ServerSettingsService, settings)),
           Layer.provide(ServerConfig.layerTest(home, NodePath.join(home, "t3"))),
         ),
       ).pipe(
@@ -207,6 +308,7 @@ describe("WorkspaceModelGateway", () => {
       keyFile,
       synced,
       answers,
+      settings,
       start,
       dropped: () => dropped,
       setRoute: (next: EngineWorkerRoute | null) => void (route = next),
@@ -221,12 +323,40 @@ describe("WorkspaceModelGateway", () => {
     };
   });
 
+  it.effect("gives a workspace from an earlier version its text model, and only once", () =>
+    Effect.gen(function* () {
+      const { start, keyFile, mark, answers, setRoute, settings } = yield* workspace;
+      const textModel = settings.getSettings.pipe(
+        Effect.map((current) => current.textGenerationModelSelection),
+      );
+      mark(GATEWAY);
+      NodeFS.writeFileSync(keyFile, "cgwk-one\n");
+      // Its agents are there already, so this waits for neither LibraOS Engine nor the gateway.
+      setRoute(null);
+      expect(yield* (yield* start).sync).toBe("unknown");
+      expect(yield* textModel).toEqual({
+        instanceId: "gw-workspace-claude",
+        model: "claude-haiku-5-5",
+      });
+      // The person signs in to Codex and picks its small model, which is also the built-in default.
+      const { textGenerationModelSelection: codex } = DEFAULT_SERVER_SETTINGS;
+      yield* settings.updateSettings({ textGenerationModelSelection: codex });
+      setRoute(engineRoute(keyFile));
+      answers.push({ kind: "unchanged" }, { kind: "unchanged" });
+      expect(yield* (yield* start).sync).toBe("ready");
+      expect(yield* textModel).toEqual(codex);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("does nothing on a server no computer told it is on its own gateway", () =>
     Effect.gen(function* () {
-      const { start, keyFile, synced, dropped } = yield* workspace;
+      const { start, keyFile, synced, dropped, settings } = yield* workspace;
       NodeFS.writeFileSync(keyFile, "cgwk-one\n");
       const service = yield* start;
       expect(yield* service.sync).toBe("off");
+      expect((yield* settings.getSettings).textGenerationModelSelection).toEqual(
+        DEFAULT_SERVER_SETTINGS.textGenerationModelSelection,
+      );
       expect(yield* Queue.size(synced)).toBe(0);
       expect(dropped()).toBe(0);
     }).pipe(Effect.scoped),
