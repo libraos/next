@@ -18,8 +18,10 @@ import { parseRelayUrl, relayEndpoint, relayErrorCode } from "./relayApi.ts";
 import {
   LIBRAOS_RELAY_TOKEN_SECRET,
   listPendingRelayDevices,
+  listRelayDevices,
   listRelaySessionLinks,
   loadOrCreateHostKey,
+  type RelayDevice,
   readRelayConfig,
   readRelayPreferences,
   removeAccountRelayDevices,
@@ -311,30 +313,48 @@ export const setLibraosActivityPublishing = Effect.fn("LibraosRelay.setActivityP
 
 /**
  * Signing out of LibraOS: the Console's relay, its account phones and what is published go; code
- * pairings and a hand-set relay stay. Returns the account phones' sessions for the caller to end,
- * since a phone on the same network reaches this computer without the relay.
+ * pairings and a hand-set relay stay. `endSession` ends an account phone's session here, since a
+ * phone on the same network reaches this computer without the relay. After a failure, calling it
+ * again goes on with what is left.
  */
-export const forgetLibraosRelay = Effect.fn("LibraosRelay.forget")(function* (stateDir: string) {
+export const forgetLibraosRelay = Effect.fn("LibraosRelay.forget")(function* <E = never>(
+  stateDir: string,
+  endSession: (sessionId: string) => Effect.Effect<unknown, E> = () => Effect.void,
+) {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
-  const sessionIds = yield* Effect.tryPromise({
-    try: async () => {
-      const config = await readRelayConfig(stateDir).catch(() => null);
-      // None: a LibraOS relay whose token is already gone, or settings no relay can use.
-      if (config === null || config.source === "libraos") await removeRelayConfig(stateDir);
-      const removed = await removeAccountRelayDevices(stateDir);
-      for (const pending of await listPendingRelayDevices(stateDir)) {
-        await removePendingRelayDevice(stateDir, pending.deviceId);
-      }
-      const hashes = new Set(removed.flatMap((device) => device.pairingCodeHash ?? []));
-      const links = (await listRelaySessionLinks(stateDir)).filter((link) =>
-        hashes.has(link.pairingCodeHash),
-      );
-      for (const link of links) await removeRelaySessionLink(stateDir, link.sessionId);
-      return links.map((link) => link.sessionId);
-    },
-    catch: () =>
-      new LibraosRelayError({ message: "Could not remove the relay settings.", notAllowed: false }),
+  const files = <A>(run: () => Promise<A>) =>
+    Effect.tryPromise({
+      try: run,
+      catch: () =>
+        new LibraosRelayError({
+          message: "Could not remove the relay settings.",
+          notAllowed: false,
+        }),
+    });
+  const endSessionsOf = Effect.fnUntraced(function* (devices: ReadonlyArray<RelayDevice>) {
+    const hashes = new Set(
+      devices.flatMap((device) =>
+        device.kind === "account" ? (device.pairingCodeHash ?? []) : [],
+      ),
+    );
+    for (const link of yield* files(() => listRelaySessionLinks(stateDir))) {
+      if (!hashes.has(link.pairingCodeHash)) continue;
+      yield* endSession(link.sessionId);
+      yield* files(() => removeRelaySessionLink(stateDir, link.sessionId));
+    }
   });
+  yield* files(async () => {
+    const config = await readRelayConfig(stateDir).catch(() => null);
+    // None: a LibraOS relay whose token is already gone, or settings no relay can use.
+    if (config === null || config.source === "libraos") await removeRelayConfig(stateDir);
+    for (const pending of await listPendingRelayDevices(stateDir)) {
+      await removePendingRelayDevice(stateDir, pending.deviceId);
+    }
+  });
+  // The sessions before the devices: only the device says whose a session is. Again after them,
+  // for one a phone made in between.
+  yield* endSessionsOf(yield* files(() => listRelayDevices(stateDir)));
+  yield* endSessionsOf(yield* files(() => removeAccountRelayDevices(stateDir)));
   yield* Effect.forEach(
     [
       LIBRAOS_RELAY_TOKEN_SECRET,
@@ -345,5 +365,4 @@ export const forgetLibraosRelay = Effect.fn("LibraosRelay.forget")(function* (st
     ],
     (name) => secrets.remove(name),
   ).pipe(Effect.ignore);
-  return sessionIds;
 });

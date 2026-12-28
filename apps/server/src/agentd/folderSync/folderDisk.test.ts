@@ -365,11 +365,17 @@ it.layer(layerNode)("folderDisk", (it) => {
               const stem = `${how}, ${op}, ${code}, ${call}`;
               const path = `${stem}.txt`;
               yield* put(path, "old");
-              const editor = yield* fs.open(at(path), { flag: "r+" });
+              const program = yield* Scope.fork(yield* Effect.scope);
+              const editor = yield* fs.open(at(path), { flag: "r+" }).pipe(Scope.provide(program));
+              // Windows replaces no file that is open, so an editor closes it there first.
+              const letGo = ON_WINDOWS ? Scope.close(program, Exit.void) : Effect.void;
               const save =
                 how === "in place"
                   ? editor.writeAll(text("new"))
-                  : put(".new", "new").pipe(Effect.andThen(fs.rename(at(".new"), at(path))));
+                  : letGo.pipe(
+                      Effect.andThen(put(".new", "new")),
+                      Effect.andThen(fs.rename(at(".new"), at(path))),
+                    );
               let calls = 0;
               faults.before = () =>
                 ++calls === call

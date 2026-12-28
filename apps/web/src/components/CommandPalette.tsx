@@ -268,6 +268,7 @@ import {
   reduceCommandPaletteSearchState,
   type SearchOverlayMode,
 } from "./CommandPalette.logic";
+import { EnvironmentIdLine } from "./agentd/EnvironmentIdLine";
 import { resolveEnvironmentOptionLabel } from "./BranchToolbar.logic";
 import { CommandPaletteContent, type PendingInputSelection } from "./CommandPaletteContent";
 import {
@@ -1550,11 +1551,15 @@ function OpenCommandPaletteDialog(props: {
     value,
     searchTerms: [option.label, option.environmentId, option.isPrimary ? "this device" : ""],
     title: option.label,
-    description: option.isConnected
-      ? option.isPrimary
-        ? gt`This device`
-        : option.environmentId
-      : option.status,
+    description: option.isConnected ? (
+      option.isPrimary ? (
+        gt`This device`
+      ) : (
+        <EnvironmentIdLine environmentId={option.environmentId} />
+      )
+    ) : (
+      option.status
+    ),
     disabled: !option.isConnected,
     icon: <EnvironmentMachineIcon kind={option.machine} className={ITEM_ICON_CLASS} />,
     pin: {

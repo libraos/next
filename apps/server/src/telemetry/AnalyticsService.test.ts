@@ -167,7 +167,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
       const batches = yield* sentBy(
         (analytics) =>
           Effect.gen(function* () {
-            assert.equal((yield* analytics.status).effectiveTier, "off");
+            // Says why in a field of its own: no variable's name reaches a person's screen.
+            assert.deepEqual(yield* analytics.status, {
+              effectiveTier: "off",
+              configuredTier: "full",
+              lockedBy: "environment",
+              noEndpoint: true,
+            });
             assert.isFalse(yield* analytics.record("provider.turn.completed", TURN));
             yield* TestClock.adjust("1 minute");
             yield* analytics.flush;

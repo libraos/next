@@ -9,9 +9,10 @@ import {
 } from "@t3tools/contracts/auth";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerProvider, ServerTelemetryStatus } from "@t3tools/contracts/server";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -226,7 +227,9 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 
 import { WELCOME_ROLE_KEY, welcomeImportSelectionKey } from "../../onboarding/welcomeState";
 import { setupStepChoicesKey } from "../agentd/setupSteps.logic";
+import { primaryTelemetryLockAtom } from "../../lib/telemetryFleet";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { TelemetrySettings } from "../settings/TelemetrySettings";
 import { WelcomePage } from "./WelcomePage";
 
 const primaryId = EnvironmentId.make("primary");
@@ -463,6 +466,48 @@ it("asks for a field; Legal shows sign-in and connectors with no agent, project 
   expect(state.completeOnboarding).toHaveBeenCalledOnce();
   expect(state.onDone).toHaveBeenCalledOnce();
   expect(state.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/plugins" }));
+});
+
+it("says in plain words that no usage data is sent without an endpoint, and names a lock someone set", async () => {
+  using _now = setup();
+  const plain = "LibraOS Next sends no usage data unless an analytics endpoint is configured.";
+  const lockedOff = (status: Partial<ServerTelemetryStatus>) =>
+    AtomRegistry.make({
+      initialValues: [
+        [
+          primaryTelemetryLockAtom,
+          {
+            environmentId: primaryId,
+            label: "primary",
+            state: "locked",
+            status: {
+              effectiveTier: "off",
+              configuredTier: "minimal",
+              lockedBy: "environment",
+              ...status,
+            },
+          },
+        ],
+      ],
+    });
+  const shown = async (status: Partial<ServerTelemetryStatus>) => {
+    await using screen = await render(
+      <RegistryContext.Provider value={lockedOff(status)}>
+        <WelcomePage environmentId={primaryId} onDone={state.onDone} />
+        <TelemetrySettings />
+      </RegistryContext.Provider>,
+    );
+    await expect.element(screen.getByText("Learn more")).toBeVisible();
+    return pageText();
+  };
+
+  const unconfigured = await shown({ noEndpoint: true });
+  expect(unconfigured.split(plain)).toHaveLength(3);
+  expect(unconfigured).not.toMatch(/Locked|POSTHOG/u);
+  const locked = await shown({ lockDetail: "DO_NOT_TRACK" });
+  expect(locked).toContain("Telemetry is off on this computer. Locked by DO_NOT_TRACK.");
+  expect(locked.match(/Locked by DO_NOT_TRACK\./gu)).toHaveLength(2);
+  expect(locked).not.toContain(plain);
 });
 
 it("Skip and Other get the plain LibraOS setup", async () => {

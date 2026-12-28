@@ -781,6 +781,11 @@ export const ServerTelemetryStatus = Schema.Struct({
   /** The environment variable (such as `DO_NOT_TRACK`) or the policy's organization. */
   lockDetail: Schema.optionalKey(TrimmedNonEmptyString),
   /**
+   * agentd: true when the host is locked off only because no analytics endpoint is configured.
+   * Nobody set this lock, so clients say that instead of naming who locked it.
+   */
+  noEndpoint: Schema.optionalKey(Schema.Boolean),
+  /**
    * True while a desktop host waits for the user's login shell, which can hold an opt-out.
    * Nothing leaves the host until then. Not a saved choice and not a lock.
    */

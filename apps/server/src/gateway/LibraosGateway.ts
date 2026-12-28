@@ -79,6 +79,7 @@ import {
 } from "../agentd/GatewayMcp.ts";
 import { EnvironmentAuth } from "../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { PUBLISH_AGENT_ACTIVITY_SECRET } from "../cloud/config.ts";
 import { getOrCreateEnvironmentKeyPairFromSecretStore } from "../cloud/environmentKeys.ts";
 import * as ServerConfig from "../config.ts";
 import {
@@ -122,7 +123,11 @@ import {
 } from "./gatewayCredits.ts";
 import { bindProofKey, forgetProofKey, readProofKey } from "./deviceProofKey.ts";
 import { forgetDeviceSession, keepDeviceSession, readDeviceSession } from "./deviceSession.ts";
-import { askGatewayModels, enterpriseMarkerFile } from "./gatewayKeyModels.ts";
+import {
+  askGatewayModels,
+  enterpriseMarkerFile,
+  type GatewayModelsAnswer,
+} from "./gatewayKeyModels.ts";
 import { gatewayAgentsPendingFile, handedGatewayKeyFile } from "./handedGatewayKey.ts";
 import {
   GATEWAY_INSTANCE_IDS,
@@ -322,6 +327,8 @@ interface PendingSignIn {
   readonly fiber: Fiber.Fiber<unknown, unknown>;
 }
 
+type KeyRefusal = Extract<GatewayModelsAnswer, { readonly kind: "refused" }>;
+
 /** The connection a sign-in replaces, as it was, so a failed one can put it back. */
 interface KeptConnection {
   readonly key: string;
@@ -336,7 +343,7 @@ interface KeptConnection {
   readonly piFiles: ReadonlyArray<readonly [name: string, text: string | null]> | null;
   readonly models: ReadonlyArray<LibraosGatewayModel> | null;
   readonly modelsUnavailable: string | null;
-  readonly refusal: string | null;
+  readonly refusal: KeyRefusal | null;
   readonly notice: string | null;
 }
 
@@ -465,7 +472,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   // Why `models` is still unknown after the Gateway was asked; null before that or once it answers.
   const modelsUnavailable = yield* Ref.make<string | null>(null);
   const agentdSetup = yield* Ref.make<LibraosGatewayAgentdSetup | null>(null);
-  const refusal = yield* Ref.make<string | null>(null);
+  const refusal = yield* Ref.make<KeyRefusal | null>(null);
   const keyChanges = yield* PubSub.unbounded<void>();
   yield* Effect.addFinalizer(() => PubSub.shutdown(keyChanges));
   const accountChanges = yield* PubSub.unbounded<void>();
@@ -952,7 +959,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       models: list ?? [],
       modelsUnavailable: unavailable,
       agentd: yield* Ref.get(agentdSetup),
-      refusal: yield* Ref.get(refusal),
+      refusal: (yield* Ref.get(refusal))?.message ?? null,
       account: account === null ? null : clientAccount(account),
       enterprise: yield* Ref.get(enterprise),
       ...((yield* Ref.get(enterpriseUnread)) ? { enterpriseUnread: true } : {}),
@@ -1282,6 +1289,24 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     else yield* probeMcp(kept.key);
   });
 
+  // Signing out of LibraOS also ends remote access through it, and the sessions of the phones that
+  // came in through the account; the person's off choice stays.
+  const endRemoteAccess = <E>(end: (sessionId: string) => Effect.Effect<unknown, E>) =>
+    FiberHandle.clear(relayRegistration).pipe(
+      Effect.andThen(forgetLibraosRelay(stateDir, end)),
+      withSecrets,
+    );
+  const endSession = (sessionId: string) =>
+    Option.isNone(auth)
+      ? Effect.void
+      : auth.value.revokeSession(AuthSessionId.make(sessionId)).pipe(Effect.asVoid);
+  // For another person's sign-in, which a sign-out would come before: unlike there, whatever can't
+  // be ended fails it, since it would be left on the next person's computer.
+  const endAccessOfLastAccount = endRemoteAccess(endSession).pipe(
+    Effect.andThen(secrets.remove(PUBLISH_AGENT_ACTIVITY_SECRET)),
+    Effect.catch(storageFailure("end the last account's remote access")),
+  );
+
   const connectKey = Effect.fn("LibraosGateway.connectKey")(function* (
     raw: string,
     account: StoredAccount | null,
@@ -1317,6 +1342,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
             : null;
         // Defaults only for a first sign-in, or one whose agents still wait to be added.
         const rekeyFrom = kept !== null && !kept.pending ? kept.key : null;
+        // Before the new key is used here, so that a failure leaves the last one connected.
+        if (
+          kept !== null &&
+          (yield* readAccount)?.email.toLowerCase() !== account?.email.toLowerCase()
+        ) {
+          yield* endAccessOfLastAccount;
+        }
         yield* fs
           .remove(handedFile, { force: true })
           .pipe(Effect.catch(storageFailure("forget the handed LibraOS Gateway key")));
@@ -1457,7 +1489,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
             if (list !== null) {
               yield* Ref.set(models, list);
               yield* Ref.set(modelsUnavailable, null);
-              yield* Ref.set(refusal, answer.kind === "refused" ? answer.message : null);
+              yield* Ref.set(refusal, answer.kind === "refused" ? answer : null);
             }
             // A plan that changed while the Gateway did not answer splits the list it gave last.
             const known = list ?? (planChanged ? yield* Ref.get(models) : null);
@@ -1719,23 +1751,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     if (current !== null) yield* Fiber.interrupt(current.fiber);
   });
 
-  // Signing out of LibraOS also ends remote access through it, and the sessions of the phones that
-  // came in through the account; the person's off choice stays.
   const signOutLocal = (lastNotice: string | null) =>
-    Effect.all([FiberHandle.clear(relayRegistration), FiberSet.clear(cloudKeyCleanup)]).pipe(
-      Effect.andThen(forgetLibraosRelay(stateDir)),
-      Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
-      Effect.tap((sessionIds) =>
-        Option.isNone(auth)
-          ? Effect.void
-          : Effect.forEach(
-              sessionIds,
-              (sessionId) =>
-                auth.value.revokeSession(AuthSessionId.make(sessionId)).pipe(Effect.ignore),
-              { discard: true },
-            ),
+    FiberSet.clear(cloudKeyCleanup).pipe(
+      Effect.andThen(
+        endRemoteAccess((session) => endSession(session).pipe(Effect.ignore)).pipe(
+          Effect.catch(storageFailure("remove the relay settings")),
+        ),
       ),
-      Effect.catch(storageFailure("remove the relay settings")),
       Effect.andThen(lock.withPermits(1)(removeLocal(lastNotice))),
       Effect.tap(
         settleCompany.pipe(
@@ -1966,6 +1988,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     return yield* signOutLocal(revoked);
   });
 
+  // Whether the connected key was revoked (401), and not refused for what it may not do (403): by
+  // the Gateway's answer now, or its last one while it can't be reached.
+  const keyRevoked = refreshModels.pipe(
+    Effect.andThen(Ref.get(refusal)),
+    Effect.map((refused) => refused?.status === 401),
+  );
+
   const signInStart: LibraosGateway["Service"]["signInStart"] = Effect.fn(
     "LibraosGateway.signInStart",
   )(function* (purpose) {
@@ -1986,7 +2015,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       account !== null &&
       (account.accountId !== undefined || (yield* Ref.get(enterprise))) &&
       (yield* companySignIn) === "other";
-    if (purpose === "connect" && connected && !ofAnother && !(yield* needsSignInAgain(account))) {
+    if (
+      purpose === "connect" &&
+      connected &&
+      !ofAnother &&
+      !(yield* needsSignInAgain(account)) &&
+      !(yield* keyRevoked)
+    ) {
       return yield* fail("LibraOS Gateway is already connected. Disconnect it first.");
     }
     if (purpose === "revoke" && (!connected || (yield* readAccount) === null)) {

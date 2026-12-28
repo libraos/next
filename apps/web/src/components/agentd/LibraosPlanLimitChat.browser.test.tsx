@@ -68,7 +68,12 @@ const credits = (overage: boolean): LibraosGatewayOwnerCredits => ({
 function stoppedThread(
   name: string,
   instanceId: ProviderInstanceId,
-  failure: { readonly message: string; readonly code: string; readonly resetAt: string | null },
+  failure: {
+    readonly message: string;
+    readonly code: string;
+    readonly resetAt: string | null;
+    readonly class?: "permission_error";
+  },
 ) {
   const history = threadWithHistory(name, 1, { instanceId, model: MODEL });
   const run = { ...history.runs[0]!, status: "failed" as const };
@@ -170,6 +175,78 @@ it("an owner whose Claude Code turn stopped at the plan's limit turns on credits
       expect.objectContaining({ manualContinuationOfRunId: run.id }),
     ),
   );
+});
+
+it("an ended LibraOS sign-in says to sign in again and does it from the chat; the person's own agent keeps its text", async () => {
+  const refused = (requestId: string) =>
+    `unexpected status 401 Unauthorized: This API key is not valid. It may have been revoked or rotated., url: http://127.0.0.1:4100/v1/responses, request id: ${requestId}`;
+  const failure = { code: "unauthorized", resetAt: null, class: "permission_error" } as const;
+  const libraos = ProviderInstanceId.make("libraosCodex");
+  const ended = stoppedThread("sign-in-ended", libraos, {
+    ...failure,
+    message: refused("req-libraos-1"),
+  });
+  const own = stoppedThread("own-key-refused", ProviderInstanceId.make(CODEX_PROVIDER.instanceId), {
+    ...failure,
+    message: refused("req-own-2"),
+  });
+  using _environment = installFakeEnvironment([ended.thread, own.thread], {
+    providers: [CODEX_PROVIDER, { ...CODEX_PROVIDER, instanceId: libraos }],
+  });
+  using _status = connected();
+  const started = vi.fn();
+  using _start = answerRpc(WS_METHODS.libraosGatewaySignInStart, () =>
+    Effect.sync(() => {
+      started();
+      return {
+        purpose: "connect" as const,
+        userCode: "ABCD-EFGH",
+        verificationUri: "https://console.libraos.com/device",
+        verificationUriComplete: "https://console.libraos.com/device?code=ABCD-EFGH",
+        expiresAt: 4_070_908_800_000,
+      };
+    }),
+  );
+  const approved = Promise.withResolvers<void>();
+  using _wait = answerRpc(WS_METHODS.libraosGatewaySignInWait, () =>
+    Effect.promise(() => approved.promise).pipe(
+      Effect.as({
+        connected: true,
+        models: [{ id: MODEL }],
+        agentd: null,
+        account: null,
+        signIn: null,
+        notice: null,
+      }),
+    ),
+  );
+  using _open = vi.spyOn(window, "open").mockReturnValue(null);
+  const router = threadRouter(ended.thread.id);
+  await using _app = await openApp(router);
+
+  // Once in the banner, which signs in, and once at the turn that failed.
+  const words = page.getByTestId("libraos-sign-in-ended");
+  await expect.poll(() => words.all().length).toBe(2);
+  for (const place of words.all()) {
+    // The whole text: the agent's raw words wait behind "Show full error".
+    await expect
+      .element(place)
+      .toHaveTextContent(
+        "Your LibraOS sign-in has ended.Sign in again, then send your message once more.Request ID: req-libraos-1Show full error",
+      );
+  }
+  await words.first().getByRole("button", { name: "Show full error" }).click();
+  await expect.element(page.getByText(refused("req-libraos-1"), { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign in to LibraOS" }).click();
+  await expect.element(page.getByText("ABCD-EFGH")).toBeVisible();
+  expect(started).toHaveBeenCalledOnce();
+  approved.resolve();
+  await expect.poll(() => words.all().length).toBe(1);
+
+  await router.navigate({ to: `/${ENVIRONMENT_ID}/${own.thread.id}` });
+  await expect.element(page.getByText(refused("req-own-2")).first()).toBeVisible();
+  expect(words.all()).toHaveLength(0);
 });
 
 it("in a workspace on the company gateway, says the gateway's hold once, reads the plan again, and names the plan as what pays", async () => {

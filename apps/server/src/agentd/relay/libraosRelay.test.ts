@@ -44,6 +44,7 @@ import * as RelayHostLayer from "./relayHostLayer.ts";
 import { addRelayToPairingUrl, withRelayRoute } from "./relayPairing.ts";
 import { makeRelayHostRpc } from "./relayHostRpc.ts";
 import {
+  linkAccountCredential,
   linkRelaySession,
   loadOrCreateHostKey,
   readRelayConfig,
@@ -458,9 +459,17 @@ describe("remote access through the LibraOS Console's relay", () => {
           );
           yield* Effect.promise(() => back.mux.ping());
 
-          // Signing out of LibraOS removes the relay and the account's phones, and names their
-          // sessions here so they end too, however the phone reaches this computer.
-          expect(yield* forgetLibraosRelay(stateDir)).toEqual(["session-jo"]);
+          // Signing out of LibraOS removes the relay and the account's phones, and ends their
+          // sessions here, however the phone reaches this computer; one made meanwhile too.
+          const ended: Array<string> = [];
+          yield* forgetLibraosRelay(stateDir, (sessionId) =>
+            Effect.promise(async () => {
+              if (ended.push(sessionId) > 1) return;
+              await linkAccountCredential(stateDir, phone.deviceId, "pairing-credential-2");
+              await linkRelaySession(stateDir, "pairing-credential-2", "session-jo-2");
+            }),
+          );
+          expect(ended).toEqual(["session-jo", "session-jo-2"]);
           expect(yield* Effect.promise(() => readRelayConfig(stateDir))).toBeNull();
           const after = yield* Effect.promise(() => readRelayOverview(stateDir));
           expect(after.devices).toEqual([]);

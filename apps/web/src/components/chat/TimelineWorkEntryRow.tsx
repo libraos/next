@@ -12,6 +12,7 @@ import {
   type OrchestrationV2ThreadReference,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
+import { libraosSignInEnded } from "@t3tools/contracts/libraosGateway";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { splitThreadNames } from "@t3tools/client-runtime/thread-origin";
 import { useSyncLayout } from "@legendapp/list/react";
@@ -46,6 +47,7 @@ import { findRevealRef } from "./markdownFindContext";
 import { workGroupImageGallery } from "./markdownImageGallery";
 import { McpSignInAction } from "./McpSignInAction";
 import { ImportedEnvironmentRow } from "../agentd/ImportedEnvironmentRow";
+import { LibraosSignInEndedText } from "../agentd/LibraosSignInEnded";
 import { useMcpServerIcon } from "./McpServerIconsContext";
 import { McpSignInCard } from "./McpSignInCard";
 import * as DateTime from "effect/DateTime";
@@ -512,6 +514,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   }
   if (item?.type === "error" && item.status === "failed") {
     const warning = item.failure.class === "usage_limit";
+    const signInEnded = libraosSignInEnded(
+      ctx.runs.find((run) => run.id === item.runId)?.providerInstanceId,
+      item.failure.message,
+    );
     const resetAt = item.failure.resetAt;
     const verificationUrl = item.failure.verificationUrl;
     // The reset time is the viewer's local time; naming the zone keeps it
@@ -559,7 +565,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           />
         }
       >
-        {!warning ? (
+        {signInEnded ? (
+          <div className="ms-7.5 py-1 text-sm leading-relaxed text-foreground/80">
+            <LibraosSignInEndedText error={item.failure.message} />
+          </div>
+        ) : !warning ? (
           <p className="ms-7.5 whitespace-pre-wrap break-words py-1 text-sm leading-relaxed text-foreground/80">
             {item.failure.message}
           </p>

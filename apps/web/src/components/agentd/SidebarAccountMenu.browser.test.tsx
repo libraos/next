@@ -372,6 +372,37 @@ it("a key the Gateway refuses still names its account, and says it was rejected"
   await expect.element(item("Sign out")).toBeVisible();
 });
 
+it("an ended sign-in says to sign in again, with the item that does it", async () => {
+  await reset();
+  const ended = "This API key is not valid. It may have been revoked or rotated.";
+  signIn({ email: "ada@example.com", workspace: "" }, null, null, ended);
+  state.signInStart.mockClear();
+  {
+    await using _screen = await render(<Footer />);
+    await button().click();
+    await expect
+      .element(
+        page.getByText("Your LibraOS sign-in has ended. Sign in again to use LibraOS models."),
+      )
+      .toBeVisible();
+    expect(page.getByText(/key/i).all()).toHaveLength(0);
+    await item("Sign in again").click();
+    expect(state.signInStart).toHaveBeenCalledOnce();
+  }
+  // A pasted key never was a sign-in.
+  signIn(null, null, null, ended);
+  await using _screen = await render(<Footer />, { locale: "de" });
+  await button().click();
+  await expect
+    .element(
+      page.getByText(
+        "LibraOS akzeptiert diesen API-Schlüssel nicht mehr. Melde dich an, um LibraOS-Modelle zu nutzen.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(item("Bei LibraOS anmelden")).toBeVisible();
+});
+
 it("keeps Settings and the pages where the account can't be read", async () => {
   await reset();
   state.store.set(null, null);
