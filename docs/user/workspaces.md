@@ -188,7 +188,8 @@ Chat titles, commit messages and other generated text there use a small model of
 default model when it lists no small one. They never go to another account you signed in to there
 unless you choose it; with no model of your gateway ready, a chat keeps your first message as its
 title. To use another, choose it on that workspace in
-**Settings → Threads → Text generation model**. The model picker there leaves out agents that aren't
+**Settings → Threads → Text generation model**; resetting that setting goes back to your gateway's
+model. The model picker there leaves out agents that aren't
 on your gateway and that nobody set up, such as OpenCode with its free models. Sign in to one, or
 turn it off and on again in **Settings → Providers**, and it is listed.
 The key is named "LibraOS Next in

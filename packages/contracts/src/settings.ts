@@ -1842,6 +1842,13 @@ export const ServerSettings = Schema.Struct({
       }),
     ),
   ),
+  /**
+   * AgentD: what writes text on a cloud workspace on its own gateway until the person picks another
+   * model, kept by its server even before the gateway lists one (core#2263). Null anywhere else.
+   */
+  workspaceTextModel: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   threadTitleInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   branchNamingMode: BranchNamingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("static" as const)),
@@ -2583,6 +2590,7 @@ export const ServerSettingsPatch = Schema.Struct({
   addProjectBaseDirectory: Schema.optionalKey(TrimmedString),
   ghqCloneLayout: Schema.optionalKey(Schema.Boolean),
   textGenerationModelSelection: Schema.optionalKey(ModelSelectionPatch),
+  workspaceTextModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
   branchNamingMode: Schema.optionalKey(BranchNamingMode),
   branchNamePrefix: Schema.optionalKey(TrimmedString),

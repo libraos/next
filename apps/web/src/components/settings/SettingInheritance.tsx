@@ -12,6 +12,7 @@ import {
   PROJECT_FILE_BACKED_SETTINGS,
   type ProjectFileBackedSettingKey,
 } from "@t3tools/contracts/t3ProjectFile";
+import { automaticTextModel } from "@t3tools/shared/workspaceTextModels";
 import { CheckIcon, ChevronRightIcon, LayersIcon } from "lucide-react";
 import * as Equal from "effect/Equal";
 import { mSource, msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
@@ -158,6 +159,13 @@ function formatValue(
   return resolve(msg({ context: "setting value" })`Custom`);
 }
 
+/** What `settings`' environment has where nobody set `key`; a workspace's text model is its gateway's. */
+function defaultValueForLayer(settings: ServerSettings, key: keyof ServerSettings): unknown {
+  return key === "textGenerationModelSelection"
+    ? automaticTextModel(settings)
+    : settingValueForLayer(DEFAULT_SERVER_SETTINGS, key);
+}
+
 function settingValueForLayer(settings: ServerSettings, key: keyof ServerSettings): unknown {
   return key === "idleCompaction" || key === "compactIdleThreads"
     ? globalIdleCompaction(settings)
@@ -171,7 +179,7 @@ export function isEnvironmentSettingCustomized(
 ): boolean {
   return !Equal.equals(
     pickSettingField(settingValueForLayer(settings, key), field),
-    pickSettingField(settingValueForLayer(DEFAULT_SERVER_SETTINGS, key), field),
+    pickSettingField(defaultValueForLayer(settings, key), field),
   );
 }
 
@@ -185,7 +193,7 @@ export function settingInheritanceLayers(
 ): readonly InheritanceLayer[] {
   const pick = (value: unknown): unknown => pickSettingField(value, field);
   const environmentValue = pick(settingValueForLayer(environmentSettings, key));
-  const defaultValue = pick(settingValueForLayer(DEFAULT_SERVER_SETTINGS, key));
+  const defaultValue = pick(defaultValueForLayer(environmentSettings, key));
   const keySource = isProjectScopedSettingKey(key) ? target.sources[key] : "environment";
   const source =
     keySource === "project" &&

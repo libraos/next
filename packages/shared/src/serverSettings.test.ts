@@ -17,6 +17,7 @@ import {
 } from "./backgroundActivitySettings.ts";
 import { createModelSelection } from "./model.ts";
 import { resolveProjectScripts } from "./projectScripts.ts";
+import { resolveProjectSettings } from "./projectSettings.ts";
 import {
   applyServerSettingsPatch,
   fallbackTextGenerationModelSelection,
@@ -66,6 +67,27 @@ describe("fallbackTextGenerationModelSelection", () => {
         (instanceId) => instanceId === "opencode" || instanceId === gateway,
       ),
     ).toEqual({ instanceId: gateway, model: "claude-haiku-5-5" });
+  });
+  it("offers nothing off a workspace's gateway while that gateway lists no model (core#2263)", () => {
+    const small = {
+      instanceId: ProviderInstanceId.make("gw-workspace-claude"),
+      model: "claude-haiku-5-5",
+    };
+    const everything = () => true;
+    expect(fallbackTextGenerationModelSelection({}, everything)?.instanceId).toBe("codex");
+    expect(
+      fallbackTextGenerationModelSelection({}, everything, { workspaceTextModel: small }),
+    ).toBeNull();
+    const ownOnly = {
+      ...DEFAULT_SERVER_SETTINGS,
+      workspaceTextModel: small,
+      textGenerationModelSelection: small,
+      projectSettingsOverrides: { [ProjectId.make("project")]: { defaultAutoPull: true } },
+    };
+    expect(
+      resolveProjectSettings(ownOnly, ProjectId.make("project")).settings
+        .textGenerationModelSelection,
+    ).toEqual(small);
   });
   it("replaces the sidebar row layout whole, so an empty one restores the stock layout", () => {
     const custom = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {

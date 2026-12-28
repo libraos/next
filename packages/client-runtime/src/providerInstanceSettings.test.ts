@@ -63,9 +63,17 @@ describe("planProviderInstanceUpdate", () => {
       driver: ProviderDriverKind.make(driver),
       enabled: true,
     }) as ServerProvider;
-  const turnOff = (chosen: ServerProvider, providers: ReadonlyArray<ServerProvider>) =>
+  const turnOff = (
+    chosen: ServerProvider,
+    providers: ReadonlyArray<ServerProvider>,
+    workspaceTextModel: ServerSettings["workspaceTextModel"] = null,
+  ) =>
     planProviderInstanceUpdate({
       settings: {
+        workspaceTextModel,
+        providerInstances: Object.fromEntries(
+          providers.map(({ instanceId, driver }) => [instanceId, { driver }]),
+        ),
         textGenerationModelSelection: {
           instanceId: chosen.instanceId,
           model: "claude-haiku-5-5",
@@ -86,6 +94,9 @@ describe("planProviderInstanceUpdate", () => {
     // The built-in agent there is the person's own Codex, which they chose for no text.
     expect(turnOff(gateway, [codex, claude, gateway])).toEqual({});
     expect(turnOff(claude, [codex, claude, gateway])).toEqual({});
+    // Nor before its gateway has listed anything.
+    const waiting = { instanceId: gateway.instanceId, model: "claude-haiku-5-5" };
+    expect(turnOff(claude, [codex, claude], waiting)).toEqual({});
   });
 });
 

@@ -8,6 +8,7 @@ import {
 import {
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
+  isOpenCodePublicModel,
 } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
@@ -490,7 +491,7 @@ export function resolveAppModelSelectionState(
     model: DEFAULT_TEXT_GENERATION_MODEL,
   };
   const provider = resolveTextGenerationProvider(
-    selection.instanceId,
+    { ...settings, textGenerationModelSelection: selection },
     scopedEntries
       ? providers.filter((candidate) =>
           scopedEntries.some(
@@ -505,17 +506,18 @@ export function resolveAppModelSelectionState(
     const selectedModel = selectedEntry ? selection.model : null;
     // Use the cheap generation default; the catalog default is the expensive chat flagship.
     const options = getTextGenerationModelOptionsForInstance(settings, entry);
+    // OpenCode's public models are only ever chosen, never put in for one that went (core#2263).
+    const unasked = options.filter((option) => !isOpenCodePublicModel(option.slug));
+    const driverDefault = DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[entry.driverKind];
     const model =
       resolveSelectableModel(entry.driverKind, selectedModel, options) ??
-      resolveSelectableModel(
-        entry.driverKind,
-        DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[entry.driverKind],
-        options,
-      ) ??
-      options.find((option) => option.isDefault)?.slug ??
-      options[0]?.slug ??
-      entry.models.find((model) => model.supportsTextGeneration !== false)?.slug ??
-      DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[entry.driverKind];
+      resolveSelectableModel(entry.driverKind, driverDefault, unasked) ??
+      unasked.find((option) => option.isDefault)?.slug ??
+      unasked[0]?.slug ??
+      entry.models.find(
+        (model) => model.supportsTextGeneration !== false && !isOpenCodePublicModel(model.slug),
+      )?.slug ??
+      (driverDefault && !isOpenCodePublicModel(driverDefault) ? driverDefault : undefined);
     if (!model) {
       return createModelSelection(entry.instanceId, "", []);
     }

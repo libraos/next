@@ -15,6 +15,10 @@ import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settin
 import * as DateTime from "effect/DateTime";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import { fallbackTextGenerationModelSelection } from "@t3tools/shared/serverSettings";
+import {
+  isListedByWorkspaceGateway,
+  isOnWorkspaceGateway,
+} from "@t3tools/shared/workspaceTextModels";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 
@@ -109,9 +113,24 @@ export const make = Effect.gen(function* () {
       operation === "generateReviewGuide" &&
       (textGenerator !== undefined ||
         (selected !== undefined && !investigates(selected.instanceId)));
+    const readSettings = serverSettings.getSettings.pipe(
+      Effect.mapError(
+        (cause) =>
+          new TextGenerationError({
+            operation,
+            detail: "Could not read fallback model settings.",
+            cause,
+          }),
+      ),
+    );
+    // Until its gateway lists a model, a workspace's own choice names one that isn't there.
+    const unlisted =
+      isWorkspaceGatewayInstanceId(selection.instanceId) &&
+      !isListedByWorkspaceGateway((yield* readSettings).providerInstances, selection);
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
       cannotInvestigate ||
+      unlisted ||
       selectedDisabled ||
       (selected?.enabled === true &&
         (!isProviderTextGenerationCapable(selected) ||
@@ -121,16 +140,7 @@ export const make = Effect.gen(function* () {
             (!selected.installed || selected.auth.status === "unauthenticated"))));
     let gatewayOnly = false;
     if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
-      const settings = yield* serverSettings.getSettings.pipe(
-        Effect.mapError(
-          (cause) =>
-            new TextGenerationError({
-              operation,
-              detail: "Could not read fallback model settings.",
-              cause,
-            }),
-        ),
-      );
+      const settings = yield* readSettings;
       const rejected = selection;
       const fallbackWhere = (sameInstance: boolean) =>
         fallbackTextGenerationModelSelection(
@@ -155,13 +165,11 @@ export const make = Effect.gen(function* () {
               !exhaustedUsageWindow(provider, now, model)
             );
           },
-          { defaultModelSelection: settings.defaultModelSelection },
+          settings,
         );
       // Another instance first; the rejected instance's other models only when none qualifies.
       const fallback = fallbackWhere(false) ?? fallbackWhere(true);
-      gatewayOnly =
-        fallback === null &&
-        Object.keys(settings.providerInstances).some(isWorkspaceGatewayInstanceId);
+      gatewayOnly = fallback === null && isOnWorkspaceGateway(settings);
       selection = fallback ?? selection;
     }
     if (cannotInvestigate && selection.instanceId === rejectedId) {

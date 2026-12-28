@@ -23,6 +23,7 @@ import {
   type ProjectSettingSource,
 } from "@t3tools/shared/projectSettings";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { automaticTextModel } from "@t3tools/shared/workspaceTextModels";
 import * as Equal from "effect/Equal";
 import * as Cause from "effect/Cause";
 import * as Atom from "effect/reactivity/Atom";
@@ -305,8 +306,18 @@ function projectOverrideWrites(
   return [...writes.values()];
 }
 
-/** Puts an idle compaction mode in the form each destination server reads. */
-function forDestination(previous: ServerSettings, patch: ServerSettingsPatch): ServerSettingsPatch {
+/**
+ * Puts an idle compaction mode in the form each destination server reads, and a text model being
+ * reset at the one that destination chooses by itself: a workspace's is its own gateway's.
+ */
+function forDestination(
+  previous: ServerSettings,
+  sent: ServerSettingsPatch,
+  resetsTextModel: boolean,
+): ServerSettingsPatch {
+  const patch = resetsTextModel
+    ? { ...sent, textGenerationModelSelection: automaticTextModel(previous) }
+    : sent;
   if (patch.idleCompaction === undefined) return patch;
   const { idleCompaction, compactIdleThreads: _legacy, ...rest } = patch;
   return { ...rest, ...idleCompactionPatch(previous, idleCompaction) };
@@ -316,7 +327,7 @@ export function planScopedSettingsPatch(
   scope: ResolvedSettingsScope,
   environments: readonly ScopedSettingsEnvironment[],
   patch: ScopedSettingsPatch,
-  options?: { readonly deviceOnly?: boolean },
+  options?: { readonly deviceOnly?: boolean; readonly resetsTextModel?: boolean },
   m: M = mSource,
 ) {
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
@@ -423,6 +434,7 @@ export function planScopedSettingsPatch(
                           },
                         }
                       : serverPatch,
+                    options?.resetsTextModel === true,
                   ),
                 },
               ];

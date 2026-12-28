@@ -38,7 +38,7 @@ import * as Schema from "effect/Schema";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
-import { workspaceTextModels } from "./workspaceTextModels.ts";
+import { isTextModelAutomatic, workspaceTextModels } from "./workspaceTextModels.ts";
 import {
   getBackgroundActivityBaseProfile,
   normalizeBackgroundActivitySettings,
@@ -75,15 +75,20 @@ const TEXT_GENERATION_FALLBACK_DRIVERS = [
 /**
  * Configured instances come after every default instance, so they only win when no default qualifies.
  * OpenCode's public models are never an automatic choice: only a person sends text there (core#2263).
- * A cloud workspace on its own gateway falls back to that gateway's models alone.
+ * A cloud workspace on its own gateway falls back to that gateway's models alone, so to nothing
+ * while it lists none.
  */
 export function fallbackTextGenerationModelSelection(
   providerInstances: ServerSettings["providerInstances"],
   isEnabled: (instanceId: ProviderInstanceId, driver: ProviderDriverKind, model: string) => boolean,
-  options?: { readonly defaultModelSelection?: ModelSelection | null },
+  options?: Partial<Pick<ServerSettings, "defaultModelSelection" | "workspaceTextModel">>,
 ): ModelSelection | null {
   const threadDefault = options?.defaultModelSelection;
-  const workspaceModels = workspaceTextModels(providerInstances, threadDefault);
+  const workspaceModels = workspaceTextModels({
+    providerInstances,
+    defaultModelSelection: threadDefault ?? null,
+    workspaceTextModel: options?.workspaceTextModel ?? null,
+  });
   if (workspaceModels !== null) {
     return (
       workspaceModels.find(({ instanceId, model }) => {
@@ -703,6 +708,9 @@ export function applyServerSettingsPatch(
     ...(patch.defaultModelSelection !== undefined
       ? { defaultModelSelection: patch.defaultModelSelection }
       : {}),
+    ...(patch.workspaceTextModel !== undefined
+      ? { workspaceTextModel: patch.workspaceTextModel }
+      : {}),
     ...(patch.fallbackModelSelection !== undefined
       ? { fallbackModelSelection: patch.fallbackModelSelection }
       : {}),
@@ -796,7 +804,10 @@ export function applyServerSettingsPatch(
       )
     : updated;
   if (!selectionPatch) {
-    return nextWithReplacements;
+    // Text moves to the workspace's gateway, and along with its choice, until the person picks a model.
+    return patch.workspaceTextModel && isTextModelAutomatic(current)
+      ? { ...nextWithReplacements, textGenerationModelSelection: patch.workspaceTextModel }
+      : nextWithReplacements;
   }
 
   const instanceId = selectionPatch.instanceId ?? current.textGenerationModelSelection.instanceId;

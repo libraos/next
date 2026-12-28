@@ -6,10 +6,15 @@ import { DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER } from "@t3tools/contracts/mo
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  type ServerSettings as ServerSettingsValue,
+} from "@t3tools/contracts/settings";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import * as Quiescence from "@t3tools/shared/Quiescence";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -23,6 +28,7 @@ import { expect } from "vite-plus/test";
 
 import * as Calls from "../../testkit/story/Calls.ts";
 import * as StubAdapter from "../../testkit/story/StubAdapter.ts";
+import { workspaceTextModel } from "../agentd/WorkspaceModelGateway.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerConfig from "../config.ts";
@@ -254,6 +260,8 @@ const WORKSPACE_STATES = [
   "gateway chosen, not checked yet",
   "gateway Claude missing, own Codex signed in",
   "gateway agents missing, own Codex signed in",
+  "nothing listed yet, own Codex signed in",
+  "only OpenCode lists a model, own Codex signed in",
   "own Claude chosen and signed out, own Codex signed in",
   "no gateway",
   "OpenCode chosen",
@@ -309,6 +317,7 @@ it.effect.each(WORKSPACE_STATES)("text in a cloud workspace (core#2263): %s", (s
       status: "ready",
       auth: { status: "authenticated" },
     } as const;
+    const empty = state.startsWith("nothing") || state.startsWith("only");
     const missing = (id: string) =>
       state === "gateway agents missing, own Codex signed in" ||
       (state === "gateway Claude missing, own Codex signed in" && id === "gw-workspace-claude");
@@ -330,17 +339,43 @@ it.effect.each(WORKSPACE_STATES)("text in a cloud workspace (core#2263): %s", (s
         auth: { status: "authenticated", type: "opencode", anonymous: true },
         models: [{ ...listed("opencode/big-pickle"), isCustom: false }],
       }),
-      ...(state === "no gateway"
+      ...(state === "no gateway" || state.startsWith("nothing")
         ? []
         : [
-            onGateway("gw-workspace-claude", "claudeAgent", gatewayModels.claude),
-            onGateway("gw-workspace-codex", "codex", gatewayModels.codex),
+            onGateway("gw-workspace-claude", "claudeAgent", empty ? [] : gatewayModels.claude),
+            onGateway("gw-workspace-codex", "codex", empty ? [] : gatewayModels.codex),
           ]),
     ];
     const configured = (driver: string, models: ReadonlyArray<string>) => ({
       driver: ProviderDriverKind.make(driver),
       config: { customModels: models },
     });
+    const settings: ServerSettingsValue = {
+      ...DEFAULT_SERVER_SETTINGS,
+      providerInstances:
+        state === "no gateway" || state.startsWith("nothing")
+          ? {}
+          : {
+              [ProviderInstanceId.make("gw-workspace-claude")]: configured(
+                "claudeAgent",
+                empty ? [] : gatewayModels.claude,
+              ),
+              [ProviderInstanceId.make("gw-workspace-codex")]: configured(
+                "codex",
+                empty ? [] : gatewayModels.codex,
+              ),
+              ...(empty
+                ? {
+                    [ProviderInstanceId.make("gw-workspace-opencode")]: {
+                      driver: ProviderDriverKind.make("opencode"),
+                      config: {},
+                    },
+                  }
+                : {}),
+            },
+    };
+    // As the server of a computer told it is on its own gateway keeps them.
+    const kept = applyServerSettingsPatch(settings, workspaceTextModel(settings) ?? {});
     const service = yield* TextGeneration.make.pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -360,26 +395,16 @@ it.effect.each(WORKSPACE_STATES)("text in a cloud workspace (core#2263): %s", (s
         ).pipe(
           Layer.provideMerge(
             ServerSettings.layerTest({
-              providerInstances:
-                state === "no gateway"
-                  ? {}
-                  : {
-                      [ProviderInstanceId.make("gw-workspace-claude")]: configured(
-                        "claudeAgent",
-                        gatewayModels.claude,
-                      ),
-                      [ProviderInstanceId.make("gw-workspace-codex")]: configured(
-                        "codex",
-                        gatewayModels.codex,
-                      ),
-                    },
+              providerInstances: settings.providerInstances,
+              ...(empty ? { workspaceTextModel: kept.workspaceTextModel } : {}),
             }),
           ),
         ),
       ),
     );
-    const chosen =
-      state === "OpenCode chosen"
+    const chosen = empty
+      ? kept.textGenerationModelSelection
+      : state === "OpenCode chosen"
         ? { instanceId: ProviderInstanceId.make("opencode"), model: "opencode/big-pickle" }
         : state === "own Claude chosen and signed out, own Codex signed in"
           ? { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-haiku-5-5" }
@@ -410,6 +435,8 @@ it.effect.each(WORKSPACE_STATES)("text in a cloud workspace (core#2263): %s", (s
         { instanceId: "gw-workspace-codex", model: "gpt-6-luna" },
       ],
       "gateway agents missing, own Codex signed in": [],
+      "nothing listed yet, own Codex signed in": [],
+      "only OpenCode lists a model, own Codex signed in": [],
       "own Claude chosen and signed out, own Codex signed in": [
         { instanceId: "gw-workspace-claude", model: "claude-haiku-5-5" },
       ],

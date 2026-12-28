@@ -15,6 +15,7 @@ import {
   type ProviderInstanceConfigMap,
   ProviderInstanceId,
 } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 
 import { readCustomModelEntries } from "./model.ts";
 
@@ -33,6 +34,16 @@ const AGENTS: ReadonlyArray<CustomGatewayAgent> = [
   "pi",
   "antigravity",
 ];
+
+/**
+ * A cloud workspace on its own gateway. Its server says so before that gateway has listed a model;
+ * one from before it did is known by the gateway's agents.
+ */
+export const isOnWorkspaceGateway = (
+  settings: Pick<ServerSettings, "providerInstances" | "workspaceTextModel">,
+): boolean =>
+  settings.workspaceTextModel != null ||
+  Object.keys(settings.providerInstances).some(isWorkspaceGatewayInstanceId);
 
 /** A listed model's name without its maker (`anthropic/claude-haiku-5-5`). */
 const bareName = (slug: string) => slug.slice(slug.lastIndexOf("/") + 1);
@@ -91,13 +102,16 @@ export const workspaceDefaultModels = (
 /**
  * What may write titles, commit messages and the like unasked, best first and whether or not the
  * agent is on: a small Claude model the gateway lists, a small GPT model, the default of new threads,
- * then whatever else it lists. Null off such a workspace, which has none of its gateway's agents.
+ * then whatever else it lists. Empty while it lists nothing; null off such a workspace.
  */
 export function workspaceTextModels(
-  current: ProviderInstanceConfigMap,
-  threads: ModelSelection | null | undefined,
+  settings: Pick<
+    ServerSettings,
+    "providerInstances" | "workspaceTextModel" | "defaultModelSelection"
+  >,
 ): ReadonlyArray<ModelSelection> | null {
-  if (!Object.keys(current).some(isWorkspaceGatewayInstanceId)) return null;
+  if (!isOnWorkspaceGateway(settings)) return null;
+  const { providerInstances: current, defaultModelSelection: threads } = settings;
   const small = (agent: CustomGatewayAgent, name: RegExp, preferred: string | undefined) =>
     preferring(
       listedOn(current, agent).filter(({ model }) => name.test(bareName(model))),
@@ -119,3 +133,33 @@ export function workspaceTextModels(
     ...AGENTS.flatMap((agent) => listedOn(current, agent)),
   ].filter(({ model }) => !isOpenCodePublicModel(model));
 }
+
+/** What writes text until the person picks a model, and what Reset goes back to. */
+export const automaticTextModel = (
+  settings: Parameters<typeof workspaceTextModels>[0],
+): ModelSelection =>
+  settings.workspaceTextModel ??
+  workspaceTextModels(settings)?.[0] ??
+  DEFAULT_SERVER_SETTINGS.textGenerationModelSelection;
+
+const isSameModel = (a: ModelSelection, b: ModelSelection) =>
+  a.instanceId === b.instanceId && a.model === b.model;
+
+/** The text model is still the one the app chose. Settings can't tell it from the same one picked. */
+export const isTextModelAutomatic = (settings: ServerSettings): boolean =>
+  isSameModel(
+    settings.textGenerationModelSelection,
+    settings.workspaceTextModel ?? DEFAULT_SERVER_SETTINGS.textGenerationModelSelection,
+  );
+
+/**
+ * Whether the app may write text with `selection` though nobody picked it for that: the text model
+ * itself, else none of OpenCode's public models and, in a workspace, none off its gateway.
+ */
+export const isTextModelAllowedUnasked = (
+  settings: ServerSettings,
+  selection: ModelSelection,
+): boolean =>
+  isSameModel(selection, settings.textGenerationModelSelection) ||
+  (!isOpenCodePublicModel(selection.model) &&
+    (!isOnWorkspaceGateway(settings) || isWorkspaceGatewayInstanceId(selection.instanceId)));

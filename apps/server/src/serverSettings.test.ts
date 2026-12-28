@@ -212,14 +212,19 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         textGenerationModelSelection: createModelSelection(mine, "claude-sonnet-5-6"),
       });
       // Never the person's own Codex, the built-in choice, which nobody chose here (core#2263).
+      const haiku = { instanceId: gateway, model: "claude-haiku-5-5" };
       const settings = yield* service.updateProviderInstance({
         operation: "remove",
         instanceId: mine,
       });
-      assert.deepEqual(settings.textGenerationModelSelection, {
+      assert.deepEqual(settings.textGenerationModelSelection, haiku);
+      // Nor when the gateway's last agent goes, as between two connections.
+      yield* service.updateSettings({ workspaceTextModel: haiku });
+      const empty = yield* service.updateProviderInstance({
+        operation: "remove",
         instanceId: gateway,
-        model: "claude-haiku-5-5",
       });
+      assert.deepEqual(empty.textGenerationModelSelection, haiku);
     }).pipe(Effect.provide(layerServerSettings())),
   );
 

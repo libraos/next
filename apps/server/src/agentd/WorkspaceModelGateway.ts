@@ -1,10 +1,14 @@
 // A cloud workspace on the person's own gateway (core#2138) takes its models from it by the key
 // LibraOS Engine inside names for its workers (`~/.config/libraos/workspace-model-key`), which
 // Engine replaces at a later open, wake or new: the server follows the file. It never leaves here.
-import { isWorkspaceGatewayInstanceId } from "@t3tools/contracts/customGateway";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ProviderInstanceConfigMap } from "@t3tools/contracts/providerInstance";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
+import { DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ProviderInstanceConfigMap,
+} from "@t3tools/contracts/providerInstance";
+import type { ServerSettings, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isModelSelectionProviderEnabled } from "@t3tools/shared/serverSettings";
 import {
@@ -35,10 +39,6 @@ import { gatewayOriginOf } from "./agentdWorkspaces.ts";
 const workspaceModelGatewayFile = (path: Path.Path, stateDir: string) =>
   path.join(stateDir, "agentd", "workspace-model-gateway");
 
-/** The text model last chosen here, so the same choice is not made over one the person makes since. */
-const workspaceTextModelFile = (path: Path.Path, stateDir: string) =>
-  path.join(stateDir, "agentd", "workspace-text-model");
-
 /** Engine's file for the workspace's key inside, under the home folder. */
 const WORKSPACE_KEY_FILE = ".config/libraos/workspace-model-key";
 
@@ -50,10 +50,6 @@ export class WorkspaceModelGatewayError extends Schema.TaggedError<WorkspaceMode
 const Marker = Schema.Struct({ origin: Schema.NullOr(Schema.String) });
 const decodeMarker = Schema.decodeUnknownOption(Schema.fromJsonString(Marker));
 const encodeMarker = Schema.encodeSync(Schema.fromJsonString(Marker));
-
-const TextModel = Schema.fromJsonString(ModelSelection);
-const decodeTextModel = Schema.decodeUnknownOption(TextModel);
-const encodeTextModel = Schema.encodeSync(TextModel);
 
 const decodeTold = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -169,25 +165,34 @@ export function workspaceDefaultModel(
   return workspaceDefaultModels(current).find(isOn) ?? null;
 }
 
+/** Names the gateway before it lists a model: nothing is written with it, or with anything else. */
+const UNLISTED_TEXT_MODEL: ModelSelection = {
+  instanceId: ProviderInstanceId.make("gw-workspace-claude"),
+  model: DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")]!,
+};
+
 /**
- * What writes titles and the like on the workspace's gateway (core#2263); null while the one chosen
- * works. Settings hold the built-in default and the same model picked by the person alike, so it
- * gives way only while no earlier choice made here (`made`) works, at first even to an agent that is off.
+ * What writes titles and the like on the workspace's gateway (core#2263); null while the ones chosen
+ * work. The built-in text model gives way to the first choice made here, as `applyServerSettingsPatch`
+ * applies it, at first even to an agent that is off. The same model after that is the person's.
  */
-export function workspaceTextModel(
-  settings: ServerSettings,
-  made: ModelSelection | null,
-): ModelSelection | null {
-  const { providerInstances: current, textGenerationModelSelection: chosen } = settings;
+export function workspaceTextModel(settings: ServerSettings): ServerSettingsPatch | null {
+  const { textGenerationModelSelection: chosen, workspaceTextModel: made } = settings;
   const works = (selection: ModelSelection | null) =>
     selection !== null &&
     isModelSelectionProviderEnabled(settings, selection) &&
-    isListedByWorkspaceGateway(current, selection);
-  const builtIn = DEFAULT_SERVER_SETTINGS.textGenerationModelSelection;
-  const isBuiltIn = chosen.instanceId === builtIn.instanceId && chosen.model === builtIn.model;
-  if (works(chosen) && (!isBuiltIn || works(made))) return null;
-  const models = workspaceTextModels(current, settings.defaultModelSelection) ?? [];
-  return models.find(works) ?? (isBuiltIn && made === null ? models[0] : undefined) ?? null;
+    isListedByWorkspaceGateway(settings.providerInstances, selection);
+  const models = workspaceTextModels(settings) ?? [];
+  const next = works(made)
+    ? made
+    : (models.find(works) ?? made ?? models[0] ?? UNLISTED_TEXT_MODEL);
+  const patch: ServerSettingsPatch = {
+    ...(next === made ? {} : { workspaceTextModel: next }),
+    ...(next !== null && works(next) && !works(chosen)
+      ? { textGenerationModelSelection: next }
+      : {}),
+  };
+  return Object.keys(patch).length === 0 ? null : patch;
 }
 
 export class WorkspaceModelGateway extends Context.Service<
@@ -230,24 +235,9 @@ export const make = Effect.fn("WorkspaceModelGateway.make")(function* (
     if (model !== null) yield* settings.updateSettings({ defaultModelSelection: model });
   }).pipe(Effect.ignore({ log: true }));
 
-  const textModelFile = workspaceTextModelFile(path, stateDir);
-  let madeTextModel: ModelSelection | null | undefined;
   const chooseTextModel = Effect.gen(function* () {
-    madeTextModel ??= yield* fs.readFileString(textModelFile).pipe(
-      Effect.map((text) => Option.getOrNull(decodeTextModel(text))),
-      Effect.orElseSucceed(() => null),
-    );
-    const current = yield* settings.getSettings;
-    const shown = current.textGenerationModelSelection;
-    // Settings show a gateway model while the stored one's agent is off. Kept here, it stays when
-    // that agent, such as the person's own Codex, is turned on again.
-    const model =
-      workspaceTextModel(current, madeTextModel) ??
-      (madeTextModel === null && isWorkspaceGatewayInstanceId(shown.instanceId) ? shown : null);
-    if (model === null) return;
-    yield* settings.updateSettings({ textGenerationModelSelection: model });
-    madeTextModel = model;
-    yield* fs.writeFileString(textModelFile, encodeTextModel(model));
+    const patch = workspaceTextModel(yield* settings.getSettings);
+    if (patch !== null) yield* settings.updateSettings(patch);
   }).pipe(Effect.ignore({ log: true }));
 
   const syncOnce = Effect.gen(function* () {
