@@ -467,6 +467,36 @@ describe("AgentAwarenessRelay", () => {
     }),
   );
 
+  it.effect("alerts again when a thread's own task is refused a second time", () =>
+    Effect.gen(function* () {
+      const refused = (at: string) =>
+        shell({
+          status: "completed",
+          updatedAt: DateTime.makeUnsafe(at),
+          pendingBackgroundTasks: [
+            {
+              taskId: "agentd-refused:trust",
+              kind: "command",
+              needsUserAction: true,
+              needsUserActionAt: at,
+            },
+          ],
+        });
+      const current = yield* Ref.make(refused("2026-09-04T12:00:10.000Z"));
+      const { relay, publications } = yield* makeTestRelay({ readShell: () => Ref.get(current) });
+      yield* relay.publishThread(THREAD_ID);
+      yield* Ref.set(current, refused("2026-09-04T12:00:20.000Z"));
+      yield* relay.publishThread(THREAD_ID);
+      assert.deepEqual(
+        publications.map(({ state }) => [state?.phase, state?.updatedAt]),
+        [
+          ["waiting_for_input", "2026-09-04T12:00:10.000Z"],
+          ["waiting_for_input", "2026-09-04T12:00:20.000Z"],
+        ],
+      );
+    }),
+  );
+
   it.effect("publishes the parent as needing input when its subagent raises a secret card", () =>
     Effect.gen(function* () {
       const now = DateTime.makeUnsafe(NOW);

@@ -277,6 +277,46 @@ function setup() {
   };
 }
 
+it("alerts for a refused task first seen on opening the app, and closes it when the wait ends", async () => {
+  await using app = setup();
+  app.setEnvironmentIds(["one"]);
+  const resting = (pendingBackgroundTasks: ReadonlyArray<unknown>, archivedAt: string | null) => {
+    const base = toV2ThreadShell({
+      ...thread,
+      archivedAt,
+      latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" },
+    });
+    return {
+      status: "live",
+      snapshot: Option.some({ threads: [{ ...base, pendingBackgroundTasks }] }),
+    };
+  };
+  const refused = (at: string) => [
+    {
+      taskId: "agentd-refused:trust",
+      kind: "command",
+      description: "Let Claude Code work in this project",
+      needsUserAction: true,
+      needsUserActionAt: at,
+    },
+  ];
+  state.shells.set("one", resting(refused("2026-09-13T07:00:00.000Z"), null));
+  app.start();
+  await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
+  expect(TestNotification.sent[0]?.title).toBe("Input needed");
+  expect(TestNotification.sent[0]?.close).not.toHaveBeenCalled();
+
+  state.shells.set("one", resting([], null));
+  expect(TestNotification.sent[0]?.close).toHaveBeenCalled();
+  expect(state.badge).toHaveBeenLastCalledWith(0);
+
+  state.shells.set("one", resting(refused("2026-09-13T08:00:00.000Z"), null));
+  await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(2));
+  state.shells.set("one", resting(refused("2026-09-13T08:00:00.000Z"), "2026-09-13T08:01:00.000Z"));
+  expect(TestNotification.sent[1]?.close).toHaveBeenCalled();
+  expect(TestNotification.sent).toHaveLength(2);
+});
+
 it("notifies for a request added while a cursor-only snapshot keeps the thread list", async () => {
   await using app = setup();
   const initial = shell();
