@@ -10,6 +10,7 @@ import {
   AgentdRetryStartInput,
   AgentdWorkerTool,
 } from "@t3tools/contracts/agentd";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -18,6 +19,7 @@ import * as Queue from "effect/Queue";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -26,6 +28,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as AgentdBridge from "./AgentdBridge.ts";
+import { projectFolderTrust } from "./projectFolderTrust.ts";
 import {
   RESERVE_ATTEMPT,
   attemptRecord,
@@ -2331,19 +2334,30 @@ describe("AgentdBridge", () => {
       const tasks = new Map<string, Record<string, unknown>>(
         [
           // Newest first, as Engine lists them.
+          refused("hof-0000000009", { parent: "hof-00000000aa" }),
+          refused("hof-0000000008", { parent: "hof-00000000bb" }),
+          refused("hof-0000000007", { dispatch_retry_at: "2026-12-26T03:05:00+00:00" }),
           refused("hof-0000000006", { parent: "hof-0000000001" }),
           refused("hof-0000000005", { worker_cwd: other, origin: { dir: other } }),
           refused("hof-0000000004", { worker_note: "dispatch readiness: no disk space" }),
           refused("hof-0000000003"),
           refused("hof-0000000002"),
           refused("hof-0000000001"),
+          refused("hof-00000000aa", { state: "done", worker_branch: "agentd/here" }),
+          refused("hof-00000000bb", { state: "done", worker_branch: "agentd/gone" }),
         ].map((task) => [task.id, task]),
       );
       const dispatched: string[] = [];
+      const lists: string[] = [];
       const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) => {
+        if (input.command === "git" && input.args[0] === "for-each-ref")
+          return Effect.succeed(
+            output(input.args.includes("refs/heads/agentd/here") ? "refs/heads/agentd/here\n" : ""),
+          );
         if (input.command === "git")
           return Effect.succeed(output(`${path.join(input.cwd ?? repo, ".git")}\n`));
         const [, verb, id = ""] = input.args;
+        if (verb === "list") lists.push(input.args.join(" "));
         if (verb === "show") return Effect.succeed(output(JSON.stringify(tasks.get(id))));
         if (verb === "list")
           return Effect.succeed(
@@ -2368,13 +2382,116 @@ describe("AgentdBridge", () => {
       yield* Effect.all([bridge.retryStart(trust), Effect.exit(bridge.retryStart(trust))], {
         concurrency: 2,
       });
-      // Not the one refused for something else, in another folder, or whose parent isn't done.
-      expect(dispatched).toEqual(["hof-0000000002", "hof-0000000001", "hof-0000000003"]);
+      // Not the one refused for something else, in another folder, that Engine starts itself, or
+      // whose parent isn't done or left no branch here.
+      expect(dispatched).toEqual([
+        "hof-0000000002",
+        "hof-0000000001",
+        "hof-0000000003",
+        "hof-0000000009",
+      ]);
+      // More can wait than the 20 a page shows.
+      expect(lists.some((line) => line.includes("--limit 500"))).toBe(true);
 
       const dependent = yield* Effect.flip(bridge.retryStart({ ...trust, id: "hof-0000000006" }));
       expect(dependent.message).toContain("builds on an earlier one");
-      expect(dispatched).toHaveLength(3);
+      expect(dispatched).toHaveLength(4);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("Retry during a trust's sweep never starts the same task twice", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const repo = path.join(home, "app");
+      yield* fs.makeDirectory(repo);
+      const refused = (id: string) => ({
+        id,
+        state: "offered",
+        to_session: "any",
+        worker: "claude",
+        worker_tool: "claude",
+        worker_cwd: repo,
+        origin: { dir: repo },
+        dispatched: "2026-12-26T03:00:00+00:00",
+        dispatch_failed: 1,
+        claimer: null,
+        worker_running: false,
+        worker_note: `dispatch readiness: Claude Code does not trust ${repo}`,
+      });
+      const tasks = new Map<string, Record<string, unknown>>(
+        ["hof-0000000002", "hof-0000000001"].map((id) => [id, refused(id)]),
+      );
+      const sweeping = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const dispatched: string[] = [];
+      const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) => {
+        if (input.command === "git") return Effect.succeed(output(`${path.join(repo, ".git")}\n`));
+        const [, verb, id = ""] = input.args;
+        if (verb === "show") return Effect.succeed(output(JSON.stringify(tasks.get(id))));
+        if (verb === "list") return Effect.succeed(output(JSON.stringify([...tasks.values()])));
+        if (verb !== "dispatch") return Effect.succeed(output("{}"));
+        dispatched.push(id);
+        return Effect.gen(function* () {
+          if (id === "hof-0000000001") {
+            yield* Deferred.succeed(sweeping, undefined);
+            yield* Deferred.await(release);
+          }
+          tasks.set(id, { ...tasks.get(id), state: "claimed", worker_running: true });
+          return output("{}");
+        });
+      }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+
+      const trust = yield* Effect.forkChild(
+        bridge.retryStart({
+          id: "hof-0000000002",
+          worker: "claude",
+          action: "queued",
+          confirmTrust: true,
+          trustedFolder: repo,
+        }),
+      );
+      yield* Deferred.await(sweeping);
+      const retry = yield* Effect.forkChild(
+        Effect.exit(
+          bridge.retryStart({ id: "hof-0000000001", worker: "claude", action: "queued" }),
+        ),
+      );
+      yield* Effect.yieldNow;
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(trust);
+      yield* Fiber.join(retry);
+      expect(dispatched).toEqual(["hof-0000000002", "hof-0000000001"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("takes a trusted folder only from a project here", () =>
+    Effect.gen(function* () {
+      const asked: unknown[] = [];
+      const known = ProjectId.make("project:known");
+      const ask = (projectId: ProjectId) =>
+        projectFolderTrust(
+          {
+            get: (id) =>
+              Effect.succeed(
+                id === known ? Option.some({ workspaceRoot: "/work/app" } as never) : Option.none(),
+              ),
+          },
+          {
+            folderTrust: (input) =>
+              Effect.sync(() => {
+                asked.push(input);
+                return { untrustedFolder: null };
+              }),
+          },
+          { projectId, trustedFolder: "/work/app" },
+        );
+      yield* Effect.flip(ask(ProjectId.make("project:unknown")));
+      expect(asked).toEqual([]);
+      yield* ask(known);
+      expect(asked).toEqual([{ cwd: "/work/app", trustedFolder: "/work/app" }]);
+    }),
   );
 
   it.effect("asks for a new project's trust once, only where Claude Code starts the tasks", () =>

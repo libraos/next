@@ -3,6 +3,7 @@ import type { OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV
 import {
   backgroundWorkHoldsCompletion,
   monitorHoldsWakeCompletion,
+  userActionWaitId,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 import { mSource, msg } from "gt-react";
@@ -34,13 +35,18 @@ export function resolveBackgroundThreadRequest(
     SidebarThreadSummary,
     "hasPendingApprovals" | "hasPendingUserInput" | "pendingSubagentRequest"
   > & {
-    readonly source: Pick<SidebarThreadSummary["source"], "pendingRuntimeRequest">;
+    readonly source: Pick<SidebarThreadSummary["source"], "pendingRuntimeRequest"> &
+      Partial<Pick<SidebarThreadSummary["source"], "pendingBackgroundTasks">>;
   },
 ): Pick<BackgroundThreadSnapshot, "request" | "requestId"> {
   const ownRequestId = thread.source.pendingRuntimeRequest?.id ?? null;
   if (thread.hasPendingApprovals) return { request: "approval", requestId: ownRequestId };
   if (thread.pendingSubagentRequest === "approval") return { request: "approval", requestId: null };
-  if (thread.hasPendingUserInput) return { request: "input", requestId: ownRequestId };
+  if (thread.hasPendingUserInput)
+    return {
+      request: "input",
+      requestId: ownRequestId ?? userActionWaitId(thread.source.pendingBackgroundTasks),
+    };
   if (thread.pendingSubagentRequest === "user_input") return { request: "input", requestId: null };
   return { request: null, requestId: null };
 }

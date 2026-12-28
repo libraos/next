@@ -1,3 +1,4 @@
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "@effect/vitest";
 import { type AgentdFolderSync, AgentdFolderSyncEvent } from "@t3tools/contracts/agentdFolderSync";
 import { mSource } from "gt-i18n";
@@ -101,31 +102,43 @@ it("follows copied folders through changes, progress and forgetting", () => {
   ]);
 });
 
-it.effect("asks for several new projects' trust once and records it only when given", () =>
-  Effect.promise(async () => {
-    const trusted: string[] = [];
-    const questions: string[] = [];
-    const ask = (cwds: ReadonlyArray<string>, answer: boolean) =>
-      askProjectsTrust({
-        cwds,
-        folderTrust: async ({ cwd, trustedFolder }) => {
-          if (trustedFolder !== undefined) trusted.push(trustedFolder);
-          return trustedFolder === undefined && cwd !== "/work/known" ? cwd : null;
-        },
-        confirm: async ({ message }) => {
-          questions.push(message);
-          return answer;
-        },
-        m: mSource,
-      });
+it.effect(
+  "asks for several new projects' trust once, records it when given and says so when not saved",
+  () =>
+    Effect.promise(async () => {
+      const trusted: string[] = [];
+      const questions: string[] = [];
+      const notices: string[] = [];
+      let saves = true;
+      const ask = (names: ReadonlyArray<string>, answer: boolean) =>
+        askProjectsTrust({
+          projectIds: names.map((name) => ProjectId.make(name)),
+          folderTrust: async ({ projectId, trustedFolder }) => {
+            if (trustedFolder === undefined)
+              return { untrustedFolder: projectId === "known" ? null : `/work/${projectId}` };
+            if (!saves) return null;
+            trusted.push(`${projectId} ${trustedFolder}`);
+            return { untrustedFolder: null };
+          },
+          confirm: async ({ message }) => {
+            questions.push(message);
+            return answer;
+          },
+          notSaved: ({ title }) => notices.push(title),
+          m: mSource,
+        });
 
-    await ask(["/work/known"], true);
-    expect(questions).toEqual([]);
-    await ask(["/work/a", "/work/known", "/work/b"], false);
-    expect(questions).toHaveLength(1);
-    expect(questions[0]).toContain("/work/a\n/work/b");
-    expect(trusted).toEqual([]);
-    await ask(["/work/a", "/work/b"], true);
-    expect(trusted).toEqual(["/work/a", "/work/b"]);
-  }),
+      await ask(["known"], true);
+      expect(questions).toEqual([]);
+      await ask(["a", "known", "b"], false);
+      expect(questions).toHaveLength(1);
+      expect(questions[0]).toContain("/work/a\n/work/b");
+      expect(trusted).toEqual([]);
+      await ask(["a", "b"], true);
+      expect(trusted).toEqual(["a /work/a", "b /work/b"]);
+      expect(notices).toEqual([]);
+      saves = false;
+      await ask(["a"], true);
+      expect(notices).toEqual(["Could not save that Claude Code may work here"]);
+    }),
 );

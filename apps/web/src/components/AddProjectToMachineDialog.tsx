@@ -266,9 +266,12 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
       if (useRequest.getState().request === request) {
         const targetRef = scopeProjectRef(target.environmentId, projectId);
         close();
-        void askAddedProjectTrust(targetRef);
-        if (request.onReady) request.onReady(targetRef);
-        else {
+        const trustAsked = askAddedProjectTrust(targetRef);
+        if (request.onReady) {
+          // What waits for the project can start a task there: the answer comes first.
+          await trustAsked;
+          request.onReady(targetRef);
+        } else {
           silenceProjectCloneToasts(targetRef);
           openClonedProject(targetRef);
         }

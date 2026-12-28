@@ -365,6 +365,85 @@ it.effect(
   },
 );
 
+const refusedHere = () => ({
+  listed: {
+    current: [
+      row("offered", { runsOn: "local", cloudState: null, workerRunning: false }),
+    ] as ReadonlyArray<AgentdTaskRow>,
+  },
+  details: {
+    current: {
+      verdict: null,
+      startProblem: "dispatch readiness: Claude Code does not trust /work/new-repo",
+    } as Partial<AgentdTask>,
+  },
+});
+const waitsNoted = Effect.flatMap(ProjectionStore.ProjectionStoreV2, (projections) =>
+  Effect.map(
+    projections.getThread(threadId),
+    ({ agentdRefusedTasks }) =>
+      agentdRefusedTasks?.map(({ id, untrusted }) => [id, untrusted]) ?? [],
+  ),
+);
+
+it.effect("keeps the thread waiting on the person until its refused task starts", () => {
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, [[TASK, true]]);
+    listed.current = [row("claimed", { runsOn: "local", workerRunning: true })];
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, []);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("tells a refusal later when the thread could not take the turn at first", () => {
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* tasks.handle(yield* offered);
+    yield* orchestrator.dispatch({
+      type: "thread.archive",
+      commandId: CommandId.make("archive"),
+      threadId,
+    });
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 0);
+    yield* orchestrator.dispatch({
+      type: "thread.unarchive",
+      commandId: CommandId.make("unarchive"),
+      threadId,
+    });
+    yield* TestClock.adjust("1 minute");
+    yield* tasks.check;
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 1);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("takes back a refusal still queued once its task has started", () => {
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.check;
+    const refusalRun = Effect.map(records, ({ runs, messages }) => {
+      const message = messages.find((entry) => entry.text.includes("did not start"));
+      return runs.find((run) => run.userMessageId === message?.id)?.status;
+    });
+    assert.equal(yield* refusalRun, "queued");
+    listed.current = [row("claimed", { runsOn: "local", workerRunning: true })];
+    yield* tasks.check;
+    assert.equal(yield* refusalRun, "cancelled");
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
 // A Codex Code Mode turn: the offer is one line of an `exec` script, and Engine's answer is in the
 // script's printed output (Codex 0.169, as the app-server reports the item).
 const CODE_MODE_SCRIPT = `const r=await tools.mcp__agentd__tools_more({call:"handoff_offer",arguments:{to:"any",where:"auto",worker:"claude",goal:"Append a line to README.md"}});text(r)`;

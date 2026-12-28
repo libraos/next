@@ -1,6 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { threadTaskEnded, threadTaskEndPrompt, withoutThreadTaskCost } from "./agentdThreadTask.ts";
+import {
+  isUntrustedProblem,
+  threadTaskEnded,
+  threadTaskEndPrompt,
+  withoutThreadTaskCost,
+} from "./agentdThreadTask.ts";
 
 const local = { workerState: null, workerRunning: true, runsOn: "local", cloudState: null };
 
@@ -95,5 +100,23 @@ describe("threadTaskEndPrompt", () => {
     expect(text).not.toContain("payroll");
     expect(text).not.toContain("rm -rf");
     expect(text).toContain("ran on this machine");
+  });
+});
+
+describe("isUntrustedProblem", () => {
+  it.each([
+    [
+      'dispatch readiness: Claude Code does not trust /w/app ("Workspace not trusted" at start)',
+      true,
+    ],
+    ["readiness warning: workspace not trusted", true],
+    ["not trusted for Claude Code: /w/app", true],
+    ["folder_not_trusted", true],
+    ["the gateway uses a certificate this system does not trust", false],
+    ["the Engine does not trust it by itself", false],
+    ["no such folder: /w/trust-service", false],
+    [null, false],
+  ])("%s: %s", (problem, untrusted) => {
+    expect(isUntrustedProblem(problem)).toBe(untrusted);
   });
 });

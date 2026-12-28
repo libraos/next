@@ -1,6 +1,7 @@
 import {
   backgroundWorkHoldsCompletion,
   isPullRequestWatchTask,
+  isRefusedTaskWait,
   turnItemUpdateCanEndBackgroundWork,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { resolveProjectScripts, settleProjectScript } from "@t3tools/shared/projectScripts";
@@ -263,6 +264,8 @@ export function isAutoSettlementCandidate(
   if (backgroundWorkHoldsCompletion(pendingTasks)) return false;
   // Settling ends a watch, which would silently drop a reviewer's later comments.
   if (pendingTasks.some(isPullRequestWatchTask)) return false;
+  // agentd: settling would hide what only the person can start.
+  if (pendingTasks.some(isRefusedTaskWait)) return false;
   return !threadHasQueuedTurnStart(thread, nowMs);
 }
 

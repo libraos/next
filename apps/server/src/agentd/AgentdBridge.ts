@@ -81,7 +81,6 @@ import {
   type AgentdStartTaskResult,
   type AgentdBlockingTask,
   type AgentdFolderTrust,
-  type AgentdFolderTrustInput,
   AgentdRetryStartInput,
   type AgentdStatus,
   type AgentdStopTaskInput,
@@ -101,6 +100,7 @@ import type {
 import type { OrchestrationV2CommandOutputFrame } from "@t3tools/contracts/orchestrationV2";
 import { isUntrustedProblem } from "@t3tools/shared/agentdThreadTask";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -135,6 +135,7 @@ import {
   agentdArgs,
   agentdTicket,
   HANDOFF_PAGE_SIZE,
+  OFFERED_SWEEP_LIMIT,
   NO_ANSWER,
 } from "./agentdCommands.ts";
 import packageJson from "../../package.json" with { type: "json" };
@@ -207,9 +208,10 @@ export class AgentdBridge extends Context.Service<
       gatewayEndpoint?: AgentdCloudEndpoint | null,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
     /** Which folder a project still needs trust for, or the trust the person gave for it. */
-    readonly folderTrust: (
-      input: AgentdFolderTrustInput,
-    ) => Effect.Effect<AgentdFolderTrust, AgentdError>;
+    readonly folderTrust: (input: {
+      readonly cwd: string;
+      readonly trustedFolder?: string | undefined;
+    }) => Effect.Effect<AgentdFolderTrust, AgentdError>;
     readonly retryStart: (
       input: AgentdRetryStartInput,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
@@ -1070,7 +1072,10 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   const folderTrust = Effect.fn("AgentdBridge.folderTrust")(function* ({
     cwd,
     trustedFolder,
-  }: AgentdFolderTrustInput) {
+  }: {
+    readonly cwd: string;
+    readonly trustedFolder?: string | undefined;
+  }) {
     if (trustedFolder === undefined && (yield* defaultWorker) !== "claude")
       return { untrustedFolder: null };
     return yield* ensureClaudeTrust(cwd, trustedFolder ?? false, true).pipe(
@@ -1316,12 +1321,36 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   // A parent named by a task says nothing of whether its branch is there to build on yet.
   const parentReady = Effect.fn("AgentdBridge.parentReady")(function* (
     show: AgentdHandoffShowJson,
+    /** Also wants the branch here: a start nobody clicked never builds on a guess. */
+    checkout?: string,
   ) {
     const parent = show.parent?.trim();
     if (!parent) return true;
-    const task = AgentdJson.agentdTask(yield* readShow(parent), taskViewer);
-    return (task.state === "done" || task.state === "delivered") && task.branch !== null;
+    const { state, branch } = AgentdJson.agentdTask(yield* readShow(parent), taskViewer);
+    if ((state !== "done" && state !== "delivered") || branch === null) return false;
+    if (checkout === undefined) return true;
+    return yield* runner
+      .run({
+        command: "git",
+        args: [
+          "for-each-ref",
+          "--count=1",
+          "--format=%(refname)",
+          `refs/heads/${branch}`,
+          `refs/remotes/origin/${branch}`,
+        ],
+        cwd: checkout,
+        timeout: Duration.seconds(10),
+      })
+      .pipe(
+        Effect.map((output) => output.code === 0 && output.stdout.trim() !== ""),
+        Effect.orElseSucceed(() => false),
+      );
   });
+
+  // A task's state is read and its worker started as one step, so Retry and a trust's sweep never
+  // both start it. The sweep holds its own task's lock, but only one sweep runs at a time.
+  const starting = yield* KeyedLock.make<string>();
 
   /** Starts the other tasks Claude Code's missing trust in this folder kept from starting. */
   const startTrusted = Effect.fn("AgentdBridge.startTrusted")(function* (
@@ -1329,9 +1358,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     startedId: string,
   ) {
     const folder = yield* claudeProjectFolder(cwd);
-    const rows = yield* run(yield* args(() => agentdArgs.listOffered(configuredUser))).pipe(
-      Effect.flatMap(decodeList),
-    );
+    const rows = yield* run(
+      yield* args(() => agentdArgs.listOffered(configuredUser, OFFERED_SWEEP_LIMIT)),
+    ).pipe(Effect.flatMap(decodeList));
     const start = Effect.fnUntraced(function* (id: string) {
       const show = yield* readShow(id);
       const task = AgentdJson.agentdTask(show, taskViewer);
@@ -1339,23 +1368,30 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       if (
         !(AgentdJson.heldOffer(show) || AgentdJson.failedStart(show)) ||
         !isUntrustedProblem(task.startProblem) ||
+        // Engine starts these itself, or a worker already did part of them.
+        task.startRetries === true ||
+        task.workedOn === true ||
         (task.workerTool ?? "claude") !== "claude" ||
         checkout === null ||
         (yield* claudeProjectFolder(checkout)) !== folder ||
-        !(yield* parentReady(show))
+        !(yield* parentReady(show, checkout))
       )
         return;
-      yield* dispatch(id, "claude", false);
+      const result = yield* dispatch(id, "claude", false);
+      if (!result.started)
+        yield* Effect.logWarning("waiting task refused after trust", { id, note: result.note });
     });
     // Oldest first, as they were asked for.
     yield* Effect.forEach(
       rows.filter((row) => row.id !== startedId).toReversed(),
       (row) =>
-        start(row.id).pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("waiting task not started after trust", { id: row.id, error }),
+        starting
+          .withLock(row.id, start(row.id))
+          .pipe(
+            Effect.catch((error) =>
+              Effect.logWarning("waiting task not started after trust", { id: row.id, error }),
+            ),
           ),
-        ),
       { discard: true },
     );
   });
@@ -1367,9 +1403,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       input.worker === "claude" &&
       (("trustedFolder" in input && input.trustedFolder !== undefined) ||
         ("confirmTrust" in input && input.confirmTrust === true));
-    return yield* trusts
-      ? trusting.withPermits(1)(startAgain(input, true))
-      : startAgain(input, false);
+    const start = starting.withLock(input.id, startAgain(input, trusts));
+    return yield* trusts ? trusting.withPermits(1)(start) : start;
   });
   const startAgain = Effect.fn("AgentdBridge.startAgain")(function* (
     input: AgentdRetryStartInput,

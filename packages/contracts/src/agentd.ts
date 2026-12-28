@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { AgentdBackupFileName } from "./assets.ts";
+import { ProjectId } from "./baseSchemas.ts";
 import { CustomGatewayId } from "./customGateway.ts";
 
 // agentd is the authority for tasks, approvals and workers; these are its `--json` answers as the
@@ -938,7 +939,8 @@ export type AgentdRetryStartInput = typeof AgentdRetryStartInput.Type;
 
 /** Asks which folder Claude Code still needs trust for, or records the trust the person gave. */
 export const AgentdFolderTrustInput = Schema.Struct({
-  cwd: AbsolutePath,
+  /** The server takes the folder from its own project, never from the client. */
+  projectId: ProjectId,
   /** The folder an earlier answer named, once the person agreed to it. */
   trustedFolder: Schema.optionalKey(AbsolutePath),
 });

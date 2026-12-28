@@ -1,6 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isRefusedTaskWait } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 
 import { readEnvironment } from "../../state/environments";
@@ -28,7 +29,7 @@ export const chatRuns = (
   shell: Pick<EnvironmentThreadShell, "runtime" | "pendingBackgroundTasks">,
 ): boolean =>
   (threadRuntimeIsActive(shell.runtime) && shell.runtime?.status !== "queued") ||
-  (shell.pendingBackgroundTasks?.length ?? 0) > 0;
+  (shell.pendingBackgroundTasks ?? []).some((task) => !isRefusedTaskWait(task));
 
 const updates = new Map<string, Promise<void>>();
 

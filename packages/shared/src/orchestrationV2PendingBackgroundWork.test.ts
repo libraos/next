@@ -19,6 +19,28 @@ describe("backgroundWorkHoldsCompletion", () => {
 });
 
 describe("derivePendingBackgroundWork", () => {
+  it("waits on the person for tasks refused at start, once per thing to do", () => {
+    const refused = (id: string, untrusted: boolean, at: string) =>
+      ({ id, untrusted, at }) as never;
+    const derive = (status: "completed" | "running") =>
+      derivePendingBackgroundWork({
+        latestRun: { id: "run-1" as never, ordinal: 1, status },
+        providerThreads: [],
+        turnItems: [],
+        refusedTasks: [
+          refused("hof-aaaaaa", true, "2026-12-28T01:00:00.000Z"),
+          refused("hof-bbbbbb", true, "2026-12-28T02:00:00.000Z"),
+          refused("hof-cccccc", false, "2026-12-28T01:30:00.000Z"),
+        ],
+      });
+    expect(derive("completed")).toMatchObject([
+      { needsUserAction: true, needsUserActionAt: "2026-12-28T02:00:00.000Z" },
+      { needsUserAction: true, needsUserActionAt: "2026-12-28T01:30:00.000Z" },
+    ]);
+    expect(backgroundWorkHoldsCompletion(derive("completed"))).toBe(false);
+    expect(derive("running")).toEqual([]);
+  });
+
   it("takes each subagent item's instance from its joined owner", () => {
     const owner = ProviderInstanceId.make("claude-owner");
     const tasks = derivePendingBackgroundWork({

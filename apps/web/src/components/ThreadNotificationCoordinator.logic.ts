@@ -36,6 +36,9 @@ export function isSnoozedForNotification(
   return effectiveSnoozed(thread, { now: new Date(completedAt).toISOString() });
 }
 
+/** `userActionWaitId`'s mark time names one wait, and a new wait is a new name. */
+const isDatedWait = (attention: string) => /^action:background:.+@/.test(attention);
+
 export function createThreadNotificationGate<Key>(
   notify: (key: Key, kind: ThreadNotificationKind) => void,
 ) {
@@ -69,7 +72,10 @@ export function createThreadNotificationGate<Key>(
     next: ThreadNotificationObservation,
   ): boolean => {
     if (next.attention === null) {
-      attended.delete(key);
+      // A dated wait outlives the runs in between, which hide it: it is the same one after them.
+      const dated = [...(attended.get(key) ?? [])].filter(isDatedWait);
+      if (next.settled || dated.length === 0) attended.delete(key);
+      else attended.set(key, new Set(dated));
       return false;
     }
     if (next.requestId === null) return next.attention !== prior?.attention;

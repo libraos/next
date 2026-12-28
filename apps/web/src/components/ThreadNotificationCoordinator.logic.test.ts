@@ -56,6 +56,26 @@ describe("createThreadNotificationGate", () => {
     expect(notify.mock.calls).toEqual([["thread", "input"]]);
   });
 
+  it("notifies a wait on the person once, however many turns run while it lasts", () => {
+    const { notify, observe } = harness();
+    const waits = {
+      ...working,
+      attention: "action:background:refused@1",
+      requestId: "background:refused@1",
+    };
+    observe(working);
+    observe(waits);
+    observe(working);
+    observe(waits);
+    expect(notify.mock.calls).toEqual([["thread", "input"]]);
+    observe({
+      ...waits,
+      attention: "action:background:refused@2",
+      requestId: "background:refused@2",
+    });
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+
   it("notifies a completion immediately and only once", () => {
     const { notify, observe } = harness();
     observe(working);

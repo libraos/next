@@ -639,6 +639,15 @@ export const sameThreadGroup = (
   b: ThreadGroup | null | undefined,
 ) => a?.id === b?.id && a?.name === b?.name && iconKey(a?.icon) === iconKey(b?.icon);
 
+/** agentd: a LibraOS Engine task this thread handed off that was refused at start and waits for the person. */
+export const OrchestrationV2RefusedTask = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  /** Claude Code's missing trust kept it from starting; one trust starts every such task. */
+  untrusted: Schema.Boolean,
+  at: IsoDateTime,
+});
+export type OrchestrationV2RefusedTask = typeof OrchestrationV2RefusedTask.Type;
+
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -692,6 +701,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   lastSnoozeWakeAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
   guestShare: Schema.optional(Schema.NullOr(ThreadGuestShare)),
+  agentdRefusedTasks: Schema.optional(Schema.Array(OrchestrationV2RefusedTask)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   pinOrderKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),

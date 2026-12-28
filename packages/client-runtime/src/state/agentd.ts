@@ -2,11 +2,13 @@ import type {
   AgentdCloudEstimateInput,
   AgentdCloudReposInput,
   AgentdFolderGitInput,
+  AgentdFolderTrust,
   AgentdFolderTrustInput,
   AgentdWorkspaceTaskInput,
   AgentdTaskProgress,
 } from "@t3tools/contracts/agentd";
 import type { AgentdFolderSync, AgentdFolderSyncEvent } from "@t3tools/contracts/agentdFolderSync";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
@@ -720,20 +722,22 @@ export function createAgentdEnvironmentAtoms<R, E>(
  * can't say; the task's card asks then.
  */
 export async function askProjectsTrust(input: {
-  readonly cwds: ReadonlyArray<string>;
-  /** The server's `agentd.folderTrust`: the folder to ask about, null for none or a failure. */
-  readonly folderTrust: (input: AgentdFolderTrustInput) => Promise<string | null>;
+  readonly projectIds: ReadonlyArray<ProjectId>;
+  /** The server's `agentd.folderTrust`; null when it failed. */
+  readonly folderTrust: (input: AgentdFolderTrustInput) => Promise<AgentdFolderTrust | null>;
   readonly confirm: (question: {
     readonly title: string;
     readonly message: string;
   }) => Promise<boolean>;
+  /** Tells the person their yes was not saved, so tasks there still wait. */
+  readonly notSaved: (notice: { readonly title: string; readonly message: string }) => void;
   readonly m: M;
 }): Promise<void> {
-  const { cwds, folderTrust, confirm, m } = input;
-  const untrusted = new Map<string, string>();
-  for (const cwd of cwds) {
-    const folder = await folderTrust({ cwd });
-    if (folder !== null) untrusted.set(folder, cwd);
+  const { projectIds, folderTrust, confirm, notSaved, m } = input;
+  const untrusted = new Map<string, ProjectId>();
+  for (const projectId of projectIds) {
+    const folder = (await folderTrust({ projectId }))?.untrustedFolder ?? null;
+    if (folder !== null) untrusted.set(folder, projectId);
   }
   if (untrusted.size === 0) return;
   const folders = [...untrusted.keys()].join("\n");
@@ -744,5 +748,14 @@ export async function askProjectsTrust(input: {
     ),
   });
   if (!confirmed) return;
-  for (const [trustedFolder, cwd] of untrusted) await folderTrust({ cwd, trustedFolder });
+  let saved = true;
+  for (const [trustedFolder, projectId] of untrusted) {
+    const answer = await folderTrust({ projectId, trustedFolder });
+    if (answer === null || answer.untrustedFolder !== null) saved = false;
+  }
+  if (!saved)
+    notSaved({
+      title: m(msg("Could not save that Claude Code may work here")),
+      message: m(msg("A task’s card asks again when it needs this.")),
+    });
 }

@@ -17,7 +17,7 @@ export async function askAddedProjectTrust(ref: {
   const project = await waitForProject(ref, 15_000);
   if (project === null) return;
   await askProjectsTrust({
-    cwds: [project.workspaceRoot],
+    projectIds: [ref.projectId],
     folderTrust: async (input) => {
       const result = await runAtomCommand(
         appAtomRegistry,
@@ -25,7 +25,7 @@ export async function askAddedProjectTrust(ref: {
         { environmentId: ref.environmentId, input },
         { reportFailure: false },
       );
-      return result._tag === "Success" ? result.value.untrustedFolder : null;
+      return result._tag === "Success" ? result.value : null;
     },
     confirm: ({ title, message }) =>
       new Promise((resolve) => {
@@ -37,6 +37,7 @@ export async function askAddedProjectTrust(ref: {
           onCancel: () => resolve(false),
         });
       }),
+    notSaved: ({ title, message }) => Dialog.alert(title, message),
     m,
   });
 }

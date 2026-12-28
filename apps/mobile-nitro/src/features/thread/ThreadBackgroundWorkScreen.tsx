@@ -28,6 +28,7 @@ import { isOrchestrationV2WorkActive } from "@t3tools/contracts/orchestrationV2"
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import {
   isPullRequestWatchTask,
+  isRefusedTaskWait,
   type PendingBackgroundWorkTask,
   pullRequestWatchTaskId,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -757,7 +758,7 @@ export function BackgroundWorkLines(props: {
           threadRef={props.threadRef}
           icon="user.exclamation"
           title={userAction.title}
-          stop={showBackground ? null : stopControl}
+          stop={showBackground || tasks.every(isRefusedTaskWait) ? null : stopControl}
           onClose={null}
         />
       )}

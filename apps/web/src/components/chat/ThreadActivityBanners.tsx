@@ -19,6 +19,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import { childThreadInputsTitle } from "@t3tools/client-runtime/state/threads";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
+import { isRefusedTaskWait } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, T, Var } from "gt-react";
 import {
@@ -242,7 +243,11 @@ export function backgroundWorkNowItems(
   return {
     // One Stop interrupts the whole run, so it goes on one line only.
     userAction: backgroundWorkNowItem(
-      { ...input, tasks: forUser, showStop: background.length === 0 },
+      {
+        ...input,
+        tasks: forUser,
+        showStop: background.length === 0 && !forUser.every(isRefusedTaskWait),
+      },
       true,
       resolve,
     ),

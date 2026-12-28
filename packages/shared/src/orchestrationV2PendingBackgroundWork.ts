@@ -2,6 +2,7 @@ import { type ThreadId, RunId } from "@t3tools/contracts/baseSchemas";
 import {
   type OrchestrationV2PendingBackgroundTask,
   type OrchestrationV2ProviderThread,
+  type OrchestrationV2RefusedTask,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItem,
@@ -122,6 +123,61 @@ const PULL_REQUEST_WATCH_TASK_ID = "pull-request-watch:";
 
 export const isPullRequestWatchTask = (task: Pick<PendingBackgroundWorkTask, "taskId">) =>
   task.taskId.startsWith(PULL_REQUEST_WATCH_TASK_ID);
+
+const REFUSED_TASK_ID = "agentd-refused:";
+
+/** agentd: LibraOS Engine tasks refused at start. Nothing runs, so Stop and process upkeep skip it. */
+export const isRefusedTaskWait = (task: Pick<PendingBackgroundWorkTask, "taskId">) =>
+  task.taskId.startsWith(REFUSED_TASK_ID);
+
+export const isUntrustedTaskWait = (task: Pick<PendingBackgroundWorkTask, "taskId">) =>
+  task.taskId === `${REFUSED_TASK_ID}trust`;
+
+/** One wait per thing the person has to do: one trust starts every task that waits for it. */
+function refusedTaskWaits(
+  refused: ReadonlyArray<OrchestrationV2RefusedTask> | undefined,
+): Array<PendingBackgroundWorkTask> {
+  return [true, false].flatMap((untrusted) => {
+    const newest = (refused ?? [])
+      .filter((task) => task.untrusted === untrusted)
+      .reduce<string | null>((at, task) => (at === null || task.at > at ? task.at : at), null);
+    return newest === null
+      ? []
+      : [
+          {
+            taskId: `${REFUSED_TASK_ID}${untrusted ? "trust" : "start"}`,
+            // A command holds no completion, and unlike a monitor it holds no wake's either.
+            kind: "command" as const,
+            description: untrusted
+              ? "Let Claude Code work in this project"
+              : "A task did not start",
+            needsUserAction: true as const,
+            needsUserActionAt: newest,
+          },
+        ];
+  });
+}
+
+/** Names the newest wait on the person, or null; a new mark is a new name, so it alerts again. */
+export function userActionWaitId(
+  tasks:
+    | ReadonlyArray<
+        Pick<PendingBackgroundWorkTask, "taskId" | "needsUserAction" | "needsUserActionAt">
+      >
+    | undefined,
+): string | null {
+  // Ties go by task id, so roster order never changes the wait; undated marks keep their older id.
+  let task: { readonly taskId: string; readonly at: string } | null = null;
+  for (const candidate of tasks ?? []) {
+    if (candidate.needsUserAction !== true) continue;
+    const at = candidate.needsUserActionAt ?? "";
+    if (task === null || at > task.at || (at === task.at && candidate.taskId > task.taskId)) {
+      task = { taskId: candidate.taskId, at };
+    }
+  }
+  if (task === null) return null;
+  return task.at === "" ? `background:${task.taskId}` : `background:${task.taskId}@${task.at}`;
+}
 
 /**
  * A monitor wakes the agent once per line, so a progress wake run's completion waits for the
@@ -291,6 +347,7 @@ export function derivePendingBackgroundWork(input: {
   /** Excludes rolled-back runs; optional only when the caller already filtered them, as SQL shell reads do. */
   readonly runs?: ReadonlyArray<PendingBackgroundWorkRun>;
   readonly pullRequests?: ReadonlyArray<PendingBackgroundWorkPullRequest> | undefined;
+  readonly refusedTasks?: ReadonlyArray<OrchestrationV2RefusedTask> | undefined;
 }): ReadonlyArray<PendingBackgroundWorkTask> {
   const hasActiveRun =
     input.hasActiveRun ??
@@ -303,7 +360,7 @@ export function derivePendingBackgroundWork(input: {
   }
   // A rewind leaves the thread's pull request watches in place.
   if (input.latestRun == null || rollbackEndedBackgroundWork(input)) {
-    return pullRequestWatchTasks(input.pullRequests);
+    return [...pullRequestWatchTasks(input.pullRequests), ...refusedTaskWaits(input.refusedTasks)];
   }
   if (!SETTLED_FOR_BACKGROUND_WAIT_RUN_STATUSES.has(input.latestRun.status)) {
     return [];
@@ -376,6 +433,7 @@ export function derivePendingBackgroundWork(input: {
   }
 
   for (const task of pullRequestWatchTasks(input.pullRequests)) byTaskId.set(task.taskId, task);
+  for (const task of refusedTaskWaits(input.refusedTasks)) byTaskId.set(task.taskId, task);
 
   // Follow-up tasks can share a child thread; the pending list counts agents, not messages.
   const childKeys = new Set<string>();

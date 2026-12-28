@@ -1,6 +1,6 @@
 import { askProjectsTrust } from "@t3tools/client-runtime/state/agentd";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -8,14 +8,15 @@ import { m } from "../../i18n/messages";
 import { agentdEnvironment } from "../../lib/agentdEnvironment";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { waitForProject } from "../../state/entities";
+import { toastManager } from "../ui/toast";
 
-/** Asks once whether Claude Code may work in folders just added as projects, when it needs asking. */
+/** Asks once whether Claude Code may work in projects just added, when it needs asking. */
 export function askAddedProjectsTrust(
   environmentId: EnvironmentId,
-  cwds: ReadonlyArray<string>,
+  projectIds: ReadonlyArray<ProjectId>,
 ): Promise<void> {
   return askProjectsTrust({
-    cwds,
+    projectIds,
     folderTrust: async (input) => {
       const result = await runAtomCommand(
         appAtomRegistry,
@@ -23,16 +24,18 @@ export function askAddedProjectsTrust(
         { environmentId, input },
         { reportFailure: false },
       );
-      return result._tag === "Success" ? result.value.untrustedFolder : null;
+      return result._tag === "Success" ? result.value : null;
     },
     confirm: async ({ title, message }) =>
       (await requestConfirmDialog(`${title}\n${message}`)) === true,
+    notSaved: ({ title, message }) =>
+      toastManager.add({ type: "error", title, description: message }),
     m,
   });
 }
 
-/** The same for a project known by its id alone, once its folder has reached this client. */
+/** The same for one project, once it has reached this client. */
 export async function askAddedProjectTrust(ref: ScopedProjectRef): Promise<void> {
   const project = await waitForProject(ref).catch(() => null);
-  if (project !== null) await askAddedProjectsTrust(ref.environmentId, [project.workspaceRoot]);
+  if (project !== null) await askAddedProjectsTrust(ref.environmentId, [ref.projectId]);
 }

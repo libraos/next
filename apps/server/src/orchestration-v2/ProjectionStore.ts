@@ -2108,6 +2108,7 @@ const SweepThread = OrchestrationV2AppThreadJsonSchema.mapFields((fields) => ({
   activeProviderThreadId: fields.activeProviderThreadId,
   delegatedFrom: fields.delegatedFrom,
   guestShare: fields.guestShare,
+  agentdRefusedTasks: fields.agentdRefusedTasks,
   pinnedAt: fields.pinnedAt,
   autoSettleDisabledAt: fields.autoSettleDisabledAt,
   snoozedUntil: fields.snoozedUntil,
@@ -2662,6 +2663,7 @@ export function threadShellFromProjection(
     activeProviderThreadId: projection.thread.activeProviderThreadId,
     runs,
     pullRequests: projection.thread.pullRequests,
+    refusedTasks: projection.thread.agentdRefusedTasks,
   });
   const runningSubagentCount = deriveRunningSubagentCount({
     latestRun,
@@ -14030,6 +14032,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     activeProviderThreadId: thread.activeProviderThreadId,
                     hasActiveRun: false,
                     pullRequests: thread.pullRequests,
+                    refusedTasks: thread.agentdRefusedTasks,
                   }),
                 } satisfies ProjectionSettlementCandidate;
               }),
@@ -14288,6 +14291,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             activeProviderThreadId: thread.activeProviderThreadId,
             hasActiveRun: row.active_run_id !== null,
             pullRequests: thread.pullRequests,
+            refusedTasks: thread.agentdRefusedTasks,
           }),
         ];
         const runningSubagentCount = deriveRunningSubagentCount({
@@ -14622,7 +14626,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                         ${indexedField("$.lineage.relationshipToParent")} IS 'subagent'
                         OR ${indexedField("$.lineage.sideChat")} IS NOT 1
                       )
-                      AND (${mayBeLiveSql})
+                      AND (
+                        ${mayBeLiveSql}
+                        -- agentd: a task refused at start waits for the person after a restart too.
+                        OR instr(t.payload_json, '"agentdRefusedTasks":[{') > 0
+                      )
                     )
                     OR (
                       ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'

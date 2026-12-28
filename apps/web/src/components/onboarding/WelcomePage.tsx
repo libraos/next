@@ -1648,10 +1648,11 @@ function useProjectImport({
       toastManager.add({ type: "info", title: gt`${{ name }} is already a project` });
       return false;
     }
+    const projectId = newProjectId();
     const result = await createProject({
       environmentId,
       input: {
-        projectId: newProjectId(),
+        projectId,
         title: name,
         workspaceRoot: path,
         createWorkspaceRootIfMissing: false,
@@ -1660,7 +1661,7 @@ function useProjectImport({
     });
     if (result._tag === "Success") {
       toastManager.add({ type: "success", title: gt`Added ${{ name }}` });
-      void askAddedProjectsTrust(environmentId, [path]);
+      void askAddedProjectsTrust(environmentId, [projectId]);
     } else if (!isAtomCommandInterrupted(result)) {
       toastManager.add({
         type: "error",
@@ -1735,7 +1736,7 @@ function useProjectImport({
         : 0;
     let skippedThreadCount = 0;
     const refreshEnvironments = new Set<EnvironmentId>();
-    const addedFolders = new Map<EnvironmentId, ReadonlyArray<string>>();
+    const addedProjects = new Map<EnvironmentId, ReadonlyArray<ProjectId>>();
     // Resolves false when the run stopped early: a newer run, an unmount, or lost access.
     const importEach = async () => {
       for (const candidate of selection) {
@@ -1777,9 +1778,9 @@ function useProjectImport({
             }
             continue;
           }
-          addedFolders.set(environmentId, [
-            ...(addedFolders.get(environmentId) ?? []),
-            candidate.path,
+          addedProjects.set(environmentId, [
+            ...(addedProjects.get(environmentId) ?? []),
+            projectId,
           ]);
         }
 
@@ -1820,8 +1821,8 @@ function useProjectImport({
       holdPageRef.current = false;
     });
     if (!completed) return;
-    for (const [environmentId, paths] of addedFolders)
-      void askAddedProjectsTrust(environmentId, paths);
+    for (const [environmentId, projectIds] of addedProjects)
+      void askAddedProjectsTrust(environmentId, projectIds);
     for (const scan of scans) {
       if (refreshEnvironments.has(scan.environmentId)) scan.refresh();
     }

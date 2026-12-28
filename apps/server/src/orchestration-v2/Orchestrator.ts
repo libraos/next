@@ -48,6 +48,7 @@ import {
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2RemoteTaskChild,
   type OrchestrationV2ModelSwitch,
+  type OrchestrationV2RefusedTask,
   type OrchestrationV2Run,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2RuntimeRequest,
@@ -600,6 +601,11 @@ export interface OrchestratorV2Shape {
     readonly message: string;
     /** agentd: the notice is a LibraOS Engine task's card in the thread. */
     readonly agentdHandoff?: string;
+  }) => Effect.Effect<void, OrchestratorV2Error>;
+  /** agentd: replaces the thread's tasks refused at start; a repeat of the same list writes nothing. */
+  readonly noteRefusedTasks: (input: {
+    readonly threadId: ThreadId;
+    readonly tasks: ReadonlyArray<OrchestrationV2RefusedTask>;
   }) => Effect.Effect<void, OrchestratorV2Error>;
   readonly autoArmLimitRecovery: (input: {
     readonly commandId: CommandId;
@@ -21796,6 +21802,39 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ),
           );
         }),
+      );
+    }),
+    noteRefusedTasks: Effect.fn("OrchestratorV2.noteRefusedTasks")(function (input) {
+      return threadDispatch.withLock(
+        input.threadId,
+        Effect.gen(function* () {
+          const thread = yield* projectionStore.getThread(input.threadId);
+          const same =
+            (thread.agentdRefusedTasks ?? []).length === input.tasks.length &&
+            input.tasks.every((task) =>
+              thread.agentdRefusedTasks?.some(
+                (noted) =>
+                  noted.id === task.id &&
+                  noted.untrusted === task.untrusted &&
+                  noted.at === task.at,
+              ),
+            );
+          if (same || thread.deletedAt !== null) return;
+          const now = yield* DateTime.now;
+          yield* writeSystemEvents([
+            {
+              type: "thread.metadata-updated",
+              threadId: input.threadId,
+              providerInstanceId: thread.providerInstanceId,
+              occurredAt: now,
+              payload: { ...thread, agentdRefusedTasks: input.tasks, updatedAt: now },
+            },
+          ]);
+        }).pipe(
+          Effect.mapError(
+            (cause) => new OrchestratorProjectionError({ threadId: input.threadId, cause }),
+          ),
+        ),
       );
     }),
     autoArmLimitRecovery: Effect.fn("OrchestratorV2.autoArmLimitRecovery")(function (input) {
