@@ -68,13 +68,19 @@ export function threadTaskPhase(
 ): ThreadTaskPhase {
   if (row === null) return "starting";
   if (isFinishedAgentdTask(row.state) || threadTaskEnded(row)) return "ended";
-  // Engine marks a refused start "blocked" too, with its code: no worker is there to answer.
-  const refused = details?.startProblemCode !== undefined && !row.workerRunning;
+  // Engine lists a refused start as "blocked" and "input-required" too: no worker is there to
+  // answer. Only while offered, as the details can be older than the row.
+  const refused =
+    row.runsOn !== "cloud" &&
+    row.state === "offered" &&
+    !row.workerRunning &&
+    (details?.startProblemCode !== undefined || isUntrustedProblem(details?.startProblem));
   if (
-    (row.workerState === "blocked" && !refused) ||
-    row.workerState === "waiting_answer" ||
-    row.a2aState === "input-required" ||
-    row.a2aState === "auth-required" ||
+    (!refused &&
+      (row.workerState === "blocked" ||
+        row.workerState === "waiting_answer" ||
+        row.a2aState === "input-required" ||
+        row.a2aState === "auth-required")) ||
     details?.budgetState === "budget_exceeded"
   )
     return "waiting";
@@ -180,7 +186,11 @@ export function threadTaskFixes(input: ThreadTaskFixInput): ThreadTaskFix[] {
     )
       fixes.push({ kind: "trust-folder" });
     else if (!waitsForParentTask(input.startProblemCode)) {
-      if (input.startProblem !== null && NO_AGENT.test(input.startProblem))
+      if (
+        input.startProblemCode === undefined &&
+        input.startProblem !== null &&
+        NO_AGENT.test(input.startProblem)
+      )
         fixes.push({ kind: "install-agent" });
       fixes.push({ kind: "retry" });
     }

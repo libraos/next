@@ -130,7 +130,7 @@ describe("isUntrustedProblem", () => {
 describe("threadTaskRefusedPrompt", () => {
   it("promises a start for the clicked card's task only, and asks for each task's state", () => {
     const one = threadTaskRefusedPrompt({ ids: ["hof-a"], untrusted: true });
-    expect(one).toContain("That starts the task on that card.");
+    expect(one).toContain("That starts the task on that card;");
     expect(one).not.toContain("another");
     const group = threadTaskRefusedPrompt({ ids: ["hof-a", "hof-b"], untrusted: true });
     expect(group).toContain("one whose card still waits needs its own Trust and start");
@@ -142,6 +142,14 @@ describe("threadTaskRefusedPrompt", () => {
     const note = threadTaskRefusedPrompt({ ids: ["hof-a"], untrusted: false });
     for (const part of ["say only that the work has started", "will not run", "could not be read"])
       expect(note).toContain(part);
-    expect(note).not.toContain("Trust and start");
+  });
+
+  it("sends the agent to the reason the task gives now, whatever refused it first", () => {
+    for (const untrusted of [true, false]) {
+      const note = threadTaskRefusedPrompt({ ids: ["hof-a"], untrusted });
+      expect(note).toContain("the reason it gives now, its `not_started`");
+      expect(note).toContain("for `folder_not_trusted`, choose Trust and start");
+      expect(note).toContain("what its `message` says, not Trust and start");
+    }
   });
 });

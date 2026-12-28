@@ -28,6 +28,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { engineRefusedStart, engineStarted } from "./__fixtures__/engineRefusedStart.ts";
 import * as AgentdBridge from "./AgentdBridge.ts";
 import { projectFolderTrust } from "./projectFolderTrust.ts";
 import {
@@ -2353,7 +2354,7 @@ describe("AgentdBridge", () => {
         if (verb === "show") return Effect.succeed(output(JSON.stringify(tasks.get(id))));
         if (verb !== "dispatch") return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
         calls.push(input.args.slice(2).join(" "));
-        tasks.set(id, { ...tasks.get(id), state: "claimed", worker_running: true });
+        tasks.set(id, { ...tasks.get(id), state: "claimed" });
         // Engine's watchdog was first with this one.
         return id === "hof-0000000003"
           ? Effect.succeed({ ...output("", 1), stderr: "error: already dispatched" })
@@ -2370,6 +2371,45 @@ describe("AgentdBridge", () => {
       expect(yield* bridge.retryStart({ ...trust, id: "hof-0000000003" })).toMatchObject({
         started: true,
       });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("a task Engine's watchdog started first is started, as handoff show says it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const repo = path.join(home, "app");
+      yield* fs.makeDirectory(repo);
+      const id = "hof-0000000001";
+      const refused = engineRefusedStart(id, "folder_not_trusted", { cwd: repo }).show;
+      const retry = (after: typeof refused) =>
+        Effect.gen(function* () {
+          let show = refused;
+          const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) => {
+            if (input.command === "git")
+              return Effect.succeed(output(`${path.join(repo, ".git")}\n`));
+            if (input.args[1] === "show") return Effect.succeed(output(JSON.stringify(show)));
+            if (input.args[1] !== "dispatch") return Effect.succeed(output("[]"));
+            show = after;
+            return Effect.succeed({ ...output("", 1), stderr: `error: ${id} was dispatched` });
+          }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+          return yield* bridge.retryStart({
+            id,
+            worker: "claude",
+            action: "queued",
+            confirmTrust: true,
+            trustedFolder: repo,
+          });
+        });
+      for (const claimed of [false, true]) {
+        const started = engineStarted(refused, claimed);
+        expect(started).not.toHaveProperty("worker_running");
+        expect(yield* retry(started)).toEqual({ id, started: true, note: null });
+      }
+      expect(yield* retry(refused)).toMatchObject({ started: false });
+      const failed = { ...engineStarted(refused, false), dispatch_failed: 1 };
+      expect(yield* retry(failed)).toMatchObject({ started: false });
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

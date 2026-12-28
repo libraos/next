@@ -1349,11 +1349,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       );
       if (result.started || checkout?.held !== true) return result;
       // Engine starts a waiting task by itself once its cause is gone, and can be first.
-      const running = yield* readShow(input.id).pipe(
-        Effect.map((show) => show.worker_running === true),
+      const startedFirst = yield* readShow(input.id).pipe(
+        Effect.map(AgentdJson.startedSince),
         Effect.orElseSucceed(() => false),
       );
-      return running
+      return startedFirst
         ? ({ id: input.id, started: true, note: null } satisfies AgentdStartTaskResult)
         : result;
     }

@@ -11,7 +11,8 @@ import {
 } from "@t3tools/contracts/agentd";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
-import { useNavigate } from "@tanstack/react-router";
+import { isUntrustedProblem } from "@t3tools/shared/agentdThreadTask";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { BotIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
@@ -37,7 +38,7 @@ import { TimelineRowCtx, type TimelineRow } from "../chat/timelineRowContext";
 import { openBackgroundTasks } from "../chat/useRightPanelActions";
 import { Button } from "../ui/button";
 import { useAmountsHidden, useReasonText } from "./amounts";
-import { RecheckTaskButton, StopTaskButton } from "./AgentdBackgroundTaskRow";
+import { RecheckTaskButton, StopTaskButton, workerName } from "./AgentdBackgroundTaskRow";
 import {
   agentdTaskLink,
   finishedAgentdTaskLabel,
@@ -316,16 +317,23 @@ export function ThreadTaskCard({
 
         {phase === "not-started" ? (
           <p className="text-warning-foreground" data-testid="thread-task-refused">
-            {untrusted ? (
-              <T>Claude Code needs your permission to work in this project before it can start.</T>
-            ) : (
-              <T>The worker couldn’t start. Details has the reason.</T>
-            )}
+            <RefusedStartReason
+              code={untrusted ? "folder_not_trusted" : task?.startProblemCode}
+              worker={task?.workerTool ?? null}
+            />
           </p>
         ) : null}
         {stopped && (failedCheck ?? startProblem) ? (
           <p className="wrap-anywhere text-warning-foreground" data-testid="thread-task-check">
-            {failedCheck ?? reasonText(startProblem ?? "")}
+            {failedCheck ??
+              (task?.startProblemCode !== undefined || isUntrustedProblem(startProblem) ? (
+                <RefusedStartReason
+                  code={task?.startProblemCode ?? "folder_not_trusted"}
+                  worker={task?.workerTool ?? null}
+                />
+              ) : (
+                reasonText(startProblem ?? "")
+              ))}
           </p>
         ) : null}
         {phase === "waiting" && task?.waitingFor ? (
@@ -428,6 +436,68 @@ export function ThreadTaskCard({
       </div>
     </section>
   );
+}
+
+/** Why Engine refused to start it, by Engine's code: its own words can name folders. */
+function RefusedStartReason({
+  code,
+  worker,
+}: {
+  readonly code: string | undefined;
+  readonly worker: string | null;
+}) {
+  const tool = workerName(worker);
+  switch (code) {
+    case "folder_not_trusted":
+      return <T>Claude Code needs your permission to work in this project before it can start.</T>;
+    case "codex_sandbox_read_only":
+      return (
+        <T>
+          Codex may only read files here, and this task has to change some. Once Codex may write in
+          this project, the task starts by itself.
+        </T>
+      );
+    case "codex_not_approved":
+      return (
+        <T>
+          Codex isn’t connected to LibraOS Engine on this machine. Once it is, the task starts by
+          itself.
+        </T>
+      );
+    case "provider_not_bound":
+      return (
+        <T>
+          The model provider this task uses isn’t set up. Set it up in{" "}
+          <Link to="/settings/workers" hash="worker-providers" className="underline">
+            Settings → Workers
+          </Link>
+          , and the task starts by itself.
+        </T>
+      );
+    case "not_signed_in":
+      if (tool === null) break;
+      return (
+        <T>
+          <Var>{tool}</Var> isn’t signed in on this machine. Sign in to it, and the task starts by
+          itself.
+        </T>
+      );
+    case "parent_not_started":
+      return (
+        <T>
+          This task builds on another one that hasn’t finished. It starts by itself once that one is
+          done.
+        </T>
+      );
+    case "parent_closed":
+      return (
+        <T>
+          The task this one builds on ended with nothing to build on, so this one won’t start.
+          Cancel it, or ask for the work again as a task of its own.
+        </T>
+      );
+  }
+  return <T>The worker couldn’t start. Details has the reason.</T>;
 }
 
 /** The run's last steps, newest at the bottom, kept in view unless the person scrolled up. */

@@ -70,7 +70,7 @@ function AgentdTaskLocation({ location }: { readonly location: AgentdRunsOn }) {
   }
 }
 
-function workerName(tool: string | null): string | null {
+export function workerName(tool: string | null): string | null {
   switch (tool) {
     case "claude":
       return "Claude Code";

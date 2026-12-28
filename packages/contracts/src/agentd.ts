@@ -267,6 +267,8 @@ export const AgentdHandoffShowJson = Schema.Struct({
   worker_log: NullableString,
   worker_note: NullableString,
   worker_wait: NullableString,
+  /** When its worker began to wait, or Engine parked its refused start. */
+  worker_blocked_at: NullableString,
   report_note: NullableString,
   close_reason: NullableString,
   /**

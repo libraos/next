@@ -277,6 +277,47 @@ it("says in plain words that Claude Code needs permission, with the one button T
   await expect.element(screen.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 });
 
+it("shows each start Engine refuses in plain words, with its action and no raw text", async () => {
+  // The server's mapping of Engine's own list and show (its engineRefusedStart fixture): the row
+  // says blocked and input-required, and Engine's words, which an older one fills with the path,
+  // belong to Details.
+  state.row = row({
+    runsOn: "local",
+    state: "offered",
+    workerRunning: false,
+    workerState: "blocked",
+    a2aState: "input-required",
+    cloudState: null,
+  });
+  state.route = route();
+  for (const [code, words, button] of [
+    ["folder_not_trusted", "Claude Code needs your permission", "Trust and start"],
+    ["codex_sandbox_read_only", "Codex may only read files here", "Retry"],
+    ["codex_not_approved", "Codex isn’t connected to LibraOS Engine", "Retry"],
+    ["provider_not_bound", "model provider this task uses isn’t set up", "Retry"],
+    ["not_signed_in", "Claude Code isn’t signed in on this machine", "Retry"],
+    ["parent_not_started", "builds on another one that hasn’t finished", null],
+    ["parent_closed", "ended with nothing to build on", null],
+  ] as const) {
+    state.task = task({
+      runsOn: "local",
+      state: "offered",
+      workerState: "blocked",
+      waitingFor: "readiness (trust): Claude Code does not trust /work/new-repo",
+      note: "readiness:trust",
+      startProblem: "Claude Code does not trust /work/new-repo",
+      startProblemCode: code,
+    });
+    await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
+    await expect.element(screen.getByTestId("thread-task-refused")).toMatchTextContent(words);
+    await expect.element(screen.getByText(/new-repo|readiness/)).not.toBeInTheDocument();
+    for (const name of ["Trust and start", "Retry"])
+      expect(screen.getByRole("button", { name }).query() !== null, `${code}: ${name}`).toBe(
+        name === button,
+      );
+  }
+});
+
 it("shows Starting… and no Retry while a fresh offer's worker is being started", async () => {
   state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
   // Offered "later" than any clock this runs on: still inside the grace.

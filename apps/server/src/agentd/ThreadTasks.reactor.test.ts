@@ -38,7 +38,9 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { engineRefusedStart } from "./__fixtures__/engineRefusedStart.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
+import { agentdTask, agentdTaskRow } from "./agentdJson.ts";
 import * as ThreadTasks from "./ThreadTasks.ts";
 import * as ThreadTaskWakes from "./threadTaskWakes.ts";
 
@@ -403,6 +405,30 @@ it.effect("keeps the thread waiting on the person until its refused task starts"
     listed.current = [row("claimed", { runsOn: "local", workerRunning: true })];
     yield* tasks.check;
     assert.deepEqual(yield* waitsNoted, []);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("reads Engine's refused starts as the card does, with its code or only its park", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const details: { current: Partial<AgentdTask> } = { current: {} };
+  const engine = (code: "folder_not_trusted" | "codex_not_approved", older: boolean) => {
+    const { row, show } = engineRefusedStart(TASK, code, { older });
+    listed.current = [{ ...agentdTaskRow(row), updated: `${code}-${older}` }];
+    details.current = agentdTask(show, null);
+  };
+  return Effect.gen(function* () {
+    engine("folder_not_trusted", true);
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    for (const older of [true, false]) {
+      engine("folder_not_trusted", older);
+      yield* tasks.check;
+      assert.deepEqual(yield* waitsNoted, [[TASK, true]]);
+      engine("codex_not_approved", older);
+      yield* tasks.check;
+      assert.deepEqual(yield* waitsNoted, [[TASK, false]]);
+    }
   }).pipe(Effect.provide(layerFor(listed, undefined, details)));
 });
 

@@ -64,14 +64,38 @@ describe("threadTaskPhase", () => {
   });
 
   it("is not started when Engine holds a refused start, and offers what clears it", () => {
-    const held = { ...row, state: "offered", workerRunning: false, workerState: "blocked" };
+    // As Engine lists one (a2astate.go, coordination.go HandoffList), mapped by the server's
+    // agentdTaskRow; its engineRefusedStart fixture has the raw JSON.
+    const held = {
+      ...row,
+      state: "offered",
+      workerRunning: false,
+      workerState: "blocked",
+      a2aState: "input-required",
+    };
     const refused = (startProblemCode: string) => {
       const phase = threadTaskPhase(held, { ...details, startProblem: "No.", startProblemCode });
       return [phase, ...fixes({ phase, startProblem: "No.", startProblemCode })];
     };
     expect(refused("folder_not_trusted")).toEqual(["not-started", "trust-folder"]);
-    expect(refused("provider_not_bound")).toEqual(["not-started", "retry"]);
-    expect(refused("parent_closed")).toEqual(["not-started"]);
+    for (const code of [
+      "codex_sandbox_read_only",
+      "codex_not_approved",
+      "provider_not_bound",
+      "not_signed_in",
+    ])
+      expect(refused(code), code).toEqual(["not-started", "retry"]);
+    for (const code of ["parent_not_started", "parent_closed"])
+      expect(refused(code), code).toEqual(["not-started"]);
+    // An Engine that only words it, and a worker that claimed it since and now asks something.
+    const worded = { ...details, startProblem: "Claude Code does not trust /work/new-repo" };
+    expect(threadTaskPhase(held, worded)).toBe("not-started");
+    expect(
+      threadTaskPhase(
+        { ...held, state: "claimed" },
+        { ...worded, startProblemCode: "folder_not_trusted" },
+      ),
+    ).toBe("waiting");
   });
 
   it("ends with a finished task or a final cloud job", () => {
