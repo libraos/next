@@ -17,6 +17,7 @@ import {
 import {
   authScopeResponse,
   AuthAccessStreamError,
+  AuthEnvironmentMaintainScope,
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
@@ -3612,7 +3613,15 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
             ),
           ),
         [WS_METHODS.agentdRetryStart]: (input) => agentd.retryStart(input),
-        [WS_METHODS.agentdFolderTrust]: (input) => projectFolderTrust(projectStore, agentd, input),
+        [WS_METHODS.agentdFolderTrust]: (input) =>
+          projectFolderTrust(
+            projectStore,
+            agentd,
+            input,
+            currentSession.scopes.includes(AuthEnvironmentMaintainScope)
+              ? workerProviders.addCheckout
+              : null,
+          ),
         [WS_METHODS.agentdApprovals]: (_input) => agentd.approvals,
         [WS_METHODS.agentdInbox]: (_input) => agentd.inbox,
         [WS_METHODS.agentdPeople]: (input) => agentd.people(input),

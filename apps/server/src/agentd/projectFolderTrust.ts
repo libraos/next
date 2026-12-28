@@ -12,8 +12,10 @@ import type { AgentdBridge } from "./AgentdBridge.ts";
 /** `agentd.folderTrust`: trust is asked for and recorded only for the folder of a project here. */
 export const projectFolderTrust = Effect.fn("projectFolderTrust")(function* (
   projects: Pick<ProjectStoreV2["Service"], "get">,
-  bridge: Pick<AgentdBridge["Service"], "folderTrust">,
+  bridge: Pick<AgentdBridge["Service"], "folderTrust" | "trustedCheckout">,
   { projectId, trustedFolder }: AgentdFolderTrustInput,
+  /** Registers the checkout with Engine; null for a session that may not change Engine's Settings. */
+  addCheckout: ((dir: string) => Effect.Effect<void, AgentdError>) | null,
 ) {
   const project = yield* projects.get(projectId).pipe(
     Effect.map(Option.getOrNull),
@@ -24,8 +26,17 @@ export const projectFolderTrust = Effect.fn("projectFolderTrust")(function* (
       message: "This project is no longer here.",
       notSetUp: false,
     }) satisfies AgentdError;
-  return yield* bridge.folderTrust({
+  const answer = yield* bridge.folderTrust({
     cwd: project.workspaceRoot,
     ...(trustedFolder === undefined ? {} : { trustedFolder }),
   });
+  if (answer.untrustedFolder !== null || addCheckout === null) return answer;
+  // Engine trusts a registered checkout by itself, so only one the person already trusts is sent.
+  // Its app can take half a minute to start, and an older Engine has no such action.
+  yield* bridge.trustedCheckout(project.workspaceRoot).pipe(
+    Effect.flatMap((checkout) => (checkout === null ? Effect.void : addCheckout(checkout))),
+    Effect.catchCause((cause) => Effect.logDebug("project not registered with Engine", { cause })),
+    Effect.forkDetach,
+  );
+  return answer;
 });

@@ -1,3 +1,4 @@
+import { AgentdCommandError } from "@t3tools/contracts/agentd";
 import * as NodeOS from "node:os";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -2390,13 +2391,45 @@ describe("AgentdBridge", () => {
                 asked.push(input);
                 return { untrustedFolder: null };
               }),
+            trustedCheckout: () => Effect.succeed("/work/app"),
           },
           { projectId, trustedFolder: "/work/app" },
+          null,
         );
       yield* Effect.flip(ask(ProjectId.make("project:unknown")));
       expect(asked).toEqual([]);
       yield* ask(known);
       expect(asked).toEqual([{ cwd: "/work/app", trustedFolder: "/work/app" }]);
+    }),
+  );
+
+  it.effect("registers a project's checkout with Engine only once the person trusts it", () =>
+    Effect.gen(function* () {
+      const added = yield* Queue.unbounded<string>();
+      const ask = (untrustedFolder: string | null, checkout: string | null, mayRegister = true) =>
+        projectFolderTrust(
+          { get: () => Effect.succeedSome({ workspaceRoot: "/work/app/web" } as never) },
+          {
+            folderTrust: () => Effect.succeed({ untrustedFolder }),
+            trustedCheckout: () => Effect.succeed(checkout),
+          },
+          { projectId: ProjectId.make("project:known") },
+          mayRegister
+            ? (dir) =>
+                Queue.offer(added, dir).pipe(
+                  // An Engine without the action refuses; adding the project goes on.
+                  Effect.andThen(
+                    Effect.fail(new AgentdCommandError({ message: "unknown", notSetUp: false })),
+                  ),
+                )
+            : null,
+        );
+      yield* ask("/work/untrusted", null);
+      yield* ask(null, null);
+      yield* ask(null, "/work/no-scope", false);
+      expect(yield* ask(null, "/work/app")).toEqual({ untrustedFolder: null });
+      expect(yield* Queue.take(added)).toBe("/work/app");
+      expect(yield* Queue.size(added)).toBe(0);
     }),
   );
 
@@ -2414,10 +2447,12 @@ describe("AgentdBridge", () => {
       ).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
 
       expect(yield* bridge.folderTrust({ cwd: repo })).toEqual({ untrustedFolder: repo });
+      expect(yield* bridge.trustedCheckout(repo)).toBeNull();
       expect(yield* bridge.folderTrust({ cwd: repo, trustedFolder: repo })).toEqual({
         untrustedFolder: null,
       });
       expect(yield* bridge.folderTrust({ cwd: repo })).toEqual({ untrustedFolder: null });
+      expect(yield* bridge.trustedCheckout(repo)).toBe(repo);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

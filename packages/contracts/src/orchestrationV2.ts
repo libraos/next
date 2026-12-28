@@ -642,7 +642,7 @@ export const sameThreadGroup = (
 /** agentd: a LibraOS Engine task this thread handed off that was refused at start and waits for the person. */
 export const OrchestrationV2RefusedTask = Schema.Struct({
   id: TrimmedNonEmptyString,
-  /** Claude Code's missing trust kept it from starting; one trust starts every such task. */
+  /** Claude Code's missing trust kept it from starting; each card starts its own task. */
   untrusted: Schema.Boolean,
   at: IsoDateTime,
 });

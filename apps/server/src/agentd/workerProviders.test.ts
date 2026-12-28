@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest";
 import type { AgentdWorkerProviderInput } from "@t3tools/contracts/agentd";
 import * as Effect from "effect/Effect";
 
-import { loopbackRequest, runProviderAction } from "./AgentdWorkerProviders.ts";
+import { loopbackRequest, runCheckoutAdd, runProviderAction } from "./AgentdWorkerProviders.ts";
 import {
   appLineOf,
   providerErrorOf,
@@ -306,6 +306,20 @@ describe("runProviderAction", () => {
         expect(JSON.stringify(seen[0])).not.toContain(KEY);
       }),
     ),
+  );
+
+  it.live("registers a checkout by its folder alone, and fails where Engine refuses it", () =>
+    Effect.gen(function* () {
+      yield* withEngine({ owner: true }, (seen, port) =>
+        Effect.gen(function* () {
+          yield* runCheckoutAdd(depsFor(port), "/work/app");
+          expect(JSON.parse(seen[1]!.body)).toEqual({ action: "checkout_add", dir: "/work/app" });
+        }),
+      );
+      yield* withEngine({ owner: false }, (_seen, port) =>
+        Effect.flip(runCheckoutAdd(depsFor(port), "/work/app")),
+      );
+    }),
   );
 
   it.live("passes on Engine's refusal of someone who isn't an owner, without the key", () =>

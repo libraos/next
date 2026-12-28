@@ -5,6 +5,7 @@ import {
   threadTaskEnded,
   threadTaskEndPrompt,
   withoutThreadTaskCost,
+  threadTaskRefusedPrompt,
 } from "./agentdThreadTask.ts";
 
 const local = { workerState: null, workerRunning: true, runsOn: "local", cloudState: null };
@@ -123,5 +124,24 @@ describe("isUntrustedProblem", () => {
   it("goes by Engine's code when there is one", () => {
     expect(isUntrustedProblem("Not started.", "folder_not_trusted")).toBe(true);
     expect(isUntrustedProblem("Claude Code does not trust it", "parent_closed")).toBe(false);
+  });
+});
+
+describe("threadTaskRefusedPrompt", () => {
+  it("promises a start for the clicked card's task only, and asks for each task's state", () => {
+    const one = threadTaskRefusedPrompt({ ids: ["hof-a"], untrusted: true });
+    expect(one).toContain("That starts the task on that card.");
+    expect(one).not.toContain("another");
+    const group = threadTaskRefusedPrompt({ ids: ["hof-a", "hof-b"], untrusted: true });
+    expect(group).toContain("one whose card still waits needs its own Trust and start");
+    expect(group).toContain("read each of them with `handoff_show`");
+    expect(group).toContain("task by task");
+  });
+
+  it("covers a task that started, was cancelled or could not be read since", () => {
+    const note = threadTaskRefusedPrompt({ ids: ["hof-a"], untrusted: false });
+    for (const part of ["say only that the work has started", "will not run", "could not be read"])
+      expect(note).toContain(part);
+    expect(note).not.toContain("Trust and start");
   });
 });

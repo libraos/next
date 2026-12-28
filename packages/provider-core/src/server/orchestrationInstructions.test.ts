@@ -271,6 +271,7 @@ describe("Run tasks on instructions", () => {
       "an accepted offer is not a started worker",
       "only once that task has ended with a branch",
       "not that it is running",
+      "say instead that the work has not started",
     ]) {
       assert.include(cloud, part);
     }

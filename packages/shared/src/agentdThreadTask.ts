@@ -110,13 +110,22 @@ export function threadTaskRefusedPrompt(task: {
 }): string {
   const one = task.ids.length === 1;
   const [subject, them, card] = one
-    ? [`task ${task.ids[0]}`, "it", "the task's card in the web or desktop app"]
-    : [`tasks ${task.ids.join(", ")}`, "them", "one of the tasks' cards in the web or desktop app"];
+    ? [`task ${task.ids[0]}`, "it", "the task's card"]
+    : [`tasks ${task.ids.join(", ")}`, "them", "each task's own card"];
   const [why, action] = task.untrusted
     ? [
         "Claude Code has not been allowed to work in this project's folder yet",
-        `choose Trust and start on ${card}, once: it starts the tasks that wait for this folder, except one that builds on a task without a finished branch`,
+        `choose Trust and start on ${card} in the web or desktop app. That starts the task on that card${one ? "" : "; another may start by itself afterwards, and one whose card still waits needs its own Trust and start"}`,
       ]
-    : ["the worker could not be started", `open Details on ${card} for the reason, then Retry`];
-  return `The LibraOS Engine ${subject} you handed off from this thread did not start: ${why}. No work has been done on ${them}. Tell the user in one or two plain lines that the work has not started, correcting anything you said before, and what they have to do: ${action}. You cannot do this for them. Before you write, read ${them} with \`handoff_show\`: if a worker has started since, say only that the work has started. Do not hand the same work off again. Hand off a follow-up that builds on ${them} only once ${one ? "it has" : "the task it builds on has"} ended with a branch: a start, or the user's trust, is not enough. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, folder paths or commands.`;
+    : [
+        "the worker could not be started",
+        `open Details on ${card} in the web or desktop app to see what it needs`,
+      ];
+  return `The LibraOS Engine ${subject} you handed off from this thread did not start: ${why}. This note can be out of date, so before you write, read ${one ? "it" : "each of them"} with \`handoff_show\` and go by what that says now${one ? "" : ", task by task"}:
+- Still offered with no worker running: no work has been done on it. Say that it has not started, correcting anything you said before, and what the user has to do: ${action}. You cannot do this for them.
+- A worker is running: say only that the work has started.
+- Cancelled or expired: say that it will not run, and ask for nothing on its card.
+- Done or failed: say how it ended.
+- It could not be read: say that you could not check whether it has started since, and name what the user has to do if it has not.
+Write one or two plain lines${one ? "" : ", and tell tasks in different states apart by what they are for"}. Do not hand the same work off again. Hand off a follow-up that builds on ${them} only once ${one ? "it has" : "the task it builds on has"} ended with a branch: a start, or the user's trust, is not enough. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, folder paths or commands.`;
 }

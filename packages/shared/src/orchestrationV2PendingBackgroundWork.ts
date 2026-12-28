@@ -133,7 +133,7 @@ export const isRefusedTaskWait = (task: Pick<PendingBackgroundWorkTask, "taskId"
 export const isUntrustedTaskWait = (task: Pick<PendingBackgroundWorkTask, "taskId">) =>
   task.taskId === `${REFUSED_TASK_ID}trust`;
 
-/** One wait per thing the person has to do: one trust starts every task that waits for it. */
+/** One wait per thing the person has to do, however many tasks wait for it. */
 function refusedTaskWaits(
   refused: ReadonlyArray<OrchestrationV2RefusedTask> | undefined,
 ): Array<PendingBackgroundWorkTask> {

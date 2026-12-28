@@ -209,6 +209,8 @@ export class AgentdBridge extends Context.Service<
       readonly cwd: string;
       readonly trustedFolder?: string | undefined;
     }) => Effect.Effect<AgentdFolderTrust, AgentdError>;
+    /** The top of the main checkout `cwd` is in when Claude Code trusts that itself, else null. */
+    readonly trustedCheckout: (cwd: string) => Effect.Effect<string | null>;
     readonly retryStart: (
       input: AgentdRetryStartInput,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
@@ -1086,6 +1088,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     );
   });
 
+  const trustedCheckout = Effect.fn("AgentdBridge.trustedCheckout")(function* (cwd: string) {
+    const folder = yield* claudeProjectFolder(cwd);
+    return (yield* claudeTrust.trusted(folder, true)) ? folder : null;
+  });
+
   const listRow = (id: string) =>
     run(agentdArgs.list()).pipe(
       Effect.flatMap(decodeList),
@@ -1608,6 +1615,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     }),
     startTask,
     folderTrust,
+    trustedCheckout,
     retryStart,
     continueTask,
     setCloudModelSource: Effect.fn("AgentdBridge.setCloudModelSource")(function* (input) {
