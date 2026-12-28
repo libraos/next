@@ -19,7 +19,7 @@ Without an analytics endpoint the server reports itself locked off, so that no c
 
 ## An ended LibraOS sign-in says to sign in again
 
-A turn that LibraOS refused because its key ended (401) says so in plain words, in the chat's banner with the sign-in itself, and at the turn. The account menu says the same and offers Sign in again. Ours: `LibraosSignInEnded.tsx`, `libraosSignInEnded` in `packages/contracts/src/libraosGateway.ts`, `LibraosSignIn.tsx`, `SidebarAccountMenu.tsx`.
+A turn that LibraOS refused because its key ended (401) says so in plain words, in the chat's banner with the sign-in itself, and at the turn. The account menu says the same and offers Sign in again. Ours: `LibraosSignInEnded.tsx`, `libraosSignInEnded` in `packages/contracts/src/libraosGateway.ts`, `LibraosSignIn.tsx`, `SidebarAccountMenu.tsx`, `apps/server/src/gateway/LibraosGateway.ts`.
 
 What a reader of the code would not guess:
 
@@ -27,6 +27,8 @@ What a reader of the code would not guess:
 - **Not every 401 is one.** The server's own relay gives each agent a token that ends with its session; no sign-in brings that back, so its text stays.
 - **The raw text stays one press away**, and a request id in it stays in view.
 - **A key can be refused for what it may not do** (403). The menu then says "Gateway key rejected" as before.
+- **The server starts the sign-in only over a key the Gateway says is revoked** (401), which it asks at the click. A key that works, one refused for what it may not do (403), or one nobody can check keeps "already connected". The old connection stays until the new one stands.
+- **Another person's sign-in over a revoked key ends the remote access of the one before**, as the sign-out it took until now did. The same person's stays.
 - **In a Cloud workspace the sign-in is this computer's**, which hands the workspace its key.
 - **The phone apps keep the raw text.** They have no LibraOS sign-in to offer.
 

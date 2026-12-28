@@ -289,7 +289,11 @@ function setup(
   const logs: string[] = [];
   // What Console says of the key now: served, revoked, or the Gateway is down.
   // "hang": the Gateway never answers, so only the check's own deadline ends the wait.
-  const gatewayState = { now: "served" as "served" | "revoked" | "down" | "hang" };
+  // "forbidden": the key stands but may not list models. A key in `ended` is revoked by itself.
+  const gatewayState = {
+    now: "served" as "served" | "revoked" | "forbidden" | "down" | "hang",
+    ended: new Set<string>(),
+  };
   const served: Array<{ readonly id: string }> = [
     { id: "anthropic/claude-opus-5-5" },
     { id: "openai/gpt-5.5" },
@@ -443,14 +447,18 @@ function setup(
       request,
       gatewayState.now === "down"
         ? Response.json({ error: { message: "Upstream unavailable." } }, { status: 502 })
-        : (key === GOOD_KEY || key === SIGNED_IN_KEY) && gatewayState.now === "served"
-          ? Response.json({ data: served })
-          : key === OWN_KEY
-            ? Response.json({ data: [{ id: "openai/gpt-6-sol" }] })
-            : Response.json(
-                { error: { message: "This API key is not valid.", type: "invalid_api_key" } },
-                { status: 401 },
-              ),
+        : gatewayState.now === "forbidden"
+          ? Response.json({ error: { message: "This key may not do that." } }, { status: 403 })
+          : (key === GOOD_KEY || key === SIGNED_IN_KEY) &&
+              gatewayState.now === "served" &&
+              !gatewayState.ended.has(key)
+            ? Response.json({ data: served })
+            : key === OWN_KEY
+              ? Response.json({ data: [{ id: "openai/gpt-6-sol" }] })
+              : Response.json(
+                  { error: { message: "This API key is not valid.", type: "invalid_api_key" } },
+                  { status: 401 },
+                ),
     );
   };
   const config = ServerConfig.layerTest(process.cwd(), { prefix: "t3-gateway-test-" });
@@ -2132,6 +2140,164 @@ it.effect("a pasted key, or a sign-in on another plan, is not asked to sign in a
       }).pipe(Effect.provide(layer));
     }
   }),
+);
+
+/** Console's answers to POST /v1/gateway-keys in turn: the first sign-in's key, then the next's. */
+const keysInTurn = () => {
+  const made = [
+    { id: "key_0", key: GOOD_KEY, hint: "lk_…6789" },
+    { id: "key_1", key: SIGNED_IN_KEY, hint: "lk_…6789" },
+  ];
+  return (path: string, method: string) =>
+    path === "/v1/gateway-keys" && method === "POST"
+      ? Response.json(made.length > 1 ? made.shift() : made[0], { status: 201 })
+      : undefined;
+};
+const codesAsked = (cloud: ReadonlyArray<CloudRequest>) =>
+  cloud.filter((r) => r.url === "/v1/device/code").length;
+
+it.effect.each(["account", "pasted key"] as const)(
+  "a revoked key is replaced by signing in again, and stays while that has not succeeded (%s)",
+  (source) => {
+    const tokenScript: ConsoleScript = [granted];
+    const { gatewayState, cloud, secrets, layer } = setup({
+      realSettings: true,
+      tokenScript,
+      ...(source === "account" ? { teams: keysInTurn() } : {}),
+    });
+    const keptKey = () => new TextDecoder().decode(secrets.get("libraos-gateway-key"));
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const settings = yield* ServerSettingsService;
+      if (source === "account") assert.isTrue(Exit.isSuccess(yield* signIn()));
+      else yield* gateway.connect(GOOD_KEY);
+      assert.strictEqual(keptKey(), GOOD_KEY);
+      const asked = codesAsked(cloud);
+
+      // A key that works keeps its guard.
+      assert.include(
+        failureText(yield* Effect.exit(gateway.signInStart("connect"))),
+        "already connected",
+      );
+      assert.strictEqual(codesAsked(cloud), asked);
+
+      // Revoked, and known only from a failed turn: nothing here has asked the Gateway since.
+      gatewayState.ended.add(GOOD_KEY);
+      assert.isNull((yield* gateway.status).refusal);
+      yield* gateway.signInStart("connect");
+      assert.strictEqual(codesAsked(cloud), asked + 1);
+      const refused = { ...(yield* gateway.status), signIn: null };
+      assert.isTrue(refused.connected);
+      assert.strictEqual(refused.refusal, "This API key is not valid.");
+      assert.strictEqual(refused.account !== null, source === "account");
+      const agents = (yield* settings.getSettings).providerInstances;
+
+      // Cancelled, denied, and approved but the new key is refused: the connection is as it was.
+      const cancelled = yield* Effect.forkChild(gateway.signInWait);
+      yield* TestClock.adjust("1 second");
+      yield* gateway.signInCancel;
+      assert.include(failureText(yield* Effect.exit(Fiber.join(cancelled))), "cancelled");
+      assert.deepStrictEqual(yield* gateway.status, refused);
+      tokenScript.splice(0, 1, { status: 400, body: { error: "access_denied" } });
+      assert.include(failureText(yield* signIn()), "denied");
+      assert.deepStrictEqual(yield* gateway.status, refused);
+      tokenScript.splice(0, 1, granted);
+      gatewayState.ended.add(SIGNED_IN_KEY);
+      assert.include(failureText(yield* signIn()), "This API key is not valid.");
+      assert.deepStrictEqual(yield* gateway.status, refused);
+      assert.strictEqual(keptKey(), GOOD_KEY);
+      assert.deepStrictEqual((yield* settings.getSettings).providerInstances, agents);
+      gatewayState.ended.delete(SIGNED_IN_KEY);
+
+      // The Gateway's last word stands while it is down, and Console alone makes the code.
+      gatewayState.now = "down";
+      yield* gateway.signInStart("connect");
+      gatewayState.now = "served";
+      const wait = yield* Effect.forkChild(gateway.signInWait);
+      yield* TestClock.adjust("5 seconds");
+      const after = yield* Fiber.join(wait);
+      assert.isTrue(after.connected);
+      assert.isNull(after.refusal);
+      assert.strictEqual(after.account?.email, "jo@example.com");
+      assert.lengthOf(after.models, 2);
+      assert.strictEqual(keptKey(), SIGNED_IN_KEY);
+      const codex = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.codex];
+      assert.strictEqual(sentKey(codex), SIGNED_IN_KEY);
+      assert.include(savedSlugs(codex), "gpt-5.5");
+      assert.include(
+        failureText(yield* Effect.exit(gateway.signInStart("connect"))),
+        "already connected",
+      );
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("a key that is not known to be revoked is not replaced by signing in again", () => {
+  const { gatewayState, cloud, layer } = setup();
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    yield* gateway.connect(GOOD_KEY);
+    // Unreachable says nothing of the key; 403 is what it may not do, which a new one can't either.
+    for (const now of ["down", "forbidden"] as const) {
+      gatewayState.now = now;
+      assert.include(
+        failureText(yield* Effect.exit(gateway.signInStart("connect"))),
+        "already connected",
+        now,
+      );
+    }
+    assert.strictEqual((yield* gateway.status).refusal, "This key may not do that.");
+    assert.strictEqual(codesAsked(cloud), 0);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect(
+  "a revoked key replaced by another person's sign-in ends remote access through the first",
+  () =>
+    Effect.gen(function* () {
+      for (const [email, kept] of [
+        ["Jo@example.com", ["d-account", "d-paired"]],
+        ["sam@example.com", ["d-paired"]],
+      ] as const) {
+        const tokenScript: ConsoleScript = [granted];
+        const relayScript: ConsoleScript = [hostRegistered];
+        const { gatewayState, secrets, relayEnabled, layer } = setup({
+          tokenScript,
+          relayScript,
+          teams: keysInTurn(),
+        });
+        yield* Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const relayDir = path.join((yield* ServerConfig.ServerConfig).stateDir, "relay");
+          assert.isTrue(Exit.isSuccess(yield* signIn()));
+          yield* Deferred.await(relayEnabled);
+          yield* fs.writeFileString(
+            path.join(relayDir, "devices.json"),
+            JSON.stringify([
+              { deviceId: "d-account", publicKey: "k1", label: "A", addedAt: "t", kind: "account" },
+              { deviceId: "d-paired", publicKey: "k2", label: "B", addedAt: "t" },
+            ]),
+          );
+
+          gatewayState.ended.add(GOOD_KEY);
+          // Console turns remote access down for the sign-in that follows, so nothing replaces it.
+          relayScript.splice(0, 1, { status: 403, body: { error: "relay_not_allowed" } });
+          tokenScript.splice(0, 1, { status: 200, body: { ...granted.body, email } });
+          assert.isTrue(Exit.isSuccess(yield* signIn()));
+          const devices = JSON.parse(
+            yield* fs.readFileString(path.join(relayDir, "devices.json")),
+          ) as ReadonlyArray<{ deviceId: string }>;
+          assert.deepStrictEqual(
+            devices.map((device) => device.deviceId),
+            [...kept],
+          );
+          const same = kept.length === 2;
+          assert.strictEqual(secrets.has("libraos-relay-host-token"), same);
+          assert.strictEqual(yield* fs.exists(path.join(relayDir, "relay.json")), same);
+        }).pipe(Effect.provide(layer));
+      }
+    }),
 );
 
 it.effect("a sign-in from before the device proof binds its key at the next start", () => {

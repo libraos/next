@@ -45,8 +45,8 @@ export type GatewayModelsAnswer =
       /** Models the list says Gemini's own API serves, `only` there; empty without `endpoints`. */
       readonly gemini: ReadonlyMap<string, { readonly only: boolean }>;
     }
-  /** 401/403: the key is revoked, deleted or may not list models. */
-  | { readonly kind: "refused"; readonly message: string }
+  /** 401: the key is revoked or deleted; 403: it may not list models. */
+  | { readonly kind: "refused"; readonly message: string; readonly status: number }
   | {
       readonly kind: "unavailable";
       readonly message: string;
@@ -106,7 +106,9 @@ export const askModels = Effect.fn("Gateway.askModels")(function* (gateway: {
         ...(gateway.key === null ? {} : { key: gateway.key }),
       });
       return (
-        isKeyRefusal(status) ? { kind: "refused", message } : { kind: "unavailable", message }
+        isKeyRefusal(status)
+          ? { kind: "refused", message, status }
+          : { kind: "unavailable", message }
       ) satisfies GatewayModelsAnswer;
     }
     const models = parseGatewayModels(body);
