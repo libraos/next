@@ -1,5 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { AgentdCloudGitHubCheck, AgentdCloudSetup } from "@t3tools/contracts/agentd";
+import {
+  AgentdCommandError,
+  type AgentdCloudGitHubCheck,
+  type AgentdCloudSetup,
+} from "@t3tools/contracts/agentd";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { LibraosGatewayError, type LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
 import * as Effect from "effect/Effect";
@@ -70,6 +74,7 @@ const world = {
   signedIn: "auto" as "auto" | "local" | "missing_scope" | "failed" | "signed_out",
   keyRevision: 0,
   setupReads: 0,
+  setupFails: false,
   github: "ready" as AgentdCloudGitHubCheck["state"],
 };
 
@@ -78,9 +83,11 @@ const layerFor = () =>
     Layer.provide(
       Layer.mock(AgentdBridge)({
         cloudSetup: () =>
-          Effect.sync(() => {
+          Effect.suspend(() => {
             world.setupReads += 1;
-            return world.setup;
+            return world.setupFails
+              ? Effect.fail(new AgentdCommandError({ message: "no answer", notSetUp: false }))
+              : Effect.succeed(world.setup);
           }),
         cloudGitHubCheck: () =>
           Effect.sync(() => ({ state: world.github }) as AgentdCloudGitHubCheck),
@@ -184,6 +191,23 @@ it.effect("tells a thread from before a restart once that tasks run on this mach
     assert.include(yield* rule.forTurn(old), "earlier hand-off notes no longer apply");
     assert.isUndefined(yield* rule.forTurn(old));
     assert.isUndefined(yield* rule.forTurn({ threadId: ThreadId.make("thread:r2"), cwd: "/r" }));
+    world.setup = { ...world.setup, routeSetting: "auto" };
+  }).pipe(Effect.provide(layerFor())),
+);
+
+it.effect("still tells a thread from before a restart after a first read that failed", () =>
+  Effect.gen(function* () {
+    world.signedIn = "auto";
+    world.setup = { ...world.setup, routeSetting: "local" };
+    const rule = yield* CloudHandoffRule;
+    const old = { threadId: ThreadId.make("thread:r3"), cwd: "/r3", continued: true };
+    world.setupFails = true;
+    const unread = yield* rule.forTurn(old);
+    world.setupFails = false;
+    assert.isUndefined(unread);
+    yield* TestClock.adjust("30 seconds");
+    assert.include(yield* rule.forTurn(old), "earlier hand-off notes no longer apply");
+    assert.isUndefined(yield* rule.forTurn(old));
     world.setup = { ...world.setup, routeSetting: "auto" };
   }).pipe(Effect.provide(layerFor())),
 );
