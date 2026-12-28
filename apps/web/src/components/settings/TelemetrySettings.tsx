@@ -48,6 +48,7 @@ function useHostNote() {
   return (host: TelemetryHost): string | null => {
     switch (host.state) {
       case "locked":
+        if (host.status?.noEndpoint) return gt`No analytics endpoint`;
         return host.status?.lockDetail === undefined
           ? gt`Locked`
           : gt`Locked by ${{ source: host.status.lockDetail }}`;
@@ -65,13 +66,14 @@ function useHostNote() {
 
 /**
  * What to say when an environment variable or a managed policy holds this device's own computer
- * at Off, such as "Telemetry is off on this computer. Locked by DO_NOT_TRACK."
+ * at Off, such as "Telemetry is off on this computer. Locked by DO_NOT_TRACK." Undefined while it
+ * is off only for want of an analytics endpoint: nobody locked it, and the page's own words say so.
  */
 export function useTelemetryLockedOffMessage(): string | undefined {
   const gt = useGT();
   const note = useHostNote();
   const lock = useAtomValue(primaryTelemetryLockAtom);
-  return lock?.status.effectiveTier === "off"
+  return lock?.status.effectiveTier === "off" && !lock.status.noEndpoint
     ? `${gt`Telemetry is off on this computer.`} ${note(lock)}.`
     : undefined;
 }
@@ -253,11 +255,13 @@ export function TelemetrySettings() {
       {...setting("telemetry")}
       description={
         <>
-          {lock !== null
-            ? `${note(lock)}.`
-            : tier === null
-              ? gt`Loading…`
-              : m(TIER_DESCRIPTIONS[tier])}{" "}
+          {lock?.status.noEndpoint
+            ? gt`LibraOS Next sends no usage data unless an analytics endpoint is configured.`
+            : lock !== null
+              ? `${note(lock)}.`
+              : tier === null
+                ? gt`Loading…`
+                : m(TIER_DESCRIPTIONS[tier])}{" "}
           <a
             className="underline underline-offset-2 hover:text-foreground"
             href={PRIVACY_POLICY_URL}

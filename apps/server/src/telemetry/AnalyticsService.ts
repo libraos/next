@@ -245,7 +245,7 @@ export const make = Effect.gen(function* () {
         effectiveTier: "off",
         configuredTier: status.configuredTier,
         lockedBy: "environment",
-        lockDetail: "LIBRAOS_NEXT_POSTHOG_HOST",
+        noEndpoint: true,
       };
     }
     // A cached PATH does not establish consent from the current login shell.
@@ -348,7 +348,8 @@ export const make = Effect.gen(function* () {
       status.configuredTier !== previous.configuredTier ||
       status.paused !== previous.paused ||
       status.lockedBy !== previous.lockedBy ||
-      status.lockDetail !== previous.lockDetail
+      status.lockDetail !== previous.lockDetail ||
+      status.noEndpoint !== previous.noEndpoint
     ) {
       yield* SubscriptionRef.set(statusRef, status);
     }
