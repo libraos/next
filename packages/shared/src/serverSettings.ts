@@ -38,6 +38,7 @@ import * as Schema from "effect/Schema";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
+import { workspaceTextModels } from "./workspaceTextModels.ts";
 import {
   getBackgroundActivityBaseProfile,
   normalizeBackgroundActivitySettings,
@@ -74,6 +75,7 @@ const TEXT_GENERATION_FALLBACK_DRIVERS = [
 /**
  * Configured instances come after every default instance, so they only win when no default qualifies.
  * OpenCode's public models are never an automatic choice: only a person sends text there (core#2263).
+ * A cloud workspace on its own gateway falls back to that gateway's models alone.
  */
 export function fallbackTextGenerationModelSelection(
   providerInstances: ServerSettings["providerInstances"],
@@ -81,6 +83,15 @@ export function fallbackTextGenerationModelSelection(
   options?: { readonly defaultModelSelection?: ModelSelection | null },
 ): ModelSelection | null {
   const threadDefault = options?.defaultModelSelection;
+  const workspaceModels = workspaceTextModels(providerInstances, threadDefault);
+  if (workspaceModels !== null) {
+    return (
+      workspaceModels.find(({ instanceId, model }) => {
+        const instance = providerInstances[instanceId];
+        return instance !== undefined && isEnabled(instanceId, instance.driver, model);
+      }) ?? null
+    );
+  }
   // The thread default's custom model wins on its instance; the driver default still serves when that model is unusable.
   const selectionsFor = (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => {
     const instance = providerInstances[instanceId];

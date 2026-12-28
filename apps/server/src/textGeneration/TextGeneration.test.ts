@@ -252,6 +252,9 @@ const WORKSPACE_STATES = [
   "gateway without a small model",
   "gateway not checked yet",
   "gateway chosen, not checked yet",
+  "gateway Claude missing, own Codex signed in",
+  "gateway agents missing, own Codex signed in",
+  "own Claude chosen and signed out, own Codex signed in",
   "no gateway",
   "OpenCode chosen",
 ] as const;
@@ -265,7 +268,9 @@ it.effect.each(WORKSPACE_STATES)("text in a cloud workspace (core#2263): %s", (s
     const gatewayModels =
       state === "gateway without a small model"
         ? { claude: ["claude-opus-5-6"], codex: ["gpt-5.6-sol", "gpt-6-luna"] }
-        : { claude: ["claude-opus-5-6", "claude-haiku-5-5"], codex: ["gpt-5.6-sol"] };
+        : state === "gateway Claude missing, own Codex signed in"
+          ? { claude: ["claude-opus-5-6", "claude-haiku-5-5"], codex: ["gpt-6-luna"] }
+          : { claude: ["claude-opus-5-6", "claude-haiku-5-5"], codex: ["gpt-5.6-sol"] };
     const agent = (
       id: string,
       driverName: string,
@@ -299,15 +304,25 @@ it.effect.each(WORKSPACE_STATES)("text in a cloud workspace (core#2263): %s", (s
       status: "error",
       auth: { status: "unauthenticated" },
     } as const;
+    const signedIn = {
+      installed: true,
+      status: "ready",
+      auth: { status: "authenticated" },
+    } as const;
+    const missing = (id: string) =>
+      state === "gateway agents missing, own Codex signed in" ||
+      (state === "gateway Claude missing, own Codex signed in" && id === "gw-workspace-claude");
     const onGateway = (id: string, driver: string, models: ReadonlyArray<string>) =>
       agent(id, driver, {
         ...(unchecked
           ? { installed: false, status: "warning", auth: { status: "unknown" } }
-          : { installed: true, status: "ready", auth: { status: "authenticated" } }),
+          : missing(id)
+            ? { installed: false, status: "error", auth: { status: "unknown" } }
+            : signedIn),
         models: models.map(listed),
       });
     const instances = [
-      agent("codex", "codex", signedOut),
+      agent("codex", "codex", state.endsWith("own Codex signed in") ? signedIn : signedOut),
       agent("claudeAgent", "claudeAgent", signedOut),
       agent("opencode", "opencode", {
         installed: true,
@@ -366,12 +381,15 @@ it.effect.each(WORKSPACE_STATES)("text in a cloud workspace (core#2263): %s", (s
     const chosen =
       state === "OpenCode chosen"
         ? { instanceId: ProviderInstanceId.make("opencode"), model: "opencode/big-pickle" }
-        : state === "gateway chosen, not checked yet"
-          ? {
-              instanceId: ProviderInstanceId.make("gw-workspace-claude"),
-              model: "claude-haiku-5-5",
-            }
-          : { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6-luna" };
+        : state === "own Claude chosen and signed out, own Codex signed in"
+          ? { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-haiku-5-5" }
+          : state === "gateway chosen, not checked yet" ||
+              (state.startsWith("gateway") && state.endsWith("own Codex signed in"))
+            ? {
+                instanceId: ProviderInstanceId.make("gw-workspace-claude"),
+                model: "claude-haiku-5-5",
+              }
+            : { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6-luna" };
     const generated = yield* service
       .generateThreadTitle({
         cwd: "/tmp",
@@ -387,6 +405,14 @@ it.effect.each(WORKSPACE_STATES)("text in a cloud workspace (core#2263): %s", (s
       // Nobody is asked, so the title stays the person's own words.
       "gateway not checked yet": [],
       "gateway chosen, not checked yet": [chosen],
+      // The person's own Codex is ready, but nobody chose it for text.
+      "gateway Claude missing, own Codex signed in": [
+        { instanceId: "gw-workspace-codex", model: "gpt-6-luna" },
+      ],
+      "gateway agents missing, own Codex signed in": [],
+      "own Claude chosen and signed out, own Codex signed in": [
+        { instanceId: "gw-workspace-claude", model: "claude-haiku-5-5" },
+      ],
       "no gateway": [],
       "OpenCode chosen": [chosen],
     };

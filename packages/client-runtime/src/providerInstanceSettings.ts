@@ -4,7 +4,10 @@ import {
   type SessionGrantInput,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { isGatewayInstanceId } from "@t3tools/contracts/customGateway";
+import {
+  isGatewayInstanceId,
+  isWorkspaceGatewayInstanceId,
+} from "@t3tools/contracts/customGateway";
 import {
   isManagedDriverAllowed,
   isManagedSettingPath,
@@ -518,7 +521,11 @@ export function chooseSeparateModel<Target>(input: {
 
 type ProviderInstanceUpsert = Extract<ProviderInstanceMutation, { readonly operation: "upsert" }>;
 
-/** The write that saves `next`. Turning off the text generation provider also resets that choice. */
+/**
+ * The write that saves `next`. Turning off the text generation provider also resets that choice,
+ * but not in a cloud workspace on its own gateway: the built-in one there is the person's own Codex,
+ * and the server falls back to the gateway (core#2263).
+ */
 export function planProviderInstanceUpdate(input: {
   readonly settings: Pick<ServerSettings, "textGenerationModelSelection">;
   readonly providers: ReadonlyArray<ServerProvider>;
@@ -535,6 +542,7 @@ export function planProviderInstanceUpdate(input: {
     input.canWriteSettings &&
     next.enabled === false &&
     resolveProviderInstanceEnabled(previous) &&
+    !providers.some((provider) => isWorkspaceGatewayInstanceId(provider.instanceId)) &&
     resolveTextGenerationProvider(settings.textGenerationModelSelection.instanceId, providers)
       ?.instanceId === instanceId;
   return {

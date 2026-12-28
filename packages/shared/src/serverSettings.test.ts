@@ -59,7 +59,7 @@ describe("fallbackTextGenerationModelSelection", () => {
       model: "gw_acme/coder",
     });
     // Ready with everything else, OpenCode is passed over for a configured agent.
-    const gateway = ProviderInstanceId.make("gw-workspace-claude");
+    const gateway = ProviderInstanceId.make("gw-acme-claude");
     expect(
       fallbackTextGenerationModelSelection(
         { [gateway]: { driver: ProviderDriverKind.make("claudeAgent"), config: {} } },

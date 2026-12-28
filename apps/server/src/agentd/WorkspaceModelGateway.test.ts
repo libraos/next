@@ -226,6 +226,21 @@ describe("workspaceTextModel", () => {
     };
     expect(workspaceTextModel(settingsWith(off), null)?.instanceId).toBe("gw-workspace-codex");
     expect(workspaceTextModel(settingsWith({}), null)).toBeNull();
+    // No model of a known maker: still the gateway's own, not the built-in Codex.
+    const unknown = { "gw-workspace-pi": listing("pi", ["acme/coder"]) };
+    expect(workspaceTextModel(settingsWith(unknown), null)).toEqual(
+      on("gw-workspace-pi", "acme/coder"),
+    );
+  });
+
+  it("writes nothing rather than use the person's own Codex when the gateway's agents are off", () => {
+    const off = settingsWith({
+      "gw-workspace-claude": listing("claudeAgent", [claude.model], false),
+    });
+    // An agent that is off is asked nothing, so titles stay raw until the person chooses.
+    expect(workspaceTextModel(off, null)).toEqual(claude);
+    // The built-in Codex after that is the person's choice.
+    expect(workspaceTextModel(off, claude)).toBeNull();
   });
 
   it("keeps a choice the person made that still works, and replaces one that went", () => {
@@ -345,6 +360,30 @@ describe("WorkspaceModelGateway", () => {
       answers.push({ kind: "unchanged" }, { kind: "unchanged" });
       expect(yield* (yield* start).sync).toBe("ready");
       expect(yield* textModel).toEqual(codex);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps text on the gateway where Codex was off and is turned on again", () =>
+    Effect.gen(function* () {
+      const { start, mark, setRoute, settings } = yield* workspace;
+      const textModel = settings.getSettings.pipe(
+        Effect.map((current) => current.textGenerationModelSelection),
+      );
+      const haiku = { instanceId: "gw-workspace-claude", model: "claude-haiku-5-5" };
+      const codex = (enabled: boolean) =>
+        settings.updateProviderInstance({
+          operation: "upsert",
+          instanceId: ProviderInstanceId.make("codex"),
+          instance: { driver: ProviderDriverKind.make("codex"), enabled },
+        });
+      yield* codex(false);
+      mark(GATEWAY);
+      setRoute(null);
+      const service = yield* start;
+      yield* service.sync;
+      expect(yield* textModel).toEqual(haiku);
+      yield* codex(true);
+      expect(yield* textModel).toEqual(haiku);
     }).pipe(Effect.scoped),
   );
 

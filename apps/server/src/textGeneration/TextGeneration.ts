@@ -3,7 +3,10 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { listsGatewayCatalog } from "@t3tools/contracts/customGateway";
+import {
+  isWorkspaceGatewayInstanceId,
+  listsGatewayCatalog,
+} from "@t3tools/contracts/customGateway";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -116,6 +119,7 @@ export const make = Effect.gen(function* () {
             ?.supportsTextGeneration === false ||
           (selected.status === "error" &&
             (!selected.installed || selected.auth.status === "unauthenticated"))));
+    let gatewayOnly = false;
     if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(
@@ -154,7 +158,11 @@ export const make = Effect.gen(function* () {
           { defaultModelSelection: settings.defaultModelSelection },
         );
       // Another instance first; the rejected instance's other models only when none qualifies.
-      selection = fallbackWhere(false) ?? fallbackWhere(true) ?? selection;
+      const fallback = fallbackWhere(false) ?? fallbackWhere(true);
+      gatewayOnly =
+        fallback === null &&
+        Object.keys(settings.providerInstances).some(isWorkspaceGatewayInstanceId);
+      selection = fallback ?? selection;
     }
     if (cannotInvestigate && selection.instanceId === rejectedId) {
       return yield* new TextGenerationError({
@@ -165,7 +173,11 @@ export const make = Effect.gen(function* () {
     }
     // Signed out, an agent can still post the text to its maker before it is refused (core#2263).
     const signedOut = unusable && selected?.auth.status === "unauthenticated";
-    if ((selectedDisabled || signedOut) && selection.instanceId === selected.instanceId) {
+    // A workspace whose gateway has no agent ready keeps the raw title.
+    if (
+      ((selectedDisabled || signedOut) && selection.instanceId === selected.instanceId) ||
+      (unusable && gatewayOnly)
+    ) {
       return yield* new TextGenerationError({
         operation,
         detail:

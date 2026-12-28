@@ -4,6 +4,7 @@ import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { replaceHiddenModel } from "@t3tools/shared/listedModels";
 
 import { scheduledTaskDefaultModel } from "./scheduledTaskModel.ts";
 
@@ -113,6 +114,42 @@ describe("scheduledTaskDefaultModel", () => {
       instanceId: gateway,
       model: "opus",
     });
+  });
+
+  // What a workflow step or a scheduled task sends would leave for opencode.ai unasked.
+  it("never replaces a hidden default with OpenCode's public models (core#2263)", () => {
+    const openCode = ProviderInstanceId.make("opencode");
+    const mine = { instanceId: openCode, model: "ollama/qwen" };
+    const source = (hiddenModels: ReadonlyArray<string>, others: ReadonlyArray<object> = []) =>
+      ({
+        settings: {
+          ...DEFAULT_SERVER_SETTINGS,
+          defaultModelSelection: mine,
+          providerModelPreferences: { [openCode]: { hiddenModels, modelOrder: [] } },
+        },
+        providers: [
+          provider(
+            openCode,
+            [
+              { slug: "opencode/big-pickle", isDefault: true },
+              { slug: "opencode-go/glm-5.3", isCustom: true },
+              { slug: "ollama/qwen" },
+            ],
+            { driver: "opencode" },
+          ),
+          ...others,
+        ],
+      }) as unknown as ServerConfig;
+    const hidden = source(["ollama/qwen"]);
+    expect(replaceHiddenModel(hidden, null, mine)).toBeNull();
+    expect(scheduledTaskDefaultModel(hidden, null)).toBeNull();
+    const withClaude = source(["ollama/qwen"], [provider(claude, [{ slug: "opus" }])]);
+    const opus = { instanceId: claude, model: "opus" };
+    expect(replaceHiddenModel(withClaude, null, mine)).toEqual(opus);
+    expect(scheduledTaskDefaultModel(withClaude, null)).toEqual(opus);
+    // One the person chose stands.
+    const picked = { instanceId: openCode, model: "opencode/big-pickle" };
+    expect(replaceHiddenModel(source([]), null, picked)).toEqual(picked);
   });
 
   it("skips a saved default the user hid, unless it is a custom model", () => {
