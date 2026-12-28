@@ -2,14 +2,18 @@ import type {
   AgentdCloudEstimateInput,
   AgentdCloudReposInput,
   AgentdFolderGitInput,
+  AgentdFolderTrust,
+  AgentdFolderTrustInput,
   AgentdWorkspaceTaskInput,
   AgentdTaskProgress,
 } from "@t3tools/contracts/agentd";
 import type { AgentdFolderSync, AgentdFolderSyncEvent } from "@t3tools/contracts/agentdFolderSync";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Atom from "effect/reactivity/Atom";
+import { type M, msg } from "gt-i18n";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as Persistence from "../platform/persistence.ts";
@@ -275,6 +279,11 @@ export function createAgentdEnvironmentAtoms<R, E>(
     retryStart: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:retry-start",
       tag: WS_METHODS.agentdRetryStart,
+      scheduler,
+    }),
+    folderTrust: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:folder-trust",
+      tag: WS_METHODS.agentdFolderTrust,
       scheduler,
     }),
     stopTask: createEnvironmentRpcCommand(runtime, {
@@ -705,4 +714,48 @@ export function createAgentdEnvironmentAtoms<R, E>(
       scheduler,
     }),
   };
+}
+
+/**
+ * After projects were added: one question for the folders Claude Code still needs trust for, so
+ * their first task doesn't stop at it. Nothing is asked where the server has nothing to ask or
+ * can't say; the task's card asks then.
+ */
+export async function askProjectsTrust(input: {
+  readonly projectIds: ReadonlyArray<ProjectId>;
+  /** The server's `agentd.folderTrust`; null when it failed. */
+  readonly folderTrust: (input: AgentdFolderTrustInput) => Promise<AgentdFolderTrust | null>;
+  readonly confirm: (question: {
+    readonly title: string;
+    readonly message: string;
+  }) => Promise<boolean>;
+  /** Tells the person their yes was not saved, so tasks there still wait. */
+  readonly notSaved: (notice: { readonly title: string; readonly message: string }) => void;
+  readonly m: M;
+}): Promise<void> {
+  const { projectIds, folderTrust, confirm, notSaved, m } = input;
+  const untrusted = new Map<string, ProjectId>();
+  for (const projectId of projectIds) {
+    const folder = (await folderTrust({ projectId }))?.untrustedFolder ?? null;
+    if (folder !== null) untrusted.set(folder, projectId);
+  }
+  if (untrusted.size === 0) return;
+  const folders = [...untrusted.keys()].join("\n");
+  const confirmed = await confirm({
+    title: m(msg("Let Claude Code work in this project?")),
+    message: m(
+      msg`${{ folders }}\n\nWorkers can then read, change and run files there, and tasks start without asking again. Trust it only if you trust its contents.`,
+    ),
+  });
+  if (!confirmed) return;
+  let saved = true;
+  for (const [trustedFolder, projectId] of untrusted) {
+    const answer = await folderTrust({ projectId, trustedFolder });
+    if (answer === null || answer.untrustedFolder !== null) saved = false;
+  }
+  if (!saved)
+    notSaved({
+      title: m(msg("Could not save that Claude Code may work here")),
+      message: m(msg("A task’s card asks again when it needs this.")),
+    });
 }

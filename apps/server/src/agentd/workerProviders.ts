@@ -116,6 +116,10 @@ export function providerSettingsBody(input: AgentdWorkerProviderInput): Record<s
   }
 }
 
+/** Registers a checkout as the person's own; its routing stays Engine's default. */
+export const checkoutAddJson = (dir: string): string =>
+  JSON.stringify({ action: "checkout_add", dir });
+
 export const providerSettingsJson = (input: AgentdWorkerProviderInput): string =>
   JSON.stringify(providerSettingsBody(input));
 

@@ -103,6 +103,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // agentd tasks start and stop agent workers on this host, as threads do.
   [WS_METHODS.agentdStartTask]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentdRetryStart]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentdFolderTrust]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentdStopTask]: AuthOrchestrationOperateScope,
   // A check is a command agentd runs in the task's folder on this host.
   [WS_METHODS.agentdRecheckTask]: AuthOrchestrationOperateScope,

@@ -96,11 +96,22 @@ nothing is applied and the card names the files. **Check out the branch** switch
 branch instead, once you have committed or stashed your changes. **Continue**
 starts your next request in the composer, so the follow-up task builds on the same branch. When the
 task ends, the session continues by itself and the agent reports the result. If the task ran on your
-machine instead of the cloud, the card says why and offers the fix, such as **Install App**, **Buy
-credits** or **Trust this repository** and **Retry**. A task on your machine shows **Starting…** for
-up to two minutes while its worker starts. If Claude Code refuses the folder, **Trust this
-repository** trusts the repository itself, even when a folder above it is already trusted, then starts
-the task again. When two sessions work in the same folder at once, a handed-off task can miss its
+machine instead of the cloud, the card says why and offers the fix, such as **Buy credits**. A task
+for a repository Cloud Workers can't reach on GitHub simply runs on your machine; connect GitHub in
+**Settings → Workers**. A task on your machine shows **Starting…** for up to two minutes while its
+worker starts. If it can't start, the session tells you, with a notification if those are on.
+
+Claude Code works only in folders you trust. When you add a project and Claude Code starts your
+workers, the app asks once. If a task still meets an untrusted folder, its card shows **Needs
+attention** and the chat that handed it off waits for you: **Trust and start** trusts the repository
+itself, even when a folder above it is already trusted, and starts that task. Other tasks waiting for
+the same folder may start by themselves afterwards; if one still waits, start it from its own card. A
+task that builds on an unfinished one keeps waiting. For any other start problem, the card says
+what it needs, and **Retry** tries again where that can help. The task's row in **Background tasks**
+says and offers the same, and **Details** on the chat's **Waiting on you** line takes you to the card
+or that row.
+
+When two sessions work in the same folder at once, a handed-off task can miss its
 card; it still shows with your background tasks. If LibraOS Engine refuses a hand-off, the session
 gives its reason once the turn ends. If the hand-off's answer is lost, for example when the agent's
 turn times out, the session says the outcome isn't known yet, names any task LibraOS Engine has made

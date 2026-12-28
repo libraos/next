@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { AgentdBackupFileName } from "./assets.ts";
+import { ProjectId } from "./baseSchemas.ts";
 import { CustomGatewayId } from "./customGateway.ts";
 
 // agentd is the authority for tasks, approvals and workers; these are its `--json` answers as the
@@ -116,6 +117,13 @@ export const AgentdDoctorJson = Schema.Struct({
 });
 export type AgentdDoctorJson = typeof AgentdDoctorJson.Type;
 
+/** Why an offered task's worker can't start, while Engine holds the task for that cause. */
+const NotStartedJson = Schema.optionalKey(
+  Schema.NullOr(
+    Schema.Struct({ reason_code: NullableString, message: NullableString, since: NullableString }),
+  ),
+);
+
 export const AgentdHandoffListJsonRow = Schema.Struct({
   id: Schema.String,
   title: NullableString,
@@ -224,6 +232,9 @@ export const AgentdHandoffShowJson = Schema.Struct({
   dispatched: NullableString,
   /** Engine's 0 or 1: its worker did not start (a refused dispatch). */
   dispatch_failed: Schema.optionalKey(Schema.NullOr(Schema.Union([Schema.Number, Schema.Boolean]))),
+  /** When Engine tries a failed dispatch again by itself. */
+  dispatch_retry_at: NullableString,
+  not_started: NotStartedJson,
   history: Schema.optionalKey(
     Schema.NullOr(
       Schema.Array(
@@ -256,6 +267,8 @@ export const AgentdHandoffShowJson = Schema.Struct({
   worker_log: NullableString,
   worker_note: NullableString,
   worker_wait: NullableString,
+  /** When its worker began to wait, or Engine parked its refused start. */
+  worker_blocked_at: NullableString,
   report_note: NullableString,
   close_reason: NullableString,
   /**
@@ -667,6 +680,12 @@ export const AgentdTask = Schema.Struct({
   queueBlock: Schema.optionalKey(Schema.String),
   /** While offered: why its local worker didn't start, from Engine's worker note or history. */
   startProblem: Schema.optionalKey(Schema.String),
+  /** Engine's code for that reason, such as folder_not_trusted; an older Engine sends none. */
+  startProblemCode: Schema.optionalKey(Schema.String),
+  /** When Engine recorded it: a later refusal for the same reason has another time. */
+  startProblemAt: Schema.optionalKey(Schema.String),
+  /** Engine starts it again by itself, so nobody has to act on startProblem yet. */
+  startRetries: Schema.optionalKey(Schema.Literal(true)),
   /** A worker claimed it or left changes on its branch: offered again, it started and stopped. */
   workedOn: Schema.optionalKey(Schema.Boolean),
   queuePickup: Schema.optionalKey(Schema.Literals(["recipient", "remote", "remote-eligible"])),
@@ -924,11 +943,25 @@ export const AgentdRetryStartInput = Schema.Union([
     worker: AgentdWorkerTool,
     action: Schema.Literals(["queued", "parked"]),
     trustedFolder: Schema.optionalKey(AbsolutePath),
-    /** Trust this repository: ask unless Claude Code trusts the checkout itself, not only a parent. */
+    /** Trust and start: ask unless Claude Code trusts the checkout itself, not only a parent. */
     confirmTrust: Schema.optionalKey(Schema.Literal(true)),
   }),
 ]);
 export type AgentdRetryStartInput = typeof AgentdRetryStartInput.Type;
+
+/** Asks which folder Claude Code still needs trust for, or records the trust the person gave. */
+export const AgentdFolderTrustInput = Schema.Struct({
+  /** The server takes the folder from its own project, never from the client. */
+  projectId: ProjectId,
+  /** The folder an earlier answer named, once the person agreed to it. */
+  trustedFolder: Schema.optionalKey(AbsolutePath),
+});
+export type AgentdFolderTrustInput = typeof AgentdFolderTrustInput.Type;
+export const AgentdFolderTrust = Schema.Struct({
+  /** The folder to ask the person about; null when there is nothing to ask. */
+  untrustedFolder: Schema.NullOr(Schema.String),
+});
+export type AgentdFolderTrust = typeof AgentdFolderTrust.Type;
 
 export const AgentdPeopleInput = Schema.Struct({
   target: Schema.optionalKey(Schema.Union([AbsolutePath, IssueRef])),

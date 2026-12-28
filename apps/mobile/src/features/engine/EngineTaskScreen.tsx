@@ -1,6 +1,7 @@
 import type { StaticScreenProps } from "@react-navigation/native";
 import type { AgentdHandoffId, AgentdTask } from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isUntrustedProblem } from "@t3tools/shared/agentdThreadTask";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -77,7 +78,15 @@ function TaskDetail({ task }: { readonly task: AgentdTask }) {
         {task.verdict ? (
           <ListRowLayout label={gt`Result`} description={task.verdict.verdict} />
         ) : null}
-        {task.note ? <ListRowLayout label={gt`Note`} description={task.note} /> : null}
+        {task.state === "offered" &&
+        isUntrustedProblem(task.startProblem, task.startProblemCode) ? (
+          <ListRowLayout
+            label={gt`Needs attention`}
+            description={gt`Claude Code isn’t allowed to work in this project yet. Choose Trust and start on the task’s card in the web or desktop app.`}
+          />
+        ) : task.note ? (
+          <ListRowLayout label={gt`Note`} description={task.note} />
+        ) : null}
       </ListSection>
     </>
   );

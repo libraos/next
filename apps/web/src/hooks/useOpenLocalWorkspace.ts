@@ -7,6 +7,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { DesktopAppActivationRequest } from "@t3tools/contracts/desktopAppActivation";
 import { useMessages, msg } from "gt-react";
 
+import { askAddedProjectTrust } from "../components/agentd/projectTrust";
 import { handleDesktopAppActivationRequest } from "../desktopAppActivation";
 
 import { newProjectId } from "../lib/utils";
@@ -77,6 +78,7 @@ export function useOpenLocalWorkspace() {
             ? error
             : new Error(m(msg("LibraOS Next could not add the project.")));
         }
+        void askAddedProjectTrust({ environmentId, projectId });
         return projectId;
       },
       waitForProject: async (projectRef) => {

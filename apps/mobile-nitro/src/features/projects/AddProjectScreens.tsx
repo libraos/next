@@ -61,6 +61,7 @@ import { randomUUID } from "../../platform/native.ts";
 import { threadHandoffEnvironment } from "../../state/peerLinks.ts";
 import { listedCloneStarts, waitForProjectClone } from "../../state/projectClones.ts";
 import { projectEnvironment, waitForProject } from "../../state/projects.ts";
+import { askAddedProjectTrust } from "../../state/projectTrust.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import {
   readEnvironmentScope,
@@ -626,6 +627,7 @@ function LocalFolderScreen(props: {
       setError(failureMessage(result));
       return;
     }
+    void askAddedProjectTrust({ environmentId: environment.environmentId, projectId });
     // As apps/mobile: a plain folder is still a valid project; say so once instead of refusing it.
     void runAtomCommand(
       appAtomRegistry,
@@ -840,6 +842,7 @@ export function AddProjectDestinationScreen() {
     }
     void suggestAppAccessForRemote(environment.environmentId, remoteUrl);
     const { projectId } = started.value;
+    void askAddedProjectTrust({ environmentId: environment.environmentId, projectId });
     if (handoff) {
       const clone = await waitForProjectClone(environment.environmentId, projectId, earlierStarts);
       if (clone?.phase === "done") {
@@ -980,6 +983,7 @@ export function AddProjectNewScreen() {
       return;
     }
     const { projectId, workspaceRoot, commitError } = result.value;
+    void askAddedProjectTrust({ environmentId: environment.environmentId, projectId });
     if (commitError !== undefined) {
       alert(mNow(msg("Created without a first commit")), commitError);
     }

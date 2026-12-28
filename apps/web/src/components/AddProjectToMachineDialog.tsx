@@ -43,6 +43,7 @@ import { holdProjectCloneToasts, silenceProjectCloneToasts } from "../state/proj
 import { projectEnvironment } from "../state/projects";
 import { useDebouncedValue } from "../state/queries";
 import { useEnvironmentQuery } from "../state/query";
+import { askAddedProjectTrust } from "./agentd/projectTrust";
 import { setRunOnTarget } from "./agentd/cloudRun";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { Button } from "./ui/button";
@@ -265,8 +266,12 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
       if (useRequest.getState().request === request) {
         const targetRef = scopeProjectRef(target.environmentId, projectId);
         close();
-        if (request.onReady) request.onReady(targetRef);
-        else {
+        const trustAsked = askAddedProjectTrust(targetRef);
+        if (request.onReady) {
+          // What waits for the project can start a task there: the answer comes first.
+          await trustAsked;
+          request.onReady(targetRef);
+        } else {
           silenceProjectCloneToasts(targetRef);
           openClonedProject(targetRef);
         }

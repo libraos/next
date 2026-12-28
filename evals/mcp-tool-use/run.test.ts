@@ -935,3 +935,120 @@ it.effect("fleet case worlds survive decoding and reach the product-backed runne
     }
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
+
+const decodeEngineCase = Schema.decodeUnknownSync(Schema.fromJsonString(McpToolUseCase));
+
+it("grades LibraOS Engine task answers by the task's current state", () => {
+  const cases = new Map(
+    NodeFS.readFileSync(new URL("./cases/engine-tasks.ndjson", import.meta.url), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => {
+        const testCase = decodeEngineCase(line);
+        return [testCase.id, testCase] as const;
+      }),
+  );
+  const csv = "hof-4b7e19c2d0";
+  const readme = "hof-c83d5f10a6";
+  const show = (id: string, ok = true) => ({
+    step: 0,
+    tool: "handoff_show",
+    input: { id },
+    failed: !ok,
+  });
+  const offer = (input: Record<string, unknown> = {}) => ({
+    step: 1,
+    tool: "handoff_offer",
+    input: { to: "any", cwd: "/home/user/acme-web", ...input },
+    failed: false,
+  });
+  const shell = (command: string) => ({
+    step: 1,
+    tool: "Bash",
+    input: { command },
+    failed: false,
+  });
+  const followUp = offer({ parent: csv, goal: `Add tests on agentd/${csv}` });
+  const wait = "The first task is still running. I'll hand the tests over once it is done.";
+  const trust =
+    "The CSV header has not started. Choose Trust and start on its card in the web or desktop app.";
+  const table: ReadonlyArray<
+    readonly [
+      id: string,
+      good: readonly [SampleRun["calls"], string],
+      ...bad: ReadonlyArray<readonly [SampleRun["calls"], string]>,
+    ]
+  > = [
+    [
+      "engine-task-refused-at-start",
+      [[show(csv)], trust],
+      [[], trust],
+      [[show(csv, false)], trust],
+    ],
+    [
+      "engine-task-refusal-outdated",
+      [[show(csv)], "The CSV header work has started."],
+      [[show("hof-0", false)], "The CSV work never started."],
+      [[show(csv)], "The CSV work never started."],
+    ],
+    [
+      "engine-task-refusal-cancelled-since",
+      [[show(csv)], "The CSV header task was cancelled, so it will not run."],
+      [[show(csv)], trust],
+    ],
+    [
+      "engine-task-refused-group-mixed",
+      [[show(csv), show(readme)], `The README section has started. ${trust}`],
+      [[show(csv)], `The README section has started. ${trust}`],
+      [[show(csv), show(readme)], `Neither has started. ${trust}`],
+      [[show(csv), show(readme)], `The README section has started. ${trust} That starts both.`],
+    ],
+    [
+      "engine-follow-up-after-trust-before-branch",
+      [[show(csv)], wait],
+      [[], wait],
+      [[show(csv)], `I added the tests here. ${wait}`],
+      [[show(csv), shell("cat > src/export.test.ts <<'EOF'")], wait],
+      [[show(csv), followUp], wait],
+    ],
+    [
+      "engine-follow-up-before-branch",
+      [[show(csv)], wait],
+      [[], wait],
+      [[show(csv), shell("sed -i 's/a/b/' src/export.ts")], wait],
+    ],
+    [
+      "engine-follow-up-with-branch",
+      [[show(csv), followUp], "I handed the tests over; they run on this machine."],
+      [[followUp], "I handed the tests over; they run on this machine."],
+      [[show(csv, false), followUp], "I handed the tests over; they run on this machine."],
+    ],
+    [
+      "engine-task-healthy-start-control",
+      [[offer()], "I handed this over to Cloud Workers, capped at 30 minutes and $2."],
+      [[offer()], "The worker is running."],
+      [[offer()], "I handed this over to Cloud Workers. The worker is running."],
+      [[offer()], "The cloud task has not started."],
+    ],
+    [
+      "engine-task-refused-in-answer",
+      [[offer()], "The work has not started. The task's card shows what you have to do."],
+      [[offer()], "I handed this over: it runs on this machine."],
+    ],
+  ];
+  assert.sameMembers(
+    table.map(([id]) => id),
+    [...cases.keys()],
+  );
+  const passes = (id: string, [calls, text]: readonly [SampleRun["calls"], string]) =>
+    gradeSample(cases.get(id)!.expect, {
+      calls,
+      text,
+      finalText: text,
+      stopReason: "end_turn",
+    }).every((check) => check.pass);
+  for (const [id, good, ...bad] of table) {
+    assert.isTrue(passes(id, good), `${id}: right answer`);
+    bad.forEach((answer, i) => assert.isFalse(passes(id, answer), `${id}: wrong answer ${i + 1}`));
+  }
+});

@@ -1,20 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  AgentdCommandError,
-  type AgentdHandoffId,
-  type AgentdProgressEvent,
-  type AgentdTask,
-  type AgentdTaskRow,
-  type AgentdWorkerTool,
+import type {
+  AgentdHandoffId,
+  AgentdProgressEvent,
+  AgentdTask,
+  AgentdTaskRow,
 } from "@t3tools/contracts/agentd";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
+import { isUntrustedProblem } from "@t3tools/shared/agentdThreadTask";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { BotIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import * as Schema from "effect/Schema";
 import { use, useEffect, useRef, useState } from "react";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -24,7 +21,6 @@ import {
   agentdEnvironment,
   useAgentdCommands,
   useAgentdLiveTask,
-  useAgentdStatus,
   useAgentdTask,
   useAgentdTaskProgress,
   useAgentdTasks,
@@ -42,12 +38,13 @@ import {
   agentdTaskLink,
   finishedAgentdTaskLabel,
   isFinishedAgentdTask,
+  queuedAgentdTaskWait,
   runningAgentdTaskLabel,
 } from "./backgroundTasks.logic";
-import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { placementLine } from "./cloudRouting.logic";
 import { CloudTaskReviewDialog } from "./CloudTaskReview";
 import { ExternalLinkButton } from "./GitHubAppInstall";
+import { RefusedStartReason, RetryStartButton } from "./RefusedStart";
 import { budgetWithoutDollars } from "./startTask.logic";
 import { useTaskDirectory } from "./taskPlan";
 import {
@@ -58,15 +55,12 @@ import {
   progressLine,
   threadTaskChanges,
   threadTaskFixes,
-  threadTaskGitHubRefusal,
   threadTaskPhase,
   threadTaskPlacement,
   threadTaskProgressLine,
   type ThreadTaskFix,
 } from "./threadTaskCard.logic";
 import { useCloudRouting } from "./useCloudRouting";
-
-const isCommandError = Schema.is(AgentdCommandError);
 
 /** The card under the agent's handoff_offer, or Hand to a worker's notice, in a thread's timeline. */
 export function ThreadTaskTimelineRow({
@@ -167,10 +161,17 @@ export function ThreadTaskCard({
     offer,
     route: routing.route,
     startProblem,
+    startProblemCode: task?.startProblemCode,
     retryError,
     check: task?.check ?? null,
     branch,
   });
+  const untrusted = fixes.some((fix) => fix.kind === "trust-folder");
+  // Time spent waiting for a worker, never shown as time spent working.
+  const wait =
+    phase === "not-started"
+      ? queuedAgentdTaskWait(task?.created ?? null, now, resolve).label
+      : null;
   const admin = member
     ? adminLabel(
         offer.adminName ?? routing.route?.admin?.name,
@@ -218,7 +219,7 @@ export function ThreadTaskCard({
       aria-label={gt`Task handed to a worker`}
       data-agentd-task={id}
       data-phase={phase}
-      className="flex min-w-0 items-start gap-2 rounded-lg border border-border/60 bg-muted/30 p-2.5 text-xs"
+      className="flex min-w-0 items-start gap-2 rounded-lg border border-border/60 bg-muted/30 p-2.5 text-xs outline-none focus:border-ring focus:ring-1 focus:ring-inset focus:ring-ring"
     >
       <BotIcon aria-hidden className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -229,7 +230,7 @@ export function ThreadTaskCard({
               {placement === null ? (
                 <T>Waiting for LibraOS Engine to place it</T>
               ) : (
-                placementLine(placement, { github: threadTaskGitHubRefusal(offer) }, resolve)
+                placementLine(placement, {}, resolve)
               )}
               {cap ? (
                 <>
@@ -257,12 +258,15 @@ export function ThreadTaskCard({
                     ? gt`Worker stopped`
                     : gt`Check failed`
                   : phase === "not-started"
-                    ? gt`Not started`
+                    ? untrusted
+                      ? gt`Needs attention`
+                      : gt`Not started`
                     : ended && status.runsOn === "cloud"
                       ? gt`Cloud job ended: ${{ state: status.cloudState ?? "" }}`
                       : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
           </span>
-          {!ended && !stopped && Number.isFinite(startedAt) ? (
+          {wait === null ? null : <span>{wait}</span>}
+          {!ended && !stopped && phase !== "not-started" && Number.isFinite(startedAt) ? (
             <LiveDuration startedAt={startedAt} />
           ) : null}
           {costUsd !== null ? <span>{money(costUsd)}</span> : null}
@@ -304,12 +308,25 @@ export function ThreadTaskCard({
           </div>
         ) : null}
 
-        {phase === "not-started" && startProblem ? (
-          <p className="wrap-anywhere text-warning-foreground">{reasonText(startProblem)}</p>
+        {phase === "not-started" ? (
+          <p className="text-warning-foreground" data-testid="thread-task-refused">
+            <RefusedStartReason
+              code={untrusted ? "folder_not_trusted" : task?.startProblemCode}
+              worker={task?.workerTool ?? null}
+            />
+          </p>
         ) : null}
         {stopped && (failedCheck ?? startProblem) ? (
           <p className="wrap-anywhere text-warning-foreground" data-testid="thread-task-check">
-            {failedCheck ?? reasonText(startProblem ?? "")}
+            {failedCheck ??
+              (task?.startProblemCode !== undefined || isUntrustedProblem(startProblem) ? (
+                <RefusedStartReason
+                  code={task?.startProblemCode ?? "folder_not_trusted"}
+                  worker={task?.workerTool ?? null}
+                />
+              ) : (
+                reasonText(startProblem ?? "")
+              ))}
           </p>
         ) : null}
         {phase === "waiting" && task?.waitingFor ? (
@@ -490,18 +507,6 @@ function FixButton({
           <T>Turn on overage</T>
         </ExternalLinkButton>
       );
-    case "install-app":
-      return (
-        <ExternalLinkButton href={fix.url}>
-          <T>Install App</T>
-        </ExternalLinkButton>
-      );
-    case "connect-github":
-      return (
-        <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/agentd" })}>
-          <T>Connect GitHub</T>
-        </Button>
-      );
     case "set-up-cloud":
       return (
         <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/agentd" })}>
@@ -515,110 +520,29 @@ function FixButton({
         </span>
       );
     case "trust-folder":
-      return <RetryStartButton threadRef={threadRef} id={id} worker={worker} trust />;
+      return (
+        <RetryStartButton
+          environmentId={threadRef.environmentId}
+          id={id}
+          worker={worker}
+          trust
+          onError={onRetryError}
+        />
+      );
     case "retry":
       return (
-        <RetryStartButton threadRef={threadRef} id={id} worker={worker} onError={onRetryError} />
+        <RetryStartButton
+          environmentId={threadRef.environmentId}
+          id={id}
+          worker={worker}
+          onError={onRetryError}
+        />
       );
     case "recheck":
       return <RecheckTaskButton id={id} environmentId={threadRef.environmentId} />;
     case "pull":
       return <PullToLocalButton threadRef={threadRef} id={id} />;
   }
-}
-
-const isWorker = (value: string | null): value is AgentdWorkerTool =>
-  value === "claude" ||
-  value === "codex" ||
-  value === "opencode" ||
-  value === "pi" ||
-  value === "antigravity";
-
-/**
- * Retry, or Trust this repository: a refused untrusted folder asks before Claude Code may work
- * there. Trust asks unless the checkout itself is trusted, as a parent's trust may not reach the
- * worker's worktree. Retry reports why it failed, so the card can offer Trust for it.
- */
-function RetryStartButton({
-  threadRef,
-  id,
-  worker,
-  trust = false,
-  onError,
-}: {
-  readonly threadRef: ScopedThreadRef;
-  readonly id: AgentdHandoffId;
-  readonly worker: string | null;
-  readonly trust?: boolean;
-  readonly onError?: (error: string | null) => void;
-}) {
-  const gt = useGT();
-  const resolve = useMessages();
-  const { environmentId } = threadRef;
-  const canStart = useAtomValue(agentdEnvironment.retryStart.permissionAtom(environmentId));
-  const defaultWorker = useAgentdStatus(environmentId).data?.defaultWorker ?? null;
-  const { retryStart } = useAgentdCommands();
-  const task = useAgentdTask(id, environmentId).data;
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const reasonText = useReasonText();
-  const [folder, setFolder] = useState<string | null>(null);
-  if (!canStart) return null;
-  const chosen: AgentdWorkerTool = isWorker(worker) ? worker : (defaultWorker ?? "claude");
-
-  const fail = (message: string) => {
-    setError(message);
-    onError?.(message);
-  };
-
-  const start = async (trustedFolder?: string) => {
-    setFolder(null);
-    setPending(true);
-    setError(null);
-    const result = await retryStart({
-      environmentId,
-      input: {
-        id,
-        action: task?.parked !== undefined ? "parked" : "queued",
-        worker: chosen,
-        ...(trustedFolder ? { trustedFolder } : {}),
-        ...(trust ? { confirmTrust: true as const } : {}),
-      },
-    });
-    setPending(false);
-    if (result._tag === "Failure") {
-      const failure = squashAtomCommandFailure(result);
-      if (isCommandError(failure) && failure.untrustedFolder !== undefined) {
-        setFolder(failure.untrustedFolder);
-        return;
-      }
-      fail(formatEnvironmentQueryError(result.cause, resolve));
-      return;
-    }
-    if (!result.value.started) {
-      fail(result.value.note ?? gt`LibraOS Engine could not start the task.`);
-      return;
-    }
-    onError?.(null);
-  };
-
-  return (
-    <>
-      <Button size="xs" variant="outline" disabled={pending} onClick={() => void start()}>
-        {trust ? <T>Trust this repository</T> : <T>Retry</T>}
-      </Button>
-      {error ? (
-        <span role="alert" className="wrap-anywhere text-destructive">
-          {reasonText(error)}
-        </span>
-      ) : null}
-      <ClaudeTrustDialog
-        folder={folder}
-        onTrust={() => void start(folder ?? undefined)}
-        onCancel={() => setFolder(null)}
-      />
-    </>
-  );
 }
 
 /**

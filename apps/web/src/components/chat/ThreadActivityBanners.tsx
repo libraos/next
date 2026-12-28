@@ -19,6 +19,10 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import { childThreadInputsTitle } from "@t3tools/client-runtime/state/threads";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
+import {
+  isRefusedTaskWait,
+  isUntrustedTaskWait,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, T, Var } from "gt-react";
 import {
@@ -242,7 +246,11 @@ export function backgroundWorkNowItems(
   return {
     // One Stop interrupts the whole run, so it goes on one line only.
     userAction: backgroundWorkNowItem(
-      { ...input, tasks: forUser, showStop: background.length === 0 },
+      {
+        ...input,
+        tasks: forUser,
+        showStop: background.length === 0 && !forUser.every(isRefusedTaskWait),
+      },
       true,
       resolve,
     ),
@@ -268,6 +276,8 @@ interface BackgroundWorkNowInput {
     environmentId?: EnvironmentId,
     intent?: SideThreadOpenIntent,
   ) => void;
+  /** agentd: leads to the card or panel row of a task refused at start, where its action is. */
+  readonly onShowRefusedTask: (untrusted: boolean) => void;
 }
 
 function backgroundWorkNowItem(
@@ -366,13 +376,21 @@ function backgroundWorkNowItem(
             className="tabular-nums"
           />
         )}
-        <BackgroundWorkDetailsTrigger
-          environmentId={input.environmentId}
-          threadId={input.threadId}
-          tasks={input.tasks}
-          turnItems={input.turnItems}
-          lineLabel={forUser ? undefined : only?.task.label}
-        />
+        {input.tasks.every(isRefusedTaskWait) ? (
+          <InlineButton
+            onClick={() => input.onShowRefusedTask(input.tasks.some(isUntrustedTaskWait))}
+          >
+            <T>Details</T>
+          </InlineButton>
+        ) : (
+          <BackgroundWorkDetailsTrigger
+            environmentId={input.environmentId}
+            threadId={input.threadId}
+            tasks={input.tasks}
+            turnItems={input.turnItems}
+            lineLabel={forUser ? undefined : only?.task.label}
+          />
+        )}
         {input.showStop ? (
           <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
             {input.stopping ? (
@@ -391,6 +409,7 @@ function backgroundWorkNowItem(
         tasks={input.tasks}
         turnItems={input.turnItems}
         onOpenThread={onOpenThread}
+        onShowRefusedTask={input.onShowRefusedTask}
         lineLabel={forUser ? undefined : only?.task.label}
       />
     ),

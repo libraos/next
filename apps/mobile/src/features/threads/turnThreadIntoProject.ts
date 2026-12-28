@@ -13,6 +13,7 @@ import * as Dialog from "../../components/ui/Dialog";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentProjects, projectEnvironment } from "../../state/projects";
+import { askAddedProjectTrust } from "../../state/projectTrust";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { readEnvironmentScope } from "../../state/session";
 
@@ -44,6 +45,11 @@ export async function turnThreadIntoProject(thread: EnvironmentThreadShell): Pro
     { environmentId: thread.environmentId, input: { threadId: thread.id } },
     { reportFailure: false },
   );
+  if (result._tag === "Success")
+    void askAddedProjectTrust({
+      environmentId: thread.environmentId,
+      projectId: result.value.projectId,
+    });
   if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
     const error = squashAtomCommandFailure(result);
     Dialog.alert(title, errorDisplayMessage(error, m) ?? m(msg("Try again.")));

@@ -87,6 +87,7 @@ vi.mock("../../lib/agentdState", async () => {
       continueTask: bridge.continueTask,
       answerApproval: bridge.answerApproval,
     }),
+    useAgentdStatus: () => ({ data: { defaultWorker: "claude" } }),
     useAgentdPermissionMode: () => ({ data: null, error: null }),
   };
 });
@@ -780,6 +781,73 @@ it("shows the selected checkout and retries Claude only after folder consent", a
   expect(bridge.retryStart.mock.calls.map(([call]) => call.input)).toEqual([
     { id: queued.id, action: "queued", worker: "claude" },
     { id: queued.id, action: "queued", worker: "claude", trustedFolder: "/work/main-widget" },
+  ]);
+});
+
+it("says why Engine refused a start and offers the card's action beside Start with and Stop", async () => {
+  // As Engine lists a refused start; only its details name the reason.
+  const refused: AgentdTaskRow = {
+    ...setupQueuedTasks(),
+    workerState: "blocked",
+    a2aState: "input-required",
+  };
+  bridge.useAgentdTasks.mockReturnValue(answer([refused]));
+  bridge.retryStart
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(
+          new AgentdCommandError({
+            message: "Untrusted",
+            notSetUp: false,
+            untrustedFolder: "/work/new-repo",
+          }),
+        ),
+      ),
+    )
+    .mockResolvedValue(AsyncResult.success({ id: refused.id, started: true, note: null }));
+  for (const [code, words, button] of [
+    ["folder_not_trusted", "Claude Code needs your permission", "Trust and start"],
+    ["provider_not_bound", "model provider this task uses isn’t set up", "Retry"],
+    ["parent_closed", "ended with nothing to build on", null],
+  ] as const) {
+    bridge.useAgentdTask.mockImplementation(() =>
+      answer(
+        taskDetails(refused, {
+          workerTool: "claude",
+          startFolder: "/work/new-repo",
+          startProblem: "Claude Code does not trust /work/new-repo",
+          startProblemCode: code,
+        }),
+      ),
+    );
+    await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+    await expect.element(screen.getByRole("heading", { name: "Waiting 1" })).toBeVisible();
+    await expect.element(screen.getByText(words, { exact: false })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+    for (const name of ["Trust and start", "Retry"])
+      expect(screen.getByRole("button", { name }).query() !== null, `${code}: ${name}`).toBe(
+        name === button,
+      );
+    if (button === null) continue;
+    await expect.element(screen.getByRole("button", { name: "Start with…" })).toBeVisible();
+    if (button === "Retry")
+      await expect
+        .element(screen.getByRole("link", { name: "Settings → Workers" }))
+        .toHaveAttribute("href", "/settings/workers#worker-providers");
+    await userEvent.click(screen.getByRole("button", { name: button }));
+    if (button === "Trust and start") {
+      await expect
+        .element(page.getByRole("alertdialog", { name: "Let Claude Code work in /work/new-repo?" }))
+        .toBeVisible();
+      await userEvent.click(page.getByRole("button", { name: "Trust folder" }));
+    }
+    await expect.element(screen.getByRole("button", { name: button })).toBeEnabled();
+  }
+  const start = { id: refused.id, action: "queued", worker: "claude" };
+  expect(bridge.retryStart.mock.calls.map(([call]) => call.input)).toEqual([
+    { ...start, confirmTrust: true },
+    { ...start, trustedFolder: "/work/new-repo", confirmTrust: true },
+    start,
   ]);
 });
 

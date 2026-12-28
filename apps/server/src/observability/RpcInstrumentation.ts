@@ -315,6 +315,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdSetCloudModelSource]: "agentd",
   [WS_METHODS.agentdStartTask]: "agentd",
   [WS_METHODS.agentdRetryStart]: "agentd",
+  [WS_METHODS.agentdFolderTrust]: "agentd",
   [WS_METHODS.agentdApprovals]: "agentd",
   [WS_METHODS.agentdAnswerApproval]: "agentd",
   [WS_METHODS.agentdInbox]: "agentd",

@@ -1,0 +1,78 @@
+# A task Claude Code's missing trust kept from starting
+
+- `packages/contracts/src/rpc.ts`: declare `agentd.folderTrust`, which says which folder a project still needs trust for, or records the trust the person gave.
+- `packages/contracts/src/clientRpcPermissions.ts`: guard `agentd.folderTrust` with the operate scope.
+- `packages/contracts/src/orchestrationV2.ts`: a thread's optional `agentdRefusedTasks`: its tasks refused at start.
+- `packages/shared/src/orchestrationV2PendingBackgroundWork.ts`: a refused task is pending work that needs the person; one id names such a wait.
+- `packages/shared/src/orchestrationV2PendingBackgroundWork.test.ts`: its test.
+- `packages/shared/src/agentAwareness.ts`: use that id, moved from here.
+- `packages/client-runtime/src/state/threadExecution.ts`: pass the refused tasks on and word their rows.
+- `packages/provider-core/src/server/orchestrationInstructions.ts`: an accepted offer is not a started worker, a refusal in the answer is told, and no follow-up is handed off on a task that hasn't ended.
+- `packages/provider-core/src/server/orchestrationInstructions.test.ts`: its test.
+- `apps/server/src/ws.ts`: route the method, with the folder taken from the server's own project, and register a trusted checkout with Engine where the session may change its Settings.
+- `apps/server/src/observability/RpcInstrumentation.ts`: count the method under `agentd`.
+- `apps/server/src/orchestration-v2/Orchestrator.ts`: `noteRefusedTasks` writes the field.
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`: thread shells, the settle sweep and the awareness snapshot read the field.
+- `apps/server/src/orchestration-v2/ProjectionStore.test.ts`: its test.
+- `apps/server/src/persistence/Sqlite.ts`: make our index of threads with a refused task at start, without an upstream migration number.
+- `apps/server/src/relay/AgentAwarenessRelay.ts`: a thread's own wait on the person has an id, so a newer refusal alerts again.
+- `apps/server/src/relay/AgentAwarenessRelay.test.ts`: its test.
+- `apps/server/src/orchestration-v2/ProviderSessionManager.ts`: a refused task is no running work.
+- `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`: tell the Run tasks on rule whether the thread had turns before.
+- `apps/server/src/orchestration-v2/ThreadForkService.ts`: a fork doesn't take the refused tasks with it.
+- `apps/server/src/orchestration-v2/ThreadSettlementService.ts`: a thread with a refused task is not settled by itself.
+- `apps/web/src/components/AddProjectToMachineDialog.tsx`: ask for trust once after a project is added, before what waited for the project goes on.
+- `apps/web/src/components/AddProjectToMachineDialog.browser.test.tsx`: its test.
+- `apps/web/src/components/CommandPalette.tsx`: ask for trust once after a project is added.
+- `apps/web/src/components/CommandPalette.composition.browser.test.tsx`: the page in this test has no trust to ask for.
+- `apps/web/src/components/ThreadNotificationCoordinator.logic.ts`: a wait on the person notifies once, not again after each turn.
+- `apps/web/src/components/ThreadNotificationCoordinator.logic.test.ts`: its test.
+- `apps/web/src/components/ThreadNotificationCoordinator.tsx`: tell a refused task at first sight, and close its alert when the wait ends.
+- `apps/web/src/components/ThreadNotificationCoordinator.badge.browser.test.ts`: its test.
+- `apps/web/src/components/backgroundThreadAnnouncement.ts`: give such a wait its id.
+- `apps/web/src/components/chat/ThreadActivityBanners.tsx`: no Stop where only a refused task waits, and its Details leads to the task's card or its Background tasks row.
+- `apps/web/src/components/chat/BackgroundWorkDetails.tsx`: a refused task listed among other waits leads there too.
+- `apps/web/src/components/chat/BackgroundWorkDetails.browser.test.tsx`: pass that action.
+- `apps/web/src/components/chat/useThreadLifecycle.tsx`: hand that action to the waiting line.
+- `apps/web/src/components/chat/useThreadLifecycle.browser.test.tsx`: pass that action.
+- `apps/web/src/components/chat/useTimelineFollow.ts`: `releaseFollow`, so the timeline stays on the card it was led to.
+- `apps/web/src/components/ChatView.tsx`: make that action from the thread's refused tasks and its timeline.
+- `apps/web/src/components/onboarding/WelcomePage.tsx`: ask for trust once after a project is added.
+- `apps/web/src/hooks/useNewProject.ts`: ask for trust once after a project is added.
+- `apps/web/src/hooks/useOpenLocalWorkspace.ts`: ask for trust once after a project is added.
+- `apps/web/src/hooks/useThreadActions.ts`: ask for trust once after a project is added.
+- `apps/mobile/src/features/projects/AddProjectScreen.tsx`: ask for trust once after a project is added.
+- `apps/mobile/src/features/projects/AddProjectScreen.test.ts`: the screen in this test has no trust to ask for.
+- `apps/mobile/src/features/threads/ThreadDetailScreen.tsx`: no Stop where only a refused task waits.
+- `apps/mobile/src/features/threads/turnThreadIntoProject.ts`: ask for trust once after a project is added.
+- `apps/mobile-nitro/src/features/home/threadListActions.ts`: ask for trust once after a project is added.
+- `apps/mobile-nitro/src/features/projects/AddProjectScreens.tsx`: ask for trust once after a project is added.
+- `apps/mobile-nitro/src/features/thread/ThreadBackgroundWorkScreen.tsx`: no Stop where only a refused task waits.
+- `evals/mcp-tool-use/run.ts`: cases can carry the Run tasks on rule, Engine's handoff tools and the refused-start note.
+- `evals/mcp-tool-use/run.test.ts`: right and wrong answers to those cases, graded.
+- `evals/mcp-tool-use/README.md`: describe those cases.
+- `docs/user/workers.md`: what Trust and start does.
+- `apps/web/src/i18n/translations/de.json`: the new copy.
+- `apps/web/src/i18n/translations/en.json`: the new copy.
+- `apps/web/src/i18n/translations/es.json`: the new copy.
+- `apps/web/src/i18n/translations/fr.json`: the new copy.
+- `apps/web/src/i18n/translations/ja.json`: the new copy.
+- `apps/web/src/i18n/translations/ko.json`: the new copy.
+- `apps/web/src/i18n/translations/pl.json`: the new copy.
+- `apps/web/src/i18n/translations/pt-BR.json`: the new copy.
+- `apps/web/src/i18n/translations/ru.json`: the new copy.
+- `apps/web/src/i18n/translations/sv.json`: the new copy.
+- `apps/web/src/i18n/translations/zh.json`: the new copy.
+- `apps/mobile/src/i18n/translations/de.json`: the new copy.
+- `apps/mobile/src/i18n/translations/en.json`: the new copy.
+- `apps/mobile/src/i18n/translations/es.json`: the new copy.
+- `apps/mobile/src/i18n/translations/fr.json`: the new copy.
+- `apps/mobile/src/i18n/translations/ja.json`: the new copy.
+- `apps/mobile/src/i18n/translations/ko.json`: the new copy.
+- `apps/mobile/src/i18n/translations/pl.json`: the new copy.
+- `apps/mobile/src/i18n/translations/pt-BR.json`: the new copy.
+- `apps/mobile/src/i18n/translations/ru.json`: the new copy.
+- `apps/mobile/src/i18n/translations/sv.json`: the new copy.
+- `apps/mobile/src/i18n/translations/zh.json`: the new copy.
+
+A task refused at start becomes one turn in its thread, so the agent learns that nothing has started, and a mark on the thread, so every client shows it as waiting for the person until the task starts. Engine stays the authority: the mark is written from its answer alone and goes when it says otherwise. Trust and start trusts the folder and starts the clicked task alone; the others are Engine's to start, or their own card's. Next writes Claude Code's trust itself for an Engine without `checkout_add`; one that has it also gets the checkout of an added project registered, once the person trusts it.

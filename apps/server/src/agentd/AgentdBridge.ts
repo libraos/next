@@ -80,6 +80,7 @@ import {
   AgentdStartTaskInput,
   type AgentdStartTaskResult,
   type AgentdBlockingTask,
+  type AgentdFolderTrust,
   AgentdRetryStartInput,
   type AgentdStatus,
   type AgentdStopTaskInput,
@@ -203,6 +204,13 @@ export class AgentdBridge extends Context.Service<
       input: AgentdStartTaskInput | AgentdCloudTaskInput,
       gatewayEndpoint?: AgentdCloudEndpoint | null,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
+    /** Which folder a project still needs trust for, or the trust the person gave for it. */
+    readonly folderTrust: (input: {
+      readonly cwd: string;
+      readonly trustedFolder?: string | undefined;
+    }) => Effect.Effect<AgentdFolderTrust, AgentdError>;
+    /** The top of the main checkout `cwd` is in when Claude Code trusts that itself, else null. */
+    readonly trustedCheckout: (cwd: string) => Effect.Effect<string | null>;
     readonly retryStart: (
       input: AgentdRetryStartInput,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
@@ -1025,13 +1033,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   });
 
   // Claude Code checks the main checkout, also for a worktree, then the folder and its parents.
-  // `exactly` (Trust this repository): a parent's trust is not enough, the checkout is trusted itself.
-  const ensureClaudeTrust = Effect.fn("AgentdBridge.ensureClaudeTrust")(function* (
-    cwd: string,
-    consent: boolean | string,
-    exactly = false,
-  ) {
-    const commonDir = yield* runner
+  // `exactly` (Trust and start): a parent's trust is not enough, the checkout is trusted itself.
+  const claudeProjectFolder = (cwd: string) =>
+    runner
       .run({
         command: "git",
         args: ["rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -1041,8 +1045,14 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       .pipe(
         Effect.map((output) => (output.code === 0 ? output.stdout : null)),
         Effect.orElseSucceed(() => null),
+        Effect.map((commonDir) => projectFolder(cwd, commonDir, pathService)),
       );
-    const folder = projectFolder(cwd, commonDir, pathService);
+  const ensureClaudeTrust = Effect.fn("AgentdBridge.ensureClaudeTrust")(function* (
+    cwd: string,
+    consent: boolean | string,
+    exactly = false,
+  ) {
+    const folder = yield* claudeProjectFolder(cwd);
     const consented = consent === true || consent === folder;
     if (exactly || consented) {
       if (yield* claudeTrust.trusted(folder, true)) return;
@@ -1054,6 +1064,33 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         untrustedFolder: folder,
       });
     yield* claudeTrust.trust(folder);
+  });
+
+  // Asked when a project is added, so its first task does not stop at the question. Only where
+  // workers are set up and Claude Code is the one that starts; anything unknown asks nothing.
+  const folderTrust = Effect.fn("AgentdBridge.folderTrust")(function* ({
+    cwd,
+    trustedFolder,
+  }: {
+    readonly cwd: string;
+    readonly trustedFolder?: string | undefined;
+  }) {
+    if (trustedFolder === undefined && (yield* defaultWorker) !== "claude")
+      return { untrustedFolder: null };
+    return yield* ensureClaudeTrust(cwd, trustedFolder ?? false, true).pipe(
+      Effect.as({ untrustedFolder: null }),
+      Effect.catchTags({
+        AgentdCommandError: (error) =>
+          error.untrustedFolder === undefined
+            ? Effect.fail(error)
+            : Effect.succeed({ untrustedFolder: error.untrustedFolder }),
+      }),
+    );
+  });
+
+  const trustedCheckout = Effect.fn("AgentdBridge.trustedCheckout")(function* (cwd: string) {
+    const folder = yield* claudeProjectFolder(cwd);
+    return (yield* claudeTrust.trusted(folder, true)) ? folder : null;
   });
 
   const listRow = (id: string) =>
@@ -1236,7 +1273,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   ) {
     const show = yield* readShow(id);
     const task = AgentdJson.agentdTask(show, taskViewer);
-    if (!parked && (AgentdJson.heldOffer(show) || AgentdJson.failedStart(show))) {
+    // Engine parks a refused start until its cause is gone; its own dispatch lifts that park.
+    if (
+      AgentdJson.refusedStart(show) ||
+      (!parked && (AgentdJson.heldOffer(show) || AgentdJson.failedStart(show)))
+    ) {
       return { held: true, folder: yield* directory(AgentdJson.queuedStartFolder(show)) } as const;
     }
     if (task.parkAction === "unpark") {
@@ -1302,9 +1343,19 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     }
     if (cwd !== undefined) yield* run(yield* args(() => agentdArgs.appSession(cwd)));
     if (!resolvingConflict || input.action === "force") {
-      return yield* dispatch(input.id, input.worker, input.action !== "queued", cwd).pipe(
+      const force = input.action === "force" || (parked && checkout?.held !== true);
+      const result = yield* dispatch(input.id, input.worker, force, cwd).pipe(
         Effect.tap(() => invalidateOlderOffers),
       );
+      if (result.started || checkout?.held !== true) return result;
+      // Engine starts a waiting task by itself once its cause is gone, and can be first.
+      const startedFirst = yield* readShow(input.id).pipe(
+        Effect.map(AgentdJson.startedSince),
+        Effect.orElseSucceed(() => false),
+      );
+      return startedFirst
+        ? ({ id: input.id, started: true, note: null } satisfies AgentdStartTaskResult)
+        : result;
     }
     const row = yield* listRow(input.blocking);
     if (row === null) {
@@ -1563,6 +1614,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       return {};
     }),
     startTask,
+    folderTrust,
+    trustedCheckout,
     retryStart,
     continueTask,
     setCloudModelSource: Effect.fn("AgentdBridge.setCloudModelSource")(function* (input) {

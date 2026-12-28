@@ -7,6 +7,7 @@ import type {
   AgentdTaskRow,
 } from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { waitsForParentTask } from "@t3tools/shared/agentdThreadTask";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { CheckIcon } from "lucide-react";
@@ -52,11 +53,14 @@ import {
   queueBlockLabel,
   queuedAgentdTaskWait,
   runningAgentdTaskLabel,
+  workerName,
 } from "./backgroundTasks.logic";
+import { RefusedStartNotice } from "./RefusedStart";
 import { StartQueuedTaskMenu } from "./StartQueuedTaskMenu";
 import { canContinueLocally, placementLabel, routeReasonText } from "./cloudRouting.logic";
 import { toastManager } from "../ui/toast";
 import { budgetDollarLimit, budgetMinutes } from "./startTask.logic";
+import { isRefusedStart } from "./threadTaskCard.logic";
 
 function AgentdTaskLocation({ location }: { readonly location: AgentdRunsOn }) {
   switch (location) {
@@ -66,21 +70,6 @@ function AgentdTaskLocation({ location }: { readonly location: AgentdRunsOn }) {
       return <T>Team node</T>;
     case "cloud":
       return <T>Cloud Worker</T>;
-  }
-}
-
-function workerName(tool: string | null): string | null {
-  switch (tool) {
-    case "claude":
-      return "Claude Code";
-    case "codex":
-      return "Codex";
-    case "opencode":
-      return "opencode";
-    case "pi":
-      return "Pi";
-    default:
-      return tool;
   }
 }
 
@@ -723,6 +712,9 @@ export function AgentdBackgroundTaskRow(props: {
   const parked = !finished && !cloud ? task?.parked : undefined;
   const parkAction = parked ? task?.parkAction : undefined;
   const queueBlock = task?.queueBlock;
+  // Engine holds it for a cause the person can clear, so it can be started from here too.
+  const refused =
+    task?.startProblemCode !== undefined && !waitsForParentTask(task.startProblemCode);
   const status = { ...row, workerState: row.workerState ?? task?.workerState ?? null };
   const elapsedMs = useElapsedMs(queued ? null : task, live && task?.started != null);
   const showBudget = task !== null && !cloud && (!finished || task.started !== null);
@@ -814,7 +806,11 @@ export function AgentdBackgroundTaskRow(props: {
         ) : null
       }
       notice={
-        githubRefusal === undefined ? null : (
+        githubRefusal === undefined ? (
+          task !== null && !cloud && isRefusedStart(row, task) ? (
+            <RefusedStartNotice row={row} task={task} environmentId={environmentId} />
+          ) : null
+        ) : (
           <CloudGitHubRefusal
             environmentId={environmentId}
             reason={githubRefusal}
@@ -825,11 +821,11 @@ export function AgentdBackgroundTaskRow(props: {
       action={
         !finished ? (
           <>
-            {(queued || (parked && row.state === "offered" && !row.workerRunning)) &&
+            {(queued || ((parked || refused) && row.state === "offered" && !row.workerRunning)) &&
             task?.startFolder &&
             parkAction === undefined &&
             task.queueBlock === undefined &&
-            (parked || worker === null) &&
+            (parked || refused || worker === null) &&
             pickup !== "recipient" &&
             pickup !== "remote" ? (
               <StartQueuedTaskMenu
@@ -866,10 +862,22 @@ export function AgentdBackgroundTaskRow(props: {
           </T>
         </p>
       ) : null}
+      {!finished && !cloud && task?.startProblem !== undefined ? (
+        <dl className="wrap-anywhere select-text">
+          <dt className="font-medium">
+            <T>Why it didn’t start</T>
+          </dt>
+          <dd className="whitespace-pre-wrap text-muted-foreground">{task.startProblem}</dd>
+        </dl>
+      ) : null}
       {approvals.length > 0 ? (
         <TaskApprovals approvals={approvals} environmentId={environmentId} />
       ) : null}
-      {task && !cloud && !finished && task.workerState === "blocked" ? (
+      {task &&
+      !cloud &&
+      !finished &&
+      task.workerState === "blocked" &&
+      task.startProblemCode === undefined ? (
         <TaskWaiting task={task} />
       ) : null}
       {showBudget ? (

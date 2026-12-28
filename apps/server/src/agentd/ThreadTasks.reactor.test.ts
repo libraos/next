@@ -18,6 +18,7 @@ import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestratio
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -37,7 +38,9 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { engineRefusedStart } from "./__fixtures__/engineRefusedStart.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
+import { agentdTask, agentdTaskRow } from "./agentdJson.ts";
 import * as ThreadTasks from "./ThreadTasks.ts";
 import * as ThreadTaskWakes from "./threadTaskWakes.ts";
 
@@ -110,6 +113,9 @@ interface EngineRecord {
 const layerFor = (
   listed: { current: ReadonlyArray<AgentdTaskRow> },
   engineRecord: EngineRecord = { rows: [], created: {} },
+  details: { current: Partial<AgentdTask> } = { current: {} },
+  onState: (stateDir: string) => Effect.Effect<void, never, FileSystem.FileSystem> = () =>
+    Effect.void,
 ) => {
   const layerDatabase = SqlitePersistence.layerMemory;
   const layerBase = Layer.mergeAll(
@@ -131,6 +137,7 @@ const layerFor = (
         task: ({ id }) =>
           Effect.succeed({
             ...task(listed.current.find((entry) => entry.id === TASK)?.state ?? "done"),
+            ...details.current,
             id,
             created: engineRecord.created[id] ?? null,
           }),
@@ -138,7 +145,9 @@ const layerFor = (
     ),
     Layer.provide(Layer.mock(ProcessRunner.ProcessRunner)({})),
     Layer.provide(
-      Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "agentd-thread-tasks-" })),
+      Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "agentd-thread-tasks-" })).pipe(
+        Layer.tap((context) => onState(Context.get(context, ServerConfig.ServerConfig).stateDir)),
+      ),
     ),
     Layer.provide(NodeServices.layer),
     Layer.provideMerge(ThreadTaskWakes.layer),
@@ -318,6 +327,325 @@ it.effect("reports a Retry's end when the first local worker exited before claim
     yield* tasks.check;
     assert.equal((yield* endMessages).length, 1);
   }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect(
+  "tells the thread once that Claude Code's missing trust kept its task from starting",
+  () => {
+    const local = { runsOn: "local", cloudState: null, workerRunning: false } as const;
+    const waiting = [row("offered", local)];
+    const listed = { current: waiting as ReadonlyArray<AgentdTaskRow> };
+    const refusal = {
+      verdict: null,
+      startProblem: "dispatch readiness: Claude Code does not trust /work/new-repo",
+    };
+    const details: { current: Partial<AgentdTask> } = {
+      current: { ...refusal, startRetries: true },
+    };
+    return Effect.gen(function* () {
+      yield* setup;
+      const tasks = yield* ThreadTasks.ThreadTasks;
+      yield* tasks.handle(yield* offered);
+      yield* tasks.check;
+      assert.equal((yield* endMessages).length, 0, "Engine is still trying by itself");
+
+      details.current = refusal;
+      yield* tasks.check;
+      yield* tasks.check;
+      const [message, ...more] = yield* endMessages;
+      assert.equal(more.length, 0);
+      assert.include(message!.text, "did not start");
+      assert.include(message!.text, "Trust and start");
+      assert.notInclude(message!.text, "/work/new-repo");
+      assert.equal(message!.createdBy, "agent");
+      assert.include(message!.notification?.summary, "Needs you");
+      assert.notInclude(message!.notification?.detail, TASK);
+
+      // Started after the trust, then refused once more: that is news again.
+      listed.current = [row("claimed", { ...local, workerRunning: true })];
+      yield* tasks.check;
+      assert.equal((yield* endMessages).length, 1);
+      yield* TestClock.adjust("1 minute");
+      listed.current = waiting;
+      yield* tasks.check;
+      assert.equal((yield* endMessages).length, 2);
+    }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+  },
+);
+
+const refusedHere = () => ({
+  listed: {
+    current: [
+      row("offered", { runsOn: "local", cloudState: null, workerRunning: false }),
+    ] as ReadonlyArray<AgentdTaskRow>,
+  },
+  details: {
+    current: {
+      verdict: null,
+      startProblem: "dispatch readiness: Claude Code does not trust /work/new-repo",
+    } as Partial<AgentdTask>,
+  },
+});
+const waitsNoted = Effect.flatMap(ProjectionStore.ProjectionStoreV2, (projections) =>
+  Effect.map(
+    projections.getThread(threadId),
+    ({ agentdRefusedTasks }) =>
+      agentdRefusedTasks?.map(({ id, untrusted }) => [id, untrusted]) ?? [],
+  ),
+);
+
+it.effect("keeps the thread waiting on the person until its refused task starts", () => {
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, [[TASK, true]]);
+    listed.current = [row("claimed", { runsOn: "local", workerRunning: true })];
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, []);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("reads Engine's refused starts as the card does, with its code or only its park", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const details: { current: Partial<AgentdTask> } = { current: {} };
+  const engine = (code: "folder_not_trusted" | "codex_not_approved", older: boolean) => {
+    const { row, show } = engineRefusedStart(TASK, code, { older });
+    listed.current = [{ ...agentdTaskRow(row), updated: `${code}-${older}` }];
+    details.current = agentdTask(show, null);
+  };
+  return Effect.gen(function* () {
+    engine("folder_not_trusted", true);
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    for (const older of [true, false]) {
+      engine("folder_not_trusted", older);
+      yield* tasks.check;
+      assert.deepEqual(yield* waitsNoted, [[TASK, true]]);
+      engine("codex_not_approved", older);
+      yield* tasks.check;
+      assert.deepEqual(yield* waitsNoted, [[TASK, false]]);
+    }
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("shows a refused task as needing the person wherever threads are read anew", () => {
+  const { listed } = refusedHere();
+  return Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create:waiting"),
+      threadId,
+      projectId: ProjectId.make("project:task-card"),
+      title: "README",
+      modelSelection,
+      runtimeMode: "approval-required",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const waits = Effect.gen(function* () {
+      const shell = yield* projections.getThreadShell(threadId);
+      const listedShell = (yield* projections.getShellSnapshot()).threads.find(
+        ({ id }) => id === threadId,
+      );
+      // What the notifier of a phone reads when Next starts.
+      const aware = (yield* projections.getAgentAwarenessSnapshot(undefined, {
+        completedAfter: "2030-01-01T00:00:00.000Z",
+      })).threads.find(({ id }) => id === threadId);
+      return [shell, listedShell, aware].map(
+        (thread) => thread?.pendingBackgroundTasks?.some((task) => task.needsUserAction) ?? false,
+      );
+    });
+    assert.deepEqual(yield* waits, [false, false, false]);
+    yield* orchestrator.noteRefusedTasks({
+      threadId,
+      tasks: [{ id: TASK, untrusted: true, at: "2026-12-28T01:00:00.000Z" }],
+    });
+    assert.deepEqual(yield* waits, [true, true, true]);
+    yield* orchestrator.noteRefusedTasks({ threadId, tasks: [] });
+    assert.deepEqual(yield* waits, [false, false, false]);
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("keeps a link file it cannot read aside instead of saving over it", () => {
+  let state = "";
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    const files = (yield* fs.readDirectory(state)).filter((name) =>
+      name.startsWith("agentd-thread-tasks.json"),
+    );
+    const aside = files.filter((name) => name.includes(".unreadable-"));
+    assert.lengthOf(aside, 1);
+    assert.equal(yield* fs.readFileString(`${state}/${aside[0]}`), '{"links":[{"id":"hof-old');
+    assert.include(yield* fs.readFileString(`${state}/agentd-thread-tasks.json`), TASK);
+  }).pipe(
+    Effect.provide(
+      Layer.merge(
+        layerFor(listed, undefined, details, (stateDir) =>
+          Effect.gen(function* () {
+            state = stateDir;
+            const fs = yield* FileSystem.FileSystem;
+            yield* fs.writeFileString(
+              `${stateDir}/agentd-thread-tasks.json`,
+              '{"links":[{"id":"hof-old',
+            );
+          }).pipe(Effect.orDie),
+        ),
+        NodeServices.layer,
+      ),
+    ),
+  );
+});
+
+it.effect("tells a refusal later when the thread could not take the turn at first", () => {
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* tasks.handle(yield* offered);
+    yield* orchestrator.dispatch({
+      type: "thread.archive",
+      commandId: CommandId.make("archive"),
+      threadId,
+    });
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 0);
+    yield* orchestrator.dispatch({
+      type: "thread.unarchive",
+      commandId: CommandId.make("unarchive"),
+      threadId,
+    });
+    yield* TestClock.adjust("1 minute");
+    yield* tasks.check;
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 1);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("takes back a refusal still queued once its task has started", () => {
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.check;
+    const refusalRun = Effect.map(records, ({ runs, messages }) => {
+      const message = messages.find((entry) => entry.text.includes("did not start"));
+      return runs.find((run) => run.userMessageId === message?.id)?.status;
+    });
+    assert.equal(yield* refusalRun, "queued");
+    listed.current = [row("claimed", { runsOn: "local", workerRunning: true })];
+    yield* tasks.check;
+    assert.equal(yield* refusalRun, "cancelled");
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("tells a refusal again when archiving the thread cancelled its queued turn", () => {
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.check;
+    const turns = Effect.map(records, ({ runs, messages }) => {
+      const ids = new Set(
+        messages.filter(({ text }) => text.includes("did not start")).map(({ id }) => id),
+      );
+      return runs.filter((run) => ids.has(run.userMessageId)).map(({ status }) => status);
+    });
+    assert.deepEqual(yield* turns, ["queued"]);
+    yield* TestClock.adjust("1 minute");
+    yield* orchestrator.dispatch({
+      type: "thread.archive",
+      commandId: CommandId.make("archive"),
+      threadId,
+    });
+    yield* tasks.check;
+    assert.deepEqual(yield* turns, ["cancelled"]);
+    yield* orchestrator.dispatch({
+      type: "thread.unarchive",
+      commandId: CommandId.make("unarchive"),
+      threadId,
+    });
+    yield* TestClock.adjust("1 minute");
+    yield* tasks.check;
+    yield* tasks.check;
+    assert.deepEqual(yield* turns, ["cancelled", "queued"]);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("tells a refusal that came again between two reads, by Engine's time", () => {
+  const { listed, details } = refusedHere();
+  const at = (startProblemAt: string) => {
+    details.current = { ...details.current, startProblemAt };
+    listed.current = [{ ...listed.current[0]!, updated: startProblemAt }];
+  };
+  return Effect.gen(function* () {
+    at("2026-12-28T01:00:00Z");
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.check;
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 1);
+    at("2026-12-28T01:00:09Z");
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 2);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("clears a mark whose link is gone, by reading the task it names", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const { details } = refusedHere();
+  details.current = { ...details.current, state: "offered", runsOn: "local" };
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* orchestrator.noteRefusedTasks({
+      threadId,
+      tasks: [{ id: TASK, untrusted: true, at: "2026-12-28T01:00:00.000Z" }],
+    });
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, [[TASK, true]], "still refused");
+    details.current = { state: "claimed", runsOn: "local" };
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, []);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("clears a mark however many older tasks Engine no longer lists", () => {
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const refusal = details.current;
+    details.current = { state: "claimed", runsOn: "local" };
+    for (let index = 0; index < 8; index++)
+      yield* tasks.link({ id: `hof-000000000${index}`, threadId });
+    yield* tasks.handle(yield* offered);
+    details.current = refusal;
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, [[TASK, true]]);
+    listed.current = [];
+    details.current = { state: "claimed", runsOn: "local" };
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, []);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
 });
 
 // A Codex Code Mode turn: the offer is one line of an `exec` script, and Engine's answer is in the

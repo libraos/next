@@ -633,7 +633,10 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     setTimelineAnchor({ threadKey, messageId });
   };
 
+  const releaseFollow = () => viewportRef.current?.navigate({ releasesFollow: true });
+
   return {
+    releaseFollow,
     showScrollToBottom,
     timelineLiveFollowEnabled,
     onComposerPageScrollKeyDownStable,

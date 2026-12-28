@@ -29,6 +29,14 @@ describe("prunedLinks", () => {
     expect(kept).toHaveLength(500);
     expect(kept[0]?.id).toBe("hof-10");
   });
+
+  it("keeps a task that waits for the person past the cap", () => {
+    const refusal = { key: "1:trust", at: "2026-12-03T12:00:00Z", untrusted: true, told: true };
+    const many = Array.from({ length: 510 }, (_, index) => link(`hof-${index}`, 0));
+    const kept = prunedLinks([{ ...link("hof-waits", 0), refusal }, ...many], now);
+    expect(kept).toHaveLength(500);
+    expect(kept[0]?.id).toBe("hof-waits");
+  });
 });
 
 describe("endedSummary", () => {

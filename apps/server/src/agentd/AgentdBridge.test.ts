@@ -1,3 +1,4 @@
+import { AgentdCommandError } from "@t3tools/contracts/agentd";
 import * as NodeOS from "node:os";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -10,6 +11,7 @@ import {
   AgentdRetryStartInput,
   AgentdWorkerTool,
 } from "@t3tools/contracts/agentd";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -18,6 +20,7 @@ import * as Queue from "effect/Queue";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -25,7 +28,9 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { engineRefusedStart, engineStarted } from "./__fixtures__/engineRefusedStart.ts";
 import * as AgentdBridge from "./AgentdBridge.ts";
+import { projectFolderTrust } from "./projectFolderTrust.ts";
 import {
   RESERVE_ATTEMPT,
   attemptRecord,
@@ -2135,6 +2140,8 @@ describe("AgentdBridge", () => {
       expect(calls).toEqual([
         `handoff show ${held.id} --json`,
         `handoff dispatch ${held.id} --tool claude`,
+        // Read again: Engine may have started it first.
+        `handoff show ${held.id} --json`,
       ]);
       calls.length = 0;
       trusted = true;
@@ -2193,7 +2200,7 @@ describe("AgentdBridge", () => {
           return Effect.succeed(output(JSON.stringify(details)));
         if (line === `handoff dispatch ${gone.id} --tool claude`)
           return Effect.succeed(output("{}"));
-        if (line === "handoff list --limit 20 --json") return Effect.succeed(output("[]"));
+        if (line.startsWith("handoff list")) return Effect.succeed(output("[]"));
         return Effect.die(`unexpected agentd ${line}`);
       }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
       const retry = { id: gone.id, worker: "claude", action: "queued" } as const;
@@ -2273,7 +2280,7 @@ describe("AgentdBridge", () => {
           return Effect.succeed(output(JSON.stringify(offered)));
         if (line === `handoff dispatch ${offered.id} --tool claude`)
           return Effect.succeed(output("{}"));
-        if (line === "handoff list --limit 20 --json") return Effect.succeed(output("[]"));
+        if (line.startsWith("handoff list")) return Effect.succeed(output("[]"));
         return Effect.die(`unexpected agentd ${line}`);
       }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
       const trust = {
@@ -2300,6 +2307,192 @@ describe("AgentdBridge", () => {
       calls.length = 0;
       expect(yield* bridge.retryStart(trust)).toMatchObject({ started: true });
       expect(dispatches()).toEqual([`handoff dispatch ${offered.id} --tool claude`]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("Trust and start starts only the clicked task; the next card then starts its own", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const repo = path.join(home, "app");
+      yield* fs.makeDirectory(repo);
+      const waiting = {
+        state: "offered",
+        to_session: "any",
+        worker: "claude",
+        worker_cwd: repo,
+        origin: { dir: repo },
+        claimer: null,
+        worker_running: false,
+      };
+      const tasks = new Map<string, Record<string, unknown>>(
+        [
+          // An Engine that only words the refusal, and one that parks the task with its code.
+          {
+            ...waiting,
+            id: "hof-0000000001",
+            worker_tool: "claude",
+            dispatch_failed: 1,
+            worker_note: `dispatch readiness: Claude Code does not trust ${repo}`,
+          },
+          {
+            ...waiting,
+            id: "hof-0000000002",
+            worker_state: "blocked",
+            worker_note: "readiness:folder",
+            parked: "waiting for readiness: folder",
+            not_started: { reason_code: "folder_not_trusted", message: "Not started: trust it." },
+          },
+          { ...waiting, id: "hof-0000000003", dispatch_failed: 1, worker_tool: "claude" },
+        ].map((task) => [task.id, task]),
+      );
+      const calls: string[] = [];
+      const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) => {
+        if (input.command === "git") return Effect.succeed(output(`${path.join(repo, ".git")}\n`));
+        const [, verb, id = ""] = input.args;
+        if (verb === "show") return Effect.succeed(output(JSON.stringify(tasks.get(id))));
+        if (verb !== "dispatch") return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
+        calls.push(input.args.slice(2).join(" "));
+        tasks.set(id, { ...tasks.get(id), state: "claimed" });
+        // Engine's watchdog was first with this one.
+        return id === "hof-0000000003"
+          ? Effect.succeed({ ...output("", 1), stderr: "error: already dispatched" })
+          : Effect.succeed(output("{}"));
+      }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+      const trust = { worker: "claude", action: "queued", confirmTrust: true } as const;
+
+      yield* bridge.retryStart({ ...trust, id: "hof-0000000002", trustedFolder: repo });
+      expect(calls).toEqual(["hof-0000000002 --tool claude"]);
+      expect(yield* bridge.retryStart({ ...trust, id: "hof-0000000001" })).toMatchObject({
+        started: true,
+      });
+      expect(calls).toEqual(["hof-0000000002 --tool claude", "hof-0000000001 --tool claude"]);
+      expect(yield* bridge.retryStart({ ...trust, id: "hof-0000000003" })).toMatchObject({
+        started: true,
+      });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("a task Engine's watchdog started first is started, as handoff show says it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const repo = path.join(home, "app");
+      yield* fs.makeDirectory(repo);
+      const id = "hof-0000000001";
+      const refused = engineRefusedStart(id, "folder_not_trusted", { cwd: repo }).show;
+      const retry = (after: typeof refused) =>
+        Effect.gen(function* () {
+          let show = refused;
+          const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) => {
+            if (input.command === "git")
+              return Effect.succeed(output(`${path.join(repo, ".git")}\n`));
+            if (input.args[1] === "show") return Effect.succeed(output(JSON.stringify(show)));
+            if (input.args[1] !== "dispatch") return Effect.succeed(output("[]"));
+            show = after;
+            return Effect.succeed({ ...output("", 1), stderr: `error: ${id} was dispatched` });
+          }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+          return yield* bridge.retryStart({
+            id,
+            worker: "claude",
+            action: "queued",
+            confirmTrust: true,
+            trustedFolder: repo,
+          });
+        });
+      for (const claimed of [false, true]) {
+        const started = engineStarted(refused, claimed);
+        expect(started).not.toHaveProperty("worker_running");
+        expect(yield* retry(started)).toEqual({ id, started: true, note: null });
+      }
+      expect(yield* retry(refused)).toMatchObject({ started: false });
+      const failed = { ...engineStarted(refused, false), dispatch_failed: 1 };
+      expect(yield* retry(failed)).toMatchObject({ started: false });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("takes a trusted folder only from a project here", () =>
+    Effect.gen(function* () {
+      const asked: unknown[] = [];
+      const known = ProjectId.make("project:known");
+      const ask = (projectId: ProjectId) =>
+        projectFolderTrust(
+          {
+            get: (id) =>
+              Effect.succeed(
+                id === known ? Option.some({ workspaceRoot: "/work/app" } as never) : Option.none(),
+              ),
+          },
+          {
+            folderTrust: (input) =>
+              Effect.sync(() => {
+                asked.push(input);
+                return { untrustedFolder: null };
+              }),
+            trustedCheckout: () => Effect.succeed("/work/app"),
+          },
+          { projectId, trustedFolder: "/work/app" },
+          null,
+        );
+      yield* Effect.flip(ask(ProjectId.make("project:unknown")));
+      expect(asked).toEqual([]);
+      yield* ask(known);
+      expect(asked).toEqual([{ cwd: "/work/app", trustedFolder: "/work/app" }]);
+    }),
+  );
+
+  it.effect("registers a project's checkout with Engine only once the person trusts it", () =>
+    Effect.gen(function* () {
+      const added = yield* Queue.unbounded<string>();
+      const ask = (untrustedFolder: string | null, checkout: string | null, mayRegister = true) =>
+        projectFolderTrust(
+          { get: () => Effect.succeedSome({ workspaceRoot: "/work/app/web" } as never) },
+          {
+            folderTrust: () => Effect.succeed({ untrustedFolder }),
+            trustedCheckout: () => Effect.succeed(checkout),
+          },
+          { projectId: ProjectId.make("project:known") },
+          mayRegister
+            ? (dir) =>
+                Queue.offer(added, dir).pipe(
+                  // An Engine without the action refuses; adding the project goes on.
+                  Effect.andThen(
+                    Effect.fail(new AgentdCommandError({ message: "unknown", notSetUp: false })),
+                  ),
+                )
+            : null,
+        );
+      yield* ask("/work/untrusted", null);
+      yield* ask(null, null);
+      yield* ask(null, "/work/no-scope", false);
+      expect(yield* ask(null, "/work/app")).toEqual({ untrustedFolder: null });
+      expect(yield* Queue.take(added)).toBe("/work/app");
+      expect(yield* Queue.size(added)).toBe(0);
+    }),
+  );
+
+  it.effect("asks for a new project's trust once, only where Claude Code starts the tasks", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const repo = path.join(home, "app");
+      yield* fs.makeDirectory(repo);
+      const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) =>
+        Effect.succeed(
+          output(input.command === "git" ? `${path.join(repo, ".git")}\n` : "claude\n"),
+        ),
+      ).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+
+      expect(yield* bridge.folderTrust({ cwd: repo })).toEqual({ untrustedFolder: repo });
+      expect(yield* bridge.trustedCheckout(repo)).toBeNull();
+      expect(yield* bridge.folderTrust({ cwd: repo, trustedFolder: repo })).toEqual({
+        untrustedFolder: null,
+      });
+      expect(yield* bridge.folderTrust({ cwd: repo })).toEqual({ untrustedFolder: null });
+      expect(yield* bridge.trustedCheckout(repo)).toBe(repo);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

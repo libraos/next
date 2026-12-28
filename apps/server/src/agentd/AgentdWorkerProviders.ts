@@ -27,6 +27,7 @@ import { AgentdBridge } from "./AgentdBridge.ts";
 import {
   type AppLine,
   appLineOf,
+  checkoutAddJson,
   cookieHeaderOf,
   providerErrorOf,
   providerSettingsJson,
@@ -127,11 +128,11 @@ export interface ProviderActionDeps {
  * for the cookie, post the action, and end the app. Engine decides whether that person is an owner;
  * nothing here is kept after the action, and the key appears only in the posted body.
  */
-export const runProviderAction = Effect.fn("AgentdWorkerProviders.runProviderAction")(function* (
+const runSettingsAction = Effect.fn("AgentdWorkerProviders.runSettingsAction")(function* (
   deps: ProviderActionDeps,
-  input: AgentdWorkerProviderInput,
+  body: string,
+  key?: string,
 ) {
-  const key = "key" in input ? input.key : undefined;
   const port = yield* Effect.tryPromise({
     try: deps.freePort,
     catch: () => fail("No port on this computer was free for LibraOS Engine's Settings."),
@@ -154,7 +155,7 @@ export const runProviderAction = Effect.fn("AgentdWorkerProviders.runProviderAct
       }
       const answer = yield* call("/api/settings", {
         cookie,
-        body: providerSettingsJson(input),
+        body,
       });
       if (answer.status !== 200) {
         return yield* fail(providerErrorOf(answer.status, answer.body, key));
@@ -168,6 +169,12 @@ export const runProviderAction = Effect.fn("AgentdWorkerProviders.runProviderAct
   );
 });
 
+export const runProviderAction = (deps: ProviderActionDeps, input: AgentdWorkerProviderInput) =>
+  runSettingsAction(deps, providerSettingsJson(input), "key" in input ? input.key : undefined);
+
+export const runCheckoutAdd = (deps: ProviderActionDeps, dir: string) =>
+  runSettingsAction(deps, checkoutAddJson(dir));
+
 export class AgentdWorkerProviders extends Context.Service<
   AgentdWorkerProviders,
   {
@@ -176,6 +183,8 @@ export class AgentdWorkerProviders extends Context.Service<
     readonly act: (
       input: AgentdWorkerProviderInput,
     ) => Effect.Effect<AgentdWorkerProvidersView, AgentdError>;
+    /** Registers a checkout with Engine; an Engine without the action, or a refusal, fails. */
+    readonly addCheckout: (dir: string) => Effect.Effect<void, AgentdError>;
   }
 >()("t3/agentd/AgentdWorkerProviders") {}
 
@@ -230,19 +239,18 @@ const make = Effect.fn("AgentdWorkerProviders.make")(function* () {
     return first.value;
   });
 
+  const deps = { startApp, request: loopbackRequest, freePort: freeLoopbackPort };
   const status = bridge.workerProviders.pipe(Effect.withSpan("AgentdWorkerProviders.status"));
 
   return AgentdWorkerProviders.of({
     status,
     act: Effect.fn("AgentdWorkerProviders.act")(function* (input) {
-      yield* lock.withPermits(1)(
-        runProviderAction(
-          { startApp, request: loopbackRequest, freePort: freeLoopbackPort },
-          input,
-        ),
-      );
+      yield* lock.withPermits(1)(runProviderAction(deps, input));
       return yield* status;
     }),
+    addCheckout: Effect.fn("AgentdWorkerProviders.addCheckout")((dir) =>
+      lock.withPermits(1)(runCheckoutAdd(deps, dir)),
+    ),
   });
 });
 

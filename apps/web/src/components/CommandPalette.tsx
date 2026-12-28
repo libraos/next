@@ -101,6 +101,7 @@ import {
   UserPlusIcon,
   WorkflowIcon,
 } from "lucide-react";
+import { askAddedProjectTrust } from "./agentd/projectTrust";
 import { openThreadFind } from "./chat/threadFindStore";
 import { openStartTaskDialog, useCanStartTask } from "./agentd/StartTaskDialog";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -2703,6 +2704,7 @@ function OpenCommandPaletteDialog(props: {
       }
       return;
     }
+    void askAddedProjectTrust(scopeProjectRef(input.environmentId, projectId));
     // A plain folder is still a valid project; say so once instead of refusing it.
     void readFolderStatus({
       environmentId: input.environmentId,
@@ -3052,6 +3054,9 @@ function OpenCommandPaletteDialog(props: {
     void suggestAppAccessForRemote(
       addProjectCloneFlow.environmentId,
       addProjectCloneFlow.remoteUrl,
+    );
+    void askAddedProjectTrust(
+      scopeProjectRef(addProjectCloneFlow.environmentId, startResult.value.projectId),
     );
     const palette = useCommandPaletteStore.getState();
     if (

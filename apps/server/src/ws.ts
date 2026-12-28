@@ -17,6 +17,7 @@ import {
 import {
   authScopeResponse,
   AuthAccessStreamError,
+  AuthEnvironmentMaintainScope,
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
@@ -342,6 +343,7 @@ import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import { agentdBackupsDir } from "./agentd/agentdBackup.ts";
 import { makeFolderGit } from "./agentd/folderGit.ts";
+import { projectFolderTrust } from "./agentd/projectFolderTrust.ts";
 import * as HostFolders from "./agentd/hostFolders.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdSelfcheckReports from "./agentd/AgentdSelfcheckReports.ts";
@@ -3611,6 +3613,15 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
             ),
           ),
         [WS_METHODS.agentdRetryStart]: (input) => agentd.retryStart(input),
+        [WS_METHODS.agentdFolderTrust]: (input) =>
+          projectFolderTrust(
+            projectStore,
+            agentd,
+            input,
+            currentSession.scopes.includes(AuthEnvironmentMaintainScope)
+              ? workerProviders.addCheckout
+              : null,
+          ),
         [WS_METHODS.agentdApprovals]: (_input) => agentd.approvals,
         [WS_METHODS.agentdInbox]: (_input) => agentd.inbox,
         [WS_METHODS.agentdPeople]: (input) => agentd.people(input),

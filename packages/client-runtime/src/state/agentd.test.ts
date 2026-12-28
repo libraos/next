@@ -1,5 +1,7 @@
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "@effect/vitest";
 import { type AgentdFolderSync, AgentdFolderSyncEvent } from "@t3tools/contracts/agentdFolderSync";
+import { mSource } from "gt-i18n";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
@@ -7,6 +9,7 @@ import * as Schema from "effect/Schema";
 import {
   applyFolderSyncEvent,
   applyTaskProgressFrame,
+  askProjectsTrust,
   EMPTY_TASK_PROGRESS,
   TASK_PROGRESS_LIMIT,
   whenUnknownRequest,
@@ -98,3 +101,44 @@ it("follows copied folders through changes, progress and forgetting", () => {
     [],
   ]);
 });
+
+it.effect(
+  "asks for several new projects' trust once, records it when given and says so when not saved",
+  () =>
+    Effect.promise(async () => {
+      const trusted: string[] = [];
+      const questions: string[] = [];
+      const notices: string[] = [];
+      let saves = true;
+      const ask = (names: ReadonlyArray<string>, answer: boolean) =>
+        askProjectsTrust({
+          projectIds: names.map((name) => ProjectId.make(name)),
+          folderTrust: async ({ projectId, trustedFolder }) => {
+            if (trustedFolder === undefined)
+              return { untrustedFolder: projectId === "known" ? null : `/work/${projectId}` };
+            if (!saves) return null;
+            trusted.push(`${projectId} ${trustedFolder}`);
+            return { untrustedFolder: null };
+          },
+          confirm: async ({ message }) => {
+            questions.push(message);
+            return answer;
+          },
+          notSaved: ({ title }) => notices.push(title),
+          m: mSource,
+        });
+
+      await ask(["known"], true);
+      expect(questions).toEqual([]);
+      await ask(["a", "known", "b"], false);
+      expect(questions).toHaveLength(1);
+      expect(questions[0]).toContain("/work/a\n/work/b");
+      expect(trusted).toEqual([]);
+      await ask(["a", "b"], true);
+      expect(trusted).toEqual(["a /work/a", "b /work/b"]);
+      expect(notices).toEqual([]);
+      saves = false;
+      await ask(["a"], true);
+      expect(notices).toEqual(["Could not save that Claude Code may work here"]);
+    }),
+);

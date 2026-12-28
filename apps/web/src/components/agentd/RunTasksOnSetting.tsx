@@ -1,17 +1,25 @@
+import { AgentdCloudGitHubRefusal, type AgentdCloudSetup } from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { LibraosCloudRouteSetting } from "@t3tools/contracts/libraosGateway";
 import type { AgentdRunTasksOn } from "@t3tools/contracts/settings";
+import * as Schema from "effect/Schema";
 import { T, Var, useGT } from "gt-react";
 
 import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { useSetLibraosCloudRoute } from "~/lib/libraosGatewayState";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsRow } from "../settings/settingsLayout";
+import { useCloudGitHubAccess } from "./CloudGitHubAccess";
+import { isLibraosJobApi } from "./GitHubAppInstall";
+import { useModalReturnDirectory } from "./taskPlan";
 import { paidFromCredits } from "./cloudRouting.logic";
 import { CloudModelSource, CloudWorkersChecklist } from "./CloudWorkersChecklist";
+import { CloudWorkersGitHubSetup } from "./CloudWorkersGitHubSetup";
 import { adminLabel } from "./threadTaskCard.logic";
 import { useCloudRouting } from "./useCloudRouting";
 import { useMissingUsageScopeLine } from "./useMissingUsageScopeLine";
+
+const isGitHubRefusal = Schema.is(AgentdCloudGitHubRefusal);
 
 /**
  * Settings → Workers' Run tasks on. With routing it is the LibraOS account's own setting, the same
@@ -63,8 +71,34 @@ export function RunTasksOnSetting({
             onChanged={routing.refreshAccount}
           />
         </div>
+      ) : setting === "auto" && environmentId !== null && routing.account ? (
+        <GitHubNotReady environmentId={environmentId} setup={routing.account} />
       ) : null}
     </>
+  );
+}
+
+/** The task's card doesn't ask to connect GitHub when a task runs here for want of it: this does. */
+function GitHubNotReady({
+  environmentId,
+  setup,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly setup: AgentdCloudSetup;
+}) {
+  const cwd = useModalReturnDirectory(environmentId);
+  const asked = isLibraosJobApi(setup.setupUrl) && setup.githubAvailable === true;
+  const state = useCloudGitHubAccess(cwd, asked ? environmentId : null).data?.state;
+  // With no chat behind the page only the account is known: where to install the app shows then.
+  const unknownRepository = cwd === null && state === "connected";
+  if (state === undefined || !(isGitHubRefusal(state) || unknownRepository)) return null;
+  return (
+    <div className="space-y-1.5 px-3 pb-3 sm:px-4">
+      <p className="text-muted-foreground text-xs">
+        <T>Tasks for a repository Cloud Workers can’t reach on GitHub run on this machine.</T>
+      </p>
+      <CloudWorkersGitHubSetup environmentId={environmentId} setup={setup} />
+    </div>
   );
 }
 

@@ -12,7 +12,7 @@ export interface ThreadNotificationObservation {
   readonly requestId: string | null;
   /** The thread is idle and its latest run completed. */
   readonly settled: boolean;
-  /** When the latest run completed, if it did. */
+  /** When the latest run completed, if it did. Given beside `attention`, it is never announced. */
   readonly completedAt: number | null;
   /** The latest run answers a background-work progress wake, like a Monitor line. */
   readonly backgroundWake: boolean;
@@ -34,6 +34,15 @@ export function isSnoozedForNotification(
   if (completedAt === null) return false;
   if (thread.snoozedAt != null && completedAt < Date.parse(thread.snoozedAt)) return false;
   return effectiveSnoozed(thread, { now: new Date(completedAt).toISOString() });
+}
+
+/** `userActionWaitId`'s mark time names one wait, and a new wait is a new name. */
+const isDatedWait = (attention: string) => /^action:background:.+@/.test(attention);
+
+/** agentd: whether a refused task's wait began after the person last looked at the thread. */
+export function isUnseenRefusedWait(waitId: string | null, visitedAtMs: number): boolean {
+  const at = /^background:agentd-refused:[^@]+@(.+)$/.exec(waitId ?? "")?.[1];
+  return at !== undefined && Date.parse(at) > visitedAtMs;
 }
 
 export function createThreadNotificationGate<Key>(
@@ -69,7 +78,10 @@ export function createThreadNotificationGate<Key>(
     next: ThreadNotificationObservation,
   ): boolean => {
     if (next.attention === null) {
-      attended.delete(key);
+      // A dated wait outlives the runs in between, which hide it: it is the same one after them.
+      const dated = [...(attended.get(key) ?? [])].filter(isDatedWait);
+      if (next.settled || dated.length === 0) attended.delete(key);
+      else attended.set(key, new Set(dated));
       return false;
     }
     if (next.requestId === null) return next.attention !== prior?.attention;
@@ -84,20 +96,26 @@ export function createThreadNotificationGate<Key>(
       key: Key,
       prior: ThreadNotificationObservation | undefined,
       next: ThreadNotificationObservation,
-      options: { readonly archived: boolean; readonly quiet: boolean; readonly snoozed: boolean },
+      options: {
+        readonly archived: boolean;
+        readonly quiet: boolean;
+        readonly snoozed: boolean;
+        /** The thread waits on a refused task the person has not seen: also told at first sight. */
+        readonly unseenWait?: boolean;
+      },
     ): void {
       // The grace survives updates that keep the wake's completion; anything else cancels it.
       const pending = releases.get(key);
       const silenced = options.archived || options.quiet || options.snoozed;
-      if (pending?.at === next.completedAt && !silenced) {
+      if (pending?.at === next.completedAt && next.attention === null && !silenced) {
         if (pending.timer === undefined) release(key, pending.at);
         return;
       }
       cancel(key);
       // The first sighting, archived or snoozed threads, and stopped or silent runs never notify completion.
-      if (!prior || silenced) skip(key, next.completedAt);
+      if (!prior || silenced || next.attention !== null) skip(key, next.completedAt);
       const fresh = attend(key, prior, next);
-      if (!prior || options.archived) return;
+      if ((!prior && options.unseenWait !== true) || options.archived) return;
       if (fresh) {
         notify(key, "input");
         return;

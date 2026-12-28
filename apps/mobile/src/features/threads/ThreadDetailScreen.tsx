@@ -161,6 +161,7 @@ import {
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { isRefusedTaskWait } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
 import type { StatusTone } from "../../components/StatusPill";
@@ -946,7 +947,11 @@ function ThreadDetailBody(
   };
   // The background line shows only while its toggle is on; the user's line always shows.
   const backgroundLine = props.onCloseBackground ? workLine("background", background, true) : null;
-  const userActionLine = workLine("user-action", userAction, backgroundLine === null);
+  const userActionLine = workLine(
+    "user-action",
+    userAction,
+    backgroundLine === null && !tasks.every(isRefusedTaskWait),
+  );
   const lifecycleLine = ((): ThreadStatusLineModel | null => {
     if (contentPresentationKind !== "ready" || !(lifecycleSnoozed || settled || woke)) return null;
     const actionLabel = lifecycleSnoozed

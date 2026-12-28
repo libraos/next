@@ -85,6 +85,21 @@ export function agentdTaskIdFromHash(hash: string): string | null {
     : null;
 }
 
+export function workerName(tool: string | null): string | null {
+  switch (tool) {
+    case "claude":
+      return "Claude Code";
+    case "codex":
+      return "Codex";
+    case "opencode":
+      return "opencode";
+    case "pi":
+      return "Pi";
+    default:
+      return tool;
+  }
+}
+
 export function isFinishedAgentdTask(state: string): boolean {
   return state === "done" || state === "delivered" || state === "cancelled" || state === "declined";
 }

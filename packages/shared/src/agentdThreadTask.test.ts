@@ -1,6 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { threadTaskEnded, threadTaskEndPrompt, withoutThreadTaskCost } from "./agentdThreadTask.ts";
+import {
+  isUntrustedProblem,
+  threadTaskEnded,
+  threadTaskEndPrompt,
+  withoutThreadTaskCost,
+  threadTaskRefusedPrompt,
+} from "./agentdThreadTask.ts";
 
 const local = { workerState: null, workerRunning: true, runsOn: "local", cloudState: null };
 
@@ -95,5 +101,55 @@ describe("threadTaskEndPrompt", () => {
     expect(text).not.toContain("payroll");
     expect(text).not.toContain("rm -rf");
     expect(text).toContain("ran on this machine");
+  });
+});
+
+describe("isUntrustedProblem", () => {
+  it.each([
+    [
+      'dispatch readiness: Claude Code does not trust /w/app ("Workspace not trusted" at start)',
+      true,
+    ],
+    ["readiness warning: workspace not trusted", true],
+    ["not trusted for Claude Code: /w/app", true],
+    ["folder_not_trusted", true],
+    ["the gateway uses a certificate this system does not trust", false],
+    ["the Engine does not trust it by itself", false],
+    ["no such folder: /w/trust-service", false],
+    [null, false],
+  ])("%s: %s", (problem, untrusted) => {
+    expect(isUntrustedProblem(problem)).toBe(untrusted);
+  });
+
+  it("goes by Engine's code when there is one", () => {
+    expect(isUntrustedProblem("Not started.", "folder_not_trusted")).toBe(true);
+    expect(isUntrustedProblem("Claude Code does not trust it", "parent_closed")).toBe(false);
+  });
+});
+
+describe("threadTaskRefusedPrompt", () => {
+  it("promises a start for the clicked card's task only, and asks for each task's state", () => {
+    const one = threadTaskRefusedPrompt({ ids: ["hof-a"], untrusted: true });
+    expect(one).toContain("That starts the task on that card;");
+    expect(one).not.toContain("another");
+    const group = threadTaskRefusedPrompt({ ids: ["hof-a", "hof-b"], untrusted: true });
+    expect(group).toContain("one whose card still waits needs its own Trust and start");
+    expect(group).toContain("read each of them with `handoff_show`");
+    expect(group).toContain("task by task");
+  });
+
+  it("covers a task that started, was cancelled or could not be read since", () => {
+    const note = threadTaskRefusedPrompt({ ids: ["hof-a"], untrusted: false });
+    for (const part of ["say only that the work has started", "will not run", "could not be read"])
+      expect(note).toContain(part);
+  });
+
+  it("sends the agent to the reason the task gives now, whatever refused it first", () => {
+    for (const untrusted of [true, false]) {
+      const note = threadTaskRefusedPrompt({ ids: ["hof-a"], untrusted });
+      expect(note).toContain("the reason it gives now, its `not_started`");
+      expect(note).toContain("for `folder_not_trusted`, choose Trust and start");
+      expect(note).toContain("what its `message` says, not Trust and start");
+    }
   });
 });

@@ -5,11 +5,12 @@ import type {
   AgentdTaskRow,
 } from "@t3tools/contracts/agentd";
 import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
-import type {
-  AgentdHandoffOffer,
-  AgentdOfferGitHubRefusal,
-} from "@t3tools/shared/agentdHandoffOffer";
-import { threadTaskEnded } from "@t3tools/shared/agentdThreadTask";
+import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
+import {
+  isUntrustedProblem,
+  threadTaskEnded,
+  waitsForParentTask,
+} from "@t3tools/shared/agentdThreadTask";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -43,6 +44,7 @@ type Details = Pick<
   | "parked"
   | "note"
   | "startProblem"
+  | "startProblemCode"
   | "budgetState"
   | "waitingFor"
   | "workerTool"
@@ -53,6 +55,23 @@ type Details = Pick<
 
 /** How long an offered task may wait for its worker before the card says it didn't start. */
 const START_GRACE_MS = 2 * 60 * 1000;
+
+/**
+ * Engine refused to start it here and says why. It lists such a task as "blocked" and
+ * "input-required" too, but no worker is there to answer. Only while offered, as the details can be
+ * older than the row.
+ */
+export function isRefusedStart(
+  row: Pick<Row, "state" | "workerRunning" | "runsOn">,
+  details: Pick<Details, "startProblem" | "startProblemCode"> | null,
+): boolean {
+  return (
+    row.runsOn !== "cloud" &&
+    row.state === "offered" &&
+    !row.workerRunning &&
+    (details?.startProblemCode !== undefined || isUntrustedProblem(details?.startProblem))
+  );
+}
 
 /**
  * not-started: offered here with no worker after the grace, or at once when Engine says why it
@@ -67,10 +86,11 @@ export function threadTaskPhase(
   if (row === null) return "starting";
   if (isFinishedAgentdTask(row.state) || threadTaskEnded(row)) return "ended";
   if (
-    row.workerState === "blocked" ||
-    row.workerState === "waiting_answer" ||
-    row.a2aState === "input-required" ||
-    row.a2aState === "auth-required" ||
+    (!isRefusedStart(row, details) &&
+      (row.workerState === "blocked" ||
+        row.workerState === "waiting_answer" ||
+        row.a2aState === "input-required" ||
+        row.a2aState === "auth-required")) ||
     details?.budgetState === "budget_exceeded"
   )
     return "waiting";
@@ -106,22 +126,15 @@ export function threadTaskPlacement(
   if (placement === undefined) return null;
   if (placement === "cloud") return { placement, reason: null, funding: route?.funding ?? null };
   const reason = offer.routeReason ?? row?.routeReason ?? null;
+  // Not connected on GitHub, it simply runs here: Settings → Workers is where to connect it.
+  if (reason === "github_not_ready") return { placement, reason: null, funding: null };
   return { placement, reason: (reason as Placement["reason"]) ?? null, funding: null };
-}
-
-/** Why GitHub kept the task here: Engine's code, else an Install App link means the App is missing. */
-export function threadTaskGitHubRefusal(
-  offer: Pick<AgentdHandoffOffer, "githubRefusal" | "installUrl">,
-): AgentdOfferGitHubRefusal | null {
-  return offer.githubRefusal ?? (offer.installUrl === undefined ? null : "app_not_installed");
 }
 
 export type ThreadTaskFix =
   | { readonly kind: "upgrade"; readonly url: string }
   | { readonly kind: "buy-credits"; readonly url: string | null }
   | { readonly kind: "overage"; readonly url: string }
-  | { readonly kind: "install-app"; readonly url: string }
-  | { readonly kind: "connect-github" }
   | { readonly kind: "set-up-cloud" }
   | { readonly kind: "trust-folder" }
   | { readonly kind: "install-agent" }
@@ -138,6 +151,8 @@ export interface ThreadTaskFixInput {
   readonly route: Pick<LibraosCloudRoute, "upgradeUrl" | "creditsUrl" | "overageUrl"> | null;
   /** Why a local start failed, as Engine wrote it. */
   readonly startProblem: string | null;
+  /** Engine's code for that, when it sent one. */
+  readonly startProblemCode?: string | undefined;
   /** Why the card's own Retry failed. */
   readonly retryError?: string | null;
   /** The task's check command, which a stopped task can run again. */
@@ -146,17 +161,11 @@ export interface ThreadTaskFixInput {
   readonly branch?: string | null;
 }
 
-const UNTRUSTED = /\btrust/i;
-
-/** Engine's or Claude Code's words for a folder Claude Code won't work in. */
-function isUntrustedProblem(problem: string | null | undefined): boolean {
-  return problem != null && UNTRUSTED.test(problem);
-}
 const NO_AGENT = /not (?:found|installed)|no such file|command not found|ENOENT/i;
 
 /**
- * The buttons a card offers: the fallback's fix (section D of cloud-first routing), then Retry for
- * a task that never started, or Re-run check and Pull to local for one that stopped.
+ * The buttons a card offers: the fallback's fix (section D of cloud-first routing), then Trust
+ * and start or Retry for a task that never started, or Re-run check and Pull to local for one that stopped.
  */
 export function threadTaskFixes(input: ThreadTaskFixInput): ThreadTaskFix[] {
   const { offer, route } = input;
@@ -175,23 +184,26 @@ export function threadTaskFixes(input: ThreadTaskFixInput): ThreadTaskFix[] {
     case "insufficient_credit":
       if (!input.member) fixes.push({ kind: "buy-credits", url: creditsUrl ?? null });
       break;
-    case "github_not_ready":
-      fixes.push(
-        offer.installUrl
-          ? { kind: "install-app", url: offer.installUrl }
-          : { kind: "connect-github" },
-      );
-      break;
     case "not_signed_in":
       fixes.push({ kind: "set-up-cloud" });
       break;
   }
   if (input.phase === "not-started") {
-    if (isUntrustedProblem(input.startProblem) || isUntrustedProblem(input.retryError))
+    // Trust starts the task itself: no Retry beside it.
+    if (
+      isUntrustedProblem(input.startProblem, input.startProblemCode) ||
+      isUntrustedProblem(input.retryError)
+    )
       fixes.push({ kind: "trust-folder" });
-    if (input.startProblem !== null && NO_AGENT.test(input.startProblem))
-      fixes.push({ kind: "install-agent" });
-    fixes.push({ kind: "retry" });
+    else if (!waitsForParentTask(input.startProblemCode)) {
+      if (
+        input.startProblemCode === undefined &&
+        input.startProblem !== null &&
+        NO_AGENT.test(input.startProblem)
+      )
+        fixes.push({ kind: "install-agent" });
+      fixes.push({ kind: "retry" });
+    }
   }
   if (input.phase === "stopped") {
     if (input.check) fixes.push({ kind: "recheck" });

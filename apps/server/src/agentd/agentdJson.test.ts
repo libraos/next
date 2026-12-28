@@ -2,6 +2,12 @@ import { describe, expect, it } from "@effect/vitest";
 import { AgentdHandoffProgressJson, AgentdHandoffShowJson } from "@t3tools/contracts/agentd";
 import * as Schema from "effect/Schema";
 
+import {
+  ENGINE_FOLDER,
+  ENGINE_REASONS,
+  engineRefusedStart,
+  OLDER_ENGINE_REASONS,
+} from "./__fixtures__/engineRefusedStart.ts";
 import { agentdTask, agentdTaskRow, routeFields, taskProgress } from "./agentdJson.ts";
 
 const decodeShow = Schema.decodeUnknownSync(Schema.fromJsonString(AgentdHandoffShowJson));
@@ -281,6 +287,60 @@ describe("why an offered task's worker didn't start", () => {
     ];
     expect(offered({ history }).startProblem).toBe(`error: ${readiness}`);
     expect(offered({ history: history.slice(0, 4) }).startProblem).toBeUndefined();
+  });
+
+  it("is Engine's own code and sentence where it sends them, not a park to release", () => {
+    const task = offered({
+      worker_state: "blocked",
+      worker_note: "readiness:folder",
+      parked: "waiting for readiness: folder",
+      not_started: {
+        reason_code: "folder_not_trusted",
+        message: "Not started: trust it.",
+        since: "t1",
+      },
+    });
+    expect(task).toMatchObject({
+      startProblem: "Not started: trust it.",
+      startProblemCode: "folder_not_trusted",
+      startProblemAt: "t1",
+    });
+    expect(task).not.toHaveProperty("parked");
+    expect(task).not.toHaveProperty("startRetries");
+    expect(offered({ not_started: { reason_code: "parent_not_started" } }).startRetries).toBe(true);
+  });
+
+  it.each(ENGINE_REASONS)("reads Engine's own list and show of a start refused for %s", (code) => {
+    const { row, show } = engineRefusedStart("hof-abc123", code);
+    expect(agentdTaskRow(row)).toMatchObject({
+      state: "offered",
+      runsOn: "local",
+      workerState: "blocked",
+      a2aState: "input-required",
+      workerRunning: false,
+    });
+    const task = agentdTask(show, null);
+    expect(task).toMatchObject({
+      startProblem: show.not_started?.message,
+      startProblemCode: code,
+      startProblemAt: "2026-12-28T01:00:00+00:00",
+    });
+    for (const field of ["parked", "waitingFor"]) expect(task).not.toHaveProperty(field);
+    expect(task.startProblem).not.toContain(ENGINE_FOLDER);
+  });
+
+  it.each(OLDER_ENGINE_REASONS)("reads the park of an Engine without not_started: %s", (code) => {
+    const task = agentdTask(engineRefusedStart("hof-abc123", code, { older: true }).show, null);
+    expect(task).toMatchObject({
+      startProblemCode: code,
+      startProblemAt: "2026-12-28T01:00:00+00:00",
+    });
+    for (const field of ["parked", "waitingFor"]) expect(task).not.toHaveProperty(field);
+  });
+
+  it("leaves other parks to be released, a sign-in lost at work among them", () => {
+    for (const parked of ["breaker: 3 failed attempts", "auth required: claude signed out"])
+      expect(offered({ parked, worker_note: "auth_required:exit" })).toMatchObject({ parked });
   });
 
   it("is not kept once a worker has the task", () => {

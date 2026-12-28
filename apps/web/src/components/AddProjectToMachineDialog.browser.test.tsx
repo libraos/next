@@ -41,6 +41,8 @@ const project = vi.hoisted(() => {
   };
 });
 
+const trust = vi.hoisted(() => ({ ask: vi.fn(async () => {}) }));
+vi.mock("./agentd/projectTrust", () => ({ askAddedProjectTrust: trust.ask }));
 vi.mock(import("../state/entities"), async (original) => {
   const { useSyncExternalStore } = await import("react");
   return {
@@ -120,6 +122,8 @@ describe("AddProjectToMachineDialog", () => {
     project.setup(PROJECT);
     const ready = Promise.withResolvers<ProjectId>();
     clone.mockImplementationOnce(() => ready.promise);
+    const answered = Promise.withResolvers<void>();
+    trust.ask.mockImplementationOnce(() => answered.promise);
     const onReady = vi.fn();
     const targetEnvironmentId = EnvironmentId.make("environment-2");
     await using screen = await render(<AddProjectToMachineDialogHost />);
@@ -132,6 +136,10 @@ describe("AddProjectToMachineDialog", () => {
     const projectId = ProjectId.make("cloned-project");
     await act(() => ready.resolve(projectId));
     await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+    // What waited can start a task there, so the trust question is answered first.
+    expect(trust.ask).toHaveBeenCalledOnce();
+    expect(onReady).not.toHaveBeenCalled();
+    await act(() => answered.resolve());
     expect(onReady).toHaveBeenCalledWith(scopeProjectRef(targetEnvironmentId, projectId));
   });
 });

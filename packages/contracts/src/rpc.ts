@@ -468,6 +468,8 @@ import {
   AgentdPeopleInput,
   AgentdStartTaskInput,
   AgentdStartTaskResult,
+  AgentdFolderTrust,
+  AgentdFolderTrustInput,
   AgentdRetryStartInput,
   AgentdStatus,
   AgentdStopTaskInput,
@@ -1072,6 +1074,7 @@ export const WS_METHODS = {
   agentdSetCloudModelSource: "agentd.setCloudModelSource",
   agentdStartTask: "agentd.startTask",
   agentdRetryStart: "agentd.retryStart",
+  agentdFolderTrust: "agentd.folderTrust",
   agentdApprovals: "agentd.approvals",
   agentdAnswerApproval: "agentd.answerApproval",
   agentdInbox: "agentd.inbox",
@@ -3312,6 +3315,12 @@ const WsAgentdRetryStartRpc = Rpc.make(WS_METHODS.agentdRetryStart, {
   error: AgentdRpcError,
 });
 
+const WsAgentdFolderTrustRpc = Rpc.make(WS_METHODS.agentdFolderTrust, {
+  payload: AgentdFolderTrustInput,
+  success: AgentdFolderTrust,
+  error: AgentdRpcError,
+});
+
 const WsAgentdApprovalsRpc = Rpc.make(WS_METHODS.agentdApprovals, {
   payload: Schema.Struct({}),
   success: Schema.Array(AgentdApproval),
@@ -4469,6 +4478,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdSetCloudModelSourceRpc,
   WsAgentdStartTaskRpc,
   WsAgentdRetryStartRpc,
+  WsAgentdFolderTrustRpc,
   WsAgentdApprovalsRpc,
   WsAgentdAnswerApprovalRpc,
   WsAgentdInboxRpc,

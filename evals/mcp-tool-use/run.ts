@@ -71,7 +71,9 @@ import { THEME_GUIDE } from "@t3tools/shared/themeCss";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
+import { runTasksOnInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
+import { threadTaskRefusedPrompt } from "@t3tools/shared/agentdThreadTask";
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
 import {
   scheduledResponseContext,
@@ -429,6 +431,12 @@ export const McpToolUseCase = Schema.Struct({
     /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
     context: Schema.optional(Schema.String),
+    /**
+     * Run tasks on is Cloud Workers first: the user's messages carry this checkout's rule and the
+     * thread has LibraOS Engine's handoff tools. `{{refused:hof-…}}` as a user message is this
+     * checkout's note that the task did not start for want of Claude Code's trust.
+     */
+    runTasksOn: Schema.optional(Schema.Literal("cloud")),
     precedingScheduledResponse: Schema.optional(Schema.String),
     remoteQuestion: Schema.optional(
       Schema.Struct({
@@ -565,6 +573,7 @@ const CODEX_NAMES: Readonly<Record<string, string>> = {
 export const normalizeToolName = (name: string) => {
   const bare = name.slice(name.lastIndexOf(".") + 1);
   const prefix = t3NamePrefix(bare);
+  if (bare.startsWith(ENGINE_PREFIX)) return bare.slice(ENGINE_PREFIX.length);
   return prefix !== undefined
     ? bare.slice(prefix.length)
     : (CODEX_NAMES[bare] ?? bare.slice(bare.lastIndexOf("_") + 1));
@@ -1385,6 +1394,56 @@ const loadTools = (tools: Array<ApiTool>, id: string, found: ReadonlyArray<ApiTo
   return { type: "tool_result", tool_use_id: id, content };
 };
 
+// LibraOS Engine's own MCP server, cut to what a hand-off from a thread uses.
+const ENGINE_PREFIX = "mcp__agentd__";
+const engineTools: ReadonlyArray<ApiTool> = [
+  {
+    name: `${ENGINE_PREFIX}handoff_offer`,
+    description:
+      "Offer a handoff. where auto: on Cloud Workers when the account, the task, its money and capacity allow, else on this machine, with the reason as route_reason. accept: what done means. check: a command the claimer must pass. parent: the handoff this one is part of.",
+    input_schema: {
+      type: "object",
+      properties: {
+        to: { type: "string" },
+        where: { type: "string", enum: ["auto", "local", "cloud"] },
+        cwd: { type: "string" },
+        worker: { type: "string", enum: ["claude", "codex", "opencode", "pi"] },
+        budget: { type: "string" },
+        goal: { type: "string" },
+        accept: { type: "string" },
+        check: { type: "string" },
+        no_check: { type: "boolean" },
+        parent: { type: "string" },
+        blocked_by: { type: "array", items: { type: "string" } },
+      },
+    },
+  },
+  {
+    name: `${ENGINE_PREFIX}handoff_show`,
+    description: "Full handoff, with its version and history (every transition).",
+    input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+];
+const withEngine = (base: Base, testCase: McpToolUseCase): Base =>
+  testCase.setup.runTasksOn === undefined
+    ? base
+    : {
+        ...base,
+        nativeTools: [...base.nativeTools, ...engineTools],
+        t3: [...base.t3, ...engineTools],
+      };
+
+const REFUSED_TASK = /^\{\{refused:(hof-[0-9a-f]+(?:,hof-[0-9a-f]+)*)\}\}$/;
+/** A user message as LibraOS Next sends it: the rule follows the person's words, not its own note. */
+const userMessage = (sample: Sample, value: string) => {
+  const refused = REFUSED_TASK.exec(value)?.[1];
+  if (refused !== undefined)
+    return threadTaskRefusedPrompt({ ids: refused.split(","), untrusted: true });
+  if (sample.testCase.setup.runTasksOn === undefined) return value;
+  const { cwd } = sample.base.environment;
+  return `${value}\n\n${runTasksOnInstructions({ mode: "cloud", cwd, budget: "30m,$2", worker: "claude" })}`;
+};
+
 /** Messages for a case: reminders, context, prior turns with real tool blocks, then the prompt. */
 export const buildMessages = (sample: Sample) => {
   const { testCase, base, tools } = sample;
@@ -1459,11 +1518,12 @@ export const buildMessages = (sample: Sample) => {
       const failed = sample.priorErrors.has(prior) || FAILED_OUTPUT.test(valueText(replayed));
       push("user", failed ? { ...answer, is_error: true } : answer);
     }
-    if (turn.text) push(turn.role, text(turn.text));
+    if (turn.text)
+      push(turn.role, text(turn.role === "user" ? userMessage(sample, turn.text) : turn.text));
   }
   const userText =
     testCase.promptContext === undefined
-      ? testCase.prompt
+      ? userMessage(sample, testCase.prompt)
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
   const scheduled = testCase.setup.precedingScheduledResponse;
   const prompt = withInlineContext(
@@ -3907,7 +3967,10 @@ const main = Effect.gen(function* () {
     );
   }
   const baseFor = (testCase: McpToolUseCase) =>
-    inWorldCwd(bases.get(baseKey(testCase)) ?? base, testCase.setup.world?.cwd);
+    withEngine(
+      inWorldCwd(bases.get(baseKey(testCase)) ?? base, testCase.setup.world?.cwd),
+      testCase,
+    );
   const effort = flags.effort ?? base.codex?.reasoning.effort ?? "high";
   if (flags["dry-run"]) {
     // One JSON line per case. Without --case this also checks that every case builds.

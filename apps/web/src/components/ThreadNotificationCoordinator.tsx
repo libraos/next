@@ -11,7 +11,10 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import {
+  monitorHoldsWakeCompletion,
+  userActionWaitId,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -45,6 +48,7 @@ import {
 import {
   createThreadNotificationGate,
   isSnoozedForNotification,
+  isUnseenRefusedWait,
   type ThreadNotificationKind,
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
@@ -177,6 +181,27 @@ export function startThreadNotifications(
   };
   // Toast ids by thread key, so hiding or opening a thread, or removing its environment, closes them.
   const openToasts = new Map<string, Array<ToastId>>();
+  // The alert for a thread's wait on the person, which goes when that wait does.
+  const waitAlerts = new Map<string, { readonly waitId: string; readonly close: () => void }>();
+  const trackWaitAlert = (key: string, waitId: string | null, close: () => void) => {
+    if (waitId?.startsWith("background:") === true) waitAlerts.set(key, { waitId, close });
+  };
+  const waitIdOf = (thread: OrchestrationV2ThreadShell | undefined) =>
+    thread === undefined || thread.archivedAt !== null
+      ? null
+      : userActionWaitId(thread.pendingBackgroundTasks);
+  const closeEndedWaitAlerts = (
+    environmentId: EnvironmentId,
+    threads: ReadonlyMap<ThreadId, NotificationState>,
+  ) => {
+    for (const [key, alert] of waitAlerts) {
+      const ref = parseThreadKey(key);
+      if (ref.environmentId !== environmentId) continue;
+      if (waitIdOf(threads.get(ref.threadId)?.raw) === alert.waitId) continue;
+      waitAlerts.delete(key);
+      alert.close();
+    }
+  };
   const forgetToast = (key: string, toastId: ToastId) => {
     const remaining = (openToasts.get(key) ?? []).filter((id) => id !== toastId);
     if (remaining.length === 0) openToasts.delete(key);
@@ -340,6 +365,10 @@ export function startThreadNotifications(
         },
       });
       openToasts.set(toastKey, [...(openToasts.get(toastKey) ?? []), toastId]);
+      trackWaitAlert(toastKey, state.requestId, () => {
+        toastManager.close(toastId);
+        forgetToast(toastKey, toastId);
+      });
       return;
     }
     if (
@@ -361,6 +390,10 @@ export function startThreadNotifications(
         requireInteraction: kind === "completion" && windows,
       });
       trackNotification(environmentId, thread, notification);
+      trackWaitAlert(threadKey(threadRef), state.requestId, () => {
+        notification.close();
+        forgetNotification(tag, notification);
+      });
       notification.addEventListener("click", () => {
         notification.close();
         forgetNotification(tag, notification);
@@ -443,7 +476,9 @@ export function startThreadNotifications(
         attention,
         requestId,
         settled,
-        completedAt: settled ? completedAt : null,
+        // The turn that told of a refused task is no news once that wait is over.
+        completedAt:
+          settled || isUnseenRefusedWait(requestId, Number.NEGATIVE_INFINITY) ? completedAt : null,
         backgroundWake: rawThread.latestRunBackgroundWake === true,
       };
       next.set(thread.id, state);
@@ -453,6 +488,7 @@ export function startThreadNotifications(
     entry.reconnecting = false;
     entry.previous = next;
     entry.gate.retain(new Set(next.keys()));
+    closeEndedWaitAlerts(environmentId, next);
     const now = Date.now();
     for (const [prior, state] of changed) {
       entry.gate.observe(state.thread.id, prior, state, {
@@ -462,6 +498,7 @@ export function startThreadNotifications(
           state.raw.latestRunQuiet === true ||
           !inProjectScope(environmentId, state.thread),
         snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),
+        unseenWait: isUnseenRefusedWait(state.requestId, visitedAtMs(state.thread)),
       });
     }
   };
@@ -477,7 +514,10 @@ export function startThreadNotifications(
         void getMessages().then((m) => {
           if (watched.get(environmentId) !== entry) return;
           const current = entry.previous.get(threadId);
-          if (current && visitedAtMs(current.thread) <= visitedAtMs(state.thread)) {
+          const waitOver =
+            state.requestId?.startsWith("background:") === true &&
+            waitIdOf(current?.raw) !== state.requestId;
+          if (current && !waitOver && visitedAtMs(current.thread) <= visitedAtMs(state.thread)) {
             present(environmentId, state, kind, m);
           }
         });

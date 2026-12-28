@@ -156,7 +156,9 @@ export function AgentdPage() {
                     ) : null}
                     <p className="text-muted-foreground">{data.workerState ?? data.state}</p>
                     <CloudTaskCostLink task={data} />
-                    {data.workerState === "blocked" ? <TaskWaiting task={data} /> : null}
+                    {data.workerState === "blocked" && data.startProblemCode === undefined ? (
+                      <TaskWaiting task={data} />
+                    ) : null}
                     {data.cloud?.githubRefusal ? (
                       <CloudGitHubRefusal
                         environmentId={shownTask.environmentId}

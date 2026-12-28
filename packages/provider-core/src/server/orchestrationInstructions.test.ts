@@ -266,6 +266,17 @@ describe("Run tasks on instructions", () => {
     assert.notInclude(runTasksOnInstructions({ mode: "local-again" }), "hof-");
   });
 
+  it("take no accepted offer for a running worker, and chain nothing onto an unfinished task", () => {
+    for (const part of [
+      "an accepted offer is not a started worker",
+      "only once it has ended with a branch",
+      "not that it is running",
+      "say instead that the work has not started",
+    ]) {
+      assert.include(cloud, part);
+    }
+  });
+
   it("keep questions, this machine's work and an explicit here local", () => {
     for (const part of ["questions", "planning", "local secrets", "says to do here"]) {
       assert.include(cloud, part);

@@ -8,6 +8,8 @@ import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/or
 import {
   backgroundWorkHoldsCompletion,
   isPullRequestWatchTask,
+  isRefusedTaskWait,
+  isUntrustedTaskWait,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import { T, useGT, useMessages } from "gt-react";
@@ -40,6 +42,7 @@ interface BackgroundWorkCommonProps {
 
 export interface BackgroundWorkDetailsProps extends BackgroundWorkCommonProps {
   readonly onOpenThread: ComponentProps<typeof SubagentTurnItemLink>["onOpenThread"];
+  readonly onShowRefusedTask: (untrusted: boolean) => void;
 }
 
 function buildBackgroundSections(
@@ -318,6 +321,19 @@ function BackgroundWorkDetailsContent(
             >
               {other.map(({ task, title, command, commandAsTitle, outputItemId, item }, index) => {
                 const isLast = index === other.length - 1 && watches.length === 0;
+                if (isRefusedTaskWait(task)) {
+                  return (
+                    <BackgroundWorkBranchRow key={task.taskId} isLast={isLast}>
+                      <div className="px-1.5 py-0.5 text-xs">
+                        <InlineButton
+                          onClick={() => props.onShowRefusedTask(isUntrustedTaskWait(task))}
+                        >
+                          {title}
+                        </InlineButton>
+                      </div>
+                    </BackgroundWorkBranchRow>
+                  );
+                }
                 const waiting = item?.status === "waiting" || backgroundWorkHoldsCompletion([task]);
                 const status = (
                   <BackgroundWorkStatus

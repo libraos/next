@@ -74,7 +74,7 @@ const isObject = (value: unknown): value is Json =>
 
 /**
  * Whether Claude Code would run in folder: it or a parent was trusted, as Claude Code checks.
- * `exactly`: the folder itself, as Trust this repository and Engine's `trust` record it, since a
+ * `exactly`: the folder itself, as Trust and start and Engine's `trust` record it, since a
  * worker's worktree elsewhere may not count a parent of the checkout.
  */
 export function isTrusted(
@@ -123,9 +123,9 @@ export function withTrust(text: string | null, folder: string, path: TrustPath):
   return JSON.stringify(next, null, 2) + (text?.endsWith("\n") ? "\n" : "");
 }
 
-const notTrusted = (folder: string, why: string) =>
+const notTrusted = (why: string) =>
   new AgentdCommandError({
-    message: `Couldn’t let Claude Code work in ${folder}: ${why} Open Claude Code in that folder once and accept its trust prompt, then start again.`,
+    message: `Couldn’t let Claude Code work in this project’s folder: ${why} Open Claude Code in that folder once and accept its trust prompt, then start again.`,
     notSetUp: false,
   });
 
@@ -156,28 +156,19 @@ export const makeClaudeTrust = (deps: {
     for (let attempt = 1; ; attempt++) {
       const text = yield* files
         .read(file)
-        .pipe(
-          Effect.mapError(() =>
-            notTrusted(folder, "Claude Code’s settings file couldn’t be read."),
-          ),
-        );
+        .pipe(Effect.mapError(() => notTrusted("Claude Code’s settings file couldn’t be read.")));
       const next = withTrust(text, folder, path);
       if (next === null)
-        return yield* notTrusted(
-          folder,
-          "Claude Code’s settings file isn’t in the expected format.",
-        );
+        return yield* notTrusted("Claude Code’s settings file isn’t in the expected format.");
       // The config keeps the mode it had and a rolling .bak; a new one is private.
       const written = yield* files
         .writeIfUnchanged(file, next, text)
         .pipe(
-          Effect.mapError(() =>
-            notTrusted(folder, "Claude Code’s settings file couldn’t be written."),
-          ),
+          Effect.mapError(() => notTrusted("Claude Code’s settings file couldn’t be written.")),
         );
       if (written) return;
       if (attempt === TRUST_ATTEMPTS)
-        return yield* notTrusted(folder, "Claude Code kept changing its settings file.");
+        return yield* notTrusted("Claude Code kept changing its settings file.");
     }
   });
 

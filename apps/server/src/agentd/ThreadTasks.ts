@@ -12,7 +12,13 @@ import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2Run,
 } from "@t3tools/contracts/orchestrationV2";
-import { threadTaskEnded, threadTaskEndPrompt } from "@t3tools/shared/agentdThreadTask";
+import {
+  isUntrustedProblem,
+  threadTaskEnded,
+  threadTaskEndPrompt,
+  threadTaskRefusedPrompt,
+} from "@t3tools/shared/agentdThreadTask";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { agentdHandoffFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -61,8 +67,22 @@ const Link = Schema.Struct({
   source: Schema.Literals(["agent", "dialog"]),
   at: Schema.String,
   ended: Schema.optionalKey(Schema.Boolean),
+  /** Its worker was refused at start; gone once one starts. */
+  refusal: Schema.optionalKey(
+    Schema.Struct({
+      /** Names the turn that tells it, shared by the tasks that turn is about. */
+      key: Schema.String,
+      at: Schema.String,
+      untrusted: Schema.Boolean,
+      /** When Engine recorded it: another time is another refusal. */
+      since: Schema.optionalKey(Schema.String),
+      /** That turn is stored in the thread, or nobody follows the thread. */
+      told: Schema.Boolean,
+    }),
+  ),
 });
 type Link = typeof Link.Type;
+type Refusal = NonNullable<Link["refusal"]>;
 const Store = Schema.fromJsonString(Schema.Struct({ links: Schema.Array(Link) }));
 const decodeLinks = Schema.decodeUnknownEffect(Store);
 const encodeLinks = Schema.encodeEffect(Store);
@@ -71,6 +91,9 @@ const MAX_LINKS = 500;
 const KEEP_ENDED_MS = 14 * 24 * 60 * 60 * 1000;
 const POLL_INTERVAL = Duration.seconds(15);
 const MAX_UNLISTED_READS = 5;
+// Tasks that hold a thread waiting on the person are read sooner than the rest.
+const MAX_UNLISTED_REFUSED_READS = 20;
+const UNKNOWN_TASK = /\b(?:unknown|no such|no) handoff\b|\bhandoff \S+ not found\b/i;
 const BRANCH = /^(?!-)[\w./-]{1,200}$/;
 // A patch `git apply` takes back whatever the person's diff configuration says.
 const PATCH = [
@@ -105,6 +128,8 @@ const ABSORB_READ_TIMEOUT = Duration.seconds(10);
 // Engine is read again for a hand-off whose answer was lost this long after its turn, then no more.
 const LOST_OFFER_READS_MS = [1, 2, 4, 8, 16, 30].map((minutes) => minutes * 60 * 1000);
 const MAX_NAMED_TASKS = 3;
+// A refusal the thread could not be told yet (archived, held by a hook) is tried again ever later.
+const RETELL_MS = { first: 15_000, last: 10 * 60 * 1000 };
 
 interface SeenRun {
   readonly threadId: ThreadId;
@@ -145,11 +170,22 @@ export function endedSummary(title: string | null | undefined, id: string): stri
   return `Task “${name}” ended`;
 }
 
-/** Links kept: the newest first up to the cap, ended ones only for two weeks. */
+/** Offered to this machine with no worker: it may have been refused at start. */
+const waitsHere = (row: AgentdTaskRow) =>
+  row.state === "offered" && row.runsOn === "local" && !row.workerRunning;
+
+/**
+ * Links kept: the newest up to the cap, ended ones only for two weeks. One whose task waits for the
+ * person stays past the cap, as its thread waits with it.
+ */
 export function prunedLinks(links: ReadonlyArray<Link>, now: number): Link[] {
-  return links
-    .filter((link) => !link.ended || now - Date.parse(link.at) < KEEP_ENDED_MS)
-    .slice(-MAX_LINKS);
+  const kept = links.filter((link) => !link.ended || now - Date.parse(link.at) < KEEP_ENDED_MS);
+  let over = kept.length - MAX_LINKS;
+  return kept.filter((link) => {
+    if (over <= 0 || (!link.ended && link.refusal !== undefined)) return true;
+    over--;
+    return false;
+  });
 }
 
 const nulSeparated = (text: string) => text.split("\0").filter((path) => path !== "");
@@ -185,15 +221,41 @@ const make = Effect.gen(function* () {
   const beforeSendReads = BeforeSendGate.gateReads(engine, () => Effect.succeed(false));
 
   const storePath = pathService.join(config.stateDir, "agentd-thread-tasks.json");
+  // A file that is there but does not read is kept aside: saving over it would lose its links.
+  const setAside = Effect.fnUntraced(function* (cause: unknown) {
+    const aside = `${storePath}.unreadable-${DateTime.toEpochMillis(yield* DateTime.now)}`;
+    yield* Effect.logWarning("thread task links not read", { cause, aside });
+    return yield* fs.rename(storePath, aside).pipe(
+      Effect.as(true),
+      Effect.catch((error) =>
+        Effect.logWarning("thread task links not kept aside", { error }).pipe(Effect.as(false)),
+      ),
+    );
+  });
+  let savable = true;
   let links: Link[] = yield* fs.readFileString(storePath).pipe(
     Effect.flatMap(decodeLinks),
     Effect.map((stored) => [...stored.links]),
-    Effect.orElseSucceed(() => []),
+    Effect.catch((error) =>
+      error._tag === "PlatformError" && error.reason._tag === "NotFound"
+        ? Effect.succeed([])
+        : setAside(error).pipe(
+            Effect.map((kept) => {
+              savable = kept;
+              return [];
+            }),
+          ),
+    ),
   );
   const lock = yield* Semaphore.make(1);
-  const save = fs.makeDirectory(config.stateDir, { recursive: true }).pipe(
-    Effect.andThen(Effect.suspend(() => encodeLinks({ links }))),
-    Effect.flatMap((text) => fs.writeFileString(storePath, text)),
+  const save = Effect.suspend(() => (savable ? encodeLinks({ links }) : Effect.succeed(null))).pipe(
+    Effect.flatMap((contents) =>
+      contents === null
+        ? Effect.void
+        : writeFileStringAtomically({ filePath: storePath, contents }),
+    ),
+    Effect.provideService(FileSystem.FileSystem, fs),
+    Effect.provideService(Path.Path, pathService),
     Effect.catchCause((cause) => Effect.logWarning("thread task links not saved", { cause })),
   );
   const hasOpen = () => links.some((link) => !link.ended);
@@ -568,40 +630,33 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const continueThread = Effect.fn("ThreadTasks.continueThread")(function* (
-    entry: Link,
-    row: AgentdTaskRow,
+  /** Starts a turn in the thread with what happened to its tasks, unless nobody follows it there. */
+  const tellThread = Effect.fn("ThreadTasks.tellThread")(function* (
+    threadId: ThreadId,
+    key: string,
+    compose: Effect.Effect<{
+      readonly text: string;
+      readonly summary: string;
+      /** What the person reads, when it isn't the agent's own note. */
+      readonly detail?: string;
+    }>,
   ) {
-    const threadId = ThreadId.make(entry.threadId);
     const { thread, run } = yield* latestRun(threadId);
-    if (
-      thread.archivedAt !== null ||
-      thread.deletedAt !== null ||
-      thread.lineage.relationshipToParent === "subagent"
-    )
-      return;
-    const task = yield* bridge.task({ id: entry.id }).pipe(Effect.option);
-    const details = Option.getOrNull(task);
-    const text = threadTaskEndPrompt({
-      id: entry.id,
-      state: details?.state ?? row.state,
-      runsOn: details?.runsOn ?? row.runsOn,
-      verdict: details?.verdict?.verdict ?? null,
-      check: details?.verdict?.check ?? null,
-      branch: details?.branch ?? row.branch,
-      costUsd: details?.cloud?.totalUsd ?? details?.costUsd ?? row.cloudUsd ?? null,
-    });
+    if (thread.deletedAt !== null || thread.lineage.relationshipToParent === "subagent")
+      return "unfollowed" as const;
+    if (thread.archivedAt !== null) return "held" as const;
+    const { text, summary, detail = text } = yield* compose;
     const command = {
       type: "message.dispatch",
-      commandId: CommandId.make(`command:agentd-task-end:${entry.id}:${entry.threadId}`),
+      commandId: CommandId.make(`command:${key}`),
       threadId,
-      messageId: MessageId.make(`message:agentd-task-end:${entry.id}:${entry.threadId}`),
+      messageId: MessageId.make(`message:${key}`),
       text,
       notification: {
         source: { kind: "system" },
         outcome: "updated",
-        summary: endedSummary(details?.title || row.title, entry.id),
-        detail: text,
+        summary,
+        detail,
       },
       attachments: [],
       ...(run === undefined ? {} : { modelSelection: run.modelSelection }),
@@ -619,9 +674,357 @@ const make = Effect.gen(function* () {
         threadId,
         reason: gate.failure.message,
       });
-      return;
+      return "held" as const;
     }
     yield* engine.dispatch(command);
+    return "queued" as const;
+  });
+
+  const continueThread = (entry: Link, row: AgentdTaskRow) =>
+    tellThread(
+      ThreadId.make(entry.threadId),
+      `agentd-task-end:${entry.id}:${entry.threadId}`,
+      bridge.task({ id: entry.id }).pipe(
+        Effect.option,
+        Effect.map((task) => {
+          const details = Option.getOrNull(task);
+          return {
+            text: threadTaskEndPrompt({
+              id: entry.id,
+              state: details?.state ?? row.state,
+              runsOn: details?.runsOn ?? row.runsOn,
+              verdict: details?.verdict?.verdict ?? null,
+              check: details?.verdict?.check ?? null,
+              branch: details?.branch ?? row.branch,
+              costUsd: details?.cloud?.totalUsd ?? details?.costUsd ?? row.cloudUsd ?? null,
+            }),
+            summary: endedSummary(details?.title || row.title, entry.id),
+          };
+        }),
+      ),
+    );
+
+  const linkKey = (entry: Link) => `${entry.threadId}\n${entry.id}`;
+
+  const setRefusals = (changes: ReadonlyMap<string, Refusal | undefined>) =>
+    lock.withPermits(1)(
+      Effect.suspend(() => {
+        links = links.map((entry) => {
+          if (!changes.has(linkKey(entry))) return entry;
+          const { refusal: _, ...rest } = entry;
+          const refusal = changes.get(linkKey(entry));
+          return refusal === undefined ? rest : { ...rest, refusal };
+        });
+        return save;
+      }),
+    );
+
+  // Each names one turn for good, also for two made in the same millisecond.
+  let refusalKeys = 0;
+  const refusalKey = (now: number, untrusted: boolean) =>
+    `${now}-${refusalKeys++}:${untrusted ? "trust" : "start"}`;
+
+  const refusalMessageId = (threadId: string, key: string) =>
+    MessageId.make(`message:agentd-task-refused:${key}:${threadId}`);
+
+  /** Takes back a refusal's turn that still waits behind another one; false once it has begun. */
+  const withdrawRefusal = Effect.fn("ThreadTasks.withdrawRefusal")(function* (
+    threadId: ThreadId,
+    key: string,
+  ) {
+    const { runs } = yield* projections.getThreadRecords(threadId, ["runs"], {
+      runStatuses: ["queued"],
+    });
+    const messageId = refusalMessageId(threadId, key);
+    const run = runs.find((entry) => entry.userMessageId === messageId);
+    if (run === undefined) return false;
+    yield* engine.dispatch({
+      type: "queued-run.cancel",
+      commandId: CommandId.make(`command:agentd-task-refused-withdrawn:${key}:${threadId}`),
+      threadId,
+      runId: run.id,
+    });
+    return true;
+  });
+
+  // Told tasks are read again only when Engine changed them.
+  const readAt = new Map<string, string | null>();
+  const retell = new Map<string, { readonly at: number; readonly delay: number }>();
+
+  // Archiving a thread cancels its queued turns, the one that tells a refusal too. That one is
+  // told again once the thread is back; one the person took out of the queue is not.
+  const reopenArchived = Effect.fn("ThreadTasks.reopenArchived")(function* (
+    threadId: string,
+    at?: DateTime.Utc | null,
+  ) {
+    const told = links.filter(
+      (entry) => entry.threadId === threadId && !entry.ended && entry.refusal?.told === true,
+    );
+    if (told.length === 0) return;
+    const archivedAt = at ?? (yield* projections.getThread(ThreadId.make(threadId))).archivedAt;
+    if (archivedAt === null) return;
+    const { runs } = yield* projections.getThreadRecords(ThreadId.make(threadId), ["runs"], {
+      runStatuses: ["cancelled"],
+    });
+    const cancelled = new Set(
+      runs
+        .filter(
+          ({ completedAt }) =>
+            completedAt !== null &&
+            DateTime.toEpochMillis(completedAt) === DateTime.toEpochMillis(archivedAt),
+        )
+        .map((run) => run.userMessageId),
+    );
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const keys = new Map<string, string>();
+    const changes = new Map<string, Refusal>();
+    for (const entry of told) {
+      const refusal = entry.refusal!;
+      if (!cancelled.has(refusalMessageId(threadId, refusal.key))) continue;
+      const key = keys.get(refusal.key) ?? refusalKey(now, refusal.untrusted);
+      keys.set(refusal.key, key);
+      changes.set(linkKey(entry), { ...refusal, key, told: false });
+    }
+    if (changes.size > 0) yield* setRefusals(changes);
+  });
+
+  const noteArchive = Effect.fn("ThreadTasks.noteArchive")(function* (
+    event: OrchestrationV2DomainEvent,
+  ) {
+    if (event.type === "thread.archived")
+      yield* reopenArchived(event.threadId, event.payload.archivedAt);
+    if (event.type === "thread.unarchived")
+      for (const key of retell.keys())
+        if (key.startsWith(`${event.threadId}\n`)) retell.delete(key);
+  });
+
+  /** Records which open tasks wait for the person now; answers the ones Engine just said so of. */
+  const readRefusals = Effect.fn("ThreadTasks.readRefusals")(function* (
+    rows: ReadonlyMap<string, AgentdTaskRow>,
+  ) {
+    const open = links.filter((entry) => !entry.ended && rows.has(entry.id));
+    const now = yield* DateTime.now;
+    // One turn tells all that this pass finds refused for the same reason.
+    const newKeys = new Map<string, string>();
+    const newKey = (threadId: string, untrusted: boolean) => {
+      const group = `${threadId}\n${untrusted}`;
+      const key = newKeys.get(group) ?? refusalKey(DateTime.toEpochMillis(now), untrusted);
+      newKeys.set(group, key);
+      return key;
+    };
+    const changes = new Map<string, Refusal | undefined>();
+    const refusedNow = new Set<string>();
+    const read = yield* Effect.forEach(
+      open.filter((entry) => {
+        const row = rows.get(entry.id)!;
+        return (
+          waitsHere(row) &&
+          (entry.refusal?.told !== true ||
+            row.updated === null ||
+            readAt.get(linkKey(entry)) !== row.updated)
+        );
+      }),
+      (entry) =>
+        bridge.task({ id: entry.id }).pipe(
+          Effect.option,
+          Effect.map((task) => ({ entry, task: Option.getOrNull(task) })),
+        ),
+      { concurrency: 2 },
+    );
+    for (const entry of open)
+      if (entry.refusal !== undefined && !waitsHere(rows.get(entry.id)!))
+        changes.set(linkKey(entry), undefined);
+    const sinceRead = new Map<string, Refusal>();
+    for (const { entry, task } of read) {
+      if (task === null) continue;
+      readAt.set(linkKey(entry), rows.get(entry.id)!.updated);
+      const refused =
+        task.state === "offered" &&
+        task.startProblem !== undefined &&
+        task.startRetries !== true &&
+        task.workedOn !== true;
+      if (!refused) {
+        if (entry.refusal !== undefined) changes.set(linkKey(entry), undefined);
+        continue;
+      }
+      refusedNow.add(linkKey(entry));
+      const untrusted = isUntrustedProblem(task.startProblem, task.startProblemCode);
+      const since = task.startProblemAt;
+      const { refusal } = entry;
+      // Started and refused again between two reads: only Engine's time tells it from the first.
+      const again = refusal?.since !== undefined && since !== undefined && refusal.since !== since;
+      if (refusal?.untrusted === untrusted && !again) {
+        if (refusal.since === undefined && since !== undefined)
+          sinceRead.set(linkKey(entry), { ...refusal, since });
+        continue;
+      }
+      changes.set(linkKey(entry), {
+        key: newKey(entry.threadId, untrusted),
+        at: DateTime.formatIso(now),
+        untrusted,
+        ...(since === undefined ? {} : { since }),
+        told: false,
+      });
+    }
+    // A turn that still waits is about what no longer holds: it goes, and the rest is told anew.
+    for (const entry of open) {
+      const { refusal } = entry;
+      // Looked for also when not marked told: Next can have closed between the two.
+      if (refusal === undefined || !changes.has(linkKey(entry))) continue;
+      const withdrawn = yield* withdrawRefusal(ThreadId.make(entry.threadId), refusal.key).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logDebug("refused task's turn not withdrawn", { cause }).pipe(Effect.as(false)),
+        ),
+      );
+      if (!withdrawn) continue;
+      for (const other of open)
+        if (
+          other.threadId === entry.threadId &&
+          other.refusal?.key === refusal.key &&
+          !changes.has(linkKey(other))
+        )
+          changes.set(linkKey(other), {
+            ...other.refusal,
+            key: newKey(entry.threadId, refusal.untrusted),
+            told: false,
+          });
+    }
+    for (const [key, refusal] of sinceRead) if (!changes.has(key)) changes.set(key, refusal);
+    if (changes.size > 0) yield* setRefusals(changes);
+    return refusedNow;
+  });
+
+  /** Keeps the thread itself waiting on the person while a task it handed off does. */
+  const noteRefusals = Effect.fn("ThreadTasks.noteRefusals")(function* () {
+    const waiting = Map.groupBy(
+      links.filter((entry) => !entry.ended && entry.refusal !== undefined),
+      (entry) => entry.threadId,
+    );
+    // Marked threads too: a wait can have ended, or its link gone, while Next was closed.
+    const marked = yield* projections.listThreadsWithRefusedTasks.pipe(
+      Effect.catchCause((cause) =>
+        Effect.logDebug("waiting threads not read", { cause }).pipe(Effect.as([])),
+      ),
+    );
+    for (const threadId of new Set([...waiting.keys(), ...marked])) {
+      const tasks = (waiting.get(threadId) ?? []).flatMap(({ id, refusal }) =>
+        refusal === undefined ? [] : [{ id, untrusted: refusal.untrusted, at: refusal.at }],
+      );
+      yield* engine
+        .noteRefusedTasks({ threadId: ThreadId.make(threadId), tasks })
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logDebug("waiting tasks not noted on the thread", { threadId, cause }),
+          ),
+        );
+    }
+  });
+
+  // A mark whose link is gone (the cap, a lost file) is linked again, so its task is read and the
+  // mark goes when that task starts or ends.
+  const relinkMarked = Effect.fn("ThreadTasks.relinkMarked")(function* () {
+    const known = new Set(links.map(linkKey));
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const lost: Link[] = [];
+    for (const threadId of yield* projections.listThreadsWithRefusedTasks) {
+      const { agentdRefusedTasks = [] } = yield* projections.getThread(threadId);
+      for (const { id, untrusted, at } of agentdRefusedTasks) {
+        const refusal = { key: refusalKey(now, untrusted), at, untrusted, told: true };
+        const entry: Link = { threadId, id, source: "agent", at, refusal };
+        if (!known.has(linkKey(entry))) lost.push(entry);
+      }
+    }
+    if (lost.length === 0) return;
+    yield* lock.withPermits(1)(
+      Effect.suspend(() => {
+        links = prunedLinks([...lost, ...links], now);
+        return save;
+      }),
+    );
+  });
+
+  // A worker refused at start (an untrusted folder) leaves the task offered with nobody told: the
+  // thread gets one turn that says so, and waits on the person until the task starts.
+  const tellRefused = Effect.fn("ThreadTasks.tellRefused")(function* (
+    rows: ReadonlyMap<string, AgentdTaskRow>,
+  ) {
+    const refusedNow = yield* readRefusals(rows);
+    // Archived while the event was missed, by a restart in between.
+    for (const threadId of new Set(
+      links.filter((entry) => entry.refusal?.told === true).map((entry) => entry.threadId),
+    ))
+      yield* reopenArchived(threadId).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logDebug("archived thread's refusal not read", { threadId, cause }),
+        ),
+      );
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const groups = Map.groupBy(
+      links.filter(
+        (entry) => !entry.ended && entry.refusal?.told === false && refusedNow.has(linkKey(entry)),
+      ),
+      ({ threadId, refusal }) => `${threadId}\n${refusal!.key}\n${refusal!.untrusted}`,
+    );
+    for (const [groupKey, group] of groups) {
+      const again = retell.get(groupKey);
+      if (again !== undefined && now < again.at) continue;
+      const { threadId } = group[0]!;
+      const refusal = group[0]!.refusal!;
+      const { key, untrusted } = refusal;
+      const outcome = yield* tellThread(
+        ThreadId.make(threadId),
+        `agentd-task-refused:${key}:${threadId}`,
+        Effect.succeed({
+          text: threadTaskRefusedPrompt({ ids: group.map(({ id }) => id), untrusted }),
+          summary: untrusted
+            ? "Needs you: allow Claude Code to work in this project"
+            : "Needs you: a task did not start",
+          detail: untrusted
+            ? "Choose Trust and start on the task’s card in the web or desktop app."
+            : "Open Details on the task’s card in the web or desktop app to see what it needs.",
+        }),
+      ).pipe(
+        Effect.catchTags({
+          // Its receipt refuses this key for good and stored no turn: the next try takes a new one.
+          OrchestratorCommandPreviouslyRejectedError: () => Effect.succeed("rejected" as const),
+        }),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("refused task not reported", {
+            ids: group.map(({ id }) => id),
+            cause,
+          }).pipe(Effect.as("held" as const)),
+        ),
+      );
+      const told = outcome === "queued" || outcome === "unfollowed";
+      const nextKey = outcome === "rejected" ? refusalKey(now, untrusted) : key;
+      retell.delete(groupKey);
+      if (!told) {
+        const delay = Math.min((again?.delay ?? RETELL_MS.first / 2) * 2, RETELL_MS.last);
+        retell.set(`${threadId}\n${nextKey}\n${untrusted}`, { at: now + delay, delay });
+      }
+      if (!told && outcome !== "rejected") continue;
+      // This key's turn is spent: a task it named no more is told by one of its own.
+      const left = told ? refusalKey(now, untrusted) : nextKey;
+      const named = new Set(group.map(linkKey));
+      yield* setRefusals(
+        new Map(
+          links.flatMap((entry) =>
+            entry.threadId === threadId && entry.refusal?.key === key && !entry.refusal.told
+              ? [
+                  [
+                    linkKey(entry),
+                    named.has(linkKey(entry))
+                      ? { ...entry.refusal, told, key: nextKey }
+                      : { ...entry.refusal, key: left },
+                  ],
+                ]
+              : [],
+          ),
+        ),
+      );
+    }
+    // After the turn is queued, so the wait shows once it has said what to do.
+    yield* noteRefusals();
   });
 
   const markEnded = (ended: ReadonlyArray<Link>) =>
@@ -635,10 +1038,26 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  // A task Engine no longer lists is read on its own, a few per pass.
+  // A task Engine no longer lists is read on its own, a few per pass, the longest unread first.
+  const unlistedReads = new Map<string, number>();
+  let unlistedPass = 0;
   const unlisted = Effect.fn("ThreadTasks.unlisted")(function* (ids: ReadonlyArray<string>) {
+    const pass = ++unlistedPass;
+    const refused = new Set(
+      links.flatMap((entry) => (!entry.ended && entry.refusal !== undefined ? [entry.id] : [])),
+    );
+    const missing = new Set(ids);
+    for (const id of unlistedReads.keys()) if (!missing.has(id)) unlistedReads.delete(id);
+    const longestUnread = ids.toSorted(
+      (a, b) => (unlistedReads.get(a) ?? 0) - (unlistedReads.get(b) ?? 0),
+    );
+    const due = [
+      ...longestUnread.filter((id) => refused.has(id)).slice(0, MAX_UNLISTED_REFUSED_READS),
+      ...longestUnread.filter((id) => !refused.has(id)).slice(0, MAX_UNLISTED_READS),
+    ];
+    for (const id of due) unlistedReads.set(id, pass);
     const read = yield* Effect.forEach(
-      ids.slice(0, MAX_UNLISTED_READS),
+      due,
       (id) =>
         bridge.task({ id }).pipe(
           Effect.map((task): AgentdTaskRow => ({
@@ -660,6 +1079,12 @@ const make = Effect.gen(function* () {
             a2aState: null,
             cloudUsd: task.cloud?.totalUsd ?? null,
           })),
+          // Engine has no such task any more: nothing is left to wait for or to report.
+          Effect.tapError((error) =>
+            error._tag === "AgentdCommandError" && UNKNOWN_TASK.test(error.message)
+              ? markEnded(links.filter((entry) => entry.id === id))
+              : Effect.void,
+          ),
           Effect.option,
         ),
       { concurrency: 2 },
@@ -680,9 +1105,11 @@ const make = Effect.gen(function* () {
       const row = byId.get(entry.id);
       return row !== undefined && threadTaskEnded(row) ? [{ entry, row }] : [];
     });
+    yield* tellRefused(byId);
     if (ended.length === 0) return;
     // Marked first: a failed turn start is not retried into a second report.
     yield* markEnded(ended.map(({ entry }) => entry));
+    yield* noteRefusals();
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     for (const { entry } of ended) endedAt.set(entry.threadId, now);
     yield* Effect.forEach(
@@ -702,7 +1129,11 @@ const make = Effect.gen(function* () {
   // One pass at a time: the poll and a wake's read never report one end twice.
   const checking = yield* Semaphore.make(1);
   const checkEnds = Effect.gen(function* () {
-    if (!hasOpen()) return;
+    yield* relinkMarked().pipe(
+      Effect.catchCause((cause) => Effect.logDebug("waiting threads not linked", { cause })),
+    );
+    // A wait written before a restart is cleared also when no task is open any more.
+    if (!hasOpen()) return yield* noteRefusals();
     const listed = yield* bridge.subscribeTasks.pipe(Stream.take(1), Stream.runHead);
     yield* settle(Option.getOrElse(listed, () => []));
   }).pipe(
@@ -1059,6 +1490,7 @@ const make = Effect.gen(function* () {
   const handle: ThreadTasks["Service"]["handle"] = (event) =>
     linkOffered(event).pipe(
       Effect.andThen(noteAttempt(event)),
+      Effect.andThen(noteArchive(event)),
       Effect.catchCause((cause) => Effect.logWarning("thread task link failed", { cause })),
       Effect.andThen(
         linkTurnOffers(event).pipe(

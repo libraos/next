@@ -2,15 +2,24 @@ import "~/index.css";
 
 import { RegistryProvider } from "@effect/atom-react";
 import type { AgentdTask, AgentdTaskProgress, AgentdTaskRow } from "@t3tools/contracts/agentd";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
+import type { LegendListRef } from "@legendapp/list/react";
+import { type ComponentProps, useRef } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page } from "vite-plus/test/browser";
 
 import { fakeTimers, render } from "../../../test/render";
+import { useRightPanelStore } from "../../rightPanelStore";
+import { MessagesTimeline } from "../chat/MessagesTimeline";
+import { backgroundWorkNowItems } from "../chat/ThreadActivityBanners";
+import { ThreadNow } from "../chat/ThreadNow";
+import { useTimelineFollow } from "../chat/useTimelineFollow";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { ThreadTaskCard } from "./ThreadTaskCard";
+import { useShowRefusedTask } from "./useShowRefusedTask";
 
 const state = vi.hoisted(() => ({
   row: null as AgentdTaskRow | null,
@@ -47,6 +56,7 @@ vi.mock("../../lib/agentdState", async () => {
       return { data: id === null ? null : state.progress, error: null };
     },
     useAgentdStatus: () => ({ data: { defaultWorker: "claude" } }),
+    useThreadPlaceholders: () => null,
     useAgentdCommands: () => ({
       stopTask: vi.fn(),
       retryStart: state.retryStart,
@@ -225,7 +235,7 @@ it("shows a running cloud task's latest step and lists its steps on Show progres
   expect(state.progressReads.at(-1)).toBeNull();
 });
 
-it("names a local fallback's reason and offers Install App", async () => {
+it("runs a task GitHub isn't connected for here, with no GitHub prompt", async () => {
   state.row = row({ runsOn: "local", cloudState: null, placement: "local" });
   state.task = task({ runsOn: "local" });
   state.route = route();
@@ -235,10 +245,9 @@ it("names a local fallback's reason and offers Install App", async () => {
     routeReason: "github_not_ready",
     installUrl: "https://github.com/apps/libraos/installations/new",
   });
-  await expect
-    .element(screen.getByText(/^This machine · the GitHub App isn’t installed on this repository/))
-    .toBeVisible();
-  await expect.element(screen.getByRole("link", { name: "Install App" })).toBeVisible();
+  await expect.element(screen.getByText("This machine · cap 60m,$5")).toBeVisible();
+  await expect.element(screen.getByText(/GitHub/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("link")).not.toBeInTheDocument();
 });
 
 it("offers Upgrade, Buy credits and Turn on overage when the allowance is used up", async () => {
@@ -255,23 +264,68 @@ it("offers Upgrade, Buy credits and Turn on overage when the allowance is used u
   await expect.element(screen.getByRole("link", { name: "Turn on overage" })).toBeVisible();
 });
 
-it("says why a local start failed and offers Trust this repository and Retry", async () => {
+it("says in plain words that Claude Code needs permission, with the one button Trust and start", async () => {
   state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
   state.task = task({
     runsOn: "local",
     state: "offered",
-    // A routing note beside it must not hide the worker's own note.
-    note: "Cloud Workers couldn’t find this repository with your connected GitHub account.",
+    created: "2026-12-04T10:00:00Z",
+    started: "2026-12-04T10:00:00Z",
     startProblem: "dispatch failed: Claude Code has not trusted /work/new-repo",
   });
   state.route = route();
   await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
-  await expect.element(screen.getByText("Not started")).toBeVisible();
+  await expect.element(screen.getByText("Needs attention")).toBeVisible();
   await expect
-    .element(screen.getByText("dispatch failed: Claude Code has not trusted /work/new-repo"))
-    .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Trust this repository" })).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+    .element(screen.getByTestId("thread-task-refused"))
+    .toHaveTextContent(
+      "Claude Code needs your permission to work in this project before it can start.",
+    );
+  await expect.element(screen.getByText(/^Queued for/)).toBeVisible();
+  await expect.element(screen.getByText(/new-repo|dispatch/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Trust and start" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+});
+
+it("shows each start Engine refuses in plain words, with its action and no raw text", async () => {
+  // The server's mapping of Engine's own list and show (its engineRefusedStart fixture): the row
+  // says blocked and input-required, and Engine's words, which an older one fills with the path,
+  // belong to Details.
+  state.row = row({
+    runsOn: "local",
+    state: "offered",
+    workerRunning: false,
+    workerState: "blocked",
+    a2aState: "input-required",
+    cloudState: null,
+  });
+  state.route = route();
+  for (const [code, words, button] of [
+    ["folder_not_trusted", "Claude Code needs your permission", "Trust and start"],
+    ["codex_sandbox_read_only", "Codex may only read files here", "Retry"],
+    ["codex_not_approved", "Codex isn’t connected to LibraOS Engine", "Retry"],
+    ["provider_not_bound", "model provider this task uses isn’t set up", "Retry"],
+    ["not_signed_in", "Claude Code isn’t signed in on this machine", "Retry"],
+    ["parent_not_started", "builds on another one that hasn’t finished", null],
+    ["parent_closed", "ended with nothing to build on", null],
+  ] as const) {
+    state.task = task({
+      runsOn: "local",
+      state: "offered",
+      workerState: "blocked",
+      waitingFor: "readiness (trust): Claude Code does not trust /work/new-repo",
+      note: "readiness:trust",
+      startProblem: "Claude Code does not trust /work/new-repo",
+      startProblemCode: code,
+    });
+    await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
+    await expect.element(screen.getByTestId("thread-task-refused")).toMatchTextContent(words);
+    await expect.element(screen.getByText(/new-repo|readiness/)).not.toBeInTheDocument();
+    for (const name of ["Trust and start", "Retry"])
+      expect(screen.getByRole("button", { name }).query() !== null, `${code}: ${name}`).toBe(
+        name === button,
+      );
+  }
 });
 
 it("shows Starting… and no Retry while a fresh offer's worker is being started", async () => {
@@ -319,7 +373,7 @@ it("times the start grace in UTC whatever the viewer's time zone", async () => {
   }
 });
 
-it("offers Trust this repository when Retry fails for trust, and trusts then starts", async () => {
+it("offers Trust and start when Retry fails for trust, and trusts then starts", async () => {
   state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
   state.task = task({ runsOn: "local", state: "offered", parked: "dispatch_failed" });
   state.route = route();
@@ -331,15 +385,16 @@ it("offers Trust this repository when Retry fails for trust, and trusts then sta
   });
   await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
   await expect
-    .element(screen.getByRole("button", { name: "Trust this repository" }))
+    .element(screen.getByRole("button", { name: "Trust and start" }))
     .not.toBeInTheDocument();
   await screen.getByRole("button", { name: "Retry" }).click();
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(readiness);
+  await expect.element(screen.getByText("Needs attention")).toBeVisible();
+  await expect.element(screen.getByText(readiness)).not.toBeInTheDocument();
   state.retryStart.mockResolvedValueOnce({
     _tag: "Success",
     value: { id: ID, started: true, note: null },
   });
-  await screen.getByRole("button", { name: "Trust this repository" }).click();
+  await screen.getByRole("button", { name: "Trust and start" }).click();
   expect(state.retryStart).toHaveBeenLastCalledWith({
     environmentId: threadRef.environmentId,
     input: { id: ID, action: "parked", worker: "claude", confirmTrust: true },
@@ -584,3 +639,159 @@ it("shows no changes line for a task Engine counted none for", async () => {
     .element(screen.getByRole("button", { name: /^Review changes/ }))
     .not.toBeInTheDocument();
 });
+
+type Entries = ComponentProps<typeof MessagesTimeline>["timelineEntries"];
+const ignore = () => {};
+
+/** The thread's end as ChatView wires it: its timeline, then the line that waits on the person. */
+function WaitingThread({
+  threadRef,
+  entries,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly entries: Entries;
+}) {
+  const listRef = useRef<LegendListRef | null>(null);
+  const routeThreadKey = `${threadRef.environmentId}:${threadRef.threadId}`;
+  const follow = useTimelineFollow({
+    legendListRef: listRef,
+    composerTimelineInset: 0,
+    routeThreadKey,
+    activeThreadKey: routeThreadKey,
+    isServerThread: false,
+    detailLoaded: false,
+    conversationRows: [],
+    workRows: [],
+    threadStatus: "live",
+    activeActivityRun: null,
+    activeRunningTurnId: null,
+    timelineEntries: entries,
+    timelineAnchorMessageId: null,
+    setTimelineAnchor: ignore,
+  });
+  const onShowRefusedTask = useShowRefusedTask({
+    threadRef,
+    refusedTasks: [{ id: ID, untrusted: true, at: "2026-12-28T01:00:00.000Z" }],
+    listRef,
+    releaseFollow: follow.releaseFollow,
+  });
+  return (
+    <div className="w-[640px]">
+      <div className="relative flex h-80 flex-col">
+        <MessagesTimeline
+          isWorking={false}
+          canOperateThread
+          listRef={listRef}
+          latestRun={null}
+          turnDiffSummaries={[]}
+          runs={[]}
+          routeThreadKey={routeThreadKey}
+          onOpenThread={ignore}
+          supportsConversationRollback={false}
+          onRevertToTurnCount={ignore}
+          isRevertingCheckpoint={false}
+          onImageExpand={ignore}
+          activeThreadEnvironmentId={threadRef.environmentId}
+          markdownCwd={undefined}
+          resolvedTheme="light"
+          timestampFormat="locale"
+          workspaceRoot={undefined}
+          anchorMessageId={null}
+          onAnchorReady={ignore}
+          onAnchorSizeChanged={ignore}
+          contentInsetEndAdjustment={0}
+          emptyPlaceholderInset={0}
+          timelineEntries={entries}
+          liveFollowEnabled={follow.timelineLiveFollowEnabled}
+          onIsAtEndChange={follow.onIsAtEndChangeStable}
+          onViewportAttach={follow.attachTimelineViewport}
+        />
+      </div>
+      <ThreadNow
+        work={null}
+        goal={null}
+        attention={
+          backgroundWorkNowItems({
+            ...threadRef,
+            locale: "en",
+            tasks: [
+              {
+                taskId: "agentd-refused:trust",
+                kind: "command",
+                description: "Let Claude Code work in this project",
+                needsUserAction: true,
+              },
+            ],
+            turnItems: [],
+            stopDisabled: false,
+            stopping: false,
+            onStop: async () => undefined,
+            onOpenThread: ignore,
+            onShowRefusedTask,
+          }).userAction
+        }
+      />
+    </div>
+  );
+}
+
+it.each([true, false])(
+  "leads from the waiting line's Details to where the task starts (card in the thread: %s)",
+  async (hasCard) => {
+    state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
+    state.task = task({
+      runsOn: "local",
+      state: "offered",
+      startProblem: "Claude Code does not trust /work/new-repo",
+      startProblemCode: "folder_not_trusted",
+    });
+    state.route = route();
+    // Its own thread: the timeline remembers where each one was left.
+    const ref = { ...threadRef, threadId: ThreadId.make(`refused-thread-${hasCard}`) };
+    const at = "2026-12-28T01:00:00.000Z";
+    const messages = Array.from({ length: 30 }, (_, index) => ({
+      id: `message-${index}`,
+      kind: "message" as const,
+      createdAt: at,
+      message: {
+        id: MessageId.make(`message-${index}`),
+        role: "assistant" as const,
+        text: `Answer ${index}`,
+        runId: null,
+        createdAt: at,
+        updatedAt: at,
+        streaming: false,
+      },
+    }));
+    const card = {
+      id: "card",
+      kind: "agentd-task" as const,
+      createdAt: at,
+      runId: null,
+      offer: { id: ID },
+    };
+    const entries = (hasCard ? [card, ...messages] : messages) as Entries;
+    await using screen = await render(
+      <RegistryProvider>
+        <WaitingThread threadRef={ref} entries={entries} />
+      </RegistryProvider>,
+    );
+    await expect.element(screen.getByText("Answer 29")).toBeInViewport();
+    const trust = screen.getByRole("button", { name: "Trust and start" });
+    expect(trust.query()).toBeNull();
+
+    await screen.getByRole("button", { name: "Details", exact: true }).click();
+
+    const panel = () => JSON.stringify(useRightPanelStore.getState().byThreadKey);
+    if (hasCard) {
+      await expect.element(trust).toBeInViewport();
+      await expect
+        .element(screen.getByRole("region", { name: "Task handed to a worker" }))
+        .toHaveFocus();
+      expect(panel()).not.toContain("background-tasks");
+    } else {
+      await vi.waitFor(() => expect(screen.router?.state.location.hash).toBe(`agentd-task-${ID}`));
+      expect(panel()).toContain("background-tasks");
+    }
+  },
+);

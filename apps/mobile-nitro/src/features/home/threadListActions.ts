@@ -20,6 +20,7 @@ import { msg, part, plural } from "gt-i18n";
 import { m } from "../../i18n/messages.ts";
 import { readPreferences } from "../../state/preferences.ts";
 import { projectEnvironment } from "../../state/projects.ts";
+import { askAddedProjectTrust } from "../../state/projectTrust.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentSession, readEnvironmentScope } from "../../state/server.ts";
 import {
@@ -735,6 +736,12 @@ export async function turnThreadIntoProject(thread: Thread) {
     { environmentId: thread.environmentId, input: { threadId: thread.id } },
     { reportFailure: false },
   );
+  if (result._tag === "Success") {
+    void askAddedProjectTrust({
+      environmentId: thread.environmentId,
+      projectId: result.value.projectId,
+    });
+  }
   if (result._tag === "Failure" && !Cause.hasInterruptsOnly(result.cause)) {
     alert(title, failureText(result.cause, m(msg("Try again."))));
   }

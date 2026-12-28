@@ -315,6 +315,71 @@ export function failedStart(show: AgentdHandoffShowJson): boolean {
   );
 }
 
+// The kinds an Engine from before `not_started` (libraos/core#2262) parks a refused start under, as
+// "waiting for readiness: KIND: WHY" (its workerready.go), and that field's code for each.
+const READINESS_PARK =
+  /^waiting for readiness: (trust|codex_sandbox|codex_approval|provider)\b(?:: )?/;
+const READINESS_CODES: Record<string, string> = {
+  trust: "folder_not_trusted",
+  codex_sandbox: "codex_sandbox_read_only",
+  codex_approval: "codex_not_approved",
+  provider: "provider_not_bound",
+};
+// A worker tool that is not signed in parks apart (its workerlogin.go); the note tells a start
+// from a worker that lost its sign-in on the way.
+const SIGN_IN_NOTE = "auth_required:preflight";
+const SIGN_IN_PARK = /^auth required: /;
+
+interface StartRefusal {
+  readonly code: string | null;
+  readonly message: string | null;
+  readonly since: string | null;
+}
+
+/** Why Engine holds an offered task whose start it refused, until the cause is gone; else null. */
+function startRefusal(show: AgentdHandoffShowJson): StartRefusal | null {
+  if (show.state !== "offered" || show.worker_running) return null;
+  const said = show.not_started;
+  if (said != null)
+    return {
+      code: nonEmpty(said.reason_code),
+      message: nonEmpty(said.message),
+      since: nonEmpty(said.since),
+    };
+  const parked = nonEmpty(show.parked) ?? "";
+  const since = nonEmpty(show.worker_blocked_at);
+  const kind = READINESS_PARK.exec(parked)?.[1];
+  if (kind !== undefined)
+    return {
+      code: READINESS_CODES[kind] ?? null,
+      message: nonEmpty(parked.replace(READINESS_PARK, "")),
+      since,
+    };
+  return show.worker_note === SIGN_IN_NOTE && SIGN_IN_PARK.test(parked)
+    ? { code: "not_signed_in", message: nonEmpty(parked.replace(SIGN_IN_PARK, "")), since }
+    : null;
+}
+
+export function refusedStart(show: AgentdHandoffShowJson): boolean {
+  return startRefusal(show) !== null;
+}
+
+/**
+ * Whether a task that waited to start has a worker by now. `handoff show` has no worker_running
+ * (Engine sets it on list rows only): a claim says so, or a dispatch that did not fail and whose
+ * worker Engine has not marked since.
+ */
+export function startedSince(show: AgentdHandoffShowJson): boolean {
+  if (show.state === "claimed" || show.state === "done" || show.state === "delivered") return true;
+  return (
+    show.state === "offered" &&
+    nonEmpty(show.dispatched) !== null &&
+    !show.dispatch_failed &&
+    nonEmpty(show.worker_state) === null &&
+    nonEmpty(show.parked) === null
+  );
+}
+
 // Core's lease and command parks clear through unpark and command approval, respectively.
 const DISPATCH_PROBLEM = /^(?:error: )?dispatch (?:failed|readiness)\b/i;
 // Engine's wording of a failed run, as the web's isFailedCheck reads it.
@@ -351,7 +416,9 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   const changes = taskChanges(show.worker_changes);
   const pickup = queuePickup(show, viewer);
   const queueReason = nonEmpty(show.queue_reason);
-  const parked = nonEmpty(show.parked);
+  const refusal = startRefusal(show);
+  // Its own park is the refusal, which startProblem says.
+  const parked = refusal === null ? nonEmpty(show.parked) : null;
   const parkAction = parked === null ? undefined : requiredParkAction(parked);
   const queueBlock =
     show.state === "offered" &&
@@ -367,15 +434,20 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   const history = show.history ?? [];
   const lastNonOffer = history.findLastIndex((event) => !event.kind && event.state !== "offered");
   // Engine writes a refused start to the worker note and to history ("dispatch readiness: …").
+  const refusedEvent =
+    show.state === "offered"
+      ? history.slice(lastNonOffer + 1).findLast((event) => DISPATCH_PROBLEM.test(event.note ?? ""))
+      : undefined;
   const startProblem =
     show.state === "offered"
-      ? (nonEmpty(show.worker_note) ??
-        nonEmpty(
-          history
-            .slice(lastNonOffer + 1)
-            .findLast((event) => DISPATCH_PROBLEM.test(event.note ?? ""))?.note,
-        ))
+      ? (refusal?.message ??
+        refusal?.code ??
+        nonEmpty(show.worker_note) ??
+        nonEmpty(refusedEvent?.note))
       : null;
+  const startProblemCode = refusal?.code ?? null;
+  const startProblemAt =
+    startProblem === null ? null : (refusal?.since ?? nonEmpty(refusedEvent?.created));
   // Diagnostics carry a kind; a claim is logged as a transition to claimed.
   const workedOn =
     history.some((event) => !event.kind && event.state === "claimed") ||
@@ -423,7 +495,8 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     ...optionalReport(show.report_note),
     ...(progress === null ? {} : { progress }),
     ...(changes === null ? {} : { changes }),
-    ...optionalWait(show),
+    // No worker is there to wait: worker_wait then repeats the refusal, with the folder's path.
+    ...(refusal === null ? optionalWait(show) : {}),
     project: nonEmpty(show.project),
     hasLog: nonEmpty(show.worker_log) !== null,
     started:
@@ -438,6 +511,12 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     ...(pickup === undefined ? {} : { queuePickup: pickup }),
     ...(queueBlock === null ? {} : { queueBlock }),
     ...(startProblem === null ? {} : { startProblem }),
+    ...(startProblemCode === null ? {} : { startProblemCode }),
+    ...(startProblemAt === null ? {} : { startProblemAt }),
+    ...(startProblem === null ||
+    (nonEmpty(show.dispatch_retry_at) === null && startProblemCode !== "parent_not_started")
+      ? {}
+      : { startRetries: true as const }),
     ...(workedOn ? { workedOn } : {}),
     updated: nonEmpty(show.updated),
     ...routeFields(show),

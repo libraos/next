@@ -33,6 +33,8 @@ import {
   backgroundWorkHoldsCompletion,
   derivePendingBackgroundWork,
   isPullRequestWatchTask,
+  isRefusedTaskWait,
+  isUntrustedTaskWait,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   DEFAULT_VARIANT_CHOICE_ID,
@@ -990,6 +992,7 @@ export function deriveThreadPendingBackgroundTasks(
     hasActiveRun: false,
     runs: projection.runs,
     pullRequests: projection.thread.pullRequests,
+    refusedTasks: projection.thread.agentdRefusedTasks,
   });
 }
 
@@ -1002,8 +1005,13 @@ export function presentPendingBackgroundWork(
   const items = tasks
     .map((task): PendingBackgroundWorkItem => {
       const description = task.description?.trim();
-      const label =
-        description === undefined
+      const label = isRefusedTaskWait(task)
+        ? resolve(
+            isUntrustedTaskWait(task)
+              ? msg("Let Claude Code work in this project")
+              : msg("A task did not start"),
+          )
+        : description === undefined
           ? undefined
           : task.kind === "subagent"
             ? formatSubagentDisplayTitle(description).trim()

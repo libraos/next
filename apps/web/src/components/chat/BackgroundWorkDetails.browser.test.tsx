@@ -89,6 +89,7 @@ it("offers to open a subagent running in a linked environment", async () => {
           stopping: false,
           onStop: async () => undefined,
           onOpenThread: () => undefined,
+          onShowRefusedTask: () => undefined,
         }).background
       }
     />,
@@ -148,6 +149,7 @@ it("offers Details for a task the line already shows only when the line is cut o
             stopping: false,
             onStop: async () => undefined,
             onOpenThread: () => undefined,
+            onShowRefusedTask: () => undefined,
           }).background
         }
       />
@@ -224,6 +226,7 @@ it("keeps the ticking timer out of the alert that says a task waits on you", asy
           stopping: false,
           onStop: async () => undefined,
           onOpenThread: () => undefined,
+          onShowRefusedTask: () => undefined,
         }).userAction
       }
     />,

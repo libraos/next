@@ -77,3 +77,56 @@ export function threadTaskEndPrompt(task: ThreadTaskEnd): string {
   ];
   return `The LibraOS Engine task ${task.id} you handed off from this thread has ended (${facts.join(", ")}). Read it with \`handoff_show\`, then tell the user in a few plain lines what changed, whether its check passed, and what they can do next: Pull to local, Continue or Open pull request on the task's card, or ask you to fix what its check found. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, branch names, commits or git commands, and give no git or push advice, unless the user asks for them. Start no new task unless the user asks for one.`;
 }
+
+const UNTRUSTED_CODE = "folder_not_trusted";
+// An Engine from before its reason code (libraos/core#2262) says it only in words.
+const UNTRUSTED =
+  /\bClaude Code (?:does not|doesn['’]t|has not|hasn['’]t) trust(?:ed)?\b|\bworkspace not trusted\b|\bnot trusted for Claude Code\b|\b(?:folder_not_trusted|claude_untrusted)\b/i;
+
+/**
+ * Claude Code won't work in the folder until the person trusts it; no other kind of trust. Engine's
+ * code decides when it sent one, its words only without.
+ */
+export function isUntrustedProblem(
+  problem: string | null | undefined,
+  code?: string | null,
+): boolean {
+  if (code != null) return code === UNTRUSTED_CODE;
+  return problem != null && UNTRUSTED.test(problem);
+}
+
+/** It waits for the task it follows, so starting it again is refused until that one is dealt with. */
+export function waitsForParentTask(code: string | null | undefined): boolean {
+  return code === "parent_not_started" || code === "parent_closed";
+}
+
+/**
+ * The turn's message when tasks this thread handed off were refused at start. As with an end, only
+ * fixed words go in: Engine's reason can name folders, and the card's details show it.
+ */
+export function threadTaskRefusedPrompt(task: {
+  readonly ids: ReadonlyArray<string>;
+  readonly untrusted: boolean;
+}): string {
+  const one = task.ids.length === 1;
+  const [subject, them, card] = one
+    ? [`task ${task.ids[0]}`, "it", "the task's card"]
+    : [`tasks ${task.ids.join(", ")}`, "them", "each task's own card"];
+  const trust = `choose Trust and start on ${card} in the web or desktop app. That starts the task on that card${one ? "" : "; another may start by itself afterwards, and one whose card still waits needs its own Trust and start"}`;
+  const [why, action] = task.untrusted
+    ? [
+        "Claude Code has not been allowed to work in this project's folder yet",
+        "as for `folder_not_trusted`, unless its `parked` or `worker_note` now gives a different reason",
+      ]
+    : [
+        "the worker could not be started",
+        `open Details on ${card} in the web or desktop app to see what it needs`,
+      ];
+  return `The LibraOS Engine ${subject} you handed off from this thread did not start: ${why}. This note can be out of date, so before you write, read ${one ? "it" : "each of them"} with \`handoff_show\` and go by what that says now${one ? "" : ", task by task"}:
+- Still offered with no worker running: no work has been done on it. Say that it has not started, correcting anything you said before, and what the user has to do. Take that from the reason it gives now, its \`not_started\`, which can differ from the one above: for \`folder_not_trusted\`, ${trust}; for any other \`reason_code\`, what its \`message\` says, not Trust and start. Without a \`not_started\`: ${action}. You cannot do this for them.
+- A worker is running: say only that the work has started.
+- Cancelled or expired: say that it will not run, and ask for nothing on its card.
+- Done or failed: say how it ended.
+- It could not be read: say that you could not check whether it has started since, and that, if it has not, its card says what it needs.
+Write one or two plain lines${one ? "" : ", and tell tasks in different states apart by what they are for"}. Do not hand the same work off again. Hand off a follow-up that builds on ${them} only once ${one ? "it has" : "the task it builds on has"} ended with a branch: a start, or the user's trust, is not enough. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, folder paths or commands.`;
+}
