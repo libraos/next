@@ -1,4 +1,4 @@
-import { libraosCreditsRefusal } from "@t3tools/contracts/libraosGateway";
+import { libraosCreditsRefusal, libraosSignInEnded } from "@t3tools/contracts/libraosGateway";
 import { libraosNoModelsRefusal } from "@t3tools/contracts/libraosTeams";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts/orchestrationV2";
@@ -7,6 +7,7 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import type { Dispatch, SetStateAction } from "react";
 import { LibraosCreditsThreadError } from "../agentd/LibraosCreditsThreadError";
 import { LibraosNoModelsThreadError } from "../agentd/LibraosNoModels";
+import { LibraosSignInEndedThreadError } from "../agentd/LibraosSignInEnded";
 import {
   dismissProviderStatusBannerForSession,
   ProviderStatusBanner,
@@ -65,6 +66,13 @@ export function ChatBannerLane(props: {
         <LibraosNoModelsThreadError
           environmentId={props.environmentId}
           refusal={noModelsRefusal}
+          onDismiss={dismissThreadError}
+        />
+      ) : threadError !== null && libraosSignInEnded(props.threadErrorInstanceId, threadError) ? (
+        <LibraosSignInEndedThreadError
+          environmentId={props.environmentId}
+          error={threadError}
+          provider={props.threadErrorProvider}
           onDismiss={dismissThreadError}
         />
       ) : creditsRefusal === null ? (

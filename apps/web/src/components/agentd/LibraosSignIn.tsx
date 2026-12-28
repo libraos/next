@@ -177,10 +177,13 @@ export function LibraosAccountNeeded({
   );
 }
 
-function LibraosAccountSignIn({
+/** Sign in to LibraOS in place: the button, then the code to check and what went wrong. */
+export function LibraosAccountSignIn({
   environmentId,
+  onSignedIn,
 }: {
   readonly environmentId: EnvironmentId | null | undefined;
+  readonly onSignedIn?: () => void;
 }) {
   const gt = useGT();
   const signIn = useLibraosSignIn(environmentId);
@@ -189,6 +192,7 @@ function LibraosAccountSignIn({
   const handBack = useEffectEvent(() => {
     toastManager.add({ type: "success", title: gt`Signed in to LibraOS` });
     signIn.finish();
+    onSignedIn?.();
   });
   const kind = view?.kind ?? null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the sign-in is approved in the browser; the notice hands back once the server's wait answers

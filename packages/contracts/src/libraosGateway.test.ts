@@ -10,6 +10,7 @@ import {
   libraosCreditsRefusal,
   libraosModelUseOnGatewayMessage,
   libraosPlanLimitUntil,
+  libraosSignInEnded,
   parseLibraosConsoleOrigin,
 } from "./libraosGateway.ts";
 
@@ -255,6 +256,47 @@ describe("parseLibraosConsoleOrigin", () => {
       const parsed = parseLibraosConsoleOrigin(value);
       expect(parsed.ok, value).toBe(false);
       if (!parsed.ok) expect(parsed.message).toContain(message);
+    }
+  });
+});
+
+describe("libraosSignInEnded", () => {
+  const said = "This API key is not valid. It may have been revoked or rotated.";
+  const body = JSON.stringify({ error: { type: "invalid_api_key", message: said } });
+
+  it("finds the refused key in the words each LibraOS agent fails the turn with", () => {
+    for (const [instanceId, error] of [
+      ["libraosClaude", `API Error: 401 ${said}`],
+      ["libraosClaude", "Invalid API key · Fix external API key"],
+      [
+        "libraosCodex",
+        `unexpected status 401 Unauthorized: ${body}, url: http://127.0.0.1:4100/v1`,
+      ],
+      ["libraosCodex", "unexpected status 401 Unauthorized: Sign in to LibraOS in LibraOS Next."],
+      ["libraosOpencode", said],
+      ["libraosPi", `401: ${body}`],
+    ] as const) {
+      expect(libraosSignInEnded(instanceId, error), error).toBe(true);
+    }
+  });
+
+  it("leaves a person's own provider and gateway, and every other refusal, alone", () => {
+    const refused = `unexpected status 401 Unauthorized: ${body}`;
+    for (const [instanceId, error] of [
+      ["codex", refused],
+      ["gw-company-codex", refused],
+      ["gw-workspace-claude", `API Error: 401 ${said}`],
+      [null, refused],
+      ["libraosCodex", null],
+      ["libraosCodex", "unexpected status 403 Forbidden: missing_scope"],
+      ["libraosCodex", `unexpected status 402 Payment Required: ${BODY}`],
+      // The agent's own token for the relay ended with its session: no sign-in brings it back.
+      [
+        "libraosCodex",
+        "unexpected status 401 Unauthorized: This agent's LibraOS Next token is missing or has ended.",
+      ],
+    ] as const) {
+      expect(libraosSignInEnded(instanceId, error), String(error)).toBe(false);
     }
   });
 });

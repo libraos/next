@@ -1,4 +1,8 @@
-import { libraosMemberCredits, libraosOwnerCredits } from "@t3tools/contracts/libraosGateway";
+import {
+  isLibraosSignInEndedError,
+  libraosMemberCredits,
+  libraosOwnerCredits,
+} from "@t3tools/contracts/libraosGateway";
 import { useNavigate } from "@tanstack/react-router";
 import { plural, part, T, useGT } from "gt-react";
 import {
@@ -67,10 +71,8 @@ export function SidebarAccountMenu() {
   const { accounts } = useLibraosTeamAccounts();
 
   const gatewayAccount = gateway.data?.account ?? null;
-  const account = sidebarAccount(
-    gateway.environmentId === null ? null : libraosConnection(gateway),
-    gatewayAccount,
-  );
+  const connection = gateway.environmentId === null ? null : libraosConnection(gateway);
+  const account = sidebarAccount(connection, gatewayAccount);
   const connected =
     account.kind === "account" || account.kind === "apiKey" || account.kind === "unnamed";
   const signedIn = connected ? libraosSignedInAs(gatewayAccount, credits.data) : null;
@@ -99,6 +101,8 @@ export function SidebarAccountMenu() {
   const teamLine = team === null ? null : `${team.name} · ${teamWords.role(team)}`;
   const details = teamLine ?? [workspace, role].filter((detail) => detail !== null).join(" · ");
   const rejected = connected && account.rejected;
+  // A key can also be refused for what it may not do (403), which no new sign-in changes.
+  const ended = connection?.kind === "rejected" && isLibraosSignInEndedError(connection.reason);
   const current = connected ? (accounts?.find((a) => a.current) ?? null) : null;
   // Never who pays (core#2010): only that an account in use takes no models.
   const payer =
@@ -159,6 +163,11 @@ export function SidebarAccountMenu() {
     to();
   };
   const openAccountCard = () => void navigate({ to: "/settings/account", hash: "libraos-credits" });
+  const startSignIn = go(() => {
+    // Started in the click: the web build may only open the sign-in tab here.
+    void signIn.start();
+    openAccountCard();
+  });
   const openTeams = (to: "all" | "invite" | "new") => {
     if (isMobile) setOpenMobile(false);
     void navigate({
@@ -245,13 +254,25 @@ export function SidebarAccountMenu() {
             {planLine === null ? null : <p className="text-muted-foreground">{planLine}</p>}
             {payer === null ? null : <p className="text-muted-foreground">{payer}</p>}
             {rejected ? (
-              <p className="text-warning-foreground">{gt`Gateway key rejected`}</p>
+              <p className="text-warning-foreground">
+                {!ended
+                  ? gt`Gateway key rejected`
+                  : account.kind === "apiKey"
+                    ? gt`LibraOS no longer accepts this API key. Sign in to use LibraOS models.`
+                    : gt`Your LibraOS sign-in has ended. Sign in again to use LibraOS models.`}
+              </p>
             ) : null}
           </div>
           {connected && accounts !== null ? (
             <SidebarTeamsMenu accounts={accounts} onNavigate={openTeams} />
           ) : null}
           <MenuSeparator />
+          {ended ? (
+            <MenuItem disabled={!signIn.canChange} onClick={startSignIn}>
+              <LogInIcon />
+              {account.kind === "apiKey" ? gt`Sign in to LibraOS` : gt`Sign in again`}
+            </MenuItem>
+          ) : null}
           {ownsAccount ? (
             <MenuItem
               onClick={go(() => void navigate({ to: "/settings/account", hash: "libraos-plans" }))}
@@ -311,13 +332,7 @@ export function SidebarAccountMenu() {
           {account.kind === "signedOut" ? (
             <>
               <MenuSeparator />
-              <MenuItem
-                onClick={go(() => {
-                  // Started in the click: the web build may only open the sign-in tab here.
-                  void signIn.start();
-                  openAccountCard();
-                })}
-              >
+              <MenuItem onClick={startSignIn}>
                 <LogInIcon />
                 {gt`Sign in to LibraOS`}
               </MenuItem>

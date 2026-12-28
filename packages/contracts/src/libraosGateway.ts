@@ -216,6 +216,31 @@ export function libraosCreditsRefusal(
   return null;
 }
 
+// The key the app got with the sign-in is no longer accepted (401), or the server's own relay has
+// none left to send. Each agent words the failed turn its own way: some keep the Gateway's body or
+// its message, Claude Code can say only "Invalid API key", and some keep only the status.
+const SIGN_IN_ENDED =
+  /\binvalid_api_key\b|\bThis API key is not valid\b|\bInvalid API key\b|\bSign in to LibraOS in LibraOS Next\b|\bunexpected status 401\b|\bAPI Error: 401\b|\banswered HTTP 401\b/i;
+// The relay's own token for one agent, which ends with that agent's session and not with a sign-in.
+const RELAY_TOKEN_ENDED = /\bLibraOS Next token is missing or has ended\b/i;
+
+/** LibraOS no longer accepts the app's key, whatever words the refusal; for text known to be its. */
+export const isLibraosSignInEndedError = (error: string): boolean =>
+  SIGN_IN_ENDED.test(error) && !RELAY_TOKEN_ENDED.test(error);
+
+/**
+ * Whether a failed turn on a LibraOS Gateway agent says that the LibraOS sign-in has ended. Never
+ * for an agent on the person's own sign-in, key or gateway, whose text stays as it came.
+ */
+export const libraosSignInEnded = (
+  instanceId: string | null | undefined,
+  error: string | null | undefined,
+): boolean =>
+  error != null &&
+  instanceId != null &&
+  isLibraosGatewayInstanceId(instanceId) &&
+  isLibraosSignInEndedError(error);
+
 /** The code of a turn the Gateway refused because the plan runs its model in another agent. */
 export const AGENT_NOT_ALLOWED_CODE = "agent_not_allowed";
 /** The code of a turn the agent itself refused because its list lacks the model. */
