@@ -1,21 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  AgentdCommandError,
-  type AgentdHandoffId,
-  type AgentdProgressEvent,
-  type AgentdTask,
-  type AgentdTaskRow,
-  type AgentdWorkerTool,
+import type {
+  AgentdHandoffId,
+  AgentdProgressEvent,
+  AgentdTask,
+  AgentdTaskRow,
 } from "@t3tools/contracts/agentd";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import { isUntrustedProblem } from "@t3tools/shared/agentdThreadTask";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { BotIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import * as Schema from "effect/Schema";
 import { use, useEffect, useRef, useState } from "react";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -25,7 +21,6 @@ import {
   agentdEnvironment,
   useAgentdCommands,
   useAgentdLiveTask,
-  useAgentdStatus,
   useAgentdTask,
   useAgentdTaskProgress,
   useAgentdTasks,
@@ -38,7 +33,7 @@ import { TimelineRowCtx, type TimelineRow } from "../chat/timelineRowContext";
 import { openBackgroundTasks } from "../chat/useRightPanelActions";
 import { Button } from "../ui/button";
 import { useAmountsHidden, useReasonText } from "./amounts";
-import { RecheckTaskButton, StopTaskButton, workerName } from "./AgentdBackgroundTaskRow";
+import { RecheckTaskButton, StopTaskButton } from "./AgentdBackgroundTaskRow";
 import {
   agentdTaskLink,
   finishedAgentdTaskLabel,
@@ -46,10 +41,10 @@ import {
   queuedAgentdTaskWait,
   runningAgentdTaskLabel,
 } from "./backgroundTasks.logic";
-import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { placementLine } from "./cloudRouting.logic";
 import { CloudTaskReviewDialog } from "./CloudTaskReview";
 import { ExternalLinkButton } from "./GitHubAppInstall";
+import { RefusedStartReason, RetryStartButton } from "./RefusedStart";
 import { budgetWithoutDollars } from "./startTask.logic";
 import { useTaskDirectory } from "./taskPlan";
 import {
@@ -66,8 +61,6 @@ import {
   type ThreadTaskFix,
 } from "./threadTaskCard.logic";
 import { useCloudRouting } from "./useCloudRouting";
-
-const isCommandError = Schema.is(AgentdCommandError);
 
 /** The card under the agent's handoff_offer, or Hand to a worker's notice, in a thread's timeline. */
 export function ThreadTaskTimelineRow({
@@ -226,7 +219,7 @@ export function ThreadTaskCard({
       aria-label={gt`Task handed to a worker`}
       data-agentd-task={id}
       data-phase={phase}
-      className="flex min-w-0 items-start gap-2 rounded-lg border border-border/60 bg-muted/30 p-2.5 text-xs"
+      className="flex min-w-0 items-start gap-2 rounded-lg border border-border/60 bg-muted/30 p-2.5 text-xs outline-none focus:border-ring focus:ring-1 focus:ring-inset focus:ring-ring"
     >
       <BotIcon aria-hidden className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -438,68 +431,6 @@ export function ThreadTaskCard({
   );
 }
 
-/** Why Engine refused to start it, by Engine's code: its own words can name folders. */
-function RefusedStartReason({
-  code,
-  worker,
-}: {
-  readonly code: string | undefined;
-  readonly worker: string | null;
-}) {
-  const tool = workerName(worker);
-  switch (code) {
-    case "folder_not_trusted":
-      return <T>Claude Code needs your permission to work in this project before it can start.</T>;
-    case "codex_sandbox_read_only":
-      return (
-        <T>
-          Codex may only read files here, and this task has to change some. Once Codex may write in
-          this project, the task starts by itself.
-        </T>
-      );
-    case "codex_not_approved":
-      return (
-        <T>
-          Codex isn’t connected to LibraOS Engine on this machine. Once it is, the task starts by
-          itself.
-        </T>
-      );
-    case "provider_not_bound":
-      return (
-        <T>
-          The model provider this task uses isn’t set up. Set it up in{" "}
-          <Link to="/settings/workers" hash="worker-providers" className="underline">
-            Settings → Workers
-          </Link>
-          , and the task starts by itself.
-        </T>
-      );
-    case "not_signed_in":
-      if (tool === null) break;
-      return (
-        <T>
-          <Var>{tool}</Var> isn’t signed in on this machine. Sign in to it, and the task starts by
-          itself.
-        </T>
-      );
-    case "parent_not_started":
-      return (
-        <T>
-          This task builds on another one that hasn’t finished. It starts by itself once that one is
-          done.
-        </T>
-      );
-    case "parent_closed":
-      return (
-        <T>
-          The task this one builds on ended with nothing to build on, so this one won’t start.
-          Cancel it, or ask for the work again as a task of its own.
-        </T>
-      );
-  }
-  return <T>The worker couldn’t start. Details has the reason.</T>;
-}
-
 /** The run's last steps, newest at the bottom, kept in view unless the person scrolled up. */
 function TaskProgressList({ events }: { readonly events: ReadonlyArray<AgentdProgressEvent> }) {
   const gt = useGT();
@@ -591,7 +522,7 @@ function FixButton({
     case "trust-folder":
       return (
         <RetryStartButton
-          threadRef={threadRef}
+          environmentId={threadRef.environmentId}
           id={id}
           worker={worker}
           trust
@@ -600,115 +531,18 @@ function FixButton({
       );
     case "retry":
       return (
-        <RetryStartButton threadRef={threadRef} id={id} worker={worker} onError={onRetryError} />
+        <RetryStartButton
+          environmentId={threadRef.environmentId}
+          id={id}
+          worker={worker}
+          onError={onRetryError}
+        />
       );
     case "recheck":
       return <RecheckTaskButton id={id} environmentId={threadRef.environmentId} />;
     case "pull":
       return <PullToLocalButton threadRef={threadRef} id={id} />;
   }
-}
-
-const isWorker = (value: string | null): value is AgentdWorkerTool =>
-  value === "claude" ||
-  value === "codex" ||
-  value === "opencode" ||
-  value === "pi" ||
-  value === "antigravity";
-
-/**
- * Retry, or Trust and start: a refused untrusted folder asks before Claude Code may work there, then
- * starts this task; Engine starts the others that waited for it. Trust asks unless the checkout
- * itself is trusted, as a parent's trust may not reach the worker's worktree. Retry reports why it failed, so the card can offer Trust for it.
- */
-function RetryStartButton({
-  threadRef,
-  id,
-  worker,
-  trust = false,
-  onError,
-}: {
-  readonly threadRef: ScopedThreadRef;
-  readonly id: AgentdHandoffId;
-  readonly worker: string | null;
-  readonly trust?: boolean;
-  readonly onError?: (error: string | null) => void;
-}) {
-  const gt = useGT();
-  const resolve = useMessages();
-  const { environmentId } = threadRef;
-  const canStart = useAtomValue(agentdEnvironment.retryStart.permissionAtom(environmentId));
-  const defaultWorker = useAgentdStatus(environmentId).data?.defaultWorker ?? null;
-  const { retryStart } = useAgentdCommands();
-  const task = useAgentdTask(id, environmentId).data;
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const reasonText = useReasonText();
-  const [folder, setFolder] = useState<string | null>(null);
-  if (!canStart) return null;
-  const chosen: AgentdWorkerTool = isWorker(worker) ? worker : (defaultWorker ?? "claude");
-
-  const fail = (message: string, shown = message) => {
-    setError(shown);
-    // Trust stays offered after a failure of its own.
-    if (!trust) onError?.(message);
-  };
-
-  const start = async (trustedFolder?: string) => {
-    setFolder(null);
-    setPending(true);
-    setError(null);
-    const result = await retryStart({
-      environmentId,
-      input: {
-        id,
-        action: task?.parked !== undefined ? "parked" : "queued",
-        worker: chosen,
-        ...(trustedFolder ? { trustedFolder } : {}),
-        ...(trust ? { confirmTrust: true as const } : {}),
-      },
-    });
-    setPending(false);
-    if (result._tag === "Failure") {
-      const failure = squashAtomCommandFailure(result);
-      if (isCommandError(failure) && failure.untrustedFolder !== undefined) {
-        setFolder(failure.untrustedFolder);
-        return;
-      }
-      fail(formatEnvironmentQueryError(result.cause, resolve));
-      return;
-    }
-    if (!result.value.started) {
-      // Engine's own words can name folders: the task's Details have them.
-      const plain = gt`LibraOS Engine could not start the task.`;
-      fail(result.value.note ?? plain, plain);
-      return;
-    }
-    onError?.(null);
-  };
-
-  return (
-    <>
-      <Button
-        size="xs"
-        variant={trust ? "default" : "outline"}
-        disabled={pending}
-        onClick={() => void start()}
-      >
-        {trust ? <T>Trust and start</T> : <T>Retry</T>}
-      </Button>
-      {error ? (
-        <span role="alert" className="wrap-anywhere text-destructive">
-          {reasonText(error)}
-        </span>
-      ) : null}
-      <ClaudeTrustDialog
-        folder={folder}
-        onTrust={() => void start(folder ?? undefined)}
-        onCancel={() => setFolder(null)}
-      />
-    </>
-  );
 }
 
 /**

@@ -57,6 +57,23 @@ type Details = Pick<
 const START_GRACE_MS = 2 * 60 * 1000;
 
 /**
+ * Engine refused to start it here and says why. It lists such a task as "blocked" and
+ * "input-required" too, but no worker is there to answer. Only while offered, as the details can be
+ * older than the row.
+ */
+export function isRefusedStart(
+  row: Pick<Row, "state" | "workerRunning" | "runsOn">,
+  details: Pick<Details, "startProblem" | "startProblemCode"> | null,
+): boolean {
+  return (
+    row.runsOn !== "cloud" &&
+    row.state === "offered" &&
+    !row.workerRunning &&
+    (details?.startProblemCode !== undefined || isUntrustedProblem(details?.startProblem))
+  );
+}
+
+/**
  * not-started: offered here with no worker after the grace, or at once when Engine says why it
  * didn't start. stopped: offered again after a worker claimed it, left changes or failed its check,
  * so Retry would drop its work. waiting: a worker waits for a person.
@@ -68,15 +85,8 @@ export function threadTaskPhase(
 ): ThreadTaskPhase {
   if (row === null) return "starting";
   if (isFinishedAgentdTask(row.state) || threadTaskEnded(row)) return "ended";
-  // Engine lists a refused start as "blocked" and "input-required" too: no worker is there to
-  // answer. Only while offered, as the details can be older than the row.
-  const refused =
-    row.runsOn !== "cloud" &&
-    row.state === "offered" &&
-    !row.workerRunning &&
-    (details?.startProblemCode !== undefined || isUntrustedProblem(details?.startProblem));
   if (
-    (!refused &&
+    (!isRefusedStart(row, details) &&
       (row.workerState === "blocked" ||
         row.workerState === "waiting_answer" ||
         row.a2aState === "input-required" ||

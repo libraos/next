@@ -2,15 +2,24 @@ import "~/index.css";
 
 import { RegistryProvider } from "@effect/atom-react";
 import type { AgentdTask, AgentdTaskProgress, AgentdTaskRow } from "@t3tools/contracts/agentd";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
+import type { LegendListRef } from "@legendapp/list/react";
+import { type ComponentProps, useRef } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page } from "vite-plus/test/browser";
 
 import { fakeTimers, render } from "../../../test/render";
+import { useRightPanelStore } from "../../rightPanelStore";
+import { MessagesTimeline } from "../chat/MessagesTimeline";
+import { backgroundWorkNowItems } from "../chat/ThreadActivityBanners";
+import { ThreadNow } from "../chat/ThreadNow";
+import { useTimelineFollow } from "../chat/useTimelineFollow";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { ThreadTaskCard } from "./ThreadTaskCard";
+import { useShowRefusedTask } from "./useShowRefusedTask";
 
 const state = vi.hoisted(() => ({
   row: null as AgentdTaskRow | null,
@@ -47,6 +56,7 @@ vi.mock("../../lib/agentdState", async () => {
       return { data: id === null ? null : state.progress, error: null };
     },
     useAgentdStatus: () => ({ data: { defaultWorker: "claude" } }),
+    useThreadPlaceholders: () => null,
     useAgentdCommands: () => ({
       stopTask: vi.fn(),
       retryStart: state.retryStart,
@@ -629,3 +639,159 @@ it("shows no changes line for a task Engine counted none for", async () => {
     .element(screen.getByRole("button", { name: /^Review changes/ }))
     .not.toBeInTheDocument();
 });
+
+type Entries = ComponentProps<typeof MessagesTimeline>["timelineEntries"];
+const ignore = () => {};
+
+/** The thread's end as ChatView wires it: its timeline, then the line that waits on the person. */
+function WaitingThread({
+  threadRef,
+  entries,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly entries: Entries;
+}) {
+  const listRef = useRef<LegendListRef | null>(null);
+  const routeThreadKey = `${threadRef.environmentId}:${threadRef.threadId}`;
+  const follow = useTimelineFollow({
+    legendListRef: listRef,
+    composerTimelineInset: 0,
+    routeThreadKey,
+    activeThreadKey: routeThreadKey,
+    isServerThread: false,
+    detailLoaded: false,
+    conversationRows: [],
+    workRows: [],
+    threadStatus: "live",
+    activeActivityRun: null,
+    activeRunningTurnId: null,
+    timelineEntries: entries,
+    timelineAnchorMessageId: null,
+    setTimelineAnchor: ignore,
+  });
+  const onShowRefusedTask = useShowRefusedTask({
+    threadRef,
+    refusedTasks: [{ id: ID, untrusted: true, at: "2026-12-28T01:00:00.000Z" }],
+    listRef,
+    releaseFollow: follow.releaseFollow,
+  });
+  return (
+    <div className="w-[640px]">
+      <div className="relative flex h-80 flex-col">
+        <MessagesTimeline
+          isWorking={false}
+          canOperateThread
+          listRef={listRef}
+          latestRun={null}
+          turnDiffSummaries={[]}
+          runs={[]}
+          routeThreadKey={routeThreadKey}
+          onOpenThread={ignore}
+          supportsConversationRollback={false}
+          onRevertToTurnCount={ignore}
+          isRevertingCheckpoint={false}
+          onImageExpand={ignore}
+          activeThreadEnvironmentId={threadRef.environmentId}
+          markdownCwd={undefined}
+          resolvedTheme="light"
+          timestampFormat="locale"
+          workspaceRoot={undefined}
+          anchorMessageId={null}
+          onAnchorReady={ignore}
+          onAnchorSizeChanged={ignore}
+          contentInsetEndAdjustment={0}
+          emptyPlaceholderInset={0}
+          timelineEntries={entries}
+          liveFollowEnabled={follow.timelineLiveFollowEnabled}
+          onIsAtEndChange={follow.onIsAtEndChangeStable}
+          onViewportAttach={follow.attachTimelineViewport}
+        />
+      </div>
+      <ThreadNow
+        work={null}
+        goal={null}
+        attention={
+          backgroundWorkNowItems({
+            ...threadRef,
+            locale: "en",
+            tasks: [
+              {
+                taskId: "agentd-refused:trust",
+                kind: "command",
+                description: "Let Claude Code work in this project",
+                needsUserAction: true,
+              },
+            ],
+            turnItems: [],
+            stopDisabled: false,
+            stopping: false,
+            onStop: async () => undefined,
+            onOpenThread: ignore,
+            onShowRefusedTask,
+          }).userAction
+        }
+      />
+    </div>
+  );
+}
+
+it.each([true, false])(
+  "leads from the waiting line's Details to where the task starts (card in the thread: %s)",
+  async (hasCard) => {
+    state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
+    state.task = task({
+      runsOn: "local",
+      state: "offered",
+      startProblem: "Claude Code does not trust /work/new-repo",
+      startProblemCode: "folder_not_trusted",
+    });
+    state.route = route();
+    // Its own thread: the timeline remembers where each one was left.
+    const ref = { ...threadRef, threadId: ThreadId.make(`refused-thread-${hasCard}`) };
+    const at = "2026-12-28T01:00:00.000Z";
+    const messages = Array.from({ length: 30 }, (_, index) => ({
+      id: `message-${index}`,
+      kind: "message" as const,
+      createdAt: at,
+      message: {
+        id: MessageId.make(`message-${index}`),
+        role: "assistant" as const,
+        text: `Answer ${index}`,
+        runId: null,
+        createdAt: at,
+        updatedAt: at,
+        streaming: false,
+      },
+    }));
+    const card = {
+      id: "card",
+      kind: "agentd-task" as const,
+      createdAt: at,
+      runId: null,
+      offer: { id: ID },
+    };
+    const entries = (hasCard ? [card, ...messages] : messages) as Entries;
+    await using screen = await render(
+      <RegistryProvider>
+        <WaitingThread threadRef={ref} entries={entries} />
+      </RegistryProvider>,
+    );
+    await expect.element(screen.getByText("Answer 29")).toBeInViewport();
+    const trust = screen.getByRole("button", { name: "Trust and start" });
+    expect(trust.query()).toBeNull();
+
+    await screen.getByRole("button", { name: "Details", exact: true }).click();
+
+    const panel = () => JSON.stringify(useRightPanelStore.getState().byThreadKey);
+    if (hasCard) {
+      await expect.element(trust).toBeInViewport();
+      await expect
+        .element(screen.getByRole("region", { name: "Task handed to a worker" }))
+        .toHaveFocus();
+      expect(panel()).not.toContain("background-tasks");
+    } else {
+      await vi.waitFor(() => expect(screen.router?.state.location.hash).toBe(`agentd-task-${ID}`));
+      expect(panel()).toContain("background-tasks");
+    }
+  },
+);

@@ -107,7 +107,9 @@ attention** and the chat that handed it off waits for you: **Trust and start** t
 itself, even when a folder above it is already trusted, and starts that task. Other tasks waiting for
 the same folder may start by themselves afterwards; if one still waits, start it from its own card. A
 task that builds on an unfinished one keeps waiting. For any other start problem, the card says
-what it needs, and **Retry** tries again where that can help.
+what it needs, and **Retry** tries again where that can help. The task's row in **Background tasks**
+says and offers the same, and **Details** on the chat's **Waiting on you** line takes you to the card
+or that row.
 
 When two sessions work in the same folder at once, a handed-off task can miss its
 card; it still shows with your background tasks. If LibraOS Engine refuses a hand-off, the session

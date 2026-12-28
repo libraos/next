@@ -30,7 +30,13 @@
 - `apps/web/src/components/ThreadNotificationCoordinator.tsx`: tell a refused task at first sight, and close its alert when the wait ends.
 - `apps/web/src/components/ThreadNotificationCoordinator.badge.browser.test.ts`: its test.
 - `apps/web/src/components/backgroundThreadAnnouncement.ts`: give such a wait its id.
-- `apps/web/src/components/chat/ThreadActivityBanners.tsx`: no Stop where only a refused task waits.
+- `apps/web/src/components/chat/ThreadActivityBanners.tsx`: no Stop where only a refused task waits, and its Details leads to the task's card or its Background tasks row.
+- `apps/web/src/components/chat/BackgroundWorkDetails.tsx`: a refused task listed among other waits leads there too.
+- `apps/web/src/components/chat/BackgroundWorkDetails.browser.test.tsx`: pass that action.
+- `apps/web/src/components/chat/useThreadLifecycle.tsx`: hand that action to the waiting line.
+- `apps/web/src/components/chat/useThreadLifecycle.browser.test.tsx`: pass that action.
+- `apps/web/src/components/chat/useTimelineFollow.ts`: `releaseFollow`, so the timeline stays on the card it was led to.
+- `apps/web/src/components/ChatView.tsx`: make that action from the thread's refused tasks and its timeline.
 - `apps/web/src/components/onboarding/WelcomePage.tsx`: ask for trust once after a project is added.
 - `apps/web/src/hooks/useNewProject.ts`: ask for trust once after a project is added.
 - `apps/web/src/hooks/useOpenLocalWorkspace.ts`: ask for trust once after a project is added.

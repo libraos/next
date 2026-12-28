@@ -106,6 +106,7 @@ import { type RunOnEnd, useRunOnTarget } from "./agentd/cloudRun";
 import { useCanContinueInCloud } from "./agentd/cloudSwitch";
 import { ContinueInCloudStrip } from "./agentd/ContinueInCloud";
 import { useRunOnSend } from "./agentd/useRunOnSend";
+import { useShowRefusedTask } from "./agentd/useShowRefusedTask";
 import { dictatedSend, useCloudMachine } from "./agentd/cloudWake";
 import {
   returnSend,
@@ -2724,6 +2725,7 @@ export default function ChatView(props: ChatViewProps) {
   };
 
   const {
+    releaseFollow,
     showScrollToBottom,
     timelineLiveFollowEnabled,
     onComposerPageScrollKeyDownStable,
@@ -3082,6 +3084,12 @@ export default function ChatView(props: ChatViewProps) {
     onDiffPanelOpen,
   });
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
+  const showRefusedTask = useShowRefusedTask({
+    threadRef: activeThreadRef,
+    refusedTasks: serverProjection?.thread.agentdRefusedTasks,
+    listRef: legendListRef,
+    releaseFollow,
+  });
   const {
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
@@ -3121,6 +3129,7 @@ export default function ChatView(props: ChatViewProps) {
     runIsLive: (isWorking && activeRuntime?.status !== "waiting") || phase === "connecting",
     pendingBackgroundTasks,
     turnItems: backgroundWorkTurnItems,
+    onShowRefusedTask: showRefusedTask,
     activePendingApproval,
     activePendingUserInput,
     localCheckoutBranchMismatch,

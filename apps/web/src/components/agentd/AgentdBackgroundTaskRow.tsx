@@ -53,11 +53,14 @@ import {
   queueBlockLabel,
   queuedAgentdTaskWait,
   runningAgentdTaskLabel,
+  workerName,
 } from "./backgroundTasks.logic";
+import { RefusedStartNotice } from "./RefusedStart";
 import { StartQueuedTaskMenu } from "./StartQueuedTaskMenu";
 import { canContinueLocally, placementLabel, routeReasonText } from "./cloudRouting.logic";
 import { toastManager } from "../ui/toast";
 import { budgetDollarLimit, budgetMinutes } from "./startTask.logic";
+import { isRefusedStart } from "./threadTaskCard.logic";
 
 function AgentdTaskLocation({ location }: { readonly location: AgentdRunsOn }) {
   switch (location) {
@@ -67,21 +70,6 @@ function AgentdTaskLocation({ location }: { readonly location: AgentdRunsOn }) {
       return <T>Team node</T>;
     case "cloud":
       return <T>Cloud Worker</T>;
-  }
-}
-
-export function workerName(tool: string | null): string | null {
-  switch (tool) {
-    case "claude":
-      return "Claude Code";
-    case "codex":
-      return "Codex";
-    case "opencode":
-      return "opencode";
-    case "pi":
-      return "Pi";
-    default:
-      return tool;
   }
 }
 
@@ -818,7 +806,11 @@ export function AgentdBackgroundTaskRow(props: {
         ) : null
       }
       notice={
-        githubRefusal === undefined ? null : (
+        githubRefusal === undefined ? (
+          task !== null && !cloud && isRefusedStart(row, task) ? (
+            <RefusedStartNotice row={row} task={task} environmentId={environmentId} />
+          ) : null
+        ) : (
           <CloudGitHubRefusal
             environmentId={environmentId}
             reason={githubRefusal}
