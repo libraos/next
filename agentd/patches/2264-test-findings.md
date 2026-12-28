@@ -28,7 +28,7 @@ What a reader of the code would not guess:
 - **The raw text stays one press away**, and a request id in it stays in view.
 - **A key can be refused for what it may not do** (403). The menu then says "Gateway key rejected" as before.
 - **The server starts the sign-in only over a key the Gateway says is revoked** (401), which it asks at the click. A key that works, one refused for what it may not do (403), or one nobody can check keeps "already connected". The old connection stays until the new one stands.
-- **Another person's sign-in over a revoked key ends the remote access of the one before**, as the sign-out it took until now did. The same person's stays.
+- **Another person's sign-in over a revoked key first ends the remote access of the one before**, as the sign-out it took until now did. The same person's stays. When some of it can't be ended (the relay settings, a phone's session, what is published to their phones), the sign-in fails, the old connection stays, and the next try goes on with what is left. A sign-out still goes through when a phone's session can't be ended, as before.
 - **In a Cloud workspace the sign-in is this computer's**, which hands the workspace its key.
 - **The phone apps keep the raw text.** They have no LibraOS sign-in to offer.
 

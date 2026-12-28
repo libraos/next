@@ -79,6 +79,7 @@ import {
 } from "../agentd/GatewayMcp.ts";
 import { EnvironmentAuth } from "../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { PUBLISH_AGENT_ACTIVITY_SECRET } from "../cloud/config.ts";
 import { getOrCreateEnvironmentKeyPairFromSecretStore } from "../cloud/environmentKeys.ts";
 import * as ServerConfig from "../config.ts";
 import {
@@ -1288,6 +1289,24 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     else yield* probeMcp(kept.key);
   });
 
+  // Signing out of LibraOS also ends remote access through it, and the sessions of the phones that
+  // came in through the account; the person's off choice stays.
+  const endRemoteAccess = <E>(end: (sessionId: string) => Effect.Effect<unknown, E>) =>
+    FiberHandle.clear(relayRegistration).pipe(
+      Effect.andThen(forgetLibraosRelay(stateDir, end)),
+      withSecrets,
+    );
+  const endSession = (sessionId: string) =>
+    Option.isNone(auth)
+      ? Effect.void
+      : auth.value.revokeSession(AuthSessionId.make(sessionId)).pipe(Effect.asVoid);
+  // For another person's sign-in, which a sign-out would come before: unlike there, whatever can't
+  // be ended fails it, since it would be left on the next person's computer.
+  const endAccessOfLastAccount = endRemoteAccess(endSession).pipe(
+    Effect.andThen(secrets.remove(PUBLISH_AGENT_ACTIVITY_SECRET)),
+    Effect.catch(storageFailure("end the last account's remote access")),
+  );
+
   const connectKey = Effect.fn("LibraosGateway.connectKey")(function* (
     raw: string,
     account: StoredAccount | null,
@@ -1323,6 +1342,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
             : null;
         // Defaults only for a first sign-in, or one whose agents still wait to be added.
         const rekeyFrom = kept !== null && !kept.pending ? kept.key : null;
+        // Before the new key is used here, so that a failure leaves the last one connected.
+        if (
+          kept !== null &&
+          (yield* readAccount)?.email.toLowerCase() !== account?.email.toLowerCase()
+        ) {
+          yield* endAccessOfLastAccount;
+        }
         yield* fs
           .remove(handedFile, { force: true })
           .pipe(Effect.catch(storageFailure("forget the handed LibraOS Gateway key")));
@@ -1725,26 +1751,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     if (current !== null) yield* Fiber.interrupt(current.fiber);
   });
 
-  // Signing out of LibraOS also ends remote access through it, and the sessions of the phones that
-  // came in through the account; the person's off choice stays.
-  const endRemoteAccess = FiberHandle.clear(relayRegistration).pipe(
-    Effect.andThen(forgetLibraosRelay(stateDir)),
-    Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
-    Effect.tap((sessionIds) =>
-      Option.isNone(auth)
-        ? Effect.void
-        : Effect.forEach(
-            sessionIds,
-            (sessionId) =>
-              auth.value.revokeSession(AuthSessionId.make(sessionId)).pipe(Effect.ignore),
-            { discard: true },
-          ),
-    ),
-    Effect.catch(storageFailure("remove the relay settings")),
-  );
   const signOutLocal = (lastNotice: string | null) =>
     FiberSet.clear(cloudKeyCleanup).pipe(
-      Effect.andThen(endRemoteAccess),
+      Effect.andThen(
+        endRemoteAccess((session) => endSession(session).pipe(Effect.ignore)).pipe(
+          Effect.catch(storageFailure("remove the relay settings")),
+        ),
+      ),
       Effect.andThen(lock.withPermits(1)(removeLocal(lastNotice))),
       Effect.tap(
         settleCompany.pipe(
@@ -1858,7 +1871,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     signedIn: Extract<TokenAnswer, { readonly _tag: "Token" }>,
   ) {
     const { token, account } = signedIn;
-    const replaces = Option.isSome(yield* readKey);
     const current = yield* readAccount;
     const wanted = current?.accountId;
     // After a switch it is for the team connected now; approved in the browser for another one, it
@@ -1907,16 +1919,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       current.keyId !== created.id
     )
       yield* FiberSet.run(companySettling, revokeInCloud(token, current.keyId).pipe(Effect.ignore));
-    // As a sign-out before it would: the phones another person let in here are not this one's.
-    if (replaces && current?.email.toLowerCase() !== account.email.toLowerCase()) {
-      yield* endRemoteAccess.pipe(
-        Effect.catch((cause) =>
-          Effect.logWarning("LibraOS Gateway: the last account's remote access did not end", {
-            cause,
-          }),
-        ),
-      );
-    }
     // The sign-in stands whatever this answers: without the key, Cloud Workers ask for one.
     yield* turnOnCloudWorkers(token).pipe(
       Effect.catchCause((cause) =>
