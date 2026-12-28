@@ -95,8 +95,8 @@ export function threadTaskRefusedPrompt(task: {
 }): string {
   const one = task.ids.length === 1;
   const [subject, them, card] = one
-    ? [`task ${task.ids[0]}`, "it", "the task's card"]
-    : [`tasks ${task.ids.join(", ")}`, "them", "one of the tasks' cards"];
+    ? [`task ${task.ids[0]}`, "it", "the task's card in the web or desktop app"]
+    : [`tasks ${task.ids.join(", ")}`, "them", "one of the tasks' cards in the web or desktop app"];
   const [why, action] = task.untrusted
     ? [
         "Claude Code has not been allowed to work in this project's folder yet",
