@@ -89,7 +89,9 @@ function GitHubNotReady({
   const cwd = useModalReturnDirectory(environmentId);
   const asked = isLibraosJobApi(setup.setupUrl) && setup.githubAvailable === true;
   const state = useCloudGitHubAccess(cwd, asked ? environmentId : null).data?.state;
-  if (state === undefined || !isGitHubRefusal(state)) return null;
+  // With no chat behind the page only the account is known: where to install the app shows then.
+  const unknownRepository = cwd === null && state === "connected";
+  if (state === undefined || !(isGitHubRefusal(state) || unknownRepository)) return null;
   return (
     <div className="space-y-1.5 px-3 pb-3 sm:px-4">
       <p className="text-muted-foreground text-xs">

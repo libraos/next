@@ -281,3 +281,18 @@ it("offers to connect GitHub here when Cloud Workers can't reach the repository"
   await expect.element(screen.getByText(hint)).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Connect GitHub" })).toBeVisible();
 });
+
+it("offers to install the GitHub App when no chat says which repository is meant", async () => {
+  setup(CREDITS, {
+    ...ACCOUNT,
+    setupUrl: "https://cloud-api.libraos.com",
+    githubAvailable: true,
+  } as AgentdCloudSetup);
+  state.github = { state: "connected", login: "octo" } as AgentdCloudGitHubCheck;
+  await using screen = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+  );
+  await expect
+    .element(screen.getByText("Install the GitHub App on each repository", { exact: false }))
+    .toBeVisible();
+});
