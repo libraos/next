@@ -2110,6 +2110,7 @@ export const layer: Layer.Layer<
           : yield* cloudHandoffRule.value.forTurn({
               threadId: projection.thread.id,
               cwd: resolvedRuntimePolicy.cwd,
+              continued: run.ordinal > 1,
             });
       const userText = runTasksOn === undefined ? withOutput : `${withOutput}\n\n${runTasksOn}`;
       // A scheduled side session can leave the last visible answer outside the conversation we resume.

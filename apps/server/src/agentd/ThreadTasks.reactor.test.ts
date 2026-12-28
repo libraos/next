@@ -352,6 +352,7 @@ it.effect(
       assert.notInclude(message!.text, "/work/new-repo");
       assert.equal(message!.createdBy, "agent");
       assert.include(message!.notification?.summary, "Needs you");
+      assert.notInclude(message!.notification?.detail, TASK);
 
       // Started after the trust, then refused once more: that is news again.
       listed.current = [row("claimed", { ...local, workerRunning: true })];
@@ -398,6 +399,49 @@ it.effect("keeps the thread waiting on the person until its refused task starts"
     yield* tasks.check;
     assert.deepEqual(yield* waitsNoted, []);
   }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("shows a refused task as needing the person wherever threads are read anew", () => {
+  const { listed } = refusedHere();
+  return Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create:waiting"),
+      threadId,
+      projectId: ProjectId.make("project:task-card"),
+      title: "README",
+      modelSelection,
+      runtimeMode: "approval-required",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const waits = Effect.gen(function* () {
+      const shell = yield* projections.getThreadShell(threadId);
+      const listedShell = (yield* projections.getShellSnapshot()).threads.find(
+        ({ id }) => id === threadId,
+      );
+      // What the notifier of a phone reads when Next starts.
+      const aware = (yield* projections.getAgentAwarenessSnapshot(undefined, {
+        completedAfter: "2030-01-01T00:00:00.000Z",
+      })).threads.find(({ id }) => id === threadId);
+      return [shell, listedShell, aware].map(
+        (thread) => thread?.pendingBackgroundTasks?.some((task) => task.needsUserAction) ?? false,
+      );
+    });
+    assert.deepEqual(yield* waits, [false, false, false]);
+    yield* orchestrator.noteRefusedTasks({
+      threadId,
+      tasks: [{ id: TASK, untrusted: true, at: "2026-12-28T01:00:00.000Z" }],
+    });
+    assert.deepEqual(yield* waits, [true, true, true]);
+    yield* orchestrator.noteRefusedTasks({ threadId, tasks: [] });
+    assert.deepEqual(yield* waits, [false, false, false]);
+  }).pipe(Effect.provide(layerFor(listed)));
 });
 
 it.effect("tells a refusal later when the thread could not take the turn at first", () => {

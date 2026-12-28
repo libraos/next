@@ -6246,6 +6246,7 @@
   "bc67f00fee4e1d27": "sem verificação",
   "bd5324bc98d86ec6": "Orçamento",
   "8bcb2174415df170": "Resultado",
+  "4ffa1f21c54f5239": "O Claude Code ainda não tem permissão para trabalhar neste projeto. Escolha “Confiar e iniciar” no cartão da tarefa, no app web ou para computador.",
   "2336aeedb9bb9c14": "Nota",
   "562f55db46891945": "O LibraOS Engine não concluiu o comando.",
   "209ad3228229dad1": ["Salvar o workspace ", ["name"], "?"],

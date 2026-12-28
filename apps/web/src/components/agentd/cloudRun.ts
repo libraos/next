@@ -129,6 +129,7 @@ import { modelsLoad, readModelsThere, waitForModelsThere } from "./companyModel"
 import { gatewayLoads } from "./companyModel.logic";
 import { cloudFilesUnread, readCloudFiles, settleCloudFiles, useCloudFiles } from "./cloudFiles";
 import type { QueuedSendEnd } from "./cloudWake";
+import { askAddedProjectTrust } from "./projectTrust";
 import {
   listsOwnGateway,
   ownGatewayDefault,
@@ -813,6 +814,7 @@ async function ensureProjectOn(
     register: async (repo) => {
       const cwd = `${await homeOf(environmentId)}${checkoutFolder(repo)}`;
       const ref = await projectAt(environmentId, cwd, source.title);
+      void askAddedProjectTrust(ref);
       writeLocalStorageValue(
         CLOUD_CHECKOUTS_KEY,
         (checkouts) => ({ ...checkouts, [scopedProjectKey(ref)]: repo }),

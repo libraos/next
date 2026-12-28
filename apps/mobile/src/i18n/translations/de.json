@@ -6422,6 +6422,7 @@
   "bc67f00fee4e1d27": "keine Prüfung",
   "bd5324bc98d86ec6": "Budget",
   "8bcb2174415df170": "Ergebnis",
+  "4ffa1f21c54f5239": "Claude Code darf in diesem Projekt noch nicht arbeiten. Wähle in der Web- oder Desktop-App auf der Karte der Aufgabe „Vertrauen und starten“.",
   "2336aeedb9bb9c14": "Hinweis",
   "562f55db46891945": "LibraOS Engine hat den Befehl nicht abgeschlossen.",
   "209ad3228229dad1": ["Workspace ", ["name"], " speichern?"],

@@ -175,6 +175,19 @@ it.effect("keeps a resumed thread local when the key no longer has the budget sc
   }),
 );
 
+it.effect("tells a thread from before a restart once that tasks run on this machine now", () =>
+  Effect.gen(function* () {
+    world.signedIn = "auto";
+    world.setup = { ...world.setup, routeSetting: "local" };
+    const rule = yield* CloudHandoffRule;
+    const old = { threadId: ThreadId.make("thread:r1"), cwd: "/r", continued: true };
+    assert.include(yield* rule.forTurn(old), "earlier hand-off notes no longer apply");
+    assert.isUndefined(yield* rule.forTurn(old));
+    assert.isUndefined(yield* rule.forTurn({ threadId: ThreadId.make("thread:r2"), cwd: "/r" }));
+    world.setup = { ...world.setup, routeSetting: "auto" };
+  }).pipe(Effect.provide(layerFor())),
+);
+
 it.effect("still hands off when the signed-in read fails for another reason", () =>
   Effect.gen(function* () {
     const rule = yield* CloudHandoffRule;

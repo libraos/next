@@ -595,13 +595,18 @@ const make = Effect.gen(function* () {
   const tellThread = Effect.fn("ThreadTasks.tellThread")(function* (
     threadId: ThreadId,
     key: string,
-    compose: Effect.Effect<{ readonly text: string; readonly summary: string }>,
+    compose: Effect.Effect<{
+      readonly text: string;
+      readonly summary: string;
+      /** What the person reads, when it isn't the agent's own note. */
+      readonly detail?: string;
+    }>,
   ) {
     const { thread, run } = yield* latestRun(threadId);
     if (thread.deletedAt !== null || thread.lineage.relationshipToParent === "subagent")
       return "unfollowed" as const;
     if (thread.archivedAt !== null) return "held" as const;
-    const { text, summary } = yield* compose;
+    const { text, summary, detail = text } = yield* compose;
     const command = {
       type: "message.dispatch",
       commandId: CommandId.make(`command:${key}`),
@@ -612,7 +617,7 @@ const make = Effect.gen(function* () {
         source: { kind: "system" },
         outcome: "updated",
         summary,
-        detail: text,
+        detail,
       },
       attachments: [],
       ...(run === undefined ? {} : { modelSelection: run.modelSelection }),
@@ -834,6 +839,9 @@ const make = Effect.gen(function* () {
           summary: untrusted
             ? "Needs you: allow Claude Code to work in this project"
             : "Needs you: a task did not start",
+          detail: untrusted
+            ? "Choose Trust and start on the task’s card in the web or desktop app."
+            : "Open Details on the task’s card in the web or desktop app, then Retry.",
         }),
       ).pipe(
         Effect.catchTags({

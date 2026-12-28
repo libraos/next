@@ -103,7 +103,7 @@ worker starts. If it can't start, the session tells you, with a notification if 
 
 Claude Code works only in folders you trust. When you add a project and Claude Code starts your
 workers, the app asks once. If a task still meets an untrusted folder, its card shows **Needs
-attention**: **Trust and start** trusts the repository itself, even when a folder above it is already
+attention** and the chat that handed it off waits for you: **Trust and start** trusts the repository itself, even when a folder above it is already
 trusted, and starts every task waiting for it. A task that builds on an unfinished one keeps waiting.
 For any other start problem, **Details** has the reason and **Retry** tries again.
 

@@ -5808,6 +5808,7 @@
   "bc67f00fee4e1d27": "no check",
   "bd5324bc98d86ec6": "Budget",
   "8bcb2174415df170": "Result",
+  "4ffa1f21c54f5239": "Claude Code isn’t allowed to work in this project yet. Choose Trust and start on the task’s card in the web or desktop app.",
   "2336aeedb9bb9c14": "Note",
   "562f55db46891945": "LibraOS Engine didn’t finish the command.",
   "209ad3228229dad1": ["Save the workspace ", ["name"], "?"],

@@ -81,6 +81,8 @@ export class CloudHandoffRule extends Context.Service<
     readonly forTurn: (input: {
       readonly threadId: ThreadId;
       readonly cwd: string | null;
+      /** The thread had turns before this one. */
+      readonly continued?: boolean;
     }) => Effect.Effect<string | undefined>;
   }
 >()("t3/agentd/cloudHandoffRule") {}
@@ -148,7 +150,7 @@ const make = Effect.gen(function* () {
   });
 
   const forTurn: CloudHandoffRule["Service"]["forTurn"] = Effect.fn("CloudHandoffRule.forTurn")(
-    function* ({ threadId, cwd }) {
+    function* ({ threadId, cwd, continued = false }) {
       const setup = cwd === null ? null : yield* account(cwd);
       const setting = cwd === null ? null : yield* signedInSetting();
       const route = handoffRuleInput(setup, setting, null);
@@ -157,7 +159,9 @@ const make = Effect.gen(function* () {
           ? yield* githubReady(cwd)
           : null;
       const mode = handoffRuleMode({ ...route, githubReady: github });
-      const before = told.get(threadId);
+      // Before a restart it may have been told cloud: once more is harmless, a stale rule is not.
+      const before =
+        told.get(threadId) ?? (continued && setup?.routing === true ? "cloud" : undefined);
       told.set(threadId, mode);
       // A resumed provider thread can remember a cloud instruction from before Next restarted.
       if (setting === "missing_scope" || (before === "cloud" && mode === "local"))

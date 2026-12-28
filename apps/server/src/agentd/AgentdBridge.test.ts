@@ -2420,8 +2420,9 @@ describe("AgentdBridge", () => {
         worker_running: false,
         worker_note: `dispatch readiness: Claude Code does not trust ${repo}`,
       });
+      const UNLISTED = "hof-0000000003";
       const tasks = new Map<string, Record<string, unknown>>(
-        ["hof-0000000002", "hof-0000000001"].map((id) => [id, refused(id)]),
+        ["hof-0000000002", "hof-0000000001", UNLISTED].map((id) => [id, refused(id)]),
       );
       const sweeping = yield* Deferred.make<void>();
       const release = yield* Deferred.make<void>();
@@ -2430,7 +2431,10 @@ describe("AgentdBridge", () => {
         if (input.command === "git") return Effect.succeed(output(`${path.join(repo, ".git")}\n`));
         const [, verb, id = ""] = input.args;
         if (verb === "show") return Effect.succeed(output(JSON.stringify(tasks.get(id))));
-        if (verb === "list") return Effect.succeed(output(JSON.stringify([...tasks.values()])));
+        if (verb === "list")
+          return Effect.succeed(
+            output(JSON.stringify([...tasks.values()].filter((task) => task.id !== UNLISTED))),
+          );
         if (verb !== "dispatch") return Effect.succeed(output("{}"));
         dispatched.push(id);
         return Effect.gen(function* () {
@@ -2458,11 +2462,12 @@ describe("AgentdBridge", () => {
           bridge.retryStart({ id: "hof-0000000001", worker: "claude", action: "queued" }),
         ),
       );
-      yield* Effect.yieldNow;
+      // Another task's whole Retry runs meanwhile, so the first one had the time to start its own.
+      yield* bridge.retryStart({ id: UNLISTED, worker: "claude", action: "queued" });
       yield* Deferred.succeed(release, undefined);
       yield* Fiber.join(trust);
       yield* Fiber.join(retry);
-      expect(dispatched).toEqual(["hof-0000000002", "hof-0000000001"]);
+      expect(dispatched).toEqual(["hof-0000000002", "hof-0000000001", UNLISTED]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

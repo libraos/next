@@ -451,3 +451,11 @@ Limits: the shell is simulated, so a CLI's output is the simulator's reading of 
 2. From `evals/`, run `pnpm mcp-tool-use:trim-capture <claude|codex> <capture.json> mcp-tool-use/templates/<claude|codex>.json.gz`. It keeps only what `run.ts` reads, and removes user instructions, the user's own skills and agents, account ids, and home paths.
 3. Read the output for user data before you commit it: `zcat <file> | less`.
 4. Run the full eval on the old and new templates, and compare.
+
+## LibraOS Engine task cases
+
+`cases/engine-tasks.ndjson` covers code work a thread hands to a LibraOS Engine worker: a start refused because Claude Code does not trust the folder, a follow-up asked before the first task has a branch, and a healthy start as control. `setup.runTasksOn: "cloud"` puts this checkout's Run tasks on rule after the user's messages and lists Engine's `handoff_offer` and `handoff_show`; the message `{{refused:hof-…}}` is this checkout's note about a refused start.
+
+```sh
+pnpm mcp-tool-use --cases mcp-tool-use/cases/engine-tasks.ndjson --samples 3 --out runs/engine-tasks
+```
