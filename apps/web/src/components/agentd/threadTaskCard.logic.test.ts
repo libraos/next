@@ -63,6 +63,17 @@ describe("threadTaskPhase", () => {
     );
   });
 
+  it("is not started when Engine holds a refused start, and offers what clears it", () => {
+    const held = { ...row, state: "offered", workerRunning: false, workerState: "blocked" };
+    const refused = (startProblemCode: string) => {
+      const phase = threadTaskPhase(held, { ...details, startProblem: "No.", startProblemCode });
+      return [phase, ...fixes({ phase, startProblem: "No.", startProblemCode })];
+    };
+    expect(refused("folder_not_trusted")).toEqual(["not-started", "trust-folder"]);
+    expect(refused("provider_not_bound")).toEqual(["not-started", "retry"]);
+    expect(refused("parent_closed")).toEqual(["not-started"]);
+  });
+
   it("ends with a finished task or a final cloud job", () => {
     expect(threadTaskPhase({ ...row, state: "done", workerRunning: false }, details)).toBe("ended");
     expect(

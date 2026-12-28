@@ -78,13 +78,26 @@ export function threadTaskEndPrompt(task: ThreadTaskEnd): string {
   return `The LibraOS Engine task ${task.id} you handed off from this thread has ended (${facts.join(", ")}). Read it with \`handoff_show\`, then tell the user in a few plain lines what changed, whether its check passed, and what they can do next: Pull to local, Continue or Open pull request on the task's card, or ask you to fix what its check found. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, branch names, commits or git commands, and give no git or push advice, unless the user asks for them. Start no new task unless the user asks for one.`;
 }
 
-// Until Engine sends its reason code with the task (libraos/core#2262), its words are the reason.
+const UNTRUSTED_CODE = "folder_not_trusted";
+// An Engine from before its reason code (libraos/core#2262) says it only in words.
 const UNTRUSTED =
   /\bClaude Code (?:does not|doesn['’]t|has not|hasn['’]t) trust(?:ed)?\b|\bworkspace not trusted\b|\bnot trusted for Claude Code\b|\b(?:folder_not_trusted|claude_untrusted)\b/i;
 
-/** Claude Code won't work in the folder until the person trusts it; no other kind of trust. */
-export function isUntrustedProblem(problem: string | null | undefined): boolean {
+/**
+ * Claude Code won't work in the folder until the person trusts it; no other kind of trust. Engine's
+ * code decides when it sent one, its words only without.
+ */
+export function isUntrustedProblem(
+  problem: string | null | undefined,
+  code?: string | null,
+): boolean {
+  if (code != null) return code === UNTRUSTED_CODE;
   return problem != null && UNTRUSTED.test(problem);
+}
+
+/** It waits for the task it follows, so starting it again is refused until that one is dealt with. */
+export function waitsForParentTask(code: string | null | undefined): boolean {
+  return code === "parent_not_started" || code === "parent_closed";
 }
 
 /**

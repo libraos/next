@@ -7,6 +7,7 @@ import type {
   AgentdTaskRow,
 } from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { waitsForParentTask } from "@t3tools/shared/agentdThreadTask";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { CheckIcon } from "lucide-react";
@@ -723,6 +724,9 @@ export function AgentdBackgroundTaskRow(props: {
   const parked = !finished && !cloud ? task?.parked : undefined;
   const parkAction = parked ? task?.parkAction : undefined;
   const queueBlock = task?.queueBlock;
+  // Engine holds it for a cause the person can clear, so it can be started from here too.
+  const refused =
+    task?.startProblemCode !== undefined && !waitsForParentTask(task.startProblemCode);
   const status = { ...row, workerState: row.workerState ?? task?.workerState ?? null };
   const elapsedMs = useElapsedMs(queued ? null : task, live && task?.started != null);
   const showBudget = task !== null && !cloud && (!finished || task.started !== null);
@@ -825,11 +829,11 @@ export function AgentdBackgroundTaskRow(props: {
       action={
         !finished ? (
           <>
-            {(queued || (parked && row.state === "offered" && !row.workerRunning)) &&
+            {(queued || ((parked || refused) && row.state === "offered" && !row.workerRunning)) &&
             task?.startFolder &&
             parkAction === undefined &&
             task.queueBlock === undefined &&
-            (parked || worker === null) &&
+            (parked || refused || worker === null) &&
             pickup !== "recipient" &&
             pickup !== "remote" ? (
               <StartQueuedTaskMenu
@@ -877,7 +881,11 @@ export function AgentdBackgroundTaskRow(props: {
       {approvals.length > 0 ? (
         <TaskApprovals approvals={approvals} environmentId={environmentId} />
       ) : null}
-      {task && !cloud && !finished && task.workerState === "blocked" ? (
+      {task &&
+      !cloud &&
+      !finished &&
+      task.workerState === "blocked" &&
+      task.startProblemCode === undefined ? (
         <TaskWaiting task={task} />
       ) : null}
       {showBudget ? (

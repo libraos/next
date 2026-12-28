@@ -117,6 +117,13 @@ export const AgentdDoctorJson = Schema.Struct({
 });
 export type AgentdDoctorJson = typeof AgentdDoctorJson.Type;
 
+/** Why an offered task's worker can't start, while Engine holds the task for that cause. */
+const NotStartedJson = Schema.optionalKey(
+  Schema.NullOr(
+    Schema.Struct({ reason_code: NullableString, message: NullableString, since: NullableString }),
+  ),
+);
+
 export const AgentdHandoffListJsonRow = Schema.Struct({
   id: Schema.String,
   title: NullableString,
@@ -227,8 +234,7 @@ export const AgentdHandoffShowJson = Schema.Struct({
   dispatch_failed: Schema.optionalKey(Schema.NullOr(Schema.Union([Schema.Number, Schema.Boolean]))),
   /** When Engine tries a failed dispatch again by itself. */
   dispatch_retry_at: NullableString,
-  /** The task this one follows, whose branch it can build on. */
-  parent: NullableString,
+  not_started: NotStartedJson,
   history: Schema.optionalKey(
     Schema.NullOr(
       Schema.Array(
@@ -672,6 +678,10 @@ export const AgentdTask = Schema.Struct({
   queueBlock: Schema.optionalKey(Schema.String),
   /** While offered: why its local worker didn't start, from Engine's worker note or history. */
   startProblem: Schema.optionalKey(Schema.String),
+  /** Engine's code for that reason, such as folder_not_trusted; an older Engine sends none. */
+  startProblemCode: Schema.optionalKey(Schema.String),
+  /** When Engine recorded it: a later refusal for the same reason has another time. */
+  startProblemAt: Schema.optionalKey(Schema.String),
   /** Engine starts it again by itself, so nobody has to act on startProblem yet. */
   startRetries: Schema.optionalKey(Schema.Literal(true)),
   /** A worker claimed it or left changes on its branch: offered again, it started and stopped. */

@@ -283,6 +283,27 @@ describe("why an offered task's worker didn't start", () => {
     expect(offered({ history: history.slice(0, 4) }).startProblem).toBeUndefined();
   });
 
+  it("is Engine's own code and sentence where it sends them, not a park to release", () => {
+    const task = offered({
+      worker_state: "blocked",
+      worker_note: "readiness:folder",
+      parked: "waiting for readiness: folder",
+      not_started: {
+        reason_code: "folder_not_trusted",
+        message: "Not started: trust it.",
+        since: "t1",
+      },
+    });
+    expect(task).toMatchObject({
+      startProblem: "Not started: trust it.",
+      startProblemCode: "folder_not_trusted",
+      startProblemAt: "t1",
+    });
+    expect(task).not.toHaveProperty("parked");
+    expect(task).not.toHaveProperty("startRetries");
+    expect(offered({ not_started: { reason_code: "parent_not_started" } }).startRetries).toBe(true);
+  });
+
   it("is not kept once a worker has the task", () => {
     expect(
       agentdTask({ id: "hof-abc123", state: "claimed", worker_note: readiness }, null),

@@ -167,6 +167,7 @@ export function ThreadTaskCard({
     offer,
     route: routing.route,
     startProblem,
+    startProblemCode: task?.startProblemCode,
     retryError,
     check: task?.check ?? null,
     branch,
@@ -547,8 +548,8 @@ const isWorker = (value: string | null): value is AgentdWorkerTool =>
 
 /**
  * Retry, or Trust and start: a refused untrusted folder asks before Claude Code may work there, then
- * starts every task that waits for it. Trust asks unless the checkout itself is trusted, as a parent's trust may not reach the
- * worker's worktree. Retry reports why it failed, so the card can offer Trust for it.
+ * starts this task; Engine starts the others that waited for it. Trust asks unless the checkout
+ * itself is trusted, as a parent's trust may not reach the worker's worktree. Retry reports why it failed, so the card can offer Trust for it.
  */
 function RetryStartButton({
   threadRef,

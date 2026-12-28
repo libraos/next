@@ -78,7 +78,8 @@ function TaskDetail({ task }: { readonly task: AgentdTask }) {
         {task.verdict ? (
           <ListRowLayout label={gt`Result`} description={task.verdict.verdict} />
         ) : null}
-        {task.state === "offered" && isUntrustedProblem(task.startProblem) ? (
+        {task.state === "offered" &&
+        isUntrustedProblem(task.startProblem, task.startProblemCode) ? (
           <ListRowLayout
             label={gt`Needs attention`}
             description={gt`Claude Code isn’t allowed to work in this project yet. Choose Trust and start on the task’s card in the web or desktop app.`}

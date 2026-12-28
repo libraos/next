@@ -6,7 +6,11 @@ import type {
 } from "@t3tools/contracts/agentd";
 import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
-import { isUntrustedProblem, threadTaskEnded } from "@t3tools/shared/agentdThreadTask";
+import {
+  isUntrustedProblem,
+  threadTaskEnded,
+  waitsForParentTask,
+} from "@t3tools/shared/agentdThreadTask";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -40,6 +44,7 @@ type Details = Pick<
   | "parked"
   | "note"
   | "startProblem"
+  | "startProblemCode"
   | "budgetState"
   | "waitingFor"
   | "workerTool"
@@ -63,8 +68,10 @@ export function threadTaskPhase(
 ): ThreadTaskPhase {
   if (row === null) return "starting";
   if (isFinishedAgentdTask(row.state) || threadTaskEnded(row)) return "ended";
+  // Engine marks a refused start "blocked" too, with its code: no worker is there to answer.
+  const refused = details?.startProblemCode !== undefined && !row.workerRunning;
   if (
-    row.workerState === "blocked" ||
+    (row.workerState === "blocked" && !refused) ||
     row.workerState === "waiting_answer" ||
     row.a2aState === "input-required" ||
     row.a2aState === "auth-required" ||
@@ -128,6 +135,8 @@ export interface ThreadTaskFixInput {
   readonly route: Pick<LibraosCloudRoute, "upgradeUrl" | "creditsUrl" | "overageUrl"> | null;
   /** Why a local start failed, as Engine wrote it. */
   readonly startProblem: string | null;
+  /** Engine's code for that, when it sent one. */
+  readonly startProblemCode?: string | undefined;
   /** Why the card's own Retry failed. */
   readonly retryError?: string | null;
   /** The task's check command, which a stopped task can run again. */
@@ -164,10 +173,13 @@ export function threadTaskFixes(input: ThreadTaskFixInput): ThreadTaskFix[] {
       break;
   }
   if (input.phase === "not-started") {
-    // Trust starts the task itself, and every other one waiting for it: no Retry beside it.
-    if (isUntrustedProblem(input.startProblem) || isUntrustedProblem(input.retryError))
+    // Trust starts the task itself: no Retry beside it.
+    if (
+      isUntrustedProblem(input.startProblem, input.startProblemCode) ||
+      isUntrustedProblem(input.retryError)
+    )
       fixes.push({ kind: "trust-folder" });
-    else {
+    else if (!waitsForParentTask(input.startProblemCode)) {
       if (input.startProblem !== null && NO_AGENT.test(input.startProblem))
         fixes.push({ kind: "install-agent" });
       fixes.push({ kind: "retry" });

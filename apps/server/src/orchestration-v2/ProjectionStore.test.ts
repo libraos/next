@@ -15222,6 +15222,64 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       }),
   );
 
+  it.effect("finds threads that wait on a refused task by index, side chats too", () =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const sql = yield* SqlClient.SqlClient;
+      const at = "2026-12-28T00:00:00.000Z";
+      const waiting = [{ id: "hof-0000000001", untrusted: true, at }];
+      const cases: ReadonlyArray<readonly [string, object]> = [
+        ["thread:refused", { agentdRefusedTasks: waiting }],
+        ["thread:refused-side", { agentdRefusedTasks: waiting, sideChat: true }],
+        ["thread:refused-over", { agentdRefusedTasks: [] }],
+        ["thread:refused-named", { title: '"agentdRefusedTasks":[{' }],
+      ];
+      for (const [id, { sideChat, ...extra }] of cases as ReadonlyArray<
+        readonly [string, { sideChat?: boolean }]
+      >) {
+        const lineage = {
+          parentThreadId: null,
+          rootThreadId: id,
+          relationshipToParent: null,
+          ...(sideChat === undefined ? {} : { sideChat }),
+        };
+        yield* sql`
+          INSERT INTO orchestration_v2_projection_threads (
+            thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+            created_at, updated_at, payload_json
+          ) VALUES (${id}, 'project:refused', ${id}, 'codex', 'full-access', 'default', ${at}, ${at},
+            ${JSON.stringify({ title: id, lineage, ...extra })})
+        `;
+      }
+      assert.deepEqual((yield* store.listThreadsWithRefusedTasks).toSorted(), [
+        ThreadId.make("thread:refused"),
+        ThreadId.make("thread:refused-side"),
+      ]);
+
+      const traced = traceSqlStatements();
+      yield* store
+        .getAgentAwarenessSnapshot(undefined, { completedAfter: "2030-01-01T00:00:00.000Z" })
+        .pipe(Effect.withTracer(traced.tracer), Effect.ignoreCause);
+      const query = traced.statements.find((statement) => statement.includes("AS is_child"));
+      assert.isDefined(query);
+      const bound = query.replaceAll("?", "'2030-01-01T00:00:00.000Z'");
+      const candidates = yield* sql.unsafe<{ readonly thread_id: string }>(bound);
+      assert.includeMembers(
+        candidates.map((row) => row.thread_id),
+        ["thread:refused", "thread:refused-side"],
+      );
+      const plan = (yield* sql.unsafe<{ readonly detail: string }>(`EXPLAIN QUERY PLAN ${bound}`))
+        .map((row) => row.detail)
+        .join("\n");
+      assert.lengthOf(
+        plan.match(/SCAN waiting USING (?:COVERING )?INDEX agentd_projection_threads_refused/g) ??
+          [],
+        2,
+        plan,
+      );
+    }),
+  );
+
   it.effect(
     "pages multi-run history in bounded index steps without scanning older items or work payloads",
     () =>

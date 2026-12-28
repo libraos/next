@@ -119,4 +119,9 @@ describe("isUntrustedProblem", () => {
   ])("%s: %s", (problem, untrusted) => {
     expect(isUntrustedProblem(problem)).toBe(untrusted);
   });
+
+  it("goes by Engine's code when there is one", () => {
+    expect(isUntrustedProblem("Not started.", "folder_not_trusted")).toBe(true);
+    expect(isUntrustedProblem("Claude Code does not trust it", "parent_closed")).toBe(false);
+  });
 });

@@ -98,9 +98,7 @@ import type {
   AgentdSchedules,
 } from "@t3tools/contracts/agentdSchedules";
 import type { OrchestrationV2CommandOutputFrame } from "@t3tools/contracts/orchestrationV2";
-import { isUntrustedProblem } from "@t3tools/shared/agentdThreadTask";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -135,7 +133,6 @@ import {
   agentdArgs,
   agentdTicket,
   HANDOFF_PAGE_SIZE,
-  OFFERED_SWEEP_LIMIT,
   NO_ANSWER,
 } from "./agentdCommands.ts";
 import packageJson from "../../package.json" with { type: "json" };
@@ -1269,9 +1266,12 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   ) {
     const show = yield* readShow(id);
     const task = AgentdJson.agentdTask(show, taskViewer);
-    if (!parked && (AgentdJson.heldOffer(show) || AgentdJson.failedStart(show))) {
-      const folder = yield* directory(AgentdJson.queuedStartFolder(show));
-      return { held: true, folder, show } as const;
+    // Engine parks a refused start until its cause is gone; its own dispatch lifts that park.
+    if (
+      AgentdJson.refusedStart(show) ||
+      (!parked && (AgentdJson.heldOffer(show) || AgentdJson.failedStart(show)))
+    ) {
+      return { held: true, folder: yield* directory(AgentdJson.queuedStartFolder(show)) } as const;
     }
     if (task.parkAction === "unpark") {
       return yield* commandError(
@@ -1310,7 +1310,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     }
     if (task.queueBlock !== undefined) return yield* commandError(task.queueBlock);
     const folder = yield* directory(AgentdJson.queuedStartFolder(show));
-    if (folder !== null) return { held: false, folder, show } as const;
+    if (folder !== null) return { held: false, folder } as const;
     return yield* new AgentdCommandError({
       message: "No local checkout is available for this task.",
       notSetUp: false,
@@ -1318,98 +1318,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     });
   });
 
-  // A parent named by a task says nothing of whether its branch is there to build on yet.
-  const parentReady = Effect.fn("AgentdBridge.parentReady")(function* (
-    show: AgentdHandoffShowJson,
-    /** Also wants the branch here: a start nobody clicked never builds on a guess. */
-    checkout?: string,
-  ) {
-    const parent = show.parent?.trim();
-    if (!parent) return true;
-    const { state, branch } = AgentdJson.agentdTask(yield* readShow(parent), taskViewer);
-    if ((state !== "done" && state !== "delivered") || branch === null) return false;
-    if (checkout === undefined) return true;
-    return yield* runner
-      .run({
-        command: "git",
-        args: [
-          "for-each-ref",
-          "--count=1",
-          "--format=%(refname)",
-          `refs/heads/${branch}`,
-          `refs/remotes/origin/${branch}`,
-        ],
-        cwd: checkout,
-        timeout: Duration.seconds(10),
-      })
-      .pipe(
-        Effect.map((output) => output.code === 0 && output.stdout.trim() !== ""),
-        Effect.orElseSucceed(() => false),
-      );
-  });
-
-  // A task's state is read and its worker started as one step, so Retry and a trust's sweep never
-  // both start it. The sweep holds its own task's lock, but only one sweep runs at a time.
-  const starting = yield* KeyedLock.make<string>();
-
-  /** Starts the other tasks Claude Code's missing trust in this folder kept from starting. */
-  const startTrusted = Effect.fn("AgentdBridge.startTrusted")(function* (
-    cwd: string,
-    startedId: string,
-  ) {
-    const folder = yield* claudeProjectFolder(cwd);
-    const rows = yield* run(
-      yield* args(() => agentdArgs.listOffered(configuredUser, OFFERED_SWEEP_LIMIT)),
-    ).pipe(Effect.flatMap(decodeList));
-    const start = Effect.fnUntraced(function* (id: string) {
-      const show = yield* readShow(id);
-      const task = AgentdJson.agentdTask(show, taskViewer);
-      const checkout = AgentdJson.queuedStartFolder(show);
-      if (
-        !(AgentdJson.heldOffer(show) || AgentdJson.failedStart(show)) ||
-        !isUntrustedProblem(task.startProblem) ||
-        // Engine starts these itself, or a worker already did part of them.
-        task.startRetries === true ||
-        task.workedOn === true ||
-        (task.workerTool ?? "claude") !== "claude" ||
-        checkout === null ||
-        (yield* claudeProjectFolder(checkout)) !== folder ||
-        !(yield* parentReady(show, checkout))
-      )
-        return;
-      const result = yield* dispatch(id, "claude", false);
-      if (!result.started)
-        yield* Effect.logWarning("waiting task refused after trust", { id, note: result.note });
-    });
-    // Oldest first, as they were asked for.
-    yield* Effect.forEach(
-      rows.filter((row) => row.id !== startedId).toReversed(),
-      (row) =>
-        starting
-          .withLock(row.id, start(row.id))
-          .pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("waiting task not started after trust", { id: row.id, error }),
-            ),
-          ),
-      { discard: true },
-    );
-  });
-
-  // One at a time: a second Trust finds the tasks the first one started no longer waiting.
-  const trusting = yield* Semaphore.make(1);
   const retryStart = Effect.fn("AgentdBridge.retryStart")(function* (input: AgentdRetryStartInput) {
-    const trusts =
-      input.worker === "claude" &&
-      (("trustedFolder" in input && input.trustedFolder !== undefined) ||
-        ("confirmTrust" in input && input.confirmTrust === true));
-    const start = starting.withLock(input.id, startAgain(input, trusts));
-    return yield* trusts ? trusting.withPermits(1)(start) : start;
-  });
-  const startAgain = Effect.fn("AgentdBridge.startAgain")(function* (
-    input: AgentdRetryStartInput,
-    trusts: boolean,
-  ) {
     yield* decodeRetryStart(input).pipe(
       Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
     );
@@ -1424,33 +1333,22 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       const exactly = "confirmTrust" in input && input.confirmTrust === true;
       if (input.worker === "claude" && checkout.folder !== null)
         yield* ensureClaudeTrust(checkout.folder, consent, exactly);
-      if (trusts && checkout.folder !== null) {
-        const ready = yield* parentReady(checkout.show);
-        const others = startTrusted(checkout.folder, input.id).pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("waiting tasks not read after trust", { error }),
-          ),
-        );
-        if (!ready) {
-          yield* others;
-          yield* invalidateOlderOffers;
-          return yield* commandError(
-            "This task builds on an earlier one that hasn’t finished. Start it once that one is done.",
-          );
-        }
-        if (cwd !== undefined) yield* run(yield* args(() => agentdArgs.appSession(cwd)));
-        const started = yield* dispatch(input.id, input.worker, input.action !== "queued", cwd);
-        // Refused for trust again: every other one would be too.
-        if (started.started || !isUntrustedProblem(started.note)) yield* others;
-        yield* invalidateOlderOffers;
-        return started;
-      }
     }
     if (cwd !== undefined) yield* run(yield* args(() => agentdArgs.appSession(cwd)));
     if (!resolvingConflict || input.action === "force") {
-      return yield* dispatch(input.id, input.worker, input.action !== "queued", cwd).pipe(
+      const force = input.action === "force" || (parked && checkout?.held !== true);
+      const result = yield* dispatch(input.id, input.worker, force, cwd).pipe(
         Effect.tap(() => invalidateOlderOffers),
       );
+      if (result.started || checkout?.held !== true) return result;
+      // Engine starts a waiting task by itself once its cause is gone, and can be first.
+      const running = yield* readShow(input.id).pipe(
+        Effect.map((show) => show.worker_running === true),
+        Effect.orElseSucceed(() => false),
+      );
+      return running
+        ? ({ id: input.id, started: true, note: null } satisfies AgentdStartTaskResult)
+        : result;
     }
     const row = yield* listRow(input.blocking);
     if (row === null) {

@@ -19,6 +19,7 @@ import {
 } from "./Migrations.ts";
 import { missingDatabaseError } from "./databaseMigrationHead.ts";
 import { initializeV2Database } from "./initializeV2Database.ts";
+import { createRefusedTasksIndex } from "../agentd/refusedTasksIndex.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 
@@ -133,6 +134,7 @@ const makeLayerSetup = <E, R>(
           yield* sql`PRAGMA temp_store = FILE;`;
           yield* migrate;
         }
+        yield* createRefusedTasksIndex;
         yield* sql`PRAGMA temp_store = MEMORY;`;
         // Collecting stats scans every page, and stale small-table stats cause scans after growth; use indexes by default.
         // Connections cache stats; reload after deleting them.

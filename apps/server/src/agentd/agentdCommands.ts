@@ -218,8 +218,6 @@ function modelCredential(
 }
 
 export const HANDOFF_PAGE_SIZE = 20;
-/** Every offer one trust may start; Engine's list has no paging past its limit. */
-export const OFFERED_SWEEP_LIMIT = 500;
 
 export const agentdArgs = {
   version: () => ["version"],
@@ -256,13 +254,13 @@ export const agentdArgs = {
   ],
   budgetPrices: () => ["config", "get", "budget.prices"],
   list: () => ["handoff", "list", "--limit", String(HANDOFF_PAGE_SIZE), "--json"],
-  listOffered: (viewer: string | null, limit = HANDOFF_PAGE_SIZE) => [
+  listOffered: (viewer: string | null) => [
     "handoff",
     "list",
     "--state",
     "offered",
     "--limit",
-    String(limit),
+    String(HANDOFF_PAGE_SIZE),
     ...(viewer === null ? [] : ["--user", text("user", viewer)]),
     "--json",
   ],

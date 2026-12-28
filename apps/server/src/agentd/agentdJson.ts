@@ -315,6 +315,11 @@ export function failedStart(show: AgentdHandoffShowJson): boolean {
   );
 }
 
+/** Its start was refused and Engine holds it until the cause is gone (libraos/core#2262). */
+export function refusedStart(show: AgentdHandoffShowJson): boolean {
+  return show.state === "offered" && show.not_started != null && !show.worker_running;
+}
+
 // Core's lease and command parks clear through unpark and command approval, respectively.
 const DISPATCH_PROBLEM = /^(?:error: )?dispatch (?:failed|readiness)\b/i;
 // Engine's wording of a failed run, as the web's isFailedCheck reads it.
@@ -351,7 +356,9 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   const changes = taskChanges(show.worker_changes);
   const pickup = queuePickup(show, viewer);
   const queueReason = nonEmpty(show.queue_reason);
-  const parked = nonEmpty(show.parked);
+  const refusal = refusedStart(show) ? show.not_started : null;
+  // Its own park is the refusal, which startProblem says.
+  const parked = refusal == null ? nonEmpty(show.parked) : null;
   const parkAction = parked === null ? undefined : requiredParkAction(parked);
   const queueBlock =
     show.state === "offered" &&
@@ -367,15 +374,20 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   const history = show.history ?? [];
   const lastNonOffer = history.findLastIndex((event) => !event.kind && event.state !== "offered");
   // Engine writes a refused start to the worker note and to history ("dispatch readiness: …").
+  const refusedEvent =
+    show.state === "offered"
+      ? history.slice(lastNonOffer + 1).findLast((event) => DISPATCH_PROBLEM.test(event.note ?? ""))
+      : undefined;
   const startProblem =
     show.state === "offered"
-      ? (nonEmpty(show.worker_note) ??
-        nonEmpty(
-          history
-            .slice(lastNonOffer + 1)
-            .findLast((event) => DISPATCH_PROBLEM.test(event.note ?? ""))?.note,
-        ))
+      ? (nonEmpty(refusal?.message) ??
+        nonEmpty(refusal?.reason_code) ??
+        nonEmpty(show.worker_note) ??
+        nonEmpty(refusedEvent?.note))
       : null;
+  const startProblemCode = nonEmpty(refusal?.reason_code);
+  const startProblemAt =
+    startProblem === null ? null : (nonEmpty(refusal?.since) ?? nonEmpty(refusedEvent?.created));
   // Diagnostics carry a kind; a claim is logged as a transition to claimed.
   const workedOn =
     history.some((event) => !event.kind && event.state === "claimed") ||
@@ -438,7 +450,10 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     ...(pickup === undefined ? {} : { queuePickup: pickup }),
     ...(queueBlock === null ? {} : { queueBlock }),
     ...(startProblem === null ? {} : { startProblem }),
-    ...(startProblem === null || nonEmpty(show.dispatch_retry_at) === null
+    ...(startProblemCode === null ? {} : { startProblemCode }),
+    ...(startProblemAt === null ? {} : { startProblemAt }),
+    ...(startProblem === null ||
+    (nonEmpty(show.dispatch_retry_at) === null && startProblemCode !== "parent_not_started")
       ? {}
       : { startRetries: true as const }),
     ...(workedOn ? { workedOn } : {}),

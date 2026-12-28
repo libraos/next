@@ -139,6 +139,7 @@ import {
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
 import { cjkSearchPairs, readableSearchText } from "./messageSearchIndex.ts";
+import { REFUSED_TASKS_CONDITION } from "../agentd/refusedTasksIndex.ts";
 import { PULL_REQUEST_WATCH_CANDIDATE_CONDITION } from "./pullRequestWatch.ts";
 import {
   OPEN_REMOTE_DELEGATED_TASK,
@@ -1002,6 +1003,11 @@ export interface ProjectionStoreV2Shape {
       readonly snapshotSequence: number;
       readonly threads: ReadonlyArray<typeof PullRequestThread.Type>;
     },
+    ProjectionStoreV2Error
+  >;
+  /** agentd: the threads marked as waiting on a refused task, archived ones too. */
+  readonly listThreadsWithRefusedTasks: Effect.Effect<
+    ReadonlyArray<ThreadId>,
     ProjectionStoreV2Error
   >;
   readonly getAgentAwarenessSnapshot: (
@@ -14597,6 +14603,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       AND ${indexedField("$.lineage.workflowStep")} IS NOT 1
     `;
 
+    const refusedTaskThreadIds = sql`
+      SELECT waiting.thread_id FROM orchestration_v2_projection_threads waiting
+      WHERE ${sql.literal(REFUSED_TASKS_CONDITION)}
+    `;
+    const listThreadsWithRefusedTasks = sql<{ readonly thread_id: string }>`
+      ${refusedTaskThreadIds}
+    `.pipe(
+      Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
+      Effect.mapError(shellSnapshotReadError),
+      Effect.withSpan("ProjectionStore.listThreadsWithRefusedTasks"),
+    );
+
     const getAgentAwarenessSnapshot = Effect.fn("ProjectionStore.getAgentAwarenessSnapshot")(
       function* (
         threadId?: ThreadId,
@@ -14629,7 +14647,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                       AND (
                         ${mayBeLiveSql}
                         -- agentd: a task refused at start waits for the person after a restart too.
-                        OR instr(t.payload_json, '"agentdRefusedTasks":[{') > 0
+                        OR t.thread_id IN (${refusedTaskThreadIds})
                       )
                     )
                     OR (
@@ -14663,6 +14681,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                         '$.pendingBackgroundTasks') task
                     WHERE ${providerThreadHasPendingTasksSql}
                       AND json_extract(task.value, '$.needsUserAction') = 1
+                    UNION ALL ${refusedTaskThreadIds}
                   )
               `;
               if (candidates.length === 0) {
@@ -15259,6 +15278,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         return writes;
       }),
       applyStoredEvents,
+      listThreadsWithRefusedTasks: listThreadsWithRefusedTasks.pipe(NodeSqliteClient.readOnly),
       getAgentAwarenessSnapshot: readOnReader(getAgentAwarenessSnapshot),
       getShellSnapshot: readOnReader(getShellSnapshot),
       getLiveSessionCwds: readOnReader(getLiveSessionCwds),

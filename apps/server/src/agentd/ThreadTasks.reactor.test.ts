@@ -488,6 +488,101 @@ it.effect("takes back a refusal still queued once its task has started", () => {
   }).pipe(Effect.provide(layerFor(listed, undefined, details)));
 });
 
+it.effect("tells a refusal again when archiving the thread cancelled its queued turn", () => {
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.check;
+    const turns = Effect.map(records, ({ runs, messages }) => {
+      const ids = new Set(
+        messages.filter(({ text }) => text.includes("did not start")).map(({ id }) => id),
+      );
+      return runs.filter((run) => ids.has(run.userMessageId)).map(({ status }) => status);
+    });
+    assert.deepEqual(yield* turns, ["queued"]);
+    yield* TestClock.adjust("1 minute");
+    yield* orchestrator.dispatch({
+      type: "thread.archive",
+      commandId: CommandId.make("archive"),
+      threadId,
+    });
+    yield* tasks.check;
+    assert.deepEqual(yield* turns, ["cancelled"]);
+    yield* orchestrator.dispatch({
+      type: "thread.unarchive",
+      commandId: CommandId.make("unarchive"),
+      threadId,
+    });
+    yield* TestClock.adjust("1 minute");
+    yield* tasks.check;
+    yield* tasks.check;
+    assert.deepEqual(yield* turns, ["cancelled", "queued"]);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("tells a refusal that came again between two reads, by Engine's time", () => {
+  const { listed, details } = refusedHere();
+  const at = (startProblemAt: string) => {
+    details.current = { ...details.current, startProblemAt };
+    listed.current = [{ ...listed.current[0]!, updated: startProblemAt }];
+  };
+  return Effect.gen(function* () {
+    at("2026-12-28T01:00:00Z");
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.check;
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 1);
+    at("2026-12-28T01:00:09Z");
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 2);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("clears a mark whose link is gone, by reading the task it names", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const { details } = refusedHere();
+  details.current = { ...details.current, state: "offered", runsOn: "local" };
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* orchestrator.noteRefusedTasks({
+      threadId,
+      tasks: [{ id: TASK, untrusted: true, at: "2026-12-28T01:00:00.000Z" }],
+    });
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, [[TASK, true]], "still refused");
+    details.current = { state: "claimed", runsOn: "local" };
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, []);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("clears a mark however many older tasks Engine no longer lists", () => {
+  const { listed, details } = refusedHere();
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const refusal = details.current;
+    details.current = { state: "claimed", runsOn: "local" };
+    for (let index = 0; index < 8; index++)
+      yield* tasks.link({ id: `hof-000000000${index}`, threadId });
+    yield* tasks.handle(yield* offered);
+    details.current = refusal;
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, [[TASK, true]]);
+    listed.current = [];
+    details.current = { state: "claimed", runsOn: "local" };
+    yield* tasks.check;
+    assert.deepEqual(yield* waitsNoted, []);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
 // A Codex Code Mode turn: the offer is one line of an `exec` script, and Engine's answer is in the
 // script's printed output (Codex 0.169, as the app-server reports the item).
 const CODE_MODE_SCRIPT = `const r=await tools.mcp__agentd__tools_more({call:"handoff_offer",arguments:{to:"any",where:"auto",worker:"claude",goal:"Append a line to README.md"}});text(r)`;
