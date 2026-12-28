@@ -438,6 +438,9 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     ...(pickup === undefined ? {} : { queuePickup: pickup }),
     ...(queueBlock === null ? {} : { queueBlock }),
     ...(startProblem === null ? {} : { startProblem }),
+    ...(startProblem === null || nonEmpty(show.dispatch_retry_at) === null
+      ? {}
+      : { startRetries: true as const }),
     ...(workedOn ? { workedOn } : {}),
     updated: nonEmpty(show.updated),
     ...routeFields(show),

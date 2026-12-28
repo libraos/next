@@ -225,7 +225,7 @@ it("shows a running cloud task's latest step and lists its steps on Show progres
   expect(state.progressReads.at(-1)).toBeNull();
 });
 
-it("names a local fallback's reason and offers Install App", async () => {
+it("runs a task GitHub isn't connected for here, with no GitHub prompt", async () => {
   state.row = row({ runsOn: "local", cloudState: null, placement: "local" });
   state.task = task({ runsOn: "local" });
   state.route = route();
@@ -235,10 +235,9 @@ it("names a local fallback's reason and offers Install App", async () => {
     routeReason: "github_not_ready",
     installUrl: "https://github.com/apps/libraos/installations/new",
   });
-  await expect
-    .element(screen.getByText(/^This machine · the GitHub App isn’t installed on this repository/))
-    .toBeVisible();
-  await expect.element(screen.getByRole("link", { name: "Install App" })).toBeVisible();
+  await expect.element(screen.getByText("This machine · cap 60m,$5")).toBeVisible();
+  await expect.element(screen.getByText(/GitHub/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("link")).not.toBeInTheDocument();
 });
 
 it("offers Upgrade, Buy credits and Turn on overage when the allowance is used up", async () => {
@@ -255,23 +254,27 @@ it("offers Upgrade, Buy credits and Turn on overage when the allowance is used u
   await expect.element(screen.getByRole("link", { name: "Turn on overage" })).toBeVisible();
 });
 
-it("says why a local start failed and offers Trust this repository and Retry", async () => {
+it("says in plain words that Claude Code needs permission, with the one button Trust and start", async () => {
   state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
   state.task = task({
     runsOn: "local",
     state: "offered",
-    // A routing note beside it must not hide the worker's own note.
-    note: "Cloud Workers couldn’t find this repository with your connected GitHub account.",
+    created: "2026-12-04T10:00:00Z",
+    started: "2026-12-04T10:00:00Z",
     startProblem: "dispatch failed: Claude Code has not trusted /work/new-repo",
   });
   state.route = route();
   await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
-  await expect.element(screen.getByText("Not started")).toBeVisible();
+  await expect.element(screen.getByText("Needs attention")).toBeVisible();
   await expect
-    .element(screen.getByText("dispatch failed: Claude Code has not trusted /work/new-repo"))
-    .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Trust this repository" })).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+    .element(screen.getByTestId("thread-task-refused"))
+    .toHaveTextContent(
+      "Claude Code needs your permission to work in this project before it can start.",
+    );
+  await expect.element(screen.getByText(/^Queued for/)).toBeVisible();
+  await expect.element(screen.getByText(/new-repo|dispatch/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Trust and start" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 });
 
 it("shows Starting… and no Retry while a fresh offer's worker is being started", async () => {
@@ -319,7 +322,7 @@ it("times the start grace in UTC whatever the viewer's time zone", async () => {
   }
 });
 
-it("offers Trust this repository when Retry fails for trust, and trusts then starts", async () => {
+it("offers Trust and start when Retry fails for trust, and trusts then starts", async () => {
   state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
   state.task = task({ runsOn: "local", state: "offered", parked: "dispatch_failed" });
   state.route = route();
@@ -331,15 +334,16 @@ it("offers Trust this repository when Retry fails for trust, and trusts then sta
   });
   await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
   await expect
-    .element(screen.getByRole("button", { name: "Trust this repository" }))
+    .element(screen.getByRole("button", { name: "Trust and start" }))
     .not.toBeInTheDocument();
   await screen.getByRole("button", { name: "Retry" }).click();
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(readiness);
+  await expect.element(screen.getByText("Needs attention")).toBeVisible();
+  await expect.element(screen.getByText(readiness)).not.toBeInTheDocument();
   state.retryStart.mockResolvedValueOnce({
     _tag: "Success",
     value: { id: ID, started: true, note: null },
   });
-  await screen.getByRole("button", { name: "Trust this repository" }).click();
+  await screen.getByRole("button", { name: "Trust and start" }).click();
   expect(state.retryStart).toHaveBeenLastCalledWith({
     environmentId: threadRef.environmentId,
     input: { id: ID, action: "parked", worker: "claude", confirmTrust: true },

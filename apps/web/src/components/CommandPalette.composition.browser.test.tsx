@@ -75,6 +75,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
     .mockResolvedValue({ _tag: "Success", value: { isRepo: true } });
 };
 
+vi.mock("./agentd/projectTrust", () => ({ askAddedProjectTrust: async () => {} }));
 vi.mock("@effect/atom-react", async (original) => ({
   ...(await original<typeof import("@effect/atom-react")>()),
   useAtomValue: (atom: unknown) =>

@@ -9,7 +9,6 @@ import {
   progressPhaseLabel,
   threadTaskChanges,
   threadTaskFixes,
-  threadTaskGitHubRefusal,
   threadTaskPhase,
   threadTaskPlacement,
   threadTaskProgressLine,
@@ -107,7 +106,7 @@ describe("threadTaskPhase", () => {
     const refused = { ...details, startProblem: "Claude Code does not trust this folder" };
     const phase = threadTaskPhase(gone, refused);
     expect(phase).toBe("not-started");
-    expect(fixes({ phase, startProblem: refused.startProblem })).toEqual(["trust-folder", "retry"]);
+    expect(fixes({ phase, startProblem: refused.startProblem })).toEqual(["trust-folder"]);
     expect(threadTaskPhase({ ...gone, state: "claimed" }, refused)).toBe("ended");
   });
 
@@ -190,7 +189,7 @@ describe("threadTaskPlacement", () => {
         { placement: "local", routeReason: "github_not_ready", runsOn: "local" },
         route,
       ),
-    ).toEqual({ placement: "local", reason: "github_not_ready", funding: null });
+    ).toEqual({ placement: "local", reason: null, funding: null });
   });
 
   it("is unknown until Engine says", () => {
@@ -211,14 +210,19 @@ describe("threadTaskFixes", () => {
     expect(fixes({ reason: "no_credit" })).toEqual(["buy-credits"]);
   });
 
-  it("offers Install App with Engine's link, else Connect GitHub", () => {
-    expect(
-      fixes({
-        reason: "github_not_ready",
-        offer: { id: "hof-c357b80b83", installUrl: "https://github.com/apps/x" },
-      }),
-    ).toEqual(["install-app"]);
-    expect(fixes({ reason: "github_not_ready" })).toEqual(["connect-github"]);
+  it("asks nothing about GitHub on a task that runs here instead", () => {
+    const offer = {
+      id: "hof-c357b80b83",
+      placement: "local" as const,
+      routeReason: "github_not_ready",
+      installUrl: "https://github.com/apps/x",
+    };
+    expect(fixes({ reason: "github_not_ready", offer })).toEqual([]);
+    expect(threadTaskPlacement(offer, null, null)).toEqual({
+      placement: "local",
+      reason: null,
+      funding: null,
+    });
   });
 
   it("offers Set up Cloud Workers when they are not set up", () => {
@@ -230,22 +234,21 @@ describe("threadTaskFixes", () => {
     expect(fixes({ reason: "not_enabled" })).toEqual([]);
   });
 
-  it("offers Trust this repository and Retry when an untrusted folder kept it from starting", () => {
+  it("offers only Trust and start when an untrusted folder kept it from starting", () => {
     expect(
       fixes({
         phase: "not-started",
         reason: "github_not_ready",
         startProblem: "dispatch failed: Claude Code has not trusted /work/new-repo",
       }),
-    ).toEqual(["connect-github", "trust-folder", "retry"]);
+    ).toEqual(["trust-folder"]);
   });
 
-  it("offers Trust this repository when the card's own Retry failed for trust", () => {
+  it("offers Trust and start when the card's own Retry failed for trust", () => {
     const retryError =
       'dispatch readiness: Claude Code does not trust /work/new-repo ("Workspace not trusted" at start)';
     expect(fixes({ phase: "not-started", startProblem: null, retryError })).toEqual([
       "trust-folder",
-      "retry",
     ]);
     expect(fixes({ phase: "not-started", retryError: "LibraOS Engine is not running" })).toEqual([
       "retry",
@@ -263,23 +266,6 @@ describe("threadTaskFixes", () => {
     expect(fixes({ reason: "allowance_exhausted", member: true })).toEqual([]);
     expect(fixes({ reason: "no_credit", member: true })).toEqual([]);
     expect(fixes({ reason: "member_limit", member: true })).toEqual([]);
-    expect(
-      fixes({
-        reason: "github_not_ready",
-        member: true,
-        offer: { id: "hof-c357b80b83", installUrl: "https://github.com/apps/x" },
-      }),
-    ).toEqual(["install-app"]);
-  });
-});
-
-describe("threadTaskGitHubRefusal", () => {
-  it("is Engine's code, else a missing App when Engine links its install page", () => {
-    expect(threadTaskGitHubRefusal({ githubRefusal: "not_found" })).toBe("not_found");
-    expect(threadTaskGitHubRefusal({ installUrl: "https://github.com/apps/x" })).toBe(
-      "app_not_installed",
-    );
-    expect(threadTaskGitHubRefusal({})).toBeNull();
   });
 });
 

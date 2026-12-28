@@ -74,7 +74,7 @@ const isObject = (value: unknown): value is Json =>
 
 /**
  * Whether Claude Code would run in folder: it or a parent was trusted, as Claude Code checks.
- * `exactly`: the folder itself, as Trust this repository and Engine's `trust` record it, since a
+ * `exactly`: the folder itself, as Trust and start and Engine's `trust` record it, since a
  * worker's worktree elsewhere may not count a parent of the checkout.
  */
 export function isTrusted(

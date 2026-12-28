@@ -80,6 +80,8 @@ import {
   AgentdStartTaskInput,
   type AgentdStartTaskResult,
   type AgentdBlockingTask,
+  type AgentdFolderTrust,
+  type AgentdFolderTrustInput,
   AgentdRetryStartInput,
   type AgentdStatus,
   type AgentdStopTaskInput,
@@ -97,6 +99,7 @@ import type {
   AgentdSchedules,
 } from "@t3tools/contracts/agentdSchedules";
 import type { OrchestrationV2CommandOutputFrame } from "@t3tools/contracts/orchestrationV2";
+import { isUntrustedProblem } from "@t3tools/shared/agentdThreadTask";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -203,6 +206,10 @@ export class AgentdBridge extends Context.Service<
       input: AgentdStartTaskInput | AgentdCloudTaskInput,
       gatewayEndpoint?: AgentdCloudEndpoint | null,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
+    /** Which folder a project still needs trust for, or the trust the person gave for it. */
+    readonly folderTrust: (
+      input: AgentdFolderTrustInput,
+    ) => Effect.Effect<AgentdFolderTrust, AgentdError>;
     readonly retryStart: (
       input: AgentdRetryStartInput,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
@@ -1025,13 +1032,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   });
 
   // Claude Code checks the main checkout, also for a worktree, then the folder and its parents.
-  // `exactly` (Trust this repository): a parent's trust is not enough, the checkout is trusted itself.
-  const ensureClaudeTrust = Effect.fn("AgentdBridge.ensureClaudeTrust")(function* (
-    cwd: string,
-    consent: boolean | string,
-    exactly = false,
-  ) {
-    const commonDir = yield* runner
+  // `exactly` (Trust and start): a parent's trust is not enough, the checkout is trusted itself.
+  const claudeProjectFolder = (cwd: string) =>
+    runner
       .run({
         command: "git",
         args: ["rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -1041,8 +1044,14 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       .pipe(
         Effect.map((output) => (output.code === 0 ? output.stdout : null)),
         Effect.orElseSucceed(() => null),
+        Effect.map((commonDir) => projectFolder(cwd, commonDir, pathService)),
       );
-    const folder = projectFolder(cwd, commonDir, pathService);
+  const ensureClaudeTrust = Effect.fn("AgentdBridge.ensureClaudeTrust")(function* (
+    cwd: string,
+    consent: boolean | string,
+    exactly = false,
+  ) {
+    const folder = yield* claudeProjectFolder(cwd);
     const consented = consent === true || consent === folder;
     if (exactly || consented) {
       if (yield* claudeTrust.trusted(folder, true)) return;
@@ -1054,6 +1063,25 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         untrustedFolder: folder,
       });
     yield* claudeTrust.trust(folder);
+  });
+
+  // Asked when a project is added, so its first task does not stop at the question. Only where
+  // workers are set up and Claude Code is the one that starts; anything unknown asks nothing.
+  const folderTrust = Effect.fn("AgentdBridge.folderTrust")(function* ({
+    cwd,
+    trustedFolder,
+  }: AgentdFolderTrustInput) {
+    if (trustedFolder === undefined && (yield* defaultWorker) !== "claude")
+      return { untrustedFolder: null };
+    return yield* ensureClaudeTrust(cwd, trustedFolder ?? false, true).pipe(
+      Effect.as({ untrustedFolder: null }),
+      Effect.catchTags({
+        AgentdCommandError: (error) =>
+          error.untrustedFolder === undefined
+            ? Effect.fail(error)
+            : Effect.succeed({ untrustedFolder: error.untrustedFolder }),
+      }),
+    );
   });
 
   const listRow = (id: string) =>
@@ -1237,7 +1265,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     const show = yield* readShow(id);
     const task = AgentdJson.agentdTask(show, taskViewer);
     if (!parked && (AgentdJson.heldOffer(show) || AgentdJson.failedStart(show))) {
-      return { held: true, folder: yield* directory(AgentdJson.queuedStartFolder(show)) } as const;
+      const folder = yield* directory(AgentdJson.queuedStartFolder(show));
+      return { held: true, folder, show } as const;
     }
     if (task.parkAction === "unpark") {
       return yield* commandError(
@@ -1276,7 +1305,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     }
     if (task.queueBlock !== undefined) return yield* commandError(task.queueBlock);
     const folder = yield* directory(AgentdJson.queuedStartFolder(show));
-    if (folder !== null) return { held: false, folder } as const;
+    if (folder !== null) return { held: false, folder, show } as const;
     return yield* new AgentdCommandError({
       message: "No local checkout is available for this task.",
       notSetUp: false,
@@ -1284,7 +1313,68 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     });
   });
 
+  // A parent named by a task says nothing of whether its branch is there to build on yet.
+  const parentReady = Effect.fn("AgentdBridge.parentReady")(function* (
+    show: AgentdHandoffShowJson,
+  ) {
+    const parent = show.parent?.trim();
+    if (!parent) return true;
+    const task = AgentdJson.agentdTask(yield* readShow(parent), taskViewer);
+    return (task.state === "done" || task.state === "delivered") && task.branch !== null;
+  });
+
+  /** Starts the other tasks Claude Code's missing trust in this folder kept from starting. */
+  const startTrusted = Effect.fn("AgentdBridge.startTrusted")(function* (
+    cwd: string,
+    startedId: string,
+  ) {
+    const folder = yield* claudeProjectFolder(cwd);
+    const rows = yield* run(yield* args(() => agentdArgs.listOffered(configuredUser))).pipe(
+      Effect.flatMap(decodeList),
+    );
+    const start = Effect.fnUntraced(function* (id: string) {
+      const show = yield* readShow(id);
+      const task = AgentdJson.agentdTask(show, taskViewer);
+      const checkout = AgentdJson.queuedStartFolder(show);
+      if (
+        !(AgentdJson.heldOffer(show) || AgentdJson.failedStart(show)) ||
+        !isUntrustedProblem(task.startProblem) ||
+        (task.workerTool ?? "claude") !== "claude" ||
+        checkout === null ||
+        (yield* claudeProjectFolder(checkout)) !== folder ||
+        !(yield* parentReady(show))
+      )
+        return;
+      yield* dispatch(id, "claude", false);
+    });
+    // Oldest first, as they were asked for.
+    yield* Effect.forEach(
+      rows.filter((row) => row.id !== startedId).toReversed(),
+      (row) =>
+        start(row.id).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("waiting task not started after trust", { id: row.id, error }),
+          ),
+        ),
+      { discard: true },
+    );
+  });
+
+  // One at a time: a second Trust finds the tasks the first one started no longer waiting.
+  const trusting = yield* Semaphore.make(1);
   const retryStart = Effect.fn("AgentdBridge.retryStart")(function* (input: AgentdRetryStartInput) {
+    const trusts =
+      input.worker === "claude" &&
+      (("trustedFolder" in input && input.trustedFolder !== undefined) ||
+        ("confirmTrust" in input && input.confirmTrust === true));
+    return yield* trusts
+      ? trusting.withPermits(1)(startAgain(input, true))
+      : startAgain(input, false);
+  });
+  const startAgain = Effect.fn("AgentdBridge.startAgain")(function* (
+    input: AgentdRetryStartInput,
+    trusts: boolean,
+  ) {
     yield* decodeRetryStart(input).pipe(
       Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
     );
@@ -1299,6 +1389,27 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       const exactly = "confirmTrust" in input && input.confirmTrust === true;
       if (input.worker === "claude" && checkout.folder !== null)
         yield* ensureClaudeTrust(checkout.folder, consent, exactly);
+      if (trusts && checkout.folder !== null) {
+        const ready = yield* parentReady(checkout.show);
+        const others = startTrusted(checkout.folder, input.id).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("waiting tasks not read after trust", { error }),
+          ),
+        );
+        if (!ready) {
+          yield* others;
+          yield* invalidateOlderOffers;
+          return yield* commandError(
+            "This task builds on an earlier one that hasn’t finished. Start it once that one is done.",
+          );
+        }
+        if (cwd !== undefined) yield* run(yield* args(() => agentdArgs.appSession(cwd)));
+        const started = yield* dispatch(input.id, input.worker, input.action !== "queued", cwd);
+        // Refused for trust again: every other one would be too.
+        if (started.started || !isUntrustedProblem(started.note)) yield* others;
+        yield* invalidateOlderOffers;
+        return started;
+      }
     }
     if (cwd !== undefined) yield* run(yield* args(() => agentdArgs.appSession(cwd)));
     if (!resolvingConflict || input.action === "force") {
@@ -1563,6 +1674,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       return {};
     }),
     startTask,
+    folderTrust,
     retryStart,
     continueTask,
     setCloudModelSource: Effect.fn("AgentdBridge.setCloudModelSource")(function* (input) {

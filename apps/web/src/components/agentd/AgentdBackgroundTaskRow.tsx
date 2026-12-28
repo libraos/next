@@ -866,6 +866,14 @@ export function AgentdBackgroundTaskRow(props: {
           </T>
         </p>
       ) : null}
+      {!finished && !cloud && task?.startProblem !== undefined ? (
+        <dl className="wrap-anywhere select-text">
+          <dt className="font-medium">
+            <T>Why it didn’t start</T>
+          </dt>
+          <dd className="whitespace-pre-wrap text-muted-foreground">{task.startProblem}</dd>
+        </dl>
+      ) : null}
       {approvals.length > 0 ? (
         <TaskApprovals approvals={approvals} environmentId={environmentId} />
       ) : null}

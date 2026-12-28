@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { type AgentdFolderSync, AgentdFolderSyncEvent } from "@t3tools/contracts/agentdFolderSync";
+import { mSource } from "gt-i18n";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
@@ -7,6 +8,7 @@ import * as Schema from "effect/Schema";
 import {
   applyFolderSyncEvent,
   applyTaskProgressFrame,
+  askProjectsTrust,
   EMPTY_TASK_PROGRESS,
   TASK_PROGRESS_LIMIT,
   whenUnknownRequest,
@@ -98,3 +100,32 @@ it("follows copied folders through changes, progress and forgetting", () => {
     [],
   ]);
 });
+
+it.effect("asks for several new projects' trust once and records it only when given", () =>
+  Effect.promise(async () => {
+    const trusted: string[] = [];
+    const questions: string[] = [];
+    const ask = (cwds: ReadonlyArray<string>, answer: boolean) =>
+      askProjectsTrust({
+        cwds,
+        folderTrust: async ({ cwd, trustedFolder }) => {
+          if (trustedFolder !== undefined) trusted.push(trustedFolder);
+          return trustedFolder === undefined && cwd !== "/work/known" ? cwd : null;
+        },
+        confirm: async ({ message }) => {
+          questions.push(message);
+          return answer;
+        },
+        m: mSource,
+      });
+
+    await ask(["/work/known"], true);
+    expect(questions).toEqual([]);
+    await ask(["/work/a", "/work/known", "/work/b"], false);
+    expect(questions).toHaveLength(1);
+    expect(questions[0]).toContain("/work/a\n/work/b");
+    expect(trusted).toEqual([]);
+    await ask(["/work/a", "/work/b"], true);
+    expect(trusted).toEqual(["/work/a", "/work/b"]);
+  }),
+);

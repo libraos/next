@@ -2,6 +2,7 @@ import type {
   AgentdCloudEstimateInput,
   AgentdCloudReposInput,
   AgentdFolderGitInput,
+  AgentdFolderTrustInput,
   AgentdWorkspaceTaskInput,
   AgentdTaskProgress,
 } from "@t3tools/contracts/agentd";
@@ -10,6 +11,7 @@ import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Atom from "effect/reactivity/Atom";
+import { type M, msg } from "gt-i18n";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as Persistence from "../platform/persistence.ts";
@@ -275,6 +277,11 @@ export function createAgentdEnvironmentAtoms<R, E>(
     retryStart: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:retry-start",
       tag: WS_METHODS.agentdRetryStart,
+      scheduler,
+    }),
+    folderTrust: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:folder-trust",
+      tag: WS_METHODS.agentdFolderTrust,
       scheduler,
     }),
     stopTask: createEnvironmentRpcCommand(runtime, {
@@ -705,4 +712,37 @@ export function createAgentdEnvironmentAtoms<R, E>(
       scheduler,
     }),
   };
+}
+
+/**
+ * After projects were added: one question for the folders Claude Code still needs trust for, so
+ * their first task doesn't stop at it. Nothing is asked where the server has nothing to ask or
+ * can't say; the task's card asks then.
+ */
+export async function askProjectsTrust(input: {
+  readonly cwds: ReadonlyArray<string>;
+  /** The server's `agentd.folderTrust`: the folder to ask about, null for none or a failure. */
+  readonly folderTrust: (input: AgentdFolderTrustInput) => Promise<string | null>;
+  readonly confirm: (question: {
+    readonly title: string;
+    readonly message: string;
+  }) => Promise<boolean>;
+  readonly m: M;
+}): Promise<void> {
+  const { cwds, folderTrust, confirm, m } = input;
+  const untrusted = new Map<string, string>();
+  for (const cwd of cwds) {
+    const folder = await folderTrust({ cwd });
+    if (folder !== null) untrusted.set(folder, cwd);
+  }
+  if (untrusted.size === 0) return;
+  const folders = [...untrusted.keys()].join("\n");
+  const confirmed = await confirm({
+    title: m(msg("Let Claude Code work in this project?")),
+    message: m(
+      msg`${{ folders }}\n\nWorkers can then read, change and run files there, and tasks start without asking again. Trust it only if you trust its contents.`,
+    ),
+  });
+  if (!confirmed) return;
+  for (const [trustedFolder, cwd] of untrusted) await folderTrust({ cwd, trustedFolder });
 }

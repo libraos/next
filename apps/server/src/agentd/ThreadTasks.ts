@@ -12,7 +12,12 @@ import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2Run,
 } from "@t3tools/contracts/orchestrationV2";
-import { threadTaskEnded, threadTaskEndPrompt } from "@t3tools/shared/agentdThreadTask";
+import {
+  isUntrustedProblem,
+  threadTaskEnded,
+  threadTaskEndPrompt,
+  threadTaskRefusedPrompt,
+} from "@t3tools/shared/agentdThreadTask";
 import { agentdHandoffFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -61,6 +66,8 @@ const Link = Schema.Struct({
   source: Schema.Literals(["agent", "dialog"]),
   at: Schema.String,
   ended: Schema.optionalKey(Schema.Boolean),
+  /** The thread was told its worker could not start; cleared once one does. */
+  refused: Schema.optionalKey(Schema.Boolean),
 });
 type Link = typeof Link.Type;
 const Store = Schema.fromJsonString(Schema.Struct({ links: Schema.Array(Link) }));
@@ -144,6 +151,10 @@ export function endedSummary(title: string | null | undefined, id: string): stri
   const name = line.length > ROW_TITLE_MAX ? `${line.slice(0, ROW_TITLE_MAX - 1)}…` : line;
   return `Task “${name}” ended`;
 }
+
+/** Offered to this machine with no worker: it may have been refused at start. */
+const waitsHere = (row: AgentdTaskRow) =>
+  row.state === "offered" && row.runsOn === "local" && !row.workerRunning;
 
 /** Links kept: the newest first up to the cap, ended ones only for two weeks. */
 export function prunedLinks(links: ReadonlyArray<Link>, now: number): Link[] {
@@ -568,11 +579,12 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const continueThread = Effect.fn("ThreadTasks.continueThread")(function* (
-    entry: Link,
-    row: AgentdTaskRow,
+  /** Starts a turn in the thread with what happened to its tasks, unless nobody follows it there. */
+  const tellThread = Effect.fn("ThreadTasks.tellThread")(function* (
+    threadId: ThreadId,
+    key: string,
+    compose: Effect.Effect<{ readonly text: string; readonly summary: string }>,
   ) {
-    const threadId = ThreadId.make(entry.threadId);
     const { thread, run } = yield* latestRun(threadId);
     if (
       thread.archivedAt !== null ||
@@ -580,27 +592,17 @@ const make = Effect.gen(function* () {
       thread.lineage.relationshipToParent === "subagent"
     )
       return;
-    const task = yield* bridge.task({ id: entry.id }).pipe(Effect.option);
-    const details = Option.getOrNull(task);
-    const text = threadTaskEndPrompt({
-      id: entry.id,
-      state: details?.state ?? row.state,
-      runsOn: details?.runsOn ?? row.runsOn,
-      verdict: details?.verdict?.verdict ?? null,
-      check: details?.verdict?.check ?? null,
-      branch: details?.branch ?? row.branch,
-      costUsd: details?.cloud?.totalUsd ?? details?.costUsd ?? row.cloudUsd ?? null,
-    });
+    const { text, summary } = yield* compose;
     const command = {
       type: "message.dispatch",
-      commandId: CommandId.make(`command:agentd-task-end:${entry.id}:${entry.threadId}`),
+      commandId: CommandId.make(`command:${key}`),
       threadId,
-      messageId: MessageId.make(`message:agentd-task-end:${entry.id}:${entry.threadId}`),
+      messageId: MessageId.make(`message:${key}`),
       text,
       notification: {
         source: { kind: "system" },
         outcome: "updated",
-        summary: endedSummary(details?.title || row.title, entry.id),
+        summary,
         detail: text,
       },
       attachments: [],
@@ -622,6 +624,97 @@ const make = Effect.gen(function* () {
       return;
     }
     yield* engine.dispatch(command);
+  });
+
+  const continueThread = (entry: Link, row: AgentdTaskRow) =>
+    tellThread(
+      ThreadId.make(entry.threadId),
+      `agentd-task-end:${entry.id}:${entry.threadId}`,
+      bridge.task({ id: entry.id }).pipe(
+        Effect.option,
+        Effect.map((task) => {
+          const details = Option.getOrNull(task);
+          return {
+            text: threadTaskEndPrompt({
+              id: entry.id,
+              state: details?.state ?? row.state,
+              runsOn: details?.runsOn ?? row.runsOn,
+              verdict: details?.verdict?.verdict ?? null,
+              check: details?.verdict?.check ?? null,
+              branch: details?.branch ?? row.branch,
+              costUsd: details?.cloud?.totalUsd ?? details?.costUsd ?? row.cloudUsd ?? null,
+            }),
+            summary: endedSummary(details?.title || row.title, entry.id),
+          };
+        }),
+      ),
+    );
+
+  const markRefused = (entries: ReadonlyArray<Link>, refused: boolean) =>
+    lock.withPermits(1)(
+      Effect.suspend(() => {
+        const keys = new Set(entries.map((entry) => `${entry.threadId}\n${entry.id}`));
+        links = links.map((entry) =>
+          keys.has(`${entry.threadId}\n${entry.id}`) ? { ...entry, refused } : entry,
+        );
+        return save;
+      }),
+    );
+
+  // A worker refused at start (an untrusted folder) leaves the task offered with nobody told: the
+  // thread gets one turn that says so, which marks it unread and notifies like any other.
+  const tellRefused = Effect.fn("ThreadTasks.tellRefused")(function* (
+    rows: ReadonlyMap<string, AgentdTaskRow>,
+  ) {
+    const open = links.filter((entry) => !entry.ended && rows.has(entry.id));
+    const started = open.filter((entry) => entry.refused && !waitsHere(rows.get(entry.id)!));
+    if (started.length > 0) yield* markRefused(started, false);
+    const read = yield* Effect.forEach(
+      open.filter((entry) => !entry.refused && waitsHere(rows.get(entry.id)!)),
+      (entry) =>
+        bridge.task({ id: entry.id }).pipe(
+          Effect.option,
+          Effect.map((task) => ({ entry, task: Option.getOrNull(task) })),
+        ),
+      { concurrency: 2 },
+    );
+    const refused = read.flatMap(({ entry, task }) =>
+      task?.state === "offered" &&
+      task.startProblem !== undefined &&
+      task.startRetries !== true &&
+      task.workedOn !== true
+        ? [{ entry, untrusted: isUntrustedProblem(task.startProblem) }]
+        : [],
+    );
+    if (refused.length === 0) return;
+    // Marked first, as an end is: a failed turn start is not retried into a second report.
+    yield* markRefused(
+      refused.map(({ entry }) => entry),
+      true,
+    );
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const groups = Map.groupBy(
+      refused,
+      ({ entry, untrusted }) => `${entry.threadId}\n${untrusted}`,
+    );
+    for (const group of groups.values()) {
+      const { entry, untrusted } = group[0]!;
+      const ids = group.map((item) => item.entry.id);
+      yield* tellThread(
+        ThreadId.make(entry.threadId),
+        `agentd-task-refused:${entry.id}:${entry.threadId}:${now}`,
+        Effect.succeed({
+          text: threadTaskRefusedPrompt({ ids, untrusted }),
+          summary: untrusted
+            ? "Needs you: allow Claude Code to work in this project"
+            : "Needs you: a task did not start",
+        }),
+      ).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("refused task not reported", { id: entry.id, cause }),
+        ),
+      );
+    }
   });
 
   const markEnded = (ended: ReadonlyArray<Link>) =>
@@ -680,6 +773,7 @@ const make = Effect.gen(function* () {
       const row = byId.get(entry.id);
       return row !== undefined && threadTaskEnded(row) ? [{ entry, row }] : [];
     });
+    yield* tellRefused(byId);
     if (ended.length === 0) return;
     // Marked first: a failed turn start is not retried into a second report.
     yield* markEnded(ended.map(({ entry }) => entry));

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { AgentdCloudSetup } from "@t3tools/contracts/agentd";
+import type { AgentdCloudGitHubCheck, AgentdCloudSetup } from "@t3tools/contracts/agentd";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { LibraosGatewayError, type LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
 import * as Effect from "effect/Effect";
@@ -21,6 +21,7 @@ const routed = {
   engineSetting: "auto" as const,
   signedInSetting: "auto" as const,
   githubOrigin: true,
+  githubReady: true as boolean | null,
 };
 
 describe("handoffRuleMode", () => {
@@ -44,12 +45,17 @@ describe("handoffRuleMode", () => {
     assert.equal(handoffRuleMode({ ...routed, routing: false }), "local");
   });
 
+  it("stays local when Cloud Workers can't reach the repository, not when that is unknown", () => {
+    assert.equal(handoffRuleMode({ ...routed, githubReady: false }), "local");
+    assert.equal(handoffRuleMode({ ...routed, githubReady: null }), "cloud");
+  });
+
   it("reads the origin from Engine's setup, unknown checkouts as none", () => {
     const setup = { routing: true, routeSetting: "auto" as const, project: "acme/app" };
-    assert.isTrue(handoffRuleInput(setup, null).githubOrigin);
-    assert.isFalse(handoffRuleInput({ ...setup, project: null }, null).githubOrigin);
-    assert.isFalse(handoffRuleInput({ ...setup, checkoutUnknown: true }, null).githubOrigin);
-    assert.isFalse(handoffRuleInput(null, null).routing);
+    assert.isTrue(handoffRuleInput(setup, null, null).githubOrigin);
+    assert.isFalse(handoffRuleInput({ ...setup, project: null }, null, null).githubOrigin);
+    assert.isFalse(handoffRuleInput({ ...setup, checkoutUnknown: true }, null, null).githubOrigin);
+    assert.isFalse(handoffRuleInput(null, null, null).routing);
   });
 });
 
@@ -64,6 +70,7 @@ const world = {
   signedIn: "auto" as "auto" | "local" | "missing_scope" | "failed" | "signed_out",
   keyRevision: 0,
   setupReads: 0,
+  github: "ready" as AgentdCloudGitHubCheck["state"],
 };
 
 const layerFor = () =>
@@ -75,6 +82,8 @@ const layerFor = () =>
             world.setupReads += 1;
             return world.setup;
           }),
+        cloudGitHubCheck: () =>
+          Effect.sync(() => ({ state: world.github }) as AgentdCloudGitHubCheck),
         defaultWorker: Effect.succeed("codex"),
       }),
     ),
@@ -111,6 +120,18 @@ it.effect("tells a turn to hand code changes off, with the default budget and wo
     // A second turn within the cache reads no account again.
     yield* rule.forTurn({ threadId, cwd: "/home/user/app" });
     assert.equal(world.setupReads, 1);
+  }).pipe(Effect.provide(layerFor())),
+);
+
+it.effect("sends nothing to the cloud from a checkout GitHub isn't connected for", () =>
+  Effect.gen(function* () {
+    world.setup = { ...world.setup, githubAvailable: true };
+    world.github = "not_connected";
+    const rule = yield* CloudHandoffRule;
+    const text = yield* rule.forTurn({ threadId, cwd: "/home/user/unconnected" });
+    world.github = "ready";
+    assert.notInclude(text ?? "", "handoff_offer");
+    assert.include(yield* rule.forTurn({ threadId, cwd: "/home/user/connected" }), "handoff_offer");
   }).pipe(Effect.provide(layerFor())),
 );
 

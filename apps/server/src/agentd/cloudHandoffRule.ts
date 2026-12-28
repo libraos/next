@@ -1,4 +1,4 @@
-import type { AgentdCloudSetup } from "@t3tools/contracts/agentd";
+import { AgentdCloudGitHubRefusal, type AgentdCloudSetup } from "@t3tools/contracts/agentd";
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { LibraosCloudRouteSetting } from "@t3tools/contracts/libraosGateway";
 import { DEFAULT_AGENTD_BUDGET } from "@t3tools/contracts/settings";
@@ -9,6 +9,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import * as LibraosGateway from "../gateway/LibraosGateway.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -20,6 +21,9 @@ import { AgentdBridge } from "./AgentdBridge.ts";
 
 const ACCOUNT_TTL_MS = Duration.toMillis(Duration.seconds(30));
 const READ_TIMEOUT = Duration.seconds(20);
+const GITHUB_TIMEOUT = Duration.seconds(5);
+
+const isGitHubRefusal = Schema.is(AgentdCloudGitHubRefusal);
 
 export interface HandoffRuleInput {
   /** Engine places tasks itself (`--where`). */
@@ -33,20 +37,24 @@ export interface HandoffRuleInput {
   readonly signedInSetting: SignedInSetting | null | undefined;
   /** The thread's checkout has a GitHub origin. */
   readonly githubOrigin: boolean;
+  /** Cloud Workers can reach the repository on GitHub; null while unknown. */
+  readonly githubReady: boolean | null;
 }
 
 export type SignedInSetting = LibraosCloudRouteSetting | "missing_scope";
 
 /**
- * Cloud only when both accounts allow it and the checkout is on GitHub: This machine from either
- * wins, and so does a signed-in key that may not read its setting.
+ * Cloud only when both accounts allow it and Cloud Workers can reach the checkout on GitHub: This
+ * machine from either wins, and so does a signed-in key that may not read its setting. A GitHub
+ * connection that couldn't be read doesn't hold a task back: Engine checks it again.
  */
 export function handoffRuleMode(input: HandoffRuleInput): "cloud" | "local" {
   return input.routing &&
     input.engineSetting === "auto" &&
     input.signedInSetting !== "local" &&
     input.signedInSetting !== "missing_scope" &&
-    input.githubOrigin
+    input.githubOrigin &&
+    input.githubReady !== false
     ? "cloud"
     : "local";
 }
@@ -54,6 +62,7 @@ export function handoffRuleMode(input: HandoffRuleInput): "cloud" | "local" {
 export function handoffRuleInput(
   setup: Pick<AgentdCloudSetup, "routing" | "routeSetting" | "project" | "checkoutUnknown"> | null,
   signedInSetting: SignedInSetting | null | undefined,
+  githubReady: boolean | null,
 ): HandoffRuleInput {
   return {
     routing: setup?.routing === true,
@@ -61,6 +70,7 @@ export function handoffRuleInput(
     signedInSetting,
     githubOrigin:
       setup !== null && setup.checkoutUnknown !== true && typeof setup.project === "string",
+    githubReady,
   };
 }
 
@@ -83,6 +93,7 @@ const make = Effect.gen(function* () {
     string,
     { readonly at: number; readonly setup: AgentdCloudSetup | null }
   >();
+  const connections = new Map<string, { readonly at: number; readonly ready: boolean | null }>();
   let signedIn: {
     readonly at: number;
     readonly revision: number;
@@ -101,6 +112,19 @@ const make = Effect.gen(function* () {
     );
     accounts.set(cwd, { at: now, setup });
     return setup;
+  });
+
+  const githubReady = Effect.fn("CloudHandoffRule.githubReady")(function* (cwd: string) {
+    const now = yield* Clock.currentTimeMillis;
+    const cached = connections.get(cwd);
+    if (cached !== undefined && now - cached.at < ACCOUNT_TTL_MS) return cached.ready;
+    const ready = yield* bridge.cloudGitHubCheck({ cwd }).pipe(
+      Effect.timeout(GITHUB_TIMEOUT),
+      Effect.map(({ state }) => (state === "unsupported" ? null : !isGitHubRefusal(state))),
+      Effect.orElseSucceed(() => null),
+    );
+    connections.set(cwd, { at: now, ready });
+    return ready;
   });
 
   const signedInSetting = Effect.fn("CloudHandoffRule.signedInSetting")(function* () {
@@ -127,7 +151,12 @@ const make = Effect.gen(function* () {
     function* ({ threadId, cwd }) {
       const setup = cwd === null ? null : yield* account(cwd);
       const setting = cwd === null ? null : yield* signedInSetting();
-      const mode = handoffRuleMode(handoffRuleInput(setup, setting));
+      const route = handoffRuleInput(setup, setting, null);
+      const github =
+        cwd !== null && setup?.githubAvailable === true && handoffRuleMode(route) === "cloud"
+          ? yield* githubReady(cwd)
+          : null;
+      const mode = handoffRuleMode({ ...route, githubReady: github });
       const before = told.get(threadId);
       told.set(threadId, mode);
       // A resumed provider thread can remember a cloud instruction from before Next restarted.

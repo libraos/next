@@ -110,6 +110,7 @@ interface EngineRecord {
 const layerFor = (
   listed: { current: ReadonlyArray<AgentdTaskRow> },
   engineRecord: EngineRecord = { rows: [], created: {} },
+  details: { current: Partial<AgentdTask> } = { current: {} },
 ) => {
   const layerDatabase = SqlitePersistence.layerMemory;
   const layerBase = Layer.mergeAll(
@@ -131,6 +132,7 @@ const layerFor = (
         task: ({ id }) =>
           Effect.succeed({
             ...task(listed.current.find((entry) => entry.id === TASK)?.state ?? "done"),
+            ...details.current,
             id,
             created: engineRecord.created[id] ?? null,
           }),
@@ -319,6 +321,49 @@ it.effect("reports a Retry's end when the first local worker exited before claim
     assert.equal((yield* endMessages).length, 1);
   }).pipe(Effect.provide(layerFor(listed)));
 });
+
+it.effect(
+  "tells the thread once that Claude Code's missing trust kept its task from starting",
+  () => {
+    const local = { runsOn: "local", cloudState: null, workerRunning: false } as const;
+    const waiting = [row("offered", local)];
+    const listed = { current: waiting as ReadonlyArray<AgentdTaskRow> };
+    const refusal = {
+      verdict: null,
+      startProblem: "dispatch readiness: Claude Code does not trust /work/new-repo",
+    };
+    const details: { current: Partial<AgentdTask> } = {
+      current: { ...refusal, startRetries: true },
+    };
+    return Effect.gen(function* () {
+      yield* setup;
+      const tasks = yield* ThreadTasks.ThreadTasks;
+      yield* tasks.handle(yield* offered);
+      yield* tasks.check;
+      assert.equal((yield* endMessages).length, 0, "Engine is still trying by itself");
+
+      details.current = refusal;
+      yield* tasks.check;
+      yield* tasks.check;
+      const [message, ...more] = yield* endMessages;
+      assert.equal(more.length, 0);
+      assert.include(message!.text, "did not start");
+      assert.include(message!.text, "Trust and start");
+      assert.notInclude(message!.text, "/work/new-repo");
+      assert.equal(message!.createdBy, "agent");
+      assert.include(message!.notification?.summary, "Needs you");
+
+      // Started after the trust, then refused once more: that is news again.
+      listed.current = [row("claimed", { ...local, workerRunning: true })];
+      yield* tasks.check;
+      assert.equal((yield* endMessages).length, 1);
+      yield* TestClock.adjust("1 minute");
+      listed.current = waiting;
+      yield* tasks.check;
+      assert.equal((yield* endMessages).length, 2);
+    }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+  },
+);
 
 // A Codex Code Mode turn: the offer is one line of an `exec` script, and Engine's answer is in the
 // script's printed output (Codex 0.169, as the app-server reports the item).

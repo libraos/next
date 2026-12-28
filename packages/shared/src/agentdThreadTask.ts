@@ -77,3 +77,31 @@ export function threadTaskEndPrompt(task: ThreadTaskEnd): string {
   ];
   return `The LibraOS Engine task ${task.id} you handed off from this thread has ended (${facts.join(", ")}). Read it with \`handoff_show\`, then tell the user in a few plain lines what changed, whether its check passed, and what they can do next: Pull to local, Continue or Open pull request on the task's card, or ask you to fix what its check found. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, branch names, commits or git commands, and give no git or push advice, unless the user asks for them. Start no new task unless the user asks for one.`;
 }
+
+const UNTRUSTED = /\btrust/i;
+
+/** Engine's or Claude Code's words for a folder Claude Code won't work in. */
+export function isUntrustedProblem(problem: string | null | undefined): boolean {
+  return problem != null && UNTRUSTED.test(problem);
+}
+
+/**
+ * The turn's message when tasks this thread handed off were refused at start. As with an end, only
+ * fixed words go in: Engine's reason can name folders, and the card's details show it.
+ */
+export function threadTaskRefusedPrompt(task: {
+  readonly ids: ReadonlyArray<string>;
+  readonly untrusted: boolean;
+}): string {
+  const one = task.ids.length === 1;
+  const [subject, them, card] = one
+    ? [`task ${task.ids[0]}`, "it", "the task's card"]
+    : [`tasks ${task.ids.join(", ")}`, "them", "one of the tasks' cards"];
+  const [why, action] = task.untrusted
+    ? [
+        "Claude Code has not been allowed to work in this project's folder yet",
+        `choose Trust and start on ${card}, once: it starts every task that waits for this folder`,
+      ]
+    : ["the worker could not be started", `open Details on ${card} for the reason, then Retry`];
+  return `The LibraOS Engine ${subject} you handed off from this thread did not start: ${why}. No work has been done on ${them}. Tell the user in one or two plain lines that the work has not started, correcting anything you said before, and what they have to do: ${action}. You cannot do this for them. Until then hand off no follow-up that builds on ${them}, and do not hand the same work off again. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, folder paths or commands.`;
+}

@@ -92,6 +92,7 @@ import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { threadHasQueuedMessages } from "../../state/use-thread-outbox";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { projectEnvironment } from "../../state/projects";
+import { askAddedProjectTrust } from "../../state/projectTrust";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession, useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { useEnvironmentConnection } from "../../state/presentation";
@@ -948,6 +949,7 @@ function useCreateProject(environment: EnvironmentOption | null) {
     if (AsyncResult.isFailure(result)) {
       return result;
     }
+    void askAddedProjectTrust({ environmentId: environment.environmentId, projectId });
     // A successful command can precede its project in the client store. The
     // draft treats a missing project as a reason to return to the chooser.
     const project = await waitForProject(
@@ -1347,6 +1349,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
       return;
     }
     const { projectId, workspaceRoot, commitError } = result.value;
+    void askAddedProjectTrust({ environmentId: environment.environmentId, projectId });
     if (commitError !== undefined) {
       Dialog.alert(m(msg("Created without a first commit")), commitError);
     }
@@ -1798,6 +1801,7 @@ export function AddProjectDestinationScreen(props: {
     } else {
       void suggestAppAccessForRemote(checkAppAccess, environment.environmentId, remoteUrl);
       const { projectId } = startResult.value;
+      void askAddedProjectTrust({ environmentId: environment.environmentId, projectId });
       if (handoff) {
         const clone = await waitForHandoffClone(environment.environmentId, projectId);
         if (clone?.phase === "done") {

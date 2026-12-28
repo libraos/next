@@ -55,6 +55,7 @@ function loadRouters() {
   };
 }
 
+vi.mock("../../state/projectTrust", () => ({ askAddedProjectTrust: async () => {} }));
 vi.mock("../layout/workspace/useSelectWorkspaceDetail", async () => {
   const { selectWorkspaceDetail } = await import("../layout/workspace/workspace-detail-selection");
   return {

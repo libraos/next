@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import type { AgentdCloudSetup } from "@t3tools/contracts/agentd";
+import type { AgentdCloudGitHubCheck, AgentdCloudSetup } from "@t3tools/contracts/agentd";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { LibraosCloudRoute, LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   routeError: null as string | null,
   setModelSource: vi.fn(),
   refreshAccount: vi.fn(),
+  github: null as AgentdCloudGitHubCheck | null,
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -29,7 +30,13 @@ vi.mock("~/lib/agentdState", async () => {
     agentdEnvironment: {
       cloudConfigure: { permissionAtom: () => allowed },
       setCloudModelSource: { permissionAtom: () => allowed },
+      cloudGitHubConnect: { permissionAtom: () => allowed },
     },
+    useAgentdCloudGitHub: (_cwd: string | null, id: string | null) => ({
+      data: id === null ? null : state.github,
+      error: null,
+      refresh: () => {},
+    }),
     useAgentdCloudAccount: () => ({
       data: state.account,
       error: null,
@@ -258,4 +265,19 @@ it("sets the model source for cloud tasks in Engine", async () => {
     environmentId,
     input: { modelSource: "byok" },
   });
+});
+
+it("offers to connect GitHub here when Cloud Workers can't reach the repository", async () => {
+  setup(CREDITS, {
+    ...ACCOUNT,
+    setupUrl: "https://cloud-api.libraos.com",
+    githubAvailable: true,
+  } as AgentdCloudSetup);
+  const hint = "Tasks for a repository Cloud Workers can’t reach on GitHub run on this machine.";
+  state.github = { state: "not_connected" } as AgentdCloudGitHubCheck;
+  await using screen = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+  );
+  await expect.element(screen.getByText(hint)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Connect GitHub" })).toBeVisible();
 });

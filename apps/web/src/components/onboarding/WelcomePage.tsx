@@ -48,6 +48,7 @@ import {
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
+import { askAddedProjectsTrust } from "../agentd/projectTrust";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { isElectron } from "../../env";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -1659,6 +1660,7 @@ function useProjectImport({
     });
     if (result._tag === "Success") {
       toastManager.add({ type: "success", title: gt`Added ${{ name }}` });
+      void askAddedProjectsTrust(environmentId, [path]);
     } else if (!isAtomCommandInterrupted(result)) {
       toastManager.add({
         type: "error",
@@ -1733,6 +1735,7 @@ function useProjectImport({
         : 0;
     let skippedThreadCount = 0;
     const refreshEnvironments = new Set<EnvironmentId>();
+    const addedFolders = new Map<EnvironmentId, ReadonlyArray<string>>();
     // Resolves false when the run stopped early: a newer run, an unmount, or lost access.
     const importEach = async () => {
       for (const candidate of selection) {
@@ -1774,6 +1777,10 @@ function useProjectImport({
             }
             continue;
           }
+          addedFolders.set(environmentId, [
+            ...(addedFolders.get(environmentId) ?? []),
+            candidate.path,
+          ]);
         }
 
         if (!hasAccess()) {
@@ -1813,6 +1820,8 @@ function useProjectImport({
       holdPageRef.current = false;
     });
     if (!completed) return;
+    for (const [environmentId, paths] of addedFolders)
+      void askAddedProjectsTrust(environmentId, paths);
     for (const scan of scans) {
       if (refreshEnvironments.has(scan.environmentId)) scan.refresh();
     }

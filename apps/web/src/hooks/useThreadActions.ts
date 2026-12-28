@@ -28,6 +28,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type M, getMessages, useMessages, msg, part, plural } from "gt-react";
 import { useRouter } from "@tanstack/react-router";
 
+import { askAddedProjectTrust } from "../components/agentd/projectTrust";
 import { getFallbackThreadIdAfterDelete, pinOrderKeyBetween } from "../components/Sidebar.logic";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { environmentSession, readEnvironmentScope } from "../state/session";
@@ -1310,10 +1311,15 @@ export function useThreadActions() {
     reorderActiveThread,
     markThreadUnread,
     setThreadAutoSettle,
-    turnThreadIntoProject: (target: ScopedThreadRef) =>
-      createProjectFromThread({
-        environmentId: target.environmentId,
+    turnThreadIntoProject: async (target: ScopedThreadRef) => {
+      const { environmentId } = target;
+      const result = await createProjectFromThread({
+        environmentId,
         input: { threadId: target.threadId },
-      }),
+      });
+      if (result._tag === "Success")
+        void askAddedProjectTrust({ environmentId, projectId: result.value.projectId });
+      return result;
+    },
   };
 }

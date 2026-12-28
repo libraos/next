@@ -42,6 +42,7 @@ import {
   agentdTaskLink,
   finishedAgentdTaskLabel,
   isFinishedAgentdTask,
+  queuedAgentdTaskWait,
   runningAgentdTaskLabel,
 } from "./backgroundTasks.logic";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
@@ -58,7 +59,6 @@ import {
   progressLine,
   threadTaskChanges,
   threadTaskFixes,
-  threadTaskGitHubRefusal,
   threadTaskPhase,
   threadTaskPlacement,
   threadTaskProgressLine,
@@ -171,6 +171,12 @@ export function ThreadTaskCard({
     check: task?.check ?? null,
     branch,
   });
+  const untrusted = fixes.some((fix) => fix.kind === "trust-folder");
+  // Time spent waiting for a worker, never shown as time spent working.
+  const wait =
+    phase === "not-started"
+      ? queuedAgentdTaskWait(task?.created ?? null, now, resolve).label
+      : null;
   const admin = member
     ? adminLabel(
         offer.adminName ?? routing.route?.admin?.name,
@@ -229,7 +235,7 @@ export function ThreadTaskCard({
               {placement === null ? (
                 <T>Waiting for LibraOS Engine to place it</T>
               ) : (
-                placementLine(placement, { github: threadTaskGitHubRefusal(offer) }, resolve)
+                placementLine(placement, {}, resolve)
               )}
               {cap ? (
                 <>
@@ -257,12 +263,15 @@ export function ThreadTaskCard({
                     ? gt`Worker stopped`
                     : gt`Check failed`
                   : phase === "not-started"
-                    ? gt`Not started`
+                    ? untrusted
+                      ? gt`Needs attention`
+                      : gt`Not started`
                     : ended && status.runsOn === "cloud"
                       ? gt`Cloud job ended: ${{ state: status.cloudState ?? "" }}`
                       : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
           </span>
-          {!ended && !stopped && Number.isFinite(startedAt) ? (
+          {wait === null ? null : <span>{wait}</span>}
+          {!ended && !stopped && phase !== "not-started" && Number.isFinite(startedAt) ? (
             <LiveDuration startedAt={startedAt} />
           ) : null}
           {costUsd !== null ? <span>{money(costUsd)}</span> : null}
@@ -304,8 +313,14 @@ export function ThreadTaskCard({
           </div>
         ) : null}
 
-        {phase === "not-started" && startProblem ? (
-          <p className="wrap-anywhere text-warning-foreground">{reasonText(startProblem)}</p>
+        {phase === "not-started" ? (
+          <p className="text-warning-foreground" data-testid="thread-task-refused">
+            {untrusted ? (
+              <T>Claude Code needs your permission to work in this project before it can start.</T>
+            ) : (
+              <T>The worker couldn’t start. Details has the reason.</T>
+            )}
+          </p>
         ) : null}
         {stopped && (failedCheck ?? startProblem) ? (
           <p className="wrap-anywhere text-warning-foreground" data-testid="thread-task-check">
@@ -490,18 +505,6 @@ function FixButton({
           <T>Turn on overage</T>
         </ExternalLinkButton>
       );
-    case "install-app":
-      return (
-        <ExternalLinkButton href={fix.url}>
-          <T>Install App</T>
-        </ExternalLinkButton>
-      );
-    case "connect-github":
-      return (
-        <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/agentd" })}>
-          <T>Connect GitHub</T>
-        </Button>
-      );
     case "set-up-cloud":
       return (
         <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/agentd" })}>
@@ -515,7 +518,15 @@ function FixButton({
         </span>
       );
     case "trust-folder":
-      return <RetryStartButton threadRef={threadRef} id={id} worker={worker} trust />;
+      return (
+        <RetryStartButton
+          threadRef={threadRef}
+          id={id}
+          worker={worker}
+          trust
+          onError={onRetryError}
+        />
+      );
     case "retry":
       return (
         <RetryStartButton threadRef={threadRef} id={id} worker={worker} onError={onRetryError} />
@@ -535,8 +546,8 @@ const isWorker = (value: string | null): value is AgentdWorkerTool =>
   value === "antigravity";
 
 /**
- * Retry, or Trust this repository: a refused untrusted folder asks before Claude Code may work
- * there. Trust asks unless the checkout itself is trusted, as a parent's trust may not reach the
+ * Retry, or Trust and start: a refused untrusted folder asks before Claude Code may work there, then
+ * starts every task that waits for it. Trust asks unless the checkout itself is trusted, as a parent's trust may not reach the
  * worker's worktree. Retry reports why it failed, so the card can offer Trust for it.
  */
 function RetryStartButton({
@@ -566,9 +577,10 @@ function RetryStartButton({
   if (!canStart) return null;
   const chosen: AgentdWorkerTool = isWorker(worker) ? worker : (defaultWorker ?? "claude");
 
-  const fail = (message: string) => {
-    setError(message);
-    onError?.(message);
+  const fail = (message: string, shown = message) => {
+    setError(shown);
+    // Trust stays offered after a failure of its own.
+    if (!trust) onError?.(message);
   };
 
   const start = async (trustedFolder?: string) => {
@@ -596,7 +608,9 @@ function RetryStartButton({
       return;
     }
     if (!result.value.started) {
-      fail(result.value.note ?? gt`LibraOS Engine could not start the task.`);
+      // Engine's own words can name folders: the task's Details have them.
+      const plain = gt`LibraOS Engine could not start the task.`;
+      fail(result.value.note ?? plain, plain);
       return;
     }
     onError?.(null);
@@ -604,8 +618,13 @@ function RetryStartButton({
 
   return (
     <>
-      <Button size="xs" variant="outline" disabled={pending} onClick={() => void start()}>
-        {trust ? <T>Trust this repository</T> : <T>Retry</T>}
+      <Button
+        size="xs"
+        variant={trust ? "default" : "outline"}
+        disabled={pending}
+        onClick={() => void start()}
+      >
+        {trust ? <T>Trust and start</T> : <T>Retry</T>}
       </Button>
       {error ? (
         <span role="alert" className="wrap-anywhere text-destructive">
