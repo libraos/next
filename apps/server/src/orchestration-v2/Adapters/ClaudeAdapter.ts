@@ -126,6 +126,8 @@ import {
   APP_MCP_SERVER_NAME,
   LEGACY_APP_MCP_SERVER_NAME,
   normalizeLegacyAppMcpAllowedTool,
+  normalizeLegacyAppMcpToolList,
+  PREVIOUS_APP_MCP_SERVER_NAME,
 } from "@t3tools/shared/t3McpToolPresentation";
 import {
   CLAUDE_RESUME_COMPACTION_COMPACT_ANSWER,
@@ -3127,6 +3129,10 @@ export function makeClaudeQueryOptions(input: {
   } = input.settings === undefined
     ? {}
     : parseCliArgs(input.settings.launchArgs, claudeLaunchArgParseOptions).flags;
+  for (const flag of ["allowedTools", "allowed-tools", "disallowedTools", "disallowed-tools"]) {
+    const value = extraArgs[flag];
+    if (typeof value === "string") extraArgs[flag] = normalizeLegacyAppMcpToolList(value);
+  }
   // Claude Code overwrites its CLI append text with the SDK's initialize
   // appendSystemPrompt, so launch-argument text has to travel in that value.
   // The CLI puts file text before inline text and trims one trailing newline.
@@ -3506,8 +3512,11 @@ export function claudeMcpQueryOverrides(input: {
 }
 
 function claudeToolSwitchSettings(tools: McpProviderSession.McpProviderSessionTools) {
-  const serversOff = tools.disabledAgentMcpServers ?? [];
-  if (tools.disabledSkills.length === 0 && serversOff.length === 0) return {};
+  // The user's own entry under the app server's earlier name used to be replaced by ours; it would
+  // now load beside it.
+  const serversOff = [
+    ...new Set([PREVIOUS_APP_MCP_SERVER_NAME, ...(tools.disabledAgentMcpServers ?? [])]),
+  ];
   return {
     sdkSettings: {
       // The flag-settings layer outranks the user's and project's
@@ -3522,9 +3531,7 @@ function claudeToolSwitchSettings(tools: McpProviderSession.McpProviderSessionTo
           }),
       // Claude merges this list from every settings source, so a server from `.claude.json`, a
       // repository's `.mcp.json` or a plugin stays out without editing that file.
-      ...(serversOff.length === 0
-        ? {}
-        : { deniedMcpServers: serversOff.map((serverName) => ({ serverName })) }),
+      deniedMcpServers: serversOff.map((serverName) => ({ serverName })),
     } satisfies ClaudeSdkSettings,
   };
 }
@@ -4680,6 +4687,65 @@ function withThreadSkillSettings(
             ...(thread.deniedMcpServers ?? []),
           ],
         }),
+  };
+}
+
+const decodeClaudeSettingsJson = Schema.decodeUnknownOption(fromLenientJson(Schema.Unknown));
+
+/**
+ * Adds, under the app server's current name, the permission rules Claude's settings hold for its
+ * earlier names. Claude matches rules by exact name, so a denied tool would otherwise run under
+ * the app's own allow rule.
+ */
+export function withCurrentAppMcpRules(
+  settings: ClaudeSdkSettings | undefined,
+  sources: ReadonlyArray<{ readonly settings: unknown; readonly allows: boolean }>,
+): ClaudeSdkSettings | undefined {
+  const added = { deny: new Set<string>(), ask: new Set<string>(), allow: new Set<string>() };
+  let serverDenied = false;
+  for (const { settings: source, allows } of sources) {
+    if (!Predicate.isObject(source)) continue;
+    const rules = Predicate.isObject(source.permissions) ? source.permissions : {};
+    for (const kind of ["deny", "ask", "allow"] as const) {
+      if (kind === "allow" && !allows) continue;
+      const entries = rules[kind];
+      for (const rule of Array.isArray(entries) ? entries : []) {
+        if (typeof rule !== "string") continue;
+        const current = normalizeLegacyAppMcpAllowedTool(rule);
+        if (current !== rule) added[kind].add(current);
+      }
+    }
+    const denied = source.deniedMcpServers;
+    serverDenied ||=
+      Array.isArray(denied) &&
+      denied.some(
+        (entry) =>
+          Predicate.hasProperty(entry, "serverName") &&
+          (entry.serverName === PREVIOUS_APP_MCP_SERVER_NAME ||
+            entry.serverName === LEGACY_APP_MCP_SERVER_NAME),
+      );
+  }
+  const permissions = Object.fromEntries(
+    (["deny", "ask", "allow"] as const).flatMap((kind) =>
+      added[kind].size === 0
+        ? []
+        : [[kind, [...(settings?.permissions?.[kind] ?? []), ...added[kind]]]],
+    ),
+  );
+  if (Object.keys(permissions).length === 0 && !serverDenied) return settings;
+  return {
+    ...settings,
+    ...(Object.keys(permissions).length === 0
+      ? {}
+      : { permissions: { ...settings?.permissions, ...permissions } }),
+    ...(serverDenied
+      ? {
+          deniedMcpServers: [
+            ...(settings?.deniedMcpServers ?? []),
+            { serverName: APP_MCP_SERVER_NAME },
+          ],
+        }
+      : {}),
   };
 }
 
@@ -7384,6 +7450,47 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             path.join(cwd, ".claude", "settings.json"),
           ]),
       path.join(homePath, "settings.json"),
+    ];
+  });
+  /** The settings a launch reads that can hold rules for the app server's earlier names. */
+  const readRuleSources = Effect.fn("ClaudeAdapter.readRuleSources")(function* (
+    cwd: string | null,
+    launchArgSettings: ClaudeSdkSettings | undefined,
+  ) {
+    const reads = claudeLaunchSettingSources(adapterOptions.settings.launchArgs);
+    const files = (yield* settingsFilesByPrecedence(cwd)).map((filePath) => ({
+      filePath,
+      source: filePath.endsWith("settings.local.json")
+        ? ("local" as const)
+        : filePath === path.join(homePath, "settings.json")
+          ? ("user" as const)
+          : ("project" as const),
+    }));
+    const fromFiles = yield* Effect.forEach(
+      files.filter(({ source }) => reads === undefined || reads.includes(source)),
+      ({ filePath, source }) =>
+        fileSystem.readFileString(filePath).pipe(
+          Effect.map((raw) => ({
+            settings: Option.getOrUndefined(decodeClaudeSettingsJson(raw)),
+            // Claude takes a repository's allow rules only once the folder is trusted.
+            allows: source !== "project",
+          })),
+          Effect.orElseSucceed(() => ({ settings: undefined, allows: false })),
+        ),
+      { concurrency: "unbounded" },
+    );
+    const managed = yield* Effect.tryPromise({
+      try: () => resolveSettings({ settingSources: [] }),
+      catch: (cause) => queryRunnerError(cause, "resolveSettings"),
+    }).pipe(
+      Effect.timeout("2 seconds"),
+      Effect.map(({ effective }) => effective),
+      Effect.orElseSucceed(() => undefined),
+    );
+    return [
+      { settings: launchArgSettings, allows: true },
+      ...fromFiles,
+      { settings: managed, allows: true },
     ];
   });
   // Read a fresh snapshot per turn; settings can change while the SDK process stays alive.
@@ -11319,6 +11426,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             if (
               !toolCall.toolName.startsWith("mcp__") ||
               toolCall.toolName.startsWith(`mcp__${APP_MCP_SERVER_NAME}__`) ||
+              toolCall.toolName.startsWith(`mcp__${PREVIOUS_APP_MCP_SERVER_NAME}__`) ||
               toolCall.toolName.startsWith(`mcp__${LEGACY_APP_MCP_SERVER_NAME}__`) ||
               !claudeSupportsMcpApps(liveQuery.capabilities)
             ) {
@@ -16484,6 +16592,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           // A request is T3's when it is one of those, whatever a server calls itself.
           const ownRequest =
             request.serverName === CLAUDE_T3_MCP_SERVER ||
+            request.serverName === PREVIOUS_APP_MCP_SERVER_NAME ||
             request.serverName === LEGACY_APP_MCP_SERVER_NAME
               ? yield* mcpSessions.findApprovalRequest(context.input.threadId, request.message)
               : undefined;
@@ -17295,11 +17404,16 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             turnInput.nativeThreadHasTurns ?? turnInput.providerTurnOrdinal > 1;
           const shouldResume =
             resumeSessionAt !== undefined || openedWithResume || hasPersistedProviderTurn;
-          const sdkSettings = withThreadSkillSettings(
-            launchArgSettings === undefined
-              ? undefined
-              : claudeSdkLaunchArgSettings(launchArgSettings),
-            mcpOverrides.sdkSettings,
+          const sdkSettings = withCurrentAppMcpRules(
+            withThreadSkillSettings(
+              launchArgSettings === undefined
+                ? undefined
+                : claudeSdkLaunchArgSettings(launchArgSettings),
+              mcpOverrides.sdkSettings,
+            ),
+            mcpSession === undefined
+              ? []
+              : yield* readRuleSources(turnInput.runtimePolicy.cwd, launchArgSettings),
           );
           const gatewayKey = yield* withGatewayKey(
             turnInput.runtimePolicy.cwd,

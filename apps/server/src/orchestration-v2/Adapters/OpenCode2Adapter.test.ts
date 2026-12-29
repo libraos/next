@@ -40,6 +40,7 @@ import { makeProviderReplayGate } from "@t3tools/provider-testing/replayGate";
 import {
   APP_MCP_SERVER_NAME,
   LEGACY_APP_MCP_SERVER_NAME,
+  PREVIOUS_APP_MCP_SERVER_NAME,
   T3_MCP_TOOL_NAMES,
 } from "@t3tools/shared/t3McpToolPresentation";
 import {
@@ -132,6 +133,7 @@ const ev = (
 
 const externalMcpRules = [
   rule(`${APP_MCP_SERVER_NAME}-*`, "*", "deny"),
+  rule(`${PREVIOUS_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
   rule(`${LEGACY_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
   rule(`${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2_*`, "*", "allow"),
   rule("t3u-*", "*", "deny"),
@@ -423,7 +425,7 @@ const withInstructions = (
         ...entries.slice(0, at),
         ...req("session.instructions.entry.put", {
           sessionID: SESSION,
-          key: APP_MCP_SERVER_NAME,
+          key: "agentd-next",
           value: "<any>",
         }),
         ...entries.slice(at),
@@ -4139,7 +4141,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             reply("mcp.add", { status: 500, body: { message: "MCP unavailable" } }),
             ...req("session.instructions.entry.put", {
               sessionID: SESSION,
-              key: APP_MCP_SERVER_NAME,
+              key: "agentd-next",
               value: buildRuntimeInstructions({ harness: "OpenCode", model: bigPickle.model }),
             }),
             ...promptSeq(),
@@ -4178,7 +4180,10 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
       yield* setMcpSession(mcp);
-      const target = { server: "agentd-next-c26f2f1fb6fbbcc2", "location[directory]": WORK };
+      const target = {
+        server: `${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2`,
+        "location[directory]": WORK,
+      };
       const { thread } = yield* openResumed(
         [
           // OpenCode ignores an unchanged config, so the add succeeds and the server stays failed.
@@ -4196,7 +4201,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...listMcp(target.server, "failed"),
           ...req("session.instructions.entry.put", {
             sessionID: SESSION,
-            key: APP_MCP_SERVER_NAME,
+            key: "agentd-next",
             value: buildRuntimeInstructions({ harness: "OpenCode", model: bigPickle.model }),
           }),
           ...promptSeq(),
@@ -4215,7 +4220,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
       yield* setMcpSession(mcp);
-      const server = "agentd-next-c26f2f1fb6fbbcc2";
+      const server = `${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2`;
       const moved = "/work/opencode2-moved";
       const addT3 = (directory: string) => [
         ...req("mcp.add", { server, "location[directory]": directory, config: "<any>" }),
@@ -4249,7 +4254,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
       yield* setMcpSession(mcp);
-      const server = "agentd-next-c26f2f1fb6fbbcc2";
+      const server = `${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2`;
       const moved = "/work/opencode2-moved";
       const addT3 = (directory: string) => [
         ...req("mcp.add", { server, "location[directory]": directory, config: "<any>" }),
@@ -4359,7 +4364,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...req("mcp.connect", { server: uMcp("docs"), "location[directory]": WORK }),
           ...req("session.instructions.entry.put", {
             sessionID: SESSION,
-            key: APP_MCP_SERVER_NAME,
+            key: "agentd-next",
             value: "<any>",
           }),
           ...promptSeq(),
@@ -4449,7 +4454,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             ...req("mcp.connect", target("gamma")),
             ...req("session.instructions.entry.put", {
               sessionID: SESSION,
-              key: APP_MCP_SERVER_NAME,
+              key: "agentd-next",
               value: "<any>",
             }),
             ...promptSeq(),
@@ -5502,7 +5507,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         ...promptSeq("<any>", "msg_recorded_turn_a", SESSION),
         ...req("session.instructions.entry.put", {
           sessionID: OTHER,
-          key: APP_MCP_SERVER_NAME,
+          key: "agentd-next",
           value: "<any>",
         }),
         ...promptSeq("<any>", "msg_recorded_turn_b", OTHER),
@@ -5544,6 +5549,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             permissions: [
               rule("*", "*", "allow"),
               rule(`${APP_MCP_SERVER_NAME}-*`, "*", "deny"),
+              rule(`${PREVIOUS_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
               rule(`${LEGACY_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
               rule(`${APP_MCP_SERVER_NAME}-7c81f4ba96860743_*`, "*", "allow"),
               rule("t3u-*", "*", "deny"),

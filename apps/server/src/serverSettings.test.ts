@@ -333,6 +333,27 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("keeps a file readable when a user's server has a name the app's server took", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.writeFileString(
+        config.settingsPath,
+        `{ "responseStreamingMode": "turn",
+           "mcpServers": { "libraos-next": { "command": "notes-mcp" } },
+           "projectSettingsOverrides": {
+             "project-app": { "mcpServers": { "libraos-next": { "enabled": false } } } } }`,
+      );
+      const settings = yield* (yield* ServerSettingsModule.ServerSettingsService).getSettings;
+      assert.equal(settings.responseStreamingMode, "turn");
+      assert.deepEqual(Object.keys(settings.mcpServers), ["libraos-next-2"]);
+      assert.deepEqual(
+        settings.projectSettingsOverrides[ProjectId.make("project-app")]?.mcpServers,
+        { "libraos-next-2": { enabled: false } },
+      );
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("stores no secret provider of an unloaded kind or with a config its kind rejects", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

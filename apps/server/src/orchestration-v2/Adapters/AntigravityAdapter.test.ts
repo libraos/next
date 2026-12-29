@@ -1195,7 +1195,7 @@ describe("AntigravityAdapter client file system", () => {
         readTextFile: true,
         writeTextFile: false,
       });
-      assert.equal(attached.clientInfo?.name, APP_MCP_SERVER_NAME);
+      assert.equal(attached.clientInfo?.name, "agentd-next");
 
       const read = (
         filePath: string,

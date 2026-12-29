@@ -246,7 +246,7 @@ export type FeedbackReport = typeof FeedbackReport.Type;
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 const APP_TOOL_PREFIX =
-  /^(?:mcp[-_]{1,2})?(?:agentd[-_]next|t3[-_]?code)(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
+  /^(?:mcp[-_]{1,2})?(?:(?:libraos|agentd)[-_]next|t3[-_]?code)(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
 
 /** The bare name of a registered AgentD tool however a provider prefixed it, else undefined. */
 export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
@@ -254,8 +254,8 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
   if (toolNames.includes(tool)) return tool;
   const currentTool = tool.replace(/^t3_/, "");
   if (currentTool !== tool && toolNames.includes(currentTool)) return currentTool;
-  // OpenCode 2 prefixes tools with `agentd-next-<thread>_`, underscores and all: the longest name wins.
-  if (!/^(?:agentd-next|t3-code)-/iu.test(name)) return undefined;
+  // OpenCode 2 prefixes tools with `libraos-next-<thread>_`, underscores and all: the longest name wins.
+  if (!/^(?:(?:libraos|agentd)-next|t3-code)-/iu.test(name)) return undefined;
   return toolNames
     .filter((candidate) => name.endsWith(`_${candidate}`))
     .toSorted((a, b) => b.length - a.length)[0];

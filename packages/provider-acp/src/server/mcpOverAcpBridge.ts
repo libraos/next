@@ -8,12 +8,21 @@ import type * as AcpSchema from "effect-acp/compat";
 
 import { responsePayloads } from "@t3tools/shared/mcpResponsePayloads";
 import {
+  APP_MCP_SERVER_NAME,
+  LEGACY_APP_MCP_SERVER_NAME,
+  PREVIOUS_APP_MCP_SERVER_NAME,
+} from "@t3tools/shared/t3McpToolPresentation";
+import {
   MCP_TOOL_EXPOSURE_HEADER,
   type McpToolExposureMode,
 } from "@t3tools/provider-core/server/mcpSession";
 
-// Sessions started before the rename still connect with this id.
-const LEGACY_APP_MCP_SERVER_ID = "t3-code";
+// Sessions started before a rename still connect with the id they were given.
+const APP_MCP_SERVER_IDS: ReadonlySet<string> = new Set([
+  APP_MCP_SERVER_NAME,
+  PREVIOUS_APP_MCP_SERVER_NAME,
+  LEGACY_APP_MCP_SERVER_NAME,
+]);
 
 const MAX_CONNECTIONS = 16;
 const MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
@@ -256,7 +265,7 @@ export const makeAcpMcpOverAcpBridge = Effect.fn("AcpMcpOverAcpBridge.make")(fun
 
   return {
     connect: Effect.fn("mcpOverAcpBridge.connect")(function* (request) {
-      if (request.serverId !== "agentd-next" && request.serverId !== LEGACY_APP_MCP_SERVER_ID) {
+      if (!APP_MCP_SERVER_IDS.has(request.serverId)) {
         return yield* new AcpMcpOverAcpError({
           message: `Unknown ACP MCP server "${request.serverId}".`,
         });

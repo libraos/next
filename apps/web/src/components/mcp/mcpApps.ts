@@ -175,9 +175,9 @@ export const MCP_APPS: readonly McpApp[] = [
     steps: [
       // GT reads literal text only; mcpServerName.test.ts holds the name to APP_MCP_SERVER_NAME.
       msg(
-        "Add agentd-next under mcp_servers in ~/.hermes/config.yaml, with the URL and auth: oauth.",
+        "Add libraos-next under mcp_servers in ~/.hermes/config.yaml, with the URL and auth: oauth.",
       ),
-      msg("Run hermes mcp login agentd-next."),
+      msg("Run hermes mcp login libraos-next."),
     ],
     note: msg("On a remote host, paste the final URL back when asked."),
     docs: "https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp",

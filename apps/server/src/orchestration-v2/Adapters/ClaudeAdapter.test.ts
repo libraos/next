@@ -768,6 +768,25 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.isNull(bare.extraArgs?.["plugin-dir"]);
   });
 
+  it("keeps launch-argument rules for the app's tools across its server renames", () => {
+    const { extraArgs } = ClaudeAdapter.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "native-tool-rules",
+      resume: false,
+      cwd: "/workspace",
+      settings: {
+        ...AUTO_COMPACT_CLAUDE_SETTINGS,
+        launchArgs:
+          '--disallowedTools "mcp__agentd-next__delegate_task,mcp__t3-code__t3_queue" --allowed-tools mcp__agentd-next__thread_list',
+      },
+    });
+    assert.equal(
+      extraArgs?.disallowedTools,
+      "mcp__libraos-next__delegate_task,mcp__libraos-next__queue",
+    );
+    assert.equal(extraArgs?.["allowed-tools"], "mcp__libraos-next__thread_list");
+  });
+
   it("makes a resumed Claude session wait for its MCP servers before the first request", () => {
     const appThread = {
       lineage: {
@@ -908,6 +927,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         ...ClaudeAdapter.CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS,
       ],
       mcpServers: T3_MCP_SERVERS,
+      sdkSettings: { deniedMcpServers: [{ serverName: "agentd-next" }] },
     });
     assert.isFalse(overrides.allowedTools?.includes(ClaudeAdapter.CLAUDE_T3_MCP_TOOL_WILDCARD));
 
@@ -1034,7 +1054,8 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       },
       sdkSettings: {
         skillOverrides: { "grill-me": "off" },
-        deniedMcpServers: [{ serverName: "figma" }],
+        // The user's own entry under the app server's earlier name would load beside the app's.
+        deniedMcpServers: [{ serverName: "agentd-next" }, { serverName: "figma" }],
       },
     });
     const initialKey = ClaudeAdapter.claudeEffectiveQueryPolicyKey(queryPolicy, overrides);
@@ -1248,6 +1269,84 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         );
         assert.deepInclude(fromHome.settings, { skillOverrides: { lint: "off" } });
       }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("keeps saved Claude rules for the app's tools across its server renames", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-rules-cwd-" });
+      const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-rules-home-" });
+      const write = (directory: string, name: string, settings: string) =>
+        fileSystem
+          .makeDirectory(NodePath.join(directory, ".claude"), { recursive: true })
+          .pipe(
+            Effect.andThen(
+              fileSystem.writeFileString(NodePath.join(directory, ".claude", name), settings),
+            ),
+          );
+      yield* write(
+        home,
+        "settings.json",
+        '{"permissions":{"deny":["mcp__agentd-next__delegate_task","Read"],"allow":["mcp__t3-code__t3_queue"]}}',
+      );
+      yield* write(
+        cwd,
+        "settings.json",
+        '{"permissions":{"deny":["mcp__agentd-next__preview_open"],"allow":["mcp__agentd-next__thread_send"]}}',
+      );
+      yield* write(
+        cwd,
+        "settings.local.json",
+        '{"permissions":{"ask":["mcp__agentd-desktop__thread_list"]}}',
+      );
+      let threads = 0;
+      const open = (launchArgs: string, managed: ClaudeSdk.Settings = {}) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const h = yield* makeClaudeHarness({
+              threadId: ThreadId.make(`thread-claude-rules-${++threads}`),
+              settings: { ...DEFAULT_CLAUDE_SETTINGS, launchArgs },
+              runtimePolicy: { cwd },
+              resolveSettings: async () => ({
+                ...(await NOOP_RESOLVE_SETTINGS()),
+                effective: managed,
+              }),
+            }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+            yield* (yield* McpProviderSessions.McpProviderSessions).set(makeMcpSession(h.threadId));
+            yield* h.startTurn("Hello.");
+            return h.claude.latestOptions()?.settings as ClaudeSdk.Settings;
+          }),
+        );
+
+      // A denied tool stays denied and an allowed one is not asked about again. A repository's
+      // allow rule is left to Claude, which takes it only once the folder is trusted.
+      assert.deepEqual((yield* open("")).permissions, {
+        deny: ["mcp__libraos-next__preview_open", "mcp__libraos-next__delegate_task"],
+        ask: ["mcp__libraos-next__thread_list"],
+        allow: ["mcp__libraos-next__queue"],
+      });
+      // Files the launch does not read add nothing; its own settings and managed ones do.
+      const launched = yield* open(
+        `--setting-sources user --settings '{"permissions":{"deny":["mcp__agentd-next"]}}'`,
+        {
+          permissions: { deny: ["mcp__t3-code__*"] },
+          deniedMcpServers: [{ serverName: "agentd-next" }],
+        },
+      );
+      assert.deepEqual(launched.permissions, {
+        deny: [
+          "mcp__agentd-next",
+          "mcp__libraos-next",
+          "mcp__libraos-next__delegate_task",
+          "mcp__libraos-next__*",
+        ],
+        allow: ["mcp__libraos-next__queue"],
+      });
+      assert.deepEqual(launched.deniedMcpServers, [
+        { serverName: "agentd-next" },
+        { serverName: "libraos-next" },
+      ]);
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   // regression: #20413 malformed append-system-prompt / --settings launch args fail before opening

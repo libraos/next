@@ -9,6 +9,7 @@ import {
 import { mcpServerVariableRecord } from "@t3tools/contracts/agentTools";
 import type { McpProviderSessionConfig } from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { PREVIOUS_APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -161,7 +162,8 @@ export const prepareClaudeStdio = Effect.fn("ClaudeAdapter.prepareStdio")(
         (deny) =>
           !(
             "serverName" in deny &&
-            session.tools?.disabledAgentMcpServers?.includes(deny.serverName)
+            (deny.serverName === PREVIOUS_APP_MCP_SERVER_NAME ||
+              session.tools?.disabledAgentMcpServers?.includes(deny.serverName))
           ),
       ) ||
       (options.managedSettings && hasPolicy(options.managedSettings)) ||

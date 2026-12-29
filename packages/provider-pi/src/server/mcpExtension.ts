@@ -649,7 +649,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   if (endpoint === undefined || token === undefined) {
     pi.on("session_start", async (_event, ctx) => {
       ctx.ui.notify(
-        "agentd-next MCP unavailable: T3_MCP_URL or T3_MCP_BEARER_TOKEN is missing.",
+        "libraos-next MCP unavailable: T3_MCP_URL or T3_MCP_BEARER_TOKEN is missing.",
         "warning",
       );
     });
@@ -660,7 +660,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // bridge as the credential owner: mcp.json overrides native registrations.
   const supportsExposure = "registerMcpServer" in pi && typeof pi.registerMcpServer === "function";
   const directTools = new Set(["orchestrator_capabilities", "delegate_task", "task_status"]);
-  const ALIAS_PREFIX = "mcp__agentd_next__";
+  const ALIAS_PREFIX = "mcp__libraos_next__";
   let deferOptionalTools = supportsExposure;
   const isDeferred = (name: string) => deferOptionalTools && !directTools.has(name);
   // An alias follows its public tool: gone when --exclude-tools removed it,
@@ -670,8 +670,8 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     registered: ReadonlySet<string>,
     active: ReadonlyArray<string>,
   ) =>
-    registered.has("mcp__agentd-next__" + name) &&
-    (isDeferred(name) || active.includes("mcp__agentd-next__" + name));
+    registered.has("mcp__libraos-next__" + name) &&
+    (isDeferred(name) || active.includes("mcp__libraos-next__" + name));
   let catalog: ReadonlyArray<McpTool> = [];
 
   const client = createMcpClient(endpoint, token);
@@ -682,8 +682,8 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     // Pi's own MCP name for T3, reserves it against Pi's configured MCP servers.
     // model-only keeps it out of codemode.
     const prefixes = supportsExposure
-      ? ["mcp__agentd-next__", ALIAS_PREFIX]
-      : ["mcp__agentd-next__"];
+      ? ["mcp__libraos-next__", ALIAS_PREFIX]
+      : ["mcp__libraos-next__"];
     readOnlyMcpTools.clear();
     for (const tool of catalog) {
       const name = tool.name;
@@ -699,7 +699,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
           // estimates context from them. The model sees only the public schema;
           // T3's server still validates the arguments.
           description: isAlias
-            ? "Same as mcp__agentd-next__" + name + "."
+            ? "Same as mcp__libraos-next__" + name + "."
             : (tool.description ?? name),
           parameters: jsonSchemaToTypebox(isAlias ? { type: "object" } : tool.inputSchema),
           ...(supportsExposure ? { outputSchema: mcpOutputSchema(tool) } : {}),
@@ -737,13 +737,13 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
             ) {
               content.push({
                 type: "text",
-                text: "MCP tool agentd-next/" + name + " returned an error",
+                text: "MCP tool libraos-next/" + name + " returned an error",
               });
             }
             return {
               content,
               ...(result === undefined ? {} : { structuredContent: mcpScriptResult(result) }),
-              details: { server: "agentd-next", tool: name },
+              details: { server: "libraos-next", tool: name },
               ...(isMcpToolError(result) ? { isError: true } : {}),
             };
           },
@@ -786,7 +786,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     const eagerSchemas = ctx?.model?.api === "openai-completions";
     const required = [
       ...(hasToolSearch ? ["tool_search"] : []),
-      ...(eagerSchemas ? catalog.map((tool) => "mcp__agentd-next__" + tool.name) : []),
+      ...(eagerSchemas ? catalog.map((tool) => "mcp__libraos-next__" + tool.name) : []),
     ];
     const current = pi.getActiveTools();
     const missing = required.filter((name) => !current.includes(name));
@@ -801,7 +801,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
         (tool) =>
           registered.has(ALIAS_PREFIX + tool.name) &&
           followsPublicTool(tool.name, registered, loaded) &&
-          (!loaded.includes("mcp__agentd-next__" + tool.name) ||
+          (!loaded.includes("mcp__libraos-next__" + tool.name) ||
             (!eagerSchemas && isDeferred(tool.name) && loaded.includes(ALIAS_PREFIX + tool.name))),
       )
       .map((tool) => ALIAS_PREFIX + tool.name);
@@ -819,7 +819,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     let renamed = false;
     const content = message.content.map((part) => {
       if (part.type !== "toolCall" || !part.name.startsWith(ALIAS_PREFIX)) return part;
-      const publicName = "mcp__agentd-next__" + part.name.slice(ALIAS_PREFIX.length);
+      const publicName = "mcp__libraos-next__" + part.name.slice(ALIAS_PREFIX.length);
       if (!active.includes(publicName)) return part;
       renamed = true;
       return { ...part, name: publicName };
@@ -838,7 +838,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       await ensureStarted();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      ctx.ui.notify(`agentd-next MCP unavailable: ${message}`, "warning");
+      ctx.ui.notify(`libraos-next MCP unavailable: ${message}`, "warning");
     }
   });
 

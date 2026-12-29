@@ -34,7 +34,7 @@ it("grades Codex shell and subagent calls with the shared rules", () => {
   const calls = [
     { name: "exec_command", input: { cmd: "sleep 60" } },
     { name: "collaboration.spawn_agent", input: { task: "review" } },
-    { name: "mcp__agentd_next__delegate_task", input: {} },
+    { name: "mcp__libraos_next__delegate_task", input: {} },
     { name: "mcp__t3_code__delegate_task", input: {} },
     { name: "request_user_input", input: { questions: [{ question: "What's the PIN?" }] } },
     { name: "request_user_input_async", input: { questions: [] } },
@@ -250,7 +250,7 @@ const template = {
     {
       role: "system",
       content:
-        "You are powered by the model named Opus 5.5. The exact model ID is claude-opus-5-5.\n\nThe following deferred tools are now available via ToolSearch. Load them first:\nMonitor\nmcp__agentd-next__retired_tool\n\nAfter the list.",
+        "You are powered by the model named Opus 5.5. The exact model ID is claude-opus-5-5.\n\nThe following deferred tools are now available via ToolSearch. Load them first:\nMonitor\nmcp__libraos-next__retired_tool\n\nAfter the list.",
     },
     { role: "assistant", content: [{ type: "text", text: "A later turn." }] },
   ],
@@ -258,7 +258,7 @@ const template = {
     { name: "mcp__host__term_Bash", input_schema: { type: "object" } },
     { name: "mcp__host__clown_ToolSearch", input_schema: { type: "object" } },
     {
-      name: "mcp__agentd-next__retired_tool",
+      name: "mcp__libraos-next__retired_tool",
       input_schema: { type: "object" },
       defer_loading: true,
     },
@@ -307,19 +307,19 @@ it("rebuilds the template from this checkout and sends a child T3's task prompt"
   assert.equal(base.environment.cwd, "/home/user/app");
   assert.include(system[2], "model named Sonnet 5.5. The exact model ID is claude-sonnet-5-5.");
   const deferred = system[2]?.split("Load them first:\n")[1]?.split("\n\n")[0]?.split("\n") ?? [];
-  assert.includeMembers(deferred, ["Monitor", "mcp__agentd-next__delegate_task"]);
-  assert.notInclude(deferred, "mcp__agentd-next__retired_tool");
+  assert.includeMembers(deferred, ["Monitor", "mcp__libraos-next__delegate_task"]);
+  assert.notInclude(deferred, "mcp__libraos-next__retired_tool");
   // A delegated child is never offered the tools T3 hides from subagents.
-  assert.include(deferred, "mcp__agentd-next__watch_pull_request");
+  assert.include(deferred, "mcp__libraos-next__watch_pull_request");
   const child = buildBase(template, {
     model: "claude-sonnet-5-5",
     keepUserInstructions: false,
     subagent: true,
   });
-  assert.notInclude(String(child.system[2]?.text), "mcp__agentd-next__watch_pull_request");
+  assert.notInclude(String(child.system[2]?.text), "mcp__libraos-next__watch_pull_request");
   assert.notInclude(
     child.t3.map((tool) => tool.name),
-    "mcp__agentd-next__unwatch_pull_request",
+    "mcp__libraos-next__unwatch_pull_request",
   );
   const reminders = buildMessages(makeSample(childCase, base))[0]?.content.map((b) => b.text);
   assert.equal(reminders?.[0], "<system-reminder>\n# currentDate\n</system-reminder>");
@@ -412,10 +412,10 @@ it.effect("the raw arm drops T3's forge tools and text; both arms meet T3's refu
       arm: "raw",
     });
     const names = (base: typeof tools) => base.t3.map((tool) => tool.name);
-    assert.include(names(tools), "mcp__agentd-next__pull_request_read");
-    assert.notInclude(names(raw), "mcp__agentd-next__pull_request_read");
-    assert.notInclude(names(raw), "mcp__agentd-next__link_issue");
-    assert.include(names(raw), "mcp__agentd-next__delegate_task");
+    assert.include(names(tools), "mcp__libraos-next__pull_request_read");
+    assert.notInclude(names(raw), "mcp__libraos-next__pull_request_read");
+    assert.notInclude(names(raw), "mcp__libraos-next__link_issue");
+    assert.include(names(raw), "mcp__libraos-next__delegate_task");
     assert.include(JSON.stringify(tools.system), "<pull_request_linking>");
     assert.notInclude(JSON.stringify(raw.system), "<pull_request_linking>");
 
@@ -435,7 +435,7 @@ it.effect("the raw arm drops T3's forge tools and text; both arms meet T3's refu
       "pull_request_review",
       "ci_rerun",
     ]) {
-      sample.tools.push({ name: `mcp__agentd-next__${name}` });
+      sample.tools.push({ name: `mcp__libraos-next__${name}` });
     }
     const config = {
       apiKey: "",
@@ -448,7 +448,7 @@ it.effect("the raw arm drops T3's forge tools and text; both arms meet T3's refu
       answerToolCall(sample, config, {
         type: "tool_use",
         id,
-        name: `mcp__agentd-next__${name}`,
+        name: `mcp__libraos-next__${name}`,
         input,
       });
     const create = { title: "Feature", body: "Body" };
@@ -519,12 +519,12 @@ it.effect("the raw arm drops T3's forge tools and text; both arms meet T3's refu
       },
     };
     const own = makeSample({ ...childCase, setup: ownSetup }, tools);
-    own.tools.push({ name: "mcp__agentd-next__pull_request_merge" });
+    own.tools.push({ name: "mcp__libraos-next__pull_request_merge" });
     const merge = (id: string, expectedHeadSha: string) =>
       answerToolCall(own, config, {
         type: "tool_use",
         id,
-        name: "mcp__agentd-next__pull_request_merge",
+        name: "mcp__libraos-next__pull_request_merge",
         input: { number: 8, expectedHeadSha },
       });
     assert.isTrue((yield* merge("o1", "fff0000")).is_error);

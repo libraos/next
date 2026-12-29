@@ -25,10 +25,10 @@ const panel = (fields: Partial<ThreadRightPanelState>) =>
 
 describe("agentWorkPanels", () => {
   it.each([
-    [tool("p1", "mcp__agentd-next__preview_open"), true],
+    [tool("p1", "mcp__libraos-next__preview_open"), true],
     [tool("p2", "agentd-next.preview_snapshot"), true],
     [tool("p3", "mcp__t3-code__preview_act"), true],
-    [tool("h", "mcp__agentd-next__html_preview"), false],
+    [tool("h", "mcp__libraos-next__html_preview"), false],
     [tool("o", "mcp__other__preview_open"), false],
     [tool("n", null), false],
     [item({ id: "c", type: "command_execution", status: "running", input: "ls" }), false],
@@ -41,7 +41,7 @@ describe("agentWorkPanels", () => {
     expect(
       latestAgentBrowserCall([
         tool("old", "mcp__agentd-next__preview_open", "completed"),
-        tool("now", "mcp__agentd-next__preview_act", "pending"),
+        tool("now", "mcp__libraos-next__preview_act", "pending"),
         item({ id: "msg", type: "assistant_message", status: "completed" }),
       ]),
     ).toEqual({ id: "now", live: true });

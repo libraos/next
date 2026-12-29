@@ -35,6 +35,28 @@ const mcpSession = {
 };
 
 describe("pi T3 MCP injection", () => {
+  it("selects and excludes the app's tools named before the server was renamed", () => {
+    const resolvedArgs = resolvePiLaunchArgs(
+      "--tools read,mcp__agentd-next__thread_list --exclude-tools=mcp__t3-code__t3_queue,mcp__agentd_next__delegate_task --name mcp__agentd-next__x",
+    );
+    assert.isTrue(resolvedArgs.ok);
+    if (!resolvedArgs.ok) return;
+    const { args } = buildPiRpcLaunch({
+      launchArgs: resolvedArgs.args,
+      environment: {},
+      mcpSession,
+      extensionPath: "/tmp/cache/pi-t3-mcp-extension.ts",
+    });
+    assert.deepEqual(args.slice(2, 8), [
+      "--tools",
+      "read,mcp__libraos-next__thread_list",
+      "--exclude-tools",
+      "mcp__libraos-next__queue,mcp__libraos-next__delegate_task",
+      "--name",
+      "mcp__agentd-next__x",
+    ]);
+  });
+
   it("always adds the permission bridge and configures MCP when available", () => {
     const resolvedArgs = resolvePiLaunchArgs(
       "--extension=/home/user/.pi/agent/extensions/demo.ts --session-dir=/tmp/pi-sessions --provider=anthropic --model=claude-sonnet --tools='' --name=-review --extension-flag=kept",

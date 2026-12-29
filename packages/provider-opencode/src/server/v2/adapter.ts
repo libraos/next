@@ -88,6 +88,7 @@ import {
   SEND_TO_USER_TOOL_NAME,
   sentMessageFromToolItem,
 } from "@t3tools/shared/toolOutput";
+import { APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { modelSelectionsEqual, trimMessageText } from "@t3tools/shared/model";
@@ -464,7 +465,7 @@ export const t3McpServerName = Effect.fn("t3McpServerName")(function* (threadId:
   const digest = yield* crypto
     .digest(Digest.sha256, new TextEncoder().encode(threadId))
     .pipe(Effect.orDie);
-  return `agentd-next-${Hex.encode(digest).slice(0, 16)}`;
+  return `${APP_MCP_SERVER_NAME}-${Hex.encode(digest).slice(0, 16)}`;
 });
 
 /**
@@ -494,6 +495,7 @@ const mcpRules = (
   ...(mcpServerName === null
     ? []
     : [
+        { action: `${APP_MCP_SERVER_NAME}-*`, resource: "*", effect: "deny" as const },
         { action: "agentd-next-*", resource: "*", effect: "deny" as const },
         { action: "t3-code-*", resource: "*", effect: "deny" as const },
         { action: `${mcpServerName}_*`, resource: "*", effect: "allow" as const },
@@ -775,6 +777,7 @@ const usageLimitResetAt = (body: string | undefined) =>
   );
 
 const INTERRUPT_TIMEOUT = 10_000;
+// OpenCode keeps instructions under this key per session; a new key would leave the old ones beside them.
 const INSTRUCTIONS_KEY = "agentd-next";
 const RECONNECT_ATTEMPTS = 5;
 const RECONNECT_DELAY = "2 seconds";
@@ -1848,7 +1851,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       }> = nestedSentMessages.map(({ index, messageId, sentMessage }) => ({
         index,
         id: messageId,
-        toolName: `agentd-next.${SEND_TO_USER_TOOL_NAME}`,
+        toolName: `${APP_MCP_SERVER_NAME}.${SEND_TO_USER_TOOL_NAME}`,
         input: { message: sentMessage },
         output: { sentMessage },
       }));
@@ -1861,7 +1864,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         recoveredItems.push({
           index,
           id: pageId,
-          toolName: `agentd-next.${HTML_RENDER_TOOL_NAME}`,
+          toolName: `${APP_MCP_SERVER_NAME}.${HTML_RENDER_TOOL_NAME}`,
           input: { title: page.title, height: page.height },
           output: { htmlRender: page },
         });

@@ -1291,6 +1291,41 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
     }),
   );
 
+  it.effect("switches off a user's own entry under the app server's earlier name", () =>
+    Effect.gen(function* () {
+      const open = Effect.fn("open")(function* (suffix: string, names: ReadonlyArray<string>) {
+        const calls: Array<string> = [];
+        yield* setUserTools(ThreadId.make(`thread-opencode-${suffix}`), { servers: [] });
+        yield* openHarness({
+          suffix,
+          exitCode: Effect.never,
+          sdk: {
+            mcp: {
+              add: async ({ name }: { name: string }) => {
+                calls.push(`add ${name}`);
+                return ok({ [name]: { status: "connected" } });
+              },
+              status: async () =>
+                ok(Object.fromEntries(names.map((name) => [name, { status: "connected" }]))),
+              disconnect: async ({ name }: { name: string }) => {
+                calls.push(`disconnect ${name}`);
+                return ok(true);
+              },
+            },
+          },
+        });
+        return calls;
+      });
+      assert.deepEqual(yield* open("earlier-entry", ["agentd-next", "docs", "libraos-next"]), [
+        "add libraos-next",
+        "disconnect agentd-next",
+      ]);
+      assert.deepEqual(yield* open("no-earlier-entry", ["docs", "libraos-next"]), [
+        "add libraos-next",
+      ]);
+    }),
+  );
+
   it.effect(
     "adds user MCP servers only to owned servers and normalizes running usage and overflow",
     () =>
@@ -1320,7 +1355,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
           yield* Fiber.join(opened);
           return added;
         });
-        assert.deepEqual(yield* register("mcp-owned", true), ["agentd-next", "hangs", "reports"]);
+        assert.deepEqual(yield* register("mcp-owned", true), ["libraos-next", "hangs", "reports"]);
         assert.deepEqual(yield* register("mcp-ext", false), []);
 
         const enabled = yield* Ref.make(true);

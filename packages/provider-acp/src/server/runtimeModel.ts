@@ -956,7 +956,7 @@ function acpMcpFallbackInput(value: string | undefined): Record<string, unknown>
 
 // Known T3 inventory gates matches, so server-name separators can stay loose. Kiro titles "@<server>/<tool>".
 const T3_MCP_TITLE_CALL =
-  /^(?:@|mcp[-_]{1,2})?(?:agentd[-_ ]?next|t3[-_ ]?code)[-_.:/ ]{1,3}(?<tool>[A-Za-z0-9][A-Za-z0-9_.-]*)(?::.*)?$/i;
+  /^(?:@|mcp[-_]{1,2})?(?:(?:libraos|agentd)[-_ ]?next|t3[-_ ]?code)[-_.:/ ]{1,3}(?<tool>[A-Za-z0-9][A-Za-z0-9_.-]*)(?::.*)?$/i;
 
 const T3_MCP_COMMAND_CALL = /^\s*(?<program>mcp__[A-Za-z0-9_.-]+)(?<args>(?:\s[\s\S]*)?)$/;
 
@@ -965,7 +965,7 @@ const T3_MCP_COMMAND_PROXY_ARGS =
   /^\s+(?<name>[A-Za-z0-9_.-]+)(?:\s+--arguments(?:=|\s+)(?<arguments>[\s\S]*))?$/;
 
 const T3_MCP_TITLE_SUFFIX_CALL =
-  /^(?<tool>[A-Za-z0-9][A-Za-z0-9_.-]*?)(?: \((?:agentd[-_ ]?next|t3[-_ ]?code) MCP Server\)(?::|$)|[-_.](?:agentd[-_ ]?next|t3[-_ ]?code)$)/i;
+  /^(?<tool>[A-Za-z0-9][A-Za-z0-9_.-]*?)(?: \((?:(?:libraos|agentd)[-_ ]?next|t3[-_ ]?code) MCP Server\)(?::|$)|[-_.](?:(?:libraos|agentd)[-_ ]?next|t3[-_ ]?code)$)/i;
 
 /**
  * glm and Kimi use bare names. Kimi appends streamed JSON arguments. Require a
@@ -978,7 +978,7 @@ const T3_MCP_BARE_TITLE_CALL = /^(?<tool>[A-Za-z0-9_]+)(?::\s*\{|$)/;
 const ANTIGRAVITY_TOOL_TITLE = /^Run(?:ning)? (?<name>[^\s?]+)\??$/;
 
 const T3_MCP_TOOL_CALL_PROXY = "tool_call";
-const APP_MCP_SERVER_ALIAS = /^(?:agentd[-_ ]?next|t3[-_ ]?code)$/i;
+const APP_MCP_SERVER_ALIAS = /^(?:(?:libraos|agentd)[-_ ]?next|t3[-_ ]?code)$/i;
 
 function unwrapT3ToolCallProxy(
   identity: AcpMcpToolCallIdentity,
@@ -1077,7 +1077,7 @@ export function extractMcpToolCallIdentity(
           boundary >= 0 &&
           !/[A-Za-z0-9]/.test(metaToolName.charAt(boundary)))
       ) {
-        return { server: "agentd-next", tool: knownTool };
+        return { server: APP_MCP_SERVER_NAME, tool: knownTool };
       }
     }
   }
@@ -1103,7 +1103,7 @@ export function extractMcpToolCallIdentity(
     if (deviceTool !== undefined && T3_MCP_TOOL_NAMES.has(deviceTool)) {
       const input = acpMcpFallbackInput(rawInput.content);
       return {
-        server: "agentd-next",
+        server: APP_MCP_SERVER_NAME,
         tool: deviceTool,
         ...(input === undefined ? {} : { input }),
       };
@@ -1140,10 +1140,10 @@ export function extractMcpToolCallIdentity(
     if (
       qualified?.[1] &&
       qualified[2] &&
-      /^editor_(?:agentd_?next|t3_?code)_[0-9a-f]{8}$/.test(qualified[1]) &&
+      /^editor_(?:(?:libraos|agentd)_?next|t3_?code)_[0-9a-f]{8}$/.test(qualified[1]) &&
       T3_MCP_TOOL_NAMES.has(qualified[2])
     ) {
-      return { server: "agentd-next", tool: qualified[2] };
+      return { server: APP_MCP_SERVER_NAME, tool: qualified[2] };
     }
     if (qualified?.[1] && qualified[2] && !APP_MCP_SERVER_ALIAS.test(qualified[1]))
       return { server: qualified[1], tool: qualified[2] };
@@ -1158,7 +1158,7 @@ export function extractMcpToolCallIdentity(
     const match = qualifiedMatch ?? T3_MCP_BARE_TITLE_CALL.exec(name);
     const candidateTool = match?.groups?.tool;
     if (candidateTool !== undefined && T3_MCP_TOOL_NAMES.has(candidateTool)) {
-      return { server: "agentd-next", tool: candidateTool };
+      return { server: APP_MCP_SERVER_NAME, tool: candidateTool };
     }
   }
   const commands = [

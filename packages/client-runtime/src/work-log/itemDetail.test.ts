@@ -85,7 +85,12 @@ function toolItem(output: unknown): Extract<OrchestrationV2TurnItem, { type: "dy
   };
 }
 
-it.each(["thread_read", "mcp__agentd-next__thread_read", "mcp__t3-code__t3_thread_read"])(
+it.each([
+  "thread_read",
+  "mcp__libraos-next__thread_read",
+  "mcp__agentd-next__thread_read",
+  "mcp__t3-code__t3_thread_read",
+])(
   "uses a %s call's saved link and keeps unfinished calls in their requested environment",
   (toolName) => {
     const source = EnvironmentId.make("source");

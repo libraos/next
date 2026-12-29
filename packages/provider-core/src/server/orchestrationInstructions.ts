@@ -2,6 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import { automationProductProfile } from "@t3tools/shared/agentdProductProfile";
+import { APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
 
@@ -152,7 +153,7 @@ export const T3_CODE_DEVICE_TOOL_INSTRUCTIONS = deviceToolInstructions("");
 
 /** Claude Code defers MCP tools behind ToolSearch, so Claude's copy says how to load them. */
 export const T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH = deviceToolInstructions(
-  ` Load them with ToolSearch \`select:${T3_CODE_DEVICE_TOOLS.map((tool) => `mcp__agentd-next__${tool}`).join(",")}\`.`,
+  ` Load them with ToolSearch \`select:${T3_CODE_DEVICE_TOOLS.map((tool) => `mcp__${APP_MCP_SERVER_NAME}__${tool}`).join(",")}\`.`,
 );
 
 const T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS = `Deferred LibraOS Next tools: only core orchestration tools, \`tool_search\`, and \`tool_call\` are declared directly. For any LibraOS Next tool not declared directly (${automationProductProfile.agentDelegation ? "including `delegate_task` if omitted, or " : ""}optional tools like \`preview_*\`, \`device_*\`, \`html_preview\`, \`html_render\`, \`thread_*\`, \`project_*\`, \`worktree_*\`, pull requests, ${automationProductProfile.scheduledTasks ? "`schedule_task`, " : ""}\`request_secret\`, etc.), call \`tool_search\` to get its schema and \`tool_call({ name, arguments })\` to run it.`;
