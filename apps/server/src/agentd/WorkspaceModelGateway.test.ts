@@ -465,7 +465,8 @@ describe("WorkspaceModelGateway", () => {
         expect(dropped()).toBe(1);
         // Engine replaced the key at a wake (the server kept running through the save).
         NodeFS.writeFileSync(keyFile, "cgwk-two\n");
-        yield* TestClock.adjust("30 seconds");
+        // Within seconds, as the message that woke the workspace follows (core#2271).
+        yield* TestClock.adjust("2 seconds");
         expect(yield* Queue.take(synced)).toEqual({ url: GATEWAY, key: "cgwk-two" });
         // A restart reads the key the file holds then, never a copy kept from before.
         NodeFS.writeFileSync(keyFile, "cgwk-three\n");
@@ -483,9 +484,15 @@ describe("WorkspaceModelGateway", () => {
       answers.push({ kind: "modelsProblem", message: "gateway.example.com answered HTTP 503." });
       yield* start;
       expect(yield* Queue.take(synced)).toEqual({ url: GATEWAY, key: "cgwk-one" });
-      // Nothing changed, but the last try fell short: the next look tries again.
-      yield* TestClock.adjust("30 seconds");
+      // Nothing changed, but the last try fell short: asked again, though not at every look.
+      let looks = 0;
+      yield* TestClock.adjust("2 seconds").pipe(
+        Effect.andThen(Effect.sync(() => (looks += 1))),
+        Effect.forever,
+        Effect.forkScoped,
+      );
       expect(yield* Queue.take(synced)).toEqual({ url: GATEWAY, key: "cgwk-one" });
+      expect(looks).toBeGreaterThanOrEqual(14);
     }).pipe(Effect.scoped),
   );
 
