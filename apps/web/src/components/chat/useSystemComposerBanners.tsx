@@ -18,7 +18,11 @@ import { environmentCatalog } from "../../connection/catalog";
 import { retryClerkLoad } from "../clerk/clerkLoadFailure";
 import { ConnectionDiagnosisHeadline } from "../settings/ConnectionDiagnosisDetails";
 import { RelayRefusalHeadline } from "../agentd/relay/RelayRefusalHeadline";
-import { type CloudMachine, useReplacesUnavailableBanner, wakeIfSaved } from "../agentd/cloudWake";
+import {
+  type CloudMachine,
+  retryCloudMachine,
+  useReplacesUnavailableBanner,
+} from "../agentd/cloudWake";
 import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import {
   useEnvironmentDisconnectDelay,
@@ -104,8 +108,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   );
   const cloudBannerShown = useReplacesUnavailableBanner(cloudMachine);
   const handleReconnectActiveEnvironment = async (environmentId: EnvironmentId) => {
-    // A Cloud workspace's machine retries as any other, and is woken once the gateway says saved.
-    if (cloudMachine?.environmentId === environmentId) void wakeIfSaved(cloudMachine);
+    // A Cloud workspace's machine retries as any other; it is woken, or connected again, beside that.
+    if (cloudMachine?.environmentId === environmentId) void retryCloudMachine(cloudMachine);
     // A retry does nothing while the environment is switched off.
     const result =
       activeEnvironment?.entry.enabled === false

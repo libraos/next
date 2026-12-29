@@ -150,6 +150,14 @@ const listedBeforeAtom = Atom.make((get): boolean => {
   return listedAt !== null && answeredAt !== null && listedAt <= answeredAt;
 }).pipe(Atom.withLabel("agentd-workspaces-listed-before"));
 
+/**
+ * The last sign-in, sign-out or switch here, once LibraOS Engine's list is from after it; null
+ * before that, and for none since the app started.
+ */
+export const listedSignInAtom = Atom.make((get): number | null =>
+  get(workspacesListedAtAtom) === null || get(listedBeforeAtom) ? null : get(answeredAtAtom),
+).pipe(Atom.withLabel("agentd-cloud-listed-sign-in"));
+
 /** The sign-in that counts now, as `clearedAtom` keeps it; undefined while nobody said whose. */
 const signInAtom = Atom.make((get): string | undefined => {
   const signedIn = get(signedInAtom);

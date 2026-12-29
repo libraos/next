@@ -139,7 +139,10 @@ import {
 } from "./ownGatewayDefault";
 import {
   connectWorkspaceMachine,
+  isRegisteredAgain,
   pairAfterWake,
+  wakeOnce,
+  type WorkspaceConnected,
   workspaceConnectCommands,
   workspaceRoute,
 } from "./workspaceConnect";
@@ -510,7 +513,7 @@ function failure(result: Parameters<typeof squashAtomCommandFailure>[0]) {
 }
 
 const ENVIRONMENT_WAIT_MS = 90_000;
-const HELD_WAIT_MS = 30_000;
+export const HELD_WAIT_MS = 30_000;
 const PROJECT_WAIT_MS = 30_000;
 
 /**
@@ -834,13 +837,25 @@ const unfinished = () => new Error(m(msg("LibraOS Engine didn’t finish the com
 const isGitHubProblem = (code: AgentdWorkspaceError["code"] | undefined) =>
   code === "github_sign_in_needed" || code === "github_no_access";
 
+/** A wake joins the one under way, and pairs again with a workspace it registered again. */
+function askEngine(engine: EnvironmentId, input: AgentdWorkspaceActionInput) {
+  const ask = () =>
+    runAtomCommand(
+      appAtomRegistry,
+      agentdEnvironment.workspaceAction,
+      { environmentId: engine, input },
+      { reportFailure: false },
+    );
+  if (input.action !== "wake") return ask();
+  return wakeOnce(input.name, async () => {
+    const woken = await ask();
+    if (isRegisteredAgain(woken)) await pairAfterWake(engine, input.name);
+    return woken;
+  });
+}
+
 async function workspaceAction(engine: EnvironmentId, input: AgentdWorkspaceActionInput) {
-  const result = await runAtomCommand(
-    appAtomRegistry,
-    agentdEnvironment.workspaceAction,
-    { environmentId: engine, input },
-    { reportFailure: false },
-  );
+  const result = await askEngine(engine, input);
   if (result._tag === "Failure") throw failure(result);
   if (result.value.kind === "error") {
     const { code, message } = result.value.error;
@@ -870,9 +885,19 @@ async function workspaceOf(engine: EnvironmentId, input: AgentdWorkspaceActionIn
 
 /** Engine's wake; the server then starts the machine inside again. Throws with the gateway's reason. */
 export async function wakeCloudWorkspace(engine: EnvironmentId, name: string) {
-  const { workspace, registeredAgain } = await workspaceOf(engine, { name, action: "wake" });
-  if (registeredAgain === true) await pairAfterWake(engine, name);
+  const { workspace } = await workspaceOf(engine, { name, action: "wake" });
   return workspace;
+}
+
+/** Why a Connect left the workspace unconnected. */
+export function notConnectedReason(
+  answer: Exclude<WorkspaceConnected, { readonly kind: "connected" }>,
+): string {
+  if (answer.kind === "unpaired")
+    return m(
+      msg`Your workspace started, but this app couldn’t add it (${{ reason: answer.reason }}).`,
+    );
+  return answer.kind === "error" ? answer.error.message : m(msg("Connecting was interrupted."));
 }
 
 /** The steps, through LibraOS Engine on `engine` (the primary environment) and this app. */
@@ -994,15 +1019,7 @@ export function cloudRunDeps(
         },
       });
       if (answer.kind === "connected") return answer.environmentId;
-      if (answer.kind === "unpaired")
-        throw new Error(
-          m(
-            msg`Your workspace started, but this app couldn’t add it (${{ reason: answer.reason }}).`,
-          ),
-        );
-      throw new Error(
-        answer.kind === "error" ? answer.error.message : m(msg("Connecting was interrupted.")),
-      );
+      throw new Error(notConnectedReason(answer));
     },
     ensureProject: (environmentId, cloud) =>
       ensureProjectOn(source, environmentId, engine, { cloud, branch, without, copies }),

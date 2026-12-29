@@ -1,10 +1,12 @@
+import { useAtomValue } from "@effect/atom-react";
 import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { AgentdWorkspaceState } from "@t3tools/contracts/agentd";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AgentdWorkspace, AgentdWorkspaceState } from "@t3tools/contracts/agentd";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Equal from "effect/Equal";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-react";
 import { useEffect } from "react";
@@ -22,15 +24,27 @@ import {
 } from "../../composerDraftStore";
 import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
 import { readEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
+import { environmentPresentations } from "../../state/presentation";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
-import { isInDoubt, mayBeAnothers, maySendTo, sendOnceKnown, useKeptApart } from "./cloudAccounts";
+import {
+  isInDoubt,
+  listedSignInAtom,
+  mayBeAnothers,
+  maySendTo,
+  sendOnceKnown,
+  useKeptApart,
+} from "./cloudAccounts";
+import { machineWorkspacesAtom } from "./cloudMachines";
 import {
   draftPlace,
+  HELD_WAIT_MS,
   modelsKey,
+  notConnectedReason,
   useRunOnStore,
   waitForEnvironment,
   wakeCloudWorkspace,
 } from "./cloudRun";
+import { standingOf } from "./cloudRun.logic";
 import { modelsLoad, readModelsThere, waitForModelsThere } from "./companyModel";
 import {
   listsOwnGateway,
@@ -39,6 +53,12 @@ import {
   pickedModel,
   waitForOwnGateway,
 } from "./ownGatewayDefault";
+import {
+  connectWorkspaceMachine,
+  unansweredWorkspaceError,
+  workspaceConnectCommands,
+  workspaceRoute,
+} from "./workspaceConnect";
 
 /** A thread's machine that is one of this computer's Cloud workspaces, as the gateway last said. */
 export interface CloudMachine {
@@ -91,8 +111,16 @@ export function useCloudMachine(environmentId: EnvironmentId | null): CloudMachi
 }
 
 interface CloudWakeState {
-  /** By machine: a wake under way (`error` null), or why the last one failed. */
-  readonly wakes: Readonly<Record<string, { readonly error: string | null }>>;
+  /**
+   * By machine: a wake under way (`error` null), or why the last one failed. `connects`: its
+   * workspace runs, and is connected again instead; `userCode` while the browser waits for them.
+   */
+  readonly wakes: Readonly<
+    Record<
+      string,
+      { readonly error: string | null; readonly connects?: true; readonly userCode?: string }
+    >
+  >;
   /** By composer target: a Send waiting for its machine to wake; `back` once it has. */
   readonly queued: Readonly<
     Record<string, { readonly environmentId: EnvironmentId; readonly back: boolean }>
@@ -148,29 +176,25 @@ export async function reconnect(environmentId: EnvironmentId) {
 const wakes = new Map<EnvironmentId, Promise<string | null>>();
 
 /**
- * Wakes the workspace with Run on → Cloud's own wake, then waits for its machine to answer again.
- * Resolves null once it does, else with the reason, which the gateway gives for a refused wake.
+ * One wake or connect at a time for each machine: another joins it. Resolves null once `steps` are
+ * through, else with the reason they threw, which its banner shows.
  */
-export function wakeCloudMachine(machine: CloudMachine): Promise<string | null> {
-  const { engine, environmentId, name } = machine;
+function bringBack(
+  { engine, environmentId }: CloudMachine,
+  kind: { readonly connects?: true },
+  steps: () => Promise<void>,
+): Promise<string | null> {
   const under = wakes.get(environmentId);
   if (under !== undefined) return under;
-  setKeyed("wakes", environmentId, { error: null });
+  setKeyed("wakes", environmentId, { ...kind, error: null });
   const run = (async () => {
     try {
-      await wakeCloudWorkspace(engine, name);
-      await reconnect(environmentId);
-      if (!(await waitForEnvironment(environmentId)))
-        throw new Error(
-          m(
-            msg`Your cloud workspace woke, but ${{ machine: readEnvironment(environmentId)?.label ?? name }} didn’t answer. Wake it again, or connect it again from Machines.`,
-          ),
-        );
+      await steps();
       setKeyed("wakes", environmentId, null);
       return null;
     } catch (cause) {
       const error = cause instanceof Error ? cause.message : m(msg("An error occurred."));
-      setKeyed("wakes", environmentId, { error });
+      setKeyed("wakes", environmentId, { ...kind, error });
       return error;
     } finally {
       wakes.delete(environmentId);
@@ -183,20 +207,152 @@ export function wakeCloudMachine(machine: CloudMachine): Promise<string | null> 
 }
 
 /**
- * Retry now on a Cloud workspace's machine: woken when the gateway has it saved, asked again, as
- * the list read when the machine went offline can predate the save.
+ * Wakes the workspace with Run on → Cloud's own wake, then waits for its machine to answer again.
+ * Resolves null once it does, else with the reason, which the gateway gives for a refused wake.
  */
-export async function wakeIfSaved(machine: CloudMachine): Promise<void> {
+export const wakeCloudMachine = (machine: CloudMachine): Promise<string | null> =>
+  bringBack(machine, {}, async () => {
+    const { engine, environmentId, name } = machine;
+    await wakeCloudWorkspace(engine, name);
+    await reconnect(environmentId);
+    if (!(await waitForEnvironment(environmentId)))
+      throw new Error(
+        m(
+          msg`Your cloud workspace woke, but ${{ machine: readEnvironment(environmentId)?.label ?? name }} didn’t answer. Wake it again, or connect it again from Machines.`,
+        ),
+      );
+  });
+
+/**
+ * Whether the machine answers the plain retry just asked for: false as soon as one more try has
+ * failed, so that a connection that only dropped is back before anything else is done about it.
+ */
+async function answersRetry(environmentId: EnvironmentId): Promise<boolean> {
+  const state = environmentCatalog.stateAtom(environmentId);
+  const read = () => AsyncResult.getOrElse(appAtomRegistry.get(state), () => null);
+  const before = read()?.lastFailure ?? null;
+  const failed = Promise.withResolvers<false>();
+  const check = () => {
+    const now = read();
+    const again = now?.phase === "backoff" && now.lastFailure !== before;
+    if (again || now?.phase === "blocked") failed.resolve(false);
+  };
+  const stop = appAtomRegistry.subscribe(state, check);
+  check();
+  try {
+    return await Promise.race([waitForEnvironment(environmentId, HELD_WAIT_MS), failed.promise]);
+  } finally {
+    stop();
+  }
+}
+
+/**
+ * Connects a running workspace whose machine doesn't answer, as Reconnect on Machines does: a good
+ * registration is used again, and one LibraOS dropped is made anew (core#2268). `asks`: the person
+ * pressed for it. Without that no browser opens, and a Connect that needs one is left to them.
+ */
+const connectCloudMachine = (machine: CloudMachine, asks: boolean): Promise<string | null> =>
+  bringBack(machine, { connects: true }, async () => {
+    const { engine, environmentId, name } = machine;
+    if (await answersRetry(environmentId)) return;
+    // Switched off in Environments, removed, or another account's by now: it stays so.
+    const wanted = () =>
+      readEnvironment(environmentId)?.entry.enabled === true && !mayBeAnothers(environmentId);
+    const commands = workspaceConnectCommands(engine, name);
+    const status = await commands.machine("status");
+    if (status?.kind !== "status") throw new Error(unansweredWorkspaceError().message);
+    const held = status.environmentId === environmentId && status.disconnecting === undefined;
+    if (!held || !wanted()) return;
+    const answer = await connectWorkspaceMachine({
+      name,
+      commands,
+      previous: workspaceRoute(environmentId, status.relayHostId),
+      onSignIn: asks
+        ? (userCode) =>
+            setKeyed("wakes", environmentId, {
+              connects: true,
+              error: null,
+              ...(userCode === null ? {} : { userCode }),
+            })
+        : null,
+      wanted,
+    });
+    if (answer.kind === "browser" || answer.kind === "interrupted") return;
+    if (!asks && answer.kind === "error" && answer.error.code === "sign_in_needed") return;
+    if (answer.kind !== "connected") throw new Error(notConnectedReason(answer));
+    // One that had to take another identity is another machine from here on.
+    if (answer.environmentId !== environmentId || (await waitForEnvironment(environmentId))) return;
+    throw new Error(
+      m(
+        msg`${{ machine: readEnvironment(environmentId)?.label ?? name }} didn’t answer. Check that it is on, then retry.`,
+      ),
+    );
+  });
+
+/** A running workspace that the account signed in here connected: only that is connected again. */
+const isTheirsRunning = (workspace: AgentdWorkspace) =>
+  workspace.state === "running" &&
+  workspace.connectedWith?.signedIn === true &&
+  standingOf(workspace) === "ours";
+
+/**
+ * Beside the plain retry of a Cloud workspace's machine, which is all that a dropped connection
+ * needs: Engine is asked again, as the list read when the machine went offline can predate a save.
+ * A saved workspace is woken, and a running one that still doesn't answer is connected again.
+ */
+export async function retryCloudMachine(machine: CloudMachine): Promise<void> {
   const listed = await executeAtomQuery(
     appAtomRegistry,
     agentdEnvironment.workspaces({ environmentId: machine.engine, input: {} }),
     { reportFailure: false, refresh: true },
   );
-  const state =
+  const workspace =
     listed._tag === "Success" && listed.value.state === "listed"
-      ? listed.value.workspaces.find((each) => each.name === machine.name)?.state
+      ? listed.value.workspaces.find((each) => each.name === machine.name)
       : undefined;
-  if (state !== undefined && SAVED.has(state)) await wakeCloudMachine(machine);
+  if (workspace === undefined) return;
+  if (SAVED.has(workspace.state)) await wakeCloudMachine(machine);
+  else if (isTheirsRunning(workspace) && workspace.environmentId === machine.environmentId)
+    await connectCloudMachine(machine, true);
+}
+
+/** By machine: the last sign-in here after which it was looked at. */
+const lookedAt = new Map<EnvironmentId, number>();
+
+/**
+ * When a sign-in ends on LibraOS, the addresses of its workspaces end with it, and no plain retry
+ * brings their machines back (core#2268). So once after each sign-in here, those of that account
+ * that are offline while their workspace runs are connected again. A saved one waits for its wake.
+ */
+export function CloudReconnectKeeper({ engine }: { readonly engine: EnvironmentId }) {
+  const signIn = useAtomValue(listedSignInAtom);
+  const workspaces = useAtomValue(machineWorkspacesAtom);
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- connects machines again after a sign-in, once LibraOS Engine's list and this app's connections say which need it
+  useEffect(() => {
+    for (const workspace of workspaces) {
+      if (workspace.environmentId === undefined) continue;
+      const environmentId = EnvironmentId.make(workspace.environmentId);
+      const presentation = presentations.get(environmentId);
+      if (presentation === undefined || environmentId === engine) continue;
+      const { phase } = presentation.connection;
+      const failed = useCloudWakeStore.getState().wakes[environmentId]?.error != null;
+      // Back some other way, so why it couldn't be brought back is of no use any more.
+      if (phase === "connected" && failed) clearWakeError(environmentId);
+      if (signIn === null || lookedAt.get(environmentId) === signIn) continue;
+      const settled =
+        phase === "connected" || SAVED.has(workspace.state) || !presentation.entry.enabled;
+      const offline = phase === "reconnecting" || phase === "error";
+      if (!settled && !(offline && isTheirsRunning(workspace))) continue;
+      lookedAt.set(environmentId, signIn);
+      if (settled) continue;
+      const { name, state } = workspace;
+      void reconnect(environmentId).then(() =>
+        connectCloudMachine({ engine, environmentId, name, state }, false),
+      );
+    }
+  }, [engine, presentations, signIn, workspaces]);
+  return null;
 }
 
 /** The machine, project and Run on choice of a new thread's draft; a thread's own never change. */

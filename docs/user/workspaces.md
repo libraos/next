@@ -424,8 +424,10 @@ other way, or LibraOS Next inside stopped, its row offers **Reconnect**, which s
 new sign-in.
 
 If your LibraOS sign-in ended, for example because an admin signed this computer out, your workspaces
-go offline with it. Sign in again, then send your message, choose **Reconnect** or wake the workspace:
-the app adds it to your account again. Its chats and files stay.
+go offline with it. Sign in again, and the app connects your running workspaces again by itself: the
+chat says **Reconnecting…**, then you can send. A saved workspace stays saved until you send a message
+or wake it. If a chat still says that its workspace is reconnecting, choose **Retry now**: your browser
+opens if the workspace needs your approval. Chats, unsent messages and files stay.
 
 Each connected workspace counts as one of your plan's computers. When they are all in use, the app
 says so and links to My computers in LibraOS, where you can remove one.
