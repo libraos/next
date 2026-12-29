@@ -1947,6 +1947,9 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         ? null
         : { replacedHostIds: [...(replaced.replacedHostIds ?? []), replaced.hostId] }),
     };
+    // This server's own link, which folder copies go by, is to the host before this one. Without it
+    // the next copy makes one to the new host; with it, each would find nobody there.
+    if (replaced !== null && peerLink !== null) yield* peerLink.drop(inUse.environmentId);
     // In use under the workspace's name first: a restart in between drops the copy.
     const keptHost = yield* withRelay(
       writeWorkspaceHost(name, inUse).pipe(

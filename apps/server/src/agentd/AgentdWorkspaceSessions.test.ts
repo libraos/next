@@ -3081,6 +3081,8 @@ describe("AgentdWorkspaceSessions machine", () => {
         // No key is left to the person, and the app isn't told to drop the route it has: it pairs
         // with the new host first, as Connect's answer says.
         expect(yield* routes()).toMatchObject({ routes: [] });
+        // This server's own link was to the host before, so the next folder copy makes a new one.
+        expect(machine.dropped).toEqual(["env-ws"]);
         if (how === "wake") expect(answer).toMatchObject({ registeredAgain: true });
         else expect(answer).toMatchObject({ replacedHostIds: [TEST_HOST_ID] });
         const cleanup = yield* (yield* machine.restart()).cleanup();
@@ -3104,6 +3106,7 @@ describe("AgentdWorkspaceSessions machine", () => {
           replacedHostIds: [TEST_HOST_ID],
         });
         expect(yield* wake()).not.toHaveProperty("registeredAgain");
+        expect(machine.dropped).toHaveLength(1);
         expect(consoleRelay.registrations).toHaveLength(2);
         expect(consoleRelay.exchanges).toHaveLength(2);
         expect(consoleRelay.activeHosts().map(({ id }) => id)).toEqual([hostId]);
