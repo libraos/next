@@ -23,8 +23,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import {
   applyShowcaseLocalEnvironmentDisplayUrls,
   resolveShowcaseEnvironmentUpdateDisplayUrl,
-  SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS,
-  SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS,
 } from "../showcase/showcaseEnvironmentRows";
 
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
@@ -48,9 +46,7 @@ export function SettingsEnvironmentsRouteScreen() {
   const localEnvironments = SHOWCASE_ENABLED
     ? applyShowcaseLocalEnvironmentDisplayUrls(environmentSections.localEnvironments)
     : environmentSections.localEnvironments;
-  const connectedCloudEnvironments = SHOWCASE_ENABLED
-    ? SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS
-    : environmentSections.connectedCloudEnvironments;
+  const connectedCloudEnvironments = environmentSections.connectedCloudEnvironments;
   const pinnedEnvironments = [
     ...localEnvironments.filter((environment) => environment.isPinned),
     ...connectedCloudEnvironments.filter((environment) => environment.isPinned),
@@ -199,12 +195,6 @@ export function SettingsEnvironmentsRouteScreen() {
           onSetEnvironmentEnabled={onSetEnvironmentEnabled}
           onSetEnvironmentPinned={onSetEnvironmentPinned}
           onRemoveEnvironment={onRemoveEnvironmentPress}
-          {...(SHOWCASE_ENABLED
-            ? {
-                showcaseAvailableEnvironments: SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS,
-                showcaseSignedIn: true,
-              }
-            : {})}
         />
         <PullRequestRoutingSettings />
       </ScrollView>

@@ -1,0 +1,92 @@
+name: Mobile store screenshots
+
+# Captures the App Store screenshots on simulators, with sample data and no secret. On a pull
+# request it runs only for a change to the tool, which keeps the tool working.
+on:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: Devices to capture (all-ios adds the iPad and the iPhone Duo)
+        type: choice
+        default: iphone
+        options:
+          - iphone
+          - all-ios
+      appearance:
+        description: Appearance to capture
+        type: choice
+        default: dark
+        options:
+          - dark
+          - light
+          - both
+  pull_request:
+    paths:
+      - "scripts/mobile-showcase*"
+      - "apps/mobile/src/features/showcase/**"
+      - ".github/workflows/mobile-showcase-screenshots.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-showcase-screenshots-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  EXPO_NO_TELEMETRY: "1"
+  APPEARANCE: ${{ inputs.appearance || 'dark' }}
+  # The Duo is captured last and on its own: its simulator needs a newer Xcode than the others.
+  DEVICES: >-
+    --device iphone-6.9 --device iphone-6.3 --device iphone-6.5
+    ${{ inputs.devices == 'all-ios' && '--device ipad-13' || '' }}
+  DUO_DEVICES: --device iphone-duo-closed --device iphone-duo-open
+
+jobs:
+  ios:
+    name: App Store screenshots
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+      # The harness runs Expo through pnpm, which Vite+ installs outside PATH.
+      - name: Expose pnpm
+        run: |
+          version=$(node --print "require('./package.json').packageManager.split('@').pop()")
+          bin="$HOME/.vite-plus/package_manager/pnpm/$version/pnpm/bin"
+          "$bin/pnpm" --version
+          echo "$bin" >> "$GITHUB_PATH"
+      # AXe locks the simulator and answers the notification prompt in the agent-activity scene.
+      # Newer Homebrew refuses a third-party formula until it is trusted.
+      - name: Install AXe
+        run: |
+          brew tap cameroncooke/axe
+          if brew commands | grep -qx trust; then brew trust --formula cameroncooke/axe/axe; fi
+          brew install cameroncooke/axe/axe
+          axe --version
+      - name: Capture
+        # Unquoted on purpose: DEVICES is a list of flags.
+        run: node scripts/mobile-showcase.ts $DEVICES --appearance "$APPEARANCE"
+      - name: Validate
+        run: node scripts/mobile-showcase.ts $DEVICES --appearance "$APPEARANCE" --validate-only
+      - name: Capture and validate the iPhone Duo
+        if: inputs.devices == 'all-ios'
+        # agent-device folds the simulator; scripts/package.json pins its version.
+        run: |
+          export AGENT_DEVICE_PATH="$PWD/scripts/node_modules/.bin/agent-device"
+          node scripts/mobile-showcase.ts $DUO_DEVICES --appearance "$APPEARANCE" --skip-build
+          node scripts/mobile-showcase.ts $DUO_DEVICES --appearance "$APPEARANCE" --validate-only
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-store-screenshots
+          path: artifacts/app-store/screenshots/apple/
+          if-no-files-found: warn
+          retention-days: 14

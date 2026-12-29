@@ -86,7 +86,7 @@ const config: ShowcaseConfig = {
     {
       id: "iphone-6.9",
       platform: "ios",
-      simulator: "T3 Showcase iPhone 17 Pro Max",
+      simulator: "LibraOS Next iPhone 17 Pro Max",
       simulatorDeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max",
       appearance: "dark",
       theme: DEFAULT_SHOWCASE_THEME,
@@ -101,9 +101,26 @@ const config: ShowcaseConfig = {
       },
     },
     {
+      id: "iphone-6.3",
+      platform: "ios",
+      simulator: "LibraOS Next iPhone 17 Pro",
+      simulatorDeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+      appearance: "dark",
+      theme: DEFAULT_SHOWCASE_THEME,
+      scenes: ["thread", "terminal", "review", "threads", "environments", "agent-activity"],
+      storeAsset: {
+        store: "apple",
+        directory: "apple/iphone-6.3",
+        width: 1206,
+        height: 2622,
+        minimumUploadCount: 1,
+        maximumUploadCount: 10,
+      },
+    },
+    {
       id: "iphone-6.5",
       platform: "ios",
-      simulator: "T3 Showcase iPhone 14 Plus",
+      simulator: "LibraOS Next iPhone 14 Plus",
       simulatorDeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus",
       appearance: "dark",
       theme: DEFAULT_SHOWCASE_THEME,
@@ -120,7 +137,7 @@ const config: ShowcaseConfig = {
     ...(["closed", "open"] as const).map((fold): ShowcaseIosDevice => ({
       id: `iphone-duo-${fold}`,
       platform: "ios",
-      simulator: `T3 Showcase iPhone Duo ${fold}`,
+      simulator: `LibraOS Next iPhone Duo ${fold}`,
       simulatorDeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
       appearance: "dark",
       theme: DEFAULT_SHOWCASE_THEME,
@@ -160,7 +177,7 @@ const config: ShowcaseConfig = {
       id: "pixel",
       platform: "android",
       avd: "Pixel_10_Pro",
-      // Apple Silicon defaults to ARM64; Blacksmith Linux CI overrides to x86_64 for KVM.
+      // Apple Silicon defaults to ARM64; Linux runners override to x86_64 for KVM.
       abi: resolveShowcaseAndroidAbi(process.env.T3_SHOWCASE_ANDROID_ABI),
       appearance: "dark",
       theme: DEFAULT_SHOWCASE_THEME,

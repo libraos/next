@@ -38,8 +38,10 @@ import {
 
 const REPO_ROOT = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
 const MOBILE_ROOT = NodePath.join(REPO_ROOT, "apps/mobile");
-const ANDROID_PACKAGE = "com.t3tools.t3code";
+// The production variant of apps/mobile/app.config.ts; the package is also the iOS bundle id.
+const ANDROID_PACKAGE = "com.libraos.next";
 const APP_SCHEME = "t3code";
+const IOS_PROJECT_NAME = "LibraOSNext";
 // Manifest flags update expo-dev-launcher preferences before loading, hiding dev chrome in captures.
 const DEV_CLIENT_LAUNCH_FLAGS = "disableOnboarding=1&disableFab=1&disableAutoLaunch=1";
 const IOS_READY_FILENAME = "T3ShowcaseReadyScene";
@@ -47,7 +49,7 @@ const SERVER_HOST = "0.0.0.0";
 const IOS_SIMULATOR_ARCH = NodeProcess.arch === "arm64" ? "arm64" : "x86_64";
 const IOS_APP_PATH = NodePath.join(
   MOBILE_ROOT,
-  ".showcase/ios-derived-data/Build/Products/Debug-iphonesimulator/T3Code.app",
+  `.showcase/ios-derived-data/Build/Products/Debug-iphonesimulator/${IOS_PROJECT_NAME}.app`,
 );
 const ANDROID_APK_PATH = NodePath.join(
   MOBILE_ROOT,
@@ -423,7 +425,7 @@ function printUsage(config: ShowcaseConfig): void {
   NodeProcess.stdout.write(`App screenshot showcase
 
 Usage:
-  pnpm --filter @t3tools/mobile screenshots [options]
+  pnpm screenshots:mobile [options]
 
 Options:
   --platform ios|android|all  Capture one platform (repeatable)
@@ -525,7 +527,7 @@ export async function stopProcess(child: NodeChildProcess.ChildProcess): Promise
 export async function waitForPort(
   port: number,
   label = "Process",
-  timeoutMs = 60_000,
+  timeoutMs = 120_000,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -774,9 +776,9 @@ async function buildIos(): Promise<string> {
     "xcodebuild",
     [
       "-workspace",
-      NodePath.join(MOBILE_ROOT, "ios/T3Code.xcworkspace"),
+      NodePath.join(MOBILE_ROOT, `ios/${IOS_PROJECT_NAME}.xcworkspace`),
       "-scheme",
-      "T3Code",
+      IOS_PROJECT_NAME,
       "-configuration",
       "Debug",
       "-sdk",
@@ -786,6 +788,11 @@ async function buildIos(): Promise<string> {
       "-quiet",
       `ARCHS=${IOS_SIMULATOR_ARCH}`,
       "ONLY_ACTIVE_ARCH=YES",
+      // Ad hoc signing: a simulator build needs no certificate, team or profile.
+      "CODE_SIGN_STYLE=Manual",
+      "CODE_SIGN_IDENTITY=-",
+      "DEVELOPMENT_TEAM=",
+      "PROVISIONING_PROFILE_SPECIFIER=",
       "build",
     ],
     { cwd: MOBILE_ROOT, env: MOBILE_BUILD_ENV },
@@ -1082,7 +1089,7 @@ async function presentIosLockScreen(udid: string): Promise<void> {
 
 /** Press home only if a screenshot proves the lock screen is dark; a lit display would unlock instead. */
 async function wakeIosLockScreen(udid: string): Promise<void> {
-  const probe = NodePath.join(NodeOS.tmpdir(), `t3-showcase-wake-${udid}.png`);
+  const probe = NodePath.join(NodeOS.tmpdir(), `libraos-showcase-wake-${udid}.png`);
   try {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await delay(2_000);
@@ -1113,7 +1120,7 @@ async function unlockIosSimulator(udid: string): Promise<void> {
 }
 
 function showcaseAgentAlert(): { readonly title: string; readonly body: string } {
-  const thread = SHOWCASE_THREADS.find((candidate) => candidate.id === "pocket-command-center");
+  const thread = SHOWCASE_THREADS.find((candidate) => candidate.id === "pair-with-code");
   const project = SHOWCASE_PROJECTS.find((candidate) => candidate.id === thread?.projectId);
   if (!thread || !project) throw new Error("The showcase fixture lost its agent-activity thread.");
   return { title: thread.title, body: `Approval: ${project.title}` };
@@ -1562,7 +1569,7 @@ async function main(): Promise<void> {
   }
 
   const showcaseRootDir = await NodeFSP.mkdtemp(
-    NodePath.join(NodeOS.tmpdir(), "t3-mobile-showcase-"),
+    NodePath.join(NodeOS.tmpdir(), "libraos-mobile-showcase-"),
   );
   const showcaseServers: NodeChildProcess.ChildProcess[] = [];
   const showcaseEnvironments: ShowcaseEnvironment[] = [];

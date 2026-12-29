@@ -1,0 +1,26 @@
+# Store screenshots of LibraOS Next
+
+The inherited screenshot tool still built upstream's bundle id and Xcode project and showed upstream's sample data. It now builds and shows LibraOS Next, and `.github/workflows/mobile-showcase-screenshots.yml` (ours, modelled on upstream's) captures the App Store set. How to run it: the Mobile section of [build.md](../design/build.md).
+
+## Upstream files changed
+
+- `scripts/mobile-showcase-environment.ts`: our sample projects, computers, threads, terminal, diff and icons, and a thread row layout without the agent's logo.
+- `scripts/mobile-showcase.config.ts`: our simulator names, and the iPhone 6.3" size (1206x2622) that App Store Connect asks for.
+- `scripts/mobile-showcase.ts`: our bundle id, Xcode project name and temporary file names; ad hoc signing, so the simulator build needs no team; 120 s instead of 60 s for a server or Metro to start on a hosted runner.
+- `scripts/mobile-e2e/journey.ts`: the new titles of the sample threads it looks for.
+- `apps/mobile/src/features/showcase/showcaseCaptureModel.ts`: the new id of the main sample thread.
+- `apps/mobile/src/features/showcase/showcaseAgentActivity.ts`: the new sample thread ids.
+- `apps/mobile/src/features/showcase/showcasePendingTasks.ts`: our two queued sample tasks.
+- `apps/mobile/src/features/showcase/showcaseEnvironmentRows.ts`: our computers' addresses; the hosted relay sample rows are gone, since our build has no hosted relay.
+- `apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx`: no longer adds those relay rows in a capture. The `showcase…` props of `CloudEnvironmentRows.tsx` stay, unused, to keep that file as upstream has it.
+
+## Upstream names kept
+
+None is drawn in a screenshot.
+
+- `t3code` as `APP_SCHEME` and in the `showcase` script: the URL scheme `apps/mobile/app.config.ts` registers for production.
+- `t3-code` and `t3-chat`: theme ids stored in saved settings. The harness lists them, and the theme id is a folder in the output path.
+- `T3_SHOWCASE_ANDROID_ABI`, `T3_SHOWCASE_CAPTURE_BUILD`: environment variables; `app.config.ts` reads the second.
+- `T3ShowcaseScene`, `T3ShowcaseReadyScene`, `t3-showcase-scene`, `t3-showcase-ready`: files the native module `T3NativeControls` reads and writes.
+- `t3_kind`: a key the Android notification code reads.
+- `@t3tools/…` imports and `t3code/…` lint rule names.
