@@ -29,6 +29,7 @@ import showcaseConfig, {
   SHOWCASE_THEMES,
   type ShowcaseTheme,
 } from "./mobile-showcase.config.ts";
+import { collectIosDiagnostics, saveIosScreenshot } from "./mobile-showcase-diagnostics.ts";
 import {
   SHOWCASE_ENVIRONMENTS,
   SHOWCASE_PROJECTS,
@@ -45,6 +46,8 @@ const IOS_PROJECT_NAME = "LibraOSNext";
 // Manifest flags update expo-dev-launcher preferences before loading, hiding dev chrome in captures.
 const DEV_CLIENT_LAUNCH_FLAGS = "disableOnboarding=1&disableFab=1&disableAutoLaunch=1";
 const IOS_READY_FILENAME = "T3ShowcaseReadyScene";
+const IOS_SCENE_FILENAME = "T3ShowcaseScene";
+const DIAGNOSTICS_ROOT = NodePath.join(REPO_ROOT, "artifacts/app-store/diagnostics");
 const SERVER_HOST = "0.0.0.0";
 const IOS_SIMULATOR_ARCH = NodeProcess.arch === "arm64" ? "arm64" : "x86_64";
 const IOS_APP_PATH = NodePath.join(
@@ -249,6 +252,17 @@ export function showcaseCaptureDirectory(
     capture.appearance,
     capture.theme,
   );
+}
+
+function iosDiagnosticsDirectory(capture: ShowcaseCapture): string {
+  return NodePath.join(
+    DIAGNOSTICS_ROOT,
+    `${capture.device.id}-${capture.appearance}-${capture.theme}`,
+  );
+}
+
+function iosDisplayArgs(device: ShowcaseIosDevice): ReadonlyArray<string> {
+  return device.fold ? ["--display", device.fold === "closed" ? "1" : "3"] : [];
 }
 
 async function finalizeCapture(destination: string, device: ShowcaseDevice): Promise<void> {
@@ -1175,7 +1189,8 @@ async function captureIos(
   const metroUrl = `http://${metroHost}:${config.metroPort}?${DEV_CLIENT_LAUNCH_FLAGS}`;
   const scenePath = NodePath.join(
     await iosAppContainer(simulator.udid),
-    "Library/Caches/T3ShowcaseScene",
+    "Library/Caches",
+    IOS_SCENE_FILENAME,
   );
   const readyPath = NodePath.join(
     await iosAppContainer(simulator.udid),
@@ -1224,6 +1239,11 @@ async function captureIos(
           break;
         } catch (error) {
           if (isLastAttempt) throw error;
+          await saveIosScreenshot(
+            simulator.udid,
+            NodePath.join(iosDiagnosticsDirectory(capture), "screen-before-relaunch.png"),
+            iosDisplayArgs(capture.device),
+          );
           await launchShowcaseApp(true);
         }
       }
@@ -1241,7 +1261,7 @@ async function captureIos(
       "io",
       simulator.udid,
       "screenshot",
-      ...(capture.device.fold ? ["--display", capture.device.fold === "closed" ? "1" : "3"] : []),
+      ...iosDisplayArgs(capture.device),
       destination,
     ]);
     if (capture.device.orientation === "landscape") {
@@ -1566,6 +1586,7 @@ async function main(): Promise<void> {
     const directory = showcaseCaptureDirectory(outputDirectory, capture);
     await NodeFSP.rm(directory, { recursive: true, force: true });
     await NodeFSP.mkdir(directory, { recursive: true });
+    await NodeFSP.rm(iosDiagnosticsDirectory(capture), { recursive: true, force: true });
   }
 
   const showcaseRootDir = await NodeFSP.mkdtemp(
@@ -1616,15 +1637,40 @@ async function main(): Promise<void> {
         }),
       );
       if (capture.device.platform === "ios") {
+        const iosCapture = capture as ShowcaseCapture & { readonly device: ShowcaseIosDevice };
+        let udid: string | null = null;
         await captureIos(
-          capture as ShowcaseCapture & { readonly device: ShowcaseIosDevice },
+          iosCapture,
           iosAppPath,
           outputDirectory,
           showcaseConfig,
           metroHost,
           pairingUrls,
-          (cleanup) => iosCleanups.push(cleanup),
-        );
+          (cleanup) => {
+            udid = cleanup.udid;
+            iosCleanups.push(cleanup);
+          },
+        ).catch(async (error: unknown) => {
+          await collectIosDiagnostics({
+            directory: iosDiagnosticsDirectory(iosCapture),
+            udid,
+            bundleId: ANDROID_PACKAGE,
+            processName: IOS_PROJECT_NAME,
+            displayArgs: iosDisplayArgs(iosCapture.device),
+            containerFiles: [IOS_SCENE_FILENAME, IOS_READY_FILENAME].map((file) =>
+              NodePath.join("Library/Caches", file),
+            ),
+            endpoints: [
+              { label: "Metro", url: `http://${metroHost}:${showcaseConfig.metroPort}/status` },
+              ...showcaseEnvironments.map(({ label, port }) => ({
+                label: `Showcase server "${label}"`,
+                url: `http://127.0.0.1:${port}/.well-known/t3/environment`,
+              })),
+            ],
+            error,
+          });
+          throw error;
+        });
       } else {
         await captureAndroid(
           capture as ShowcaseCapture & { readonly device: ShowcaseAndroidDevice },

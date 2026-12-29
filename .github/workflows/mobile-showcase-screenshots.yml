@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       devices:
-        description: Devices to capture (all-ios adds the iPad and the iPhone Duo)
+        description: Devices to capture (the three iPhone sizes and the 13-inch iPad, or those and the iPhone Duo)
         type: choice
-        default: iphone
+        default: iphone-and-ipad
         options:
-          - iphone
-          - all-ios
+          - iphone-and-ipad
+          - iphone-and-ipad-and-duo
       appearance:
         description: Appearance to capture
         type: choice
@@ -38,8 +38,7 @@ env:
   APPEARANCE: ${{ inputs.appearance || 'dark' }}
   # The Duo is captured last and on its own: its simulator needs a newer Xcode than the others.
   DEVICES: >-
-    --device iphone-6.9 --device iphone-6.3 --device iphone-6.5
-    ${{ inputs.devices == 'all-ios' && '--device ipad-13' || '' }}
+    --device iphone-6.9 --device iphone-6.3 --device iphone-6.5 --device ipad-13
   DUO_DEVICES: --device iphone-duo-closed --device iphone-duo-open
 
 jobs:
@@ -76,7 +75,7 @@ jobs:
       - name: Validate
         run: node scripts/mobile-showcase.ts $DEVICES --appearance "$APPEARANCE" --validate-only
       - name: Capture and validate the iPhone Duo
-        if: inputs.devices == 'all-ios'
+        if: inputs.devices == 'iphone-and-ipad-and-duo'
         # agent-device folds the simulator; scripts/package.json pins its version.
         run: |
           export AGENT_DEVICE_PATH="$PWD/scripts/node_modules/.bin/agent-device"
@@ -89,4 +88,13 @@ jobs:
           name: app-store-screenshots
           path: artifacts/app-store/screenshots/apple/
           if-no-files-found: warn
+          retention-days: 14
+      # Written only when a scene did not render in time or a capture failed.
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-store-screenshots-diagnostics
+          path: artifacts/app-store/diagnostics/
+          if-no-files-found: ignore
           retention-days: 14
