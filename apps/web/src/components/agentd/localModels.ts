@@ -16,8 +16,10 @@ interface LocalModels {
   readonly offOn: EnvironmentId | null;
   /** When LibraOS last said so, either way; null before it did for the account in use. */
   readonly readAt: number | null;
+  /** The account's team is on a company gateway, whose owner can turn them off and on. */
+  readonly onCompanyGateway: boolean;
 }
-const UNREAD: LocalModels = { offOn: null, readAt: null };
+const UNREAD: LocalModels = { offOn: null, readAt: null, onCompanyGateway: false };
 
 const localModelsAtom = Atom.make((get): LocalModels => {
   const engine = get(primaryEnvironmentIdAtom);
@@ -34,7 +36,11 @@ const localModelsAtom = Atom.make((get): LocalModels => {
   const signedInAt = get(libraosGatewayQueries.answeredAt(engine));
   // Said of the account before a sign-in or a switch, it says nothing of this one.
   if (last === null || (signedInAt !== null && last.timestamp < signedInAt)) return UNREAD;
-  return { offOn: last.value?.localModels === false ? engine : null, readAt: last.timestamp };
+  return {
+    offOn: last.value?.localModels === false ? engine : null,
+    readAt: last.timestamp,
+    onCompanyGateway: last.value?.gateway !== undefined,
+  };
 }).pipe(Atom.withLabel("agentd-local-models"));
 const notReadAtom = Atom.make(UNREAD).pipe(Atom.withLabel("agentd-local-models:off"));
 

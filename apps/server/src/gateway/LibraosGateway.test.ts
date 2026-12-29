@@ -1927,9 +1927,11 @@ it.effect(
 it.effect(
   "signing in again that fails to read or save keeps the earlier sign-in, its agents and Pi's sessions",
   () => {
+    const gateway = { localModels: false };
     const { secrets, cloud, layer } = setup({
       realSettings: true,
-      plans: { status: 200, body: onEnterprise },
+      plans: { status: 200, body: { ...onEnterprise, gateway } },
+      credits: { status: 200, body: { member: true, plan: { name: "Enterprise" }, gateway } },
       proofKey: [{ status: 200, body: { bound: true } }],
     });
     return Effect.gen(function* () {
@@ -1999,6 +2001,7 @@ it.effect(
           }),
         ),
       );
+      const here = yield* LibraosModelsHere;
       yield* gateway.connect(GOOD_KEY);
       keepStableSignIn(secrets, GOOD_KEY, true);
       const claude = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.claude]!;
@@ -2013,6 +2016,8 @@ it.effect(
       const piModels = yield* fs.readFileString(path.join(piDir, "models.json"));
       const before = (yield* settings.getSettings).providerInstances;
       assert.isTrue((yield* gateway.status).signInAgain);
+      yield* gateway.credits;
+      assert.isFalse(yield* Ref.get(here));
 
       // Before the agents are rewritten (Pi's models.json), and after (the account). An
       // unreadable connected key ends the sign-in before Pi's models.json would be busy.
@@ -2041,6 +2046,7 @@ it.effect(
         const after = yield* gateway.status;
         assert.isTrue(after.connected);
         assert.isTrue(after.signInAgain);
+        assert.isFalse(yield* Ref.get(here));
         assert.deepStrictEqual(after.account, {
           email: "jo@example.com",
           workspace: "Acme",
@@ -2058,7 +2064,7 @@ it.effect(
         );
         assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/proof-key").length, 0);
       }
-    }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(layer), Effect.provideService(LibraosModelsHere, Ref.makeUnsafe(true)));
   },
 );
 

@@ -43,6 +43,7 @@ import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
@@ -77,7 +78,7 @@ import {
   publishFolderSyncs,
 } from "../../test/fakeEnvironment";
 import { fakeFolderSync, folderState } from "../../test/fakeFolderSync";
-import { act, render, stubGlobal } from "../../test/render";
+import { act, fakeTimers, render, stubGlobal } from "../../test/render";
 import { draftFanoutSelectionsAtom } from "./chat/chatViewSend";
 import {
   chooseCloud,
@@ -100,6 +101,7 @@ import {
 import { reconnect, useCloudWakeStore, watchQueuedSend } from "./agentd/cloudWake";
 import { readCompanyCloud, settleCompanyCloud } from "./agentd/companyCloud";
 import { companyAccount } from "./agentd/companyCloud.logic";
+import { readModelsOffOn } from "./agentd/localModels";
 import { cancelCloudSwitch, openCloudSwitch, useCloudSwitchStore } from "./agentd/cloudSwitch";
 import { renewOwnGatewayKey } from "./agentd/ownGatewayDefault";
 import { sidebarTabForProject } from "~/sidebarTabStore";
@@ -4057,6 +4059,8 @@ const REFUSED_OFF =
   "Your team's Enterprise plan's model use is on your company gateway: https://gateway.example.com. Your team's owner turned off LibraOS models on this computer. Continue this chat in Cloud.";
 const readBalanceAgain = () =>
   act(() => appAtomRegistry.refresh(libraosGatewayQueries.credits(ENVIRONMENT_ID)));
+const balanceFailed = () =>
+  AsyncResult.isFailure(appAtomRegistry.get(libraosGatewayQueries.credits(ENVIRONMENT_ID)));
 
 it("with LibraOS models turned off here a new chat starts in Cloud, though this computer was chosen before, which still runs the person's own account (cloud#1043)", async () => {
   const gateway: GatewayAnswer = { setUp: "here" };
@@ -4449,6 +4453,12 @@ const dialog = () => page.getByRole("dialog", { name: "Continue in Cloud" });
 const confirm = () => userEvent.click(dialog().getByRole("button", { name: "Continue in Cloud" }));
 const GONE = "Claude Opus 5.6 no longer runs in Pi on your plan";
 const goneNotice = () => page.getByRole("alert").filter({ hasText: GONE });
+const clearText = (chat: string) =>
+  act(() =>
+    useComposerDraftStore
+      .getState()
+      .setPrompt({ environmentId: ENVIRONMENT_ID, threadId: ThreadId.make(chat) }, ""),
+  );
 const messagesSent = () =>
   dispatchedCommands().filter((command) => command.type === "message.dispatch");
 const LIMIT = /Your cloud workspace already has as many devices as your plan allows/;
@@ -5009,6 +5019,66 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
       }
     },
 
+  "learns of the owner's switch within a minute while a chat is open, both ways and with nothing refused, and asks for no other account (cloud#1043)":
+    async (chats) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(1280, 900);
+      const notice = page.getByRole("alert").filter({ hasText: MODELS_OFF });
+      await chats.goTo(CLOUD, "own");
+      await expect.element(page.getByText("Answer 0 for own.")).toBeVisible();
+      {
+        using _timers = fakeTimers({ shouldAdvanceTime: true });
+        const aMinute = () => act(() => vi.advanceTimersByTimeAsync(60_000));
+        await chats.goTo(ENVIRONMENT_ID, "off-pi");
+        await expect.element(page.getByText("Answer 0 for off-pi.")).toBeVisible();
+        await type("Take this along");
+        await expect.element(button("Submit message")).toBeEnabled();
+        chats.gateway.localModels = false;
+        await aMinute();
+        await expect.element(notice).toBeVisible();
+        await expect.element(button(MODELS_OFF)).toBeDisabled();
+        expect(composerText()).toBe("Take this along");
+
+        delete chats.gateway.localModels;
+        await aMinute();
+        await expect.element(button("Submit message")).toBeEnabled();
+        expect(notice.elements()).toHaveLength(0);
+        await clearText("off-pi");
+
+        // On the person's own account too: its picker lists the LibraOS models.
+        await chats.goTo(ENVIRONMENT_ID, "off-own");
+        await expect.element(page.getByText("Answer 0 for off-own.")).toBeVisible();
+        chats.gateway.localModels = false;
+        await aMinute();
+        await vi.waitFor(() => expect(readModelsOffOn()).toBe(ENVIRONMENT_ID));
+        delete chats.gateway.localModels;
+        await aMinute();
+        await vi.waitFor(() => expect(readModelsOffOn()).toBeNull());
+
+        let reads = 0;
+        using _team = answerRpc(WS_METHODS.libraosGatewayCredits, () =>
+          Effect.sync(() => {
+            reads += 1;
+            return {
+              member: true,
+              admin: { name: null, email: null },
+              plan: { name: "Team", memberLimit: null },
+              route: null,
+            };
+          }),
+        );
+        await readBalanceAgain();
+        await vi.waitFor(() => expect(readCompanyCloud().state).toBe("none"));
+        const before = reads;
+        await aMinute();
+        await aMinute();
+        expect(reads).toBe(before);
+      }
+      await readBalanceAgain();
+      await vi.waitFor(() => expect(readCompanyCloud().state).toBe("here"));
+      await page.viewport(innerWidth, innerHeight);
+    },
+
   "says that LibraOS models are off on this computer, keeps the message and takes it to Cloud, until they are on again (cloud#1043)":
     async (chats) => {
       const { innerWidth, innerHeight } = window;
@@ -5081,7 +5151,7 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
       await page.viewport(innerWidth, innerHeight);
     },
 
-  "gives a refusal the same words and the same way on before the plan says it, and reads the plan again (cloud#1043)":
+  "gives a refusal the same words and the same way on before the plan says it, holds the next message, and reads the plan again (cloud#1043)":
     async (chats) => {
       const { innerWidth, innerHeight } = window;
       await page.viewport(1280, 900);
@@ -5107,8 +5177,30 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
         await userEvent.click(notice.getByRole("button", { name: "Continue in Cloud" }));
         await expect.element(dialog()).toBeVisible();
         await act(() => cancelCloudSwitch());
+        await type("Keep this");
+        const held = async () => {
+          await expect.element(button(MODELS_OFF)).toBeDisabled();
+          await userEvent.keyboard("{Enter}");
+          expect(composerText()).toBe("Keep this");
+        };
+        await held();
+        // Nor does a read that fails take the refusal back.
         answer.resolve();
+        await vi.waitFor(() => expect(balanceFailed()).toBe(true));
+        await held();
+        expect(messagesSent().filter(({ threadId }) => threadId === "off-refused")).toEqual([]);
       }
+      {
+        // LibraOS says since that they are on.
+        using _later = vi
+          .spyOn(Date, "now")
+          .mockReturnValue(Date.parse("2099-01-02T00:00:00.000Z"));
+        await readBalanceAgain();
+        await expect.element(button("Submit message")).toBeEnabled();
+        expect(notice.elements()).toHaveLength(0);
+        expect(composerText()).toBe("Keep this");
+      }
+      await clearText("off-refused");
       await readBalanceAgain();
       await page.viewport(innerWidth, innerHeight);
     },

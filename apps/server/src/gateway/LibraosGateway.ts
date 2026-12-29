@@ -335,6 +335,7 @@ interface KeptConnection {
   readonly key: string;
   readonly account: Option.Option<Uint8Array>;
   readonly enterprise: boolean;
+  readonly modelsHere: boolean;
   readonly keyFile: boolean;
   readonly handed: boolean;
   readonly pending: boolean;
@@ -1203,6 +1204,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         key,
         account: yield* secrets.get(ACCOUNT_SECRET_NAME),
         enterprise: yield* Ref.get(enterprise),
+        modelsHere: yield* Ref.get(modelsHere),
         keyFile: yield* fs.exists(keyFile),
         handed: yield* fs.exists(handedFile),
         pending: yield* fs.exists(agentsPendingFile),
@@ -1286,6 +1288,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     const revision = yield* Ref.updateAndGet(keyRevision, (n) => n + 1);
     yield* PubSub.publish(keyChanges, undefined);
     yield* keepEnterprise({ enterprise: kept.enterprise });
+    yield* Ref.set(modelsHere, kept.modelsHere);
     yield* Ref.set(models, kept.models);
     yield* Ref.set(modelsUnavailable, kept.modelsUnavailable);
     yield* Ref.set(refusal, kept.refusal);

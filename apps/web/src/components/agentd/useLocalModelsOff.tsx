@@ -29,8 +29,8 @@ export function useModelsOffText() {
 
 /**
  * A chat of this computer while the team's owner has turned off LibraOS models on it (cloud#1043):
- * none can be picked, and a chat on one says why it can't send and offers Cloud. A refusal says the
- * same before the plan was read again. Null for any chat that isn't concerned.
+ * none can be picked, and a chat on one says why it can't send and offers Cloud. A refusal does the
+ * same until the plan was read again. Null for any chat that isn't concerned.
  */
 export function useLocalModelsOff(input: {
   readonly environmentId: EnvironmentId;
@@ -49,7 +49,7 @@ export function useLocalModelsOff(input: {
   /** Why the picker doesn't offer this agent's models here. */
   readonly pickReason: (instanceId: string) => string | null;
   readonly notice: {
-    readonly blockReason: string | null;
+    readonly blockReason: string;
     readonly notice: ComposerBannerStackItem;
   } | null;
 } | null {
@@ -58,7 +58,7 @@ export function useLocalModelsOff(input: {
   const reason = useModelsOffText();
   const registry = useContext(RegistryContext);
   const here = usePrimaryEnvironmentId() === environmentId && runsHere;
-  const { offOn, readAt } = useLocalModels(here);
+  const { offOn, readAt, onCompanyGateway } = useLocalModels(here);
   const known = here && offOn === environmentId;
   // What LibraOS said since the refusal counts: its owner can have turned them on again.
   const refusedNow =
@@ -75,15 +75,16 @@ export function useLocalModelsOff(input: {
       ? company.account
       : null;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the owner can turn them on again while this chat waits, and nothing else tells this app
+  const follows = onCompanyGateway || concerned;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the owner can turn them off or on while this chat is open, and nothing else tells this app
   useEffect(() => {
-    if (!concerned) return;
+    if (!follows) return;
     const timer = window.setInterval(
       () => registry.refresh(libraosGatewayQueries.credits(environmentId)),
       READ_AGAIN_MS,
     );
     return () => window.clearInterval(timer);
-  }, [concerned, environmentId, registry]);
+  }, [follows, environmentId, registry]);
 
   if (!off) return null;
   const toCloud =
@@ -96,7 +97,7 @@ export function useLocalModelsOff(input: {
     pickReason: (instanceId) => (isLibraosGatewayInstanceId(instanceId) ? reason : null),
     notice: concerned
       ? {
-          blockReason: known ? reason : null,
+          blockReason: reason,
           notice: {
             id: "local-models-off",
             variant: "warning",
