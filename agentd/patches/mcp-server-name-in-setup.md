@@ -4,7 +4,7 @@
 
 The name is only a label in the other app's configuration. The app does not read that configuration or match the name on a connection, so a server already added as `t3code` keeps working and needs no change. Tool labels recognize both names (`t3McpToolPresentation.test.ts`).
 
-The two Hermes steps are translated text, so they spell the name out; the commands use the constant. `apps/web/src/components/agentd/mcpServerName.test.ts` (ours) fails if either differs from the constant or names upstream. The steps' entries in `agentd/upstream-names.allow.json` are removed, so `i18n:check` covers every language.
+The two Hermes steps are translated text, so they spell the name out; the commands use the constant. `apps/web/src/components/agentd/mcpServerName.test.ts` (ours) checks the English text: Hermes Agent's command and manual steps and OpenClaw's commands must match exactly, each in its own list, with the constant as the server name. It also fails if any app's commands or steps name upstream. The steps' entries in `agentd/upstream-names.allow.json` are removed, so `i18n:check` covers every language.
 
 ## Files
 
