@@ -1,0 +1,25 @@
+# 2268: a workspace registers again after the person signs in again
+
+libraos/core#2268. When a person's LibraOS sign-in ends on Console, the sign-ins it minted for their workspaces end with it, and so do the workspaces' relay hosts and the LibraOS keys they were given. After signing in again, Connect reused the registration this computer kept, the server inside gave no pairing link for it, and only Disconnect helped. Now Connect registers the workspace again with the present sign-in: from Send to Cloud, Retry, Continue in Cloud and Reconnect, and on a wake where that takes no browser.
+
+What a reader of the code would not guess:
+
+- **LibraOS's own list decides, not the server inside.** When the pairing step gives no link, this computer reads the account's computers (`GET /v1/environments`) with its own sign-in, else with the workspace's. Only an answer without the workspace, or a refusal of the sign-in that registered it, counts. No answer, a failed one, or a workspace still on the list changes nothing: the pairing step's error is shown as before. A wake reads the list first, as it has no pairing step.
+- **The server inside can be of any version**, since it isn't asked. Its relay status (`removed`, close codes 4401 and 4403) says the same, but it is written by the running server, can be from before a new registration, and an older one lacks it. Connect puts this app's version inside first, as before. The one case it can't: a chat runs there on a server from before core#2138. Then nothing is changed, the answer says that a chat is running on an older LibraOS Next and to connect once it ends, and that Connect registers it again.
+- **The environment ID, the chats and the folder copies stay**, as do code pairings inside and the key of the workspace's own gateway. The LibraOS key the ended sign-in had made was revoked with it, so a workspace that ran on it gets a new one and its server starts again. A key the person set stays.
+- **The old host's address is given up last.** An app that drops the only address of an environment also drops the unsent text in its chats. So the record names the hosts it was before (`replacedHostIds`), Connect answers them, and the app adds the new address before it removes theirs. Only an address this app already saved for that workspace lets the new one in. Disconnect and Remove give all of them up.
+- **A try that fails before anything changed inside leaves the kept registration as it was**, so the next Connect tries again. The new sign-in is ended apart from it.
+- **Another person's or team's registration is never touched**: the checks of a reused registration (account, team, Console, host, environment, host key) come first.
+- **The phone apps need nothing.** They reach a workspace through the account's list by its environment ID, and only the desktop app beside LibraOS Engine connects one.
+
+Ours, no upstream file changes:
+
+- `apps/server/src/agentd/AgentdWorkspaceSessions.ts`: the check and the new registration on Connect and on a wake.
+- `apps/server/src/agentd/workspaceRelay.ts`: `registrationDropped`, `replacedHostIds` and every route of a record.
+- `apps/server/src/agentd/AgentdWorkspaceSessions.test.ts`: the cases above; the fake inside asks the test relay for its pairing link, as the real one does.
+- `apps/server/src/agentd/relay/testRelay.ts`: ends a sign-in as an admin does, and signs in again.
+- `packages/contracts/src/agentd.ts`: `replacedHostIds` on Connect's answer, `registeredAgain` on a wake's. Both optional, so an older app or server goes on as before.
+- `apps/web/src/components/agentd/workspaceConnect.ts`: the order of the addresses, and pairing after a wake.
+- `apps/web/src/components/agentd/cloudRun.ts`, `apps/web/src/components/agentd/AgentdPageWorkspaces.tsx`: a wake that registered the workspace again pairs with it.
+- `apps/web/src/components/agentd/AgentdWorkspaceAccess.browser.test.tsx`, `apps/web/src/components/agentd/AgentdPageWorkspaces.browser.test.tsx`, `apps/web/src/components/ChatView.runOnCloud.browser.test.tsx`: a test of each.
+- `docs/user/workspaces.md`: what happens to a workspace when the sign-in ended.

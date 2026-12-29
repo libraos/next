@@ -1,5 +1,9 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { ConnectionOnboarding } from "@t3tools/client-runtime/connection";
+import {
+  ConnectionOnboarding,
+  connectionRouteId,
+  connectionRoutes,
+} from "@t3tools/client-runtime/connection";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -19,6 +23,7 @@ import { environmentCatalog } from "~/connection/catalog";
 import { connectPairing } from "~/connection/onboarding";
 import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { readEnvironment } from "~/state/environments";
 import { agentdEnvironment } from "../../lib/agentdState";
 import { openLibraosSignInPage } from "../../lib/libraosGatewayState";
 import { markCloudMachine } from "./cloudMachines";
@@ -114,15 +119,32 @@ export async function connectWorkspaceMachine(input: {
     readRelayRouteFromUrl(answer.pairingUrl)?.hostId,
   );
   input.onRegistered?.(registered, route);
+  // Saved under a host LibraOS dropped, the environment gets its new address first: with none left
+  // it would go, and the unsent text in its chats with it.
+  const saved = answer.replacedHostIds === undefined ? null : readEnvironment(registered);
+  const savedIds = new Set(
+    saved === null
+      ? []
+      : connectionRoutes(saved.entry).map(({ target }) => connectionRouteId(target)),
+  );
+  const replaced = (answer.replacedHostIds ?? []).flatMap((hostId) => {
+    const old = workspaceRoute(registered, hostId);
+    return old !== null && savedIds.has(old.routeId) ? [old] : [];
+  });
   // A new host for the same environment (the old one is confirmed gone): its old route goes
   // first, or pairing would refuse the new address.
-  if (input.previous !== null && route !== null && input.previous.routeId !== route.routeId)
+  if (
+    replaced.length === 0 &&
+    input.previous !== null &&
+    route !== null &&
+    input.previous.routeId !== route.routeId
+  )
     await commands.removeRoute(input.previous);
   // Only the environment the workspace's server named is added, never another the link leads to.
   const added = await commands.pair({
     pairingUrl: answer.pairingUrl,
     expectedEnvironmentId: registered,
-    knownAddressOnly: true,
+    knownAddressOnly: replaced.length === 0,
   });
   if (added._tag === "Failure") {
     if (isAtomCommandInterrupted(added)) return { kind: "interrupted" };
@@ -133,5 +155,18 @@ export async function connectWorkspaceMachine(input: {
         error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error),
     };
   }
+  for (const old of replaced) await commands.removeRoute(old);
   return { kind: "connected", environmentId: registered };
 }
+
+/**
+ * After a wake that registered the workspace again (core#2268), under a relay host this app doesn't
+ * know. What fails is said by whatever waits for the machine, and Reconnect tries it again.
+ */
+export const pairAfterWake = (engine: EnvironmentId, name: string) =>
+  connectWorkspaceMachine({
+    name,
+    commands: workspaceConnectCommands(engine, name),
+    previous: null,
+    onSignIn: () => {},
+  });

@@ -16,6 +16,8 @@ const fake = vi.hoisted(() => ({
   primary: "env-here" as string,
   // The client's connection to each saved environment, by id; absent: not saved here.
   phases: new Map<string, string>(),
+  /** The route each environment is saved under here, by its id; none said for the others. */
+  routes: new Map<string, string>(),
   answers: [] as Array<AgentdWorkspaceSession | AgentdWorkspacePorts | AgentdWorkspaceMachine>,
   run: vi.fn(),
   // The desktop app's launcher of links in the system browser.
@@ -56,6 +58,10 @@ vi.mock("~/state/environments", () => ({
     const phase = id === null ? undefined : fake.phases.get(id);
     return phase === undefined ? null : { connection: { phase } };
   },
+  readEnvironment: (id: string) =>
+    fake.routes.has(id)
+      ? { entry: { target: { _tag: "BearerConnectionTarget", connectionId: fake.routes.get(id) } } }
+      : null,
 }));
 vi.mock("~/state/server", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -554,6 +560,32 @@ it("offers Reconnect for a registered workspace whose server doesn't answer, and
     expectedEnvironmentId: "env-ws",
     knownAddressOnly: true,
   });
+});
+
+it("Reconnect of a workspace registered again adds its new address before the old one goes (core#2268)", async () => {
+  using _bridge = desktop();
+  const NEW_HOST = "fedcba9876543210fedcba9876543210";
+  const newLink = `https://${NEW_HOST}.relay.invalid/pair#token=PAIRCODE123&relay=https%3A%2F%2Fconsole.example&host=${NEW_HOST}&hk=KEY&dt=lrd_x`;
+  setup([
+    {
+      kind: "connected",
+      name: "dev",
+      pairingUrl: newLink,
+      environmentId: "env-ws",
+      replacedHostIds: ["0".repeat(32), RELAY_HOST_ID],
+    },
+  ]);
+  fake.phases.set("env-ws", "reconnecting");
+  fake.routes.set("env-ws", REMOVED_ROUTE.routeId);
+  withStatus(() => ({ environmentId: "env-ws", relayHostId: RELAY_HOST_ID }));
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Reconnect", exact: true }).click();
+  await vi.waitFor(() => expect(fake.run).toHaveBeenLastCalledWith(REMOVED_ROUTE));
+  // The environment keeps an address throughout, and with it the unsent text in its chats.
+  expect(fake.run.mock.calls.map(([call]) => call).filter((call) => !call.input)).toEqual([
+    { pairingUrl: newLink, expectedEnvironmentId: "env-ws", knownAddressOnly: false },
+    REMOVED_ROUTE,
+  ]);
 });
 
 it("offers no Reconnect while the workspace's server answers", async () => {

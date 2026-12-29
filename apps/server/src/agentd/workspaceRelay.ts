@@ -50,6 +50,8 @@ export const WorkspaceHostRecord = Schema.Struct({
   tenantId: Schema.optionalKey(Schema.String),
   hostId: Schema.String,
   hostKey: Schema.optionalKey(Schema.String),
+  /** The hosts it was before, which LibraOS dropped: an app may still have the workspace saved there. */
+  replacedHostIds: Schema.optionalKey(Schema.Array(Schema.String)),
   environmentId: Schema.String,
   refreshToken: Schema.String,
   accessToken: Schema.String,
@@ -206,6 +208,14 @@ export const workspaceOfKey = (key: string) => key.split(".", 1)[0] ?? key;
 const ROUTES_NAME = "libraos-workspace-routes";
 const RelayRoute = Schema.Struct({ environmentId: Schema.String, relayHostId: Schema.String });
 export type RelayRoute = typeof RelayRoute.Type;
+/** Every relay route a record's workspace can be saved under, to go once its host is gone. */
+export const relayRoutesOf = (record: WorkspaceHostRecord): ReadonlyArray<RelayRoute> =>
+  record.environmentId === ""
+    ? []
+    : [record.hostId, ...(record.replacedHostIds ?? [])]
+        .filter((hostId) => hostId !== "")
+        .map((relayHostId) => ({ environmentId: record.environmentId, relayHostId }));
+
 const RelayRoutes = Schema.fromJsonString(Schema.Array(RelayRoute));
 const decodeRoutes = Schema.decodeUnknownOption(RelayRoutes);
 const encodeRoutes = Schema.encodeSync(RelayRoutes);
@@ -797,6 +807,41 @@ export const recordToken = Effect.fn("WorkspaceRelay.recordToken")(function* (
   };
   yield* writeWorkspaceHost(name, next);
   return { token: read.token, record: next };
+});
+
+/**
+ * Whether LibraOS dropped the computer a record registered, as it does once the sign-in that
+ * registered it ends (core#2268). Only LibraOS's own answer says so: unreachable, or still on the
+ * account's list, it stands. Asked with this computer's sign-in, else with the record's own.
+ */
+export const registrationDropped = Effect.fn("WorkspaceRelay.registrationDropped")(function* (
+  name: string,
+  record: WorkspaceHostRecord,
+  account: { readonly email: string; readonly tenantId: string },
+) {
+  // Console can refuse a kept token before its recorded expiry: once more with a fresh one.
+  let refused: string | null = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const own: OwnSignIn | null = yield* ownSignInToken(record.consoleUrl, account, refused);
+    if (own === null) break;
+    const listed = yield* accountComputers(record.consoleUrl, own.token);
+    if (listed === null) return false;
+    if (listed !== "signed-out") return !listed.has(record.environmentId);
+    if (own.traded) break;
+    refused = own.token;
+  }
+  let kept = record;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const token = yield* recordToken(name, kept);
+    if (token === "unreachable") return false;
+    // LibraOS refused its refresh token; with none kept, nothing was asked.
+    if (token === "expired") return kept.refreshToken !== "";
+    const listed = yield* accountComputers(record.consoleUrl, token.token);
+    if (listed === null) return false;
+    if (listed !== "signed-out") return !listed.has(record.environmentId);
+    kept = { ...token.record, accessExpiresAt: 0 };
+  }
+  return true;
 });
 
 /** The name, on Console's API keys page, of the Gateway key a record still names, if any. */

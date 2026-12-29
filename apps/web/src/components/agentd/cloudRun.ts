@@ -139,6 +139,7 @@ import {
 } from "./ownGatewayDefault";
 import {
   connectWorkspaceMachine,
+  pairAfterWake,
   workspaceConnectCommands,
   workspaceRoute,
 } from "./workspaceConnect";
@@ -869,7 +870,9 @@ async function workspaceOf(engine: EnvironmentId, input: AgentdWorkspaceActionIn
 
 /** Engine's wake; the server then starts the machine inside again. Throws with the gateway's reason. */
 export async function wakeCloudWorkspace(engine: EnvironmentId, name: string) {
-  return (await workspaceOf(engine, { name, action: "wake" })).workspace;
+  const { workspace, registeredAgain } = await workspaceOf(engine, { name, action: "wake" });
+  if (registeredAgain === true) await pairAfterWake(engine, name);
+  return workspace;
 }
 
 /** The steps, through LibraOS Engine on `engine` (the primary environment) and this app. */

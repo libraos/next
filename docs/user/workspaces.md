@@ -423,6 +423,10 @@ there until you wake it: **Wake** in this app starts LibraOS Next inside again. 
 other way, or LibraOS Next inside stopped, its row offers **Reconnect**, which starts it again with no
 new sign-in.
 
+If your LibraOS sign-in ended, for example because an admin signed this computer out, your workspaces
+go offline with it. Sign in again, then send your message, choose **Reconnect** or wake the workspace:
+the app adds it to your account again. Its chats and files stay.
+
 Each connected workspace counts as one of your plan's computers. When they are all in use, the app
 says so and links to My computers in LibraOS, where you can remove one.
 

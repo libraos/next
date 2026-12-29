@@ -49,6 +49,7 @@ const fake = vi.hoisted(() => {
     } | null,
     signInStart: vi.fn(),
     readComputers: vi.fn(),
+    pairAfterWake: vi.fn(),
     /** The workspace relay registration the server reports for a card's status read. */
     registered: null as string | null,
     leftovers: [] as Leftovers,
@@ -98,6 +99,10 @@ vi.mock("~/lib/libraosGatewayState", () => ({
     signInCancel: vi.fn(),
   }),
   openLibraosSignInPage: () => {},
+}));
+vi.mock("./workspaceConnect", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./workspaceConnect")>()),
+  pairAfterWake: fake.pairAfterWake,
 }));
 vi.mock("./taskPlan", () => ({ useModalReturnDirectory: () => "/repo" }));
 vi.mock("~/state/environments", async (importOriginal) => ({
@@ -636,6 +641,20 @@ it("says nothing more after an open that checked the repository out", async () =
   await expect.element(page.getByText(/Opening dev/)).not.toBeInTheDocument();
   await expect.element(page.getByText("model_sign_in is still to set.")).toBeVisible();
   await expect.element(page.getByText(/isn’t checked out/)).not.toBeInTheDocument();
+});
+
+it("pairs again after a Wake that registered the workspace again, and only then (core#2268)", async () => {
+  await using _screen = await setup(READ, [{ ...OPENED, state: "saved" }]);
+  fake.pairAfterWake.mockReset().mockResolvedValue({ kind: "connected" });
+  const woken = { kind: "workspace", workspace: OPENED };
+  fake.run.mockResolvedValue({ _tag: "Success", value: woken });
+  const wake = page.getByRole("button", { name: "Wake", exact: true });
+  await wake.click();
+  await expect.element(wake).toBeEnabled();
+  expect(fake.pairAfterWake).not.toHaveBeenCalled();
+  fake.run.mockResolvedValue({ _tag: "Success", value: { ...woken, registeredAgain: true } });
+  await wake.click();
+  await vi.waitFor(() => expect(fake.pairAfterWake).toHaveBeenCalledWith(here, "dev"));
 });
 
 it("asks only for GitHub's sign-in after a Wake, whose kept disk may hold the checkout", async () => {

@@ -1033,6 +1033,8 @@ function savedCloudWorkspace(machine: EnvironmentId | null) {
   const control = {
     state: "saved" as AgentdWorkspace["state"],
     wakes: [] as AgentdWorkspaceActionInput[],
+    /** The wake registers the workspace again, so its machine answers once this app has paired. */
+    registeredAgain: false,
     woken: Promise.withResolvers<{ readonly refused: string } | null>(),
   };
   const workspace = (): AgentdWorkspace => ({
@@ -1066,6 +1068,8 @@ function savedCloudWorkspace(machine: EnvironmentId | null) {
             return { kind: "error", error: { code: "limit_reached", message: answer.refused } };
           // As the server does after a wake: the machine inside starts again.
           control.state = "running";
+          if (control.registeredAgain)
+            return { kind: "workspace", workspace: workspace(), registeredAgain: true };
           if (machine !== null) machines.offline.delete(machine);
           return { kind: "workspace", workspace: workspace() };
         }),
@@ -1185,6 +1189,28 @@ it("shows a saved workspace's thread as saved, and Wake brings its machine back"
   expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
   expect(page.getByText("Waking…").elements()).toHaveLength(0);
   expect(page.getByText("Saved while idle").elements()).toHaveLength(0);
+});
+
+it("a Wake that registered the workspace again connects this app to it (core#2268)", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using cloud = savedCloudWorkspace(CLOUD);
+  cloud.control.registeredAgain = true;
+  const asked: unknown[] = [];
+  using _machine = answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { action: string }) =>
+    Effect.sync(() => {
+      if (input.action !== "connect")
+        return { kind: "status", name: "cloud", environmentId: CLOUD, relayHostId: "0".repeat(32) };
+      asked.push(input);
+      machines.offline.delete(CLOUD);
+      return { kind: "error", error: { code: "failed", message: "stand-in for its pairing link" } };
+    }),
+  );
+  await using _app = await mountSavedThread();
+  await page.getByRole("button", { name: "Wake", exact: true }).click();
+  cloud.control.woken.resolve(null);
+  await vi.waitFor(() => expect(asked).toEqual([{ name: "cloud", action: "connect" }]));
+  await vi.waitFor(() => expect(useCloudWakeStore.getState().wakes).toEqual({}));
+  expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
 });
 
 it("Retry now wakes a Cloud workspace the gateway saved since the list was read", async () => {
