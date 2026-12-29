@@ -6,6 +6,9 @@ import {
   BearerConnectionProfile,
   BearerConnectionRegistration,
   BearerConnectionTarget,
+  type ConnectionCatalogEntry,
+  connectionRouteId,
+  connectionRoutes,
 } from "@t3tools/client-runtime/connection";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -81,14 +84,27 @@ import {
 import { CloudAccountKeeper, readSignedInKey } from "./agentd/cloudAccounts";
 import { useCloudGatewayStore } from "./agentd/cloudGateway";
 import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
-import { dictatedSend, useCloudWakeStore, watchQueuedSend } from "./agentd/cloudWake";
+import {
+  CloudReconnectKeeper,
+  dictatedSend,
+  useCloudWakeStore,
+  watchQueuedSend,
+} from "./agentd/cloudWake";
 import { keepFolderAnswer, settleFolderPlan } from "./agentd/folderSync";
+import { AgentdWorkspaceRoutesCleanup } from "./agentd/AgentdWorkspaceRoutesCleanup";
+import {
+  connectWorkspaceMachine,
+  workspaceConnectCommands,
+  workspaceRoute,
+} from "./agentd/workspaceConnect";
 import { setGitHubSignIn } from "./agentd/workspaceGitHub";
 
 // Machines a test took offline, as a saved workspace's is: its session ends and connecting fails.
 const machines = vi.hoisted(() => ({
   offline: new Set<string>(),
   drop: new Map<string, () => void>(),
+  /** Whether a machine answers at one of the addresses it is saved with here. */
+  answers: (_entry: ConnectionCatalogEntry): boolean => true,
   // Set once this file's imports are in: the mock below runs while they load.
   unavailable: (): ConnectionTransientError => {
     throw new Error("not set yet");
@@ -119,7 +135,7 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   const driver: FakeDriver = {
     ...fakeDriver,
     connect: (entry) =>
-      machines.offline.has(entry.target.environmentId)
+      machines.offline.has(entry.target.environmentId) || !machines.answers(entry)
         ? unavailable()
         : fakeDriver.connect(entry).pipe(
             Effect.map((lease) => {
@@ -655,23 +671,37 @@ const widgetIdentity = {
 } as const;
 const widget = { id: WIDGET, title: "widget", repositoryIdentity: widgetIdentity };
 
-/** Adds a machine served by the same fake socket, and waits for it to connect. */
-async function addMachine(environmentId: EnvironmentId, label: string) {
-  const base = { environmentId, label, connectionId: "in-memory-test" };
-  const registered = await runAtomCommand(
+/** Saves a route to a machine, as pairing does: the first one adds the machine. */
+const saveRoute = (
+  environmentId: EnvironmentId,
+  label: string,
+  connectionId: string,
+  origin = window.location.origin,
+) => {
+  const base = { environmentId, label, connectionId };
+  return runAtomCommand(
     appAtomRegistry,
     environmentCatalog.register,
     new BearerConnectionRegistration({
       target: new BearerConnectionTarget(base),
       profile: new BearerConnectionProfile({
         ...base,
-        httpBaseUrl: window.location.origin,
-        wsBaseUrl: window.location.origin.replace(/^http/, "ws"),
+        httpBaseUrl: origin,
+        wsBaseUrl: origin.replace(/^http/, "ws"),
       }),
       credential: new BearerConnectionCredential({ token: "fake-test-only" }),
     }),
     { reportFailure: false },
   );
+};
+
+/** Adds a machine served by the same fake socket, and waits for it to connect. */
+async function addMachine(
+  environmentId: EnvironmentId,
+  label: string,
+  connectionId = "in-memory-test",
+) {
+  const registered = await saveRoute(environmentId, label, connectionId);
   expect(registered._tag).toBe("Success");
   await vi.waitFor(() =>
     expect(readEnvironment(environmentId)?.connection.phase).toBe("connected"),
@@ -1033,6 +1063,8 @@ function savedCloudWorkspace(machine: EnvironmentId | null) {
   const control = {
     state: "saved" as AgentdWorkspace["state"],
     wakes: [] as AgentdWorkspaceActionInput[],
+    /** The wake registers the workspace again, so its machine answers once this app has paired. */
+    registeredAgain: false,
     woken: Promise.withResolvers<{ readonly refused: string } | null>(),
   };
   const workspace = (): AgentdWorkspace => ({
@@ -1066,6 +1098,8 @@ function savedCloudWorkspace(machine: EnvironmentId | null) {
             return { kind: "error", error: { code: "limit_reached", message: answer.refused } };
           // As the server does after a wake: the machine inside starts again.
           control.state = "running";
+          if (control.registeredAgain)
+            return { kind: "workspace", workspace: workspace(), registeredAgain: true };
           if (machine !== null) machines.offline.delete(machine);
           return { kind: "workspace", workspace: workspace() };
         }),
@@ -1122,12 +1156,14 @@ function hostSessions() {
 async function mountSavedThread({
   label = "Cloud",
   machine = CLOUD,
+  connectionId,
   beforeMachine = () => {},
   whileConnected = async () => {},
   goesOffline = true,
 }: {
   readonly label?: string;
   readonly machine?: EnvironmentId;
+  readonly connectionId?: string | undefined;
   readonly beforeMachine?: () => void;
   readonly whileConnected?: () => Promise<void>;
   readonly goesOffline?: boolean;
@@ -1147,7 +1183,7 @@ async function mountSavedThread({
     expect(readEnvironmentScope(ENVIRONMENT_ID, AuthOrchestrationOperateScope)).toBe(true),
   );
   beforeMachine();
-  stack.use(await addMachine(machine, label));
+  stack.use(await addMachine(machine, label, connectionId));
   await expect.element(page.getByText("Answer 0 for thread-on-cloud.")).toBeVisible();
   await whileConnected();
   if (!goesOffline) return Object.assign(stack.move(), { router });
@@ -1185,6 +1221,114 @@ it("shows a saved workspace's thread as saved, and Wake brings its machine back"
   expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
   expect(page.getByText("Waking…").elements()).toHaveLength(0);
   expect(page.getByText("Saved while idle").elements()).toHaveLength(0);
+});
+
+it("a Wake that registered the workspace again connects this app to it (core#2268)", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using cloud = savedCloudWorkspace(CLOUD);
+  cloud.control.registeredAgain = true;
+  const asked: unknown[] = [];
+  using _machine = answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { action: string }) =>
+    Effect.sync(() => {
+      if (input.action !== "connect")
+        return { kind: "status", name: "cloud", environmentId: CLOUD, relayHostId: "0".repeat(32) };
+      asked.push(input);
+      machines.offline.delete(CLOUD);
+      return { kind: "error", error: { code: "failed", message: "stand-in for its pairing link" } };
+    }),
+  );
+  await using _app = await mountSavedThread();
+  await page.getByRole("button", { name: "Wake", exact: true }).click();
+  cloud.control.woken.resolve(null);
+  await vi.waitFor(() => expect(asked).toEqual([{ name: "cloud", action: "connect" }]));
+  await vi.waitFor(() => expect(useCloudWakeStore.getState().wakes).toEqual({}));
+  expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
+});
+
+it("unsent text in a Cloud chat stays when registering the workspace again fails, when the retry moves it, and when it gets a new identity (core#2268)", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using _cloud = savedCloudWorkspace(CLOUD);
+  const [oldHost, failedHost, newHost, otherHost] = ["a", "b", "c", "d"].map((digit) =>
+    digit.repeat(32),
+  );
+  const old = workspaceRoute(CLOUD, oldHost)!;
+  // What the server answers after the failed try: the host it revoked, not the one saved here.
+  const failed = [{ environmentId: CLOUD, relayHostId: failedHost }];
+  const dropped = Promise.withResolvers<unknown>();
+  using _machine = answerRpc(
+    WS_METHODS.agentdWorkspaceMachine,
+    (input: { action: string; removed?: unknown }) =>
+      Effect.sync(() => {
+        if (input.action !== "routes")
+          return { kind: "status", name: "cloud", environmentId: null };
+        if (input.removed !== undefined) dropped.resolve(input.removed);
+        return { kind: "routes", routes: input.removed ? [] : failed, pending: false };
+      }),
+  );
+  await using _app = await mountSavedThread({ connectionId: old.routeId });
+  const thread = scopeThreadRef(CLOUD, SAVED_THREAD.id);
+  await act(() => useComposerDraftStore.getState().setPrompt(thread, "Unsent notes"));
+  const state = () => ({
+    draft: useComposerDraftStore.getState().getComposerDraft(thread)?.prompt,
+    routes: connectionRoutes(readEnvironment(CLOUD)!.entry).map(({ target }) =>
+      connectionRouteId(target),
+    ),
+  });
+
+  using _bridge = stubGlobal("desktopBridge", { getClientPlatform: () => "linux" });
+  await using _cleanup = await render(
+    <AppAtomRegistryProvider>
+      <AgentdWorkspaceRoutesCleanup />
+    </AppAtomRegistryProvider>,
+  );
+  expect(await dropped.promise).toEqual(failed);
+  expect(state()).toEqual({ draft: "Unsent notes", routes: [old.routeId] });
+
+  const reconnect = (
+    previous: typeof old,
+    { environmentId, routeId }: typeof old,
+    host: string,
+    replacedHostIds?: string[],
+  ) =>
+    connectWorkspaceMachine({
+      name: "cloud",
+      previous,
+      onSignIn: () => {},
+      commands: {
+        ...workspaceConnectCommands(ENVIRONMENT_ID, "cloud"),
+        machine: async () => ({
+          kind: "connected",
+          name: "cloud",
+          environmentId,
+          pairingUrl: `https://${host}.relay.invalid/pair#token=PAIRCODE123&relay=https%3A%2F%2Fconsole.example&host=${host}&hk=KEY&dt=lrd_x`,
+          ...(replacedHostIds === undefined ? {} : { replacedHostIds }),
+        }),
+        pair: () => saveRoute(environmentId, "Cloud", routeId, `https://${host}.relay.invalid`),
+      },
+    });
+  const next = workspaceRoute(CLOUD, newHost)!;
+  expect(await reconnect(old, next, newHost!, [oldHost!])).toEqual({
+    kind: "connected",
+    environmentId: CLOUD,
+  });
+  expect(state()).toEqual({ draft: "Unsent notes", routes: [next.routeId] });
+
+  // Another account's computer took its id: the server names no host to give up.
+  const renewed = EnvironmentId.make("environment-cloud-renewed");
+  await using _renewed = {
+    [Symbol.asyncDispose]: async () => {
+      markCloudMachine(CLOUD, "cloud");
+      await runAtomCommand(appAtomRegistry, environmentCatalog.remove, renewed, {
+        reportFailure: false,
+      });
+    },
+  };
+  expect(await reconnect(next, workspaceRoute(renewed, otherHost)!, otherHost!)).toEqual({
+    kind: "connected",
+    environmentId: renewed,
+  });
+  expect(readEnvironment(renewed)).not.toBeNull();
+  expect(state()).toEqual({ draft: "Unsent notes", routes: [next.routeId] });
 });
 
 it("Retry now wakes a Cloud workspace the gateway saved since the list was read", async () => {
@@ -1227,11 +1371,16 @@ it("Send wakes a saved workspace, shows the message queued, and sends it once it
 const FIRST = { email: "first@example.com", workspace: "Acme", accountId: "acc_acme" };
 const SECOND = { ...FIRST, email: "second@example.com" };
 
-/** The account menu's Sign out. */
-function SignOut() {
-  const { disconnect } = useLibraosGatewayCommands(ENVIRONMENT_ID);
-  const signOut = () => void disconnect({ environmentId: ENVIRONMENT_ID, input: {} });
-  return <button onClick={signOut}>Sign out here</button>;
+/** The account menu's Sign out, and Sign in again once it is approved in the browser. */
+function AccountMenu() {
+  const { disconnect, signInWait } = useLibraosGatewayCommands(ENVIRONMENT_ID);
+  const target = { environmentId: ENVIRONMENT_ID, input: {} };
+  return (
+    <>
+      <button onClick={() => void disconnect(target)}>Sign out here</button>
+      <button onClick={() => void signInWait(target)}>Sign in again here</button>
+    </>
+  );
 }
 
 /**
@@ -1251,6 +1400,8 @@ async function firstPersonsChat({
   /** The chat's last answer was interrupted, so it offers Resume. */
   readonly interrupted?: boolean;
   readonly listed?: Promise<void>;
+  /** The address the machine is saved with here. */
+  readonly connectionId?: string;
 }) {
   await using stack = new AsyncDisposableStack();
   const runs = start.interrupted
@@ -1268,6 +1419,8 @@ async function firstPersonsChat({
     team: { ...FIRST, workspace: "Other", accountId: "acc_other" },
     /** Its key was set by hand, and stays through any sign-in. */
     keyByHand: false,
+    /** The workspace while LibraOS Engine reaches it. */
+    state: "running" as AgentdWorkspace["state"],
     /** LibraOS Engine lists nothing before this is done, and LibraOS names no account. */
     listed: start.listed ?? Promise.resolve(),
     read: Promise.resolve(),
@@ -1300,7 +1453,7 @@ async function firstPersonsChat({
           const reached = !now.outage && (theirs || now.keyByHand);
           const workspace = {
             name: "cloud",
-            state: reached ? "running" : "unreachable",
+            state: reached ? now.state : "unreachable",
             localKey: true,
             pricePerHour: null,
             limitPerDay: null,
@@ -1340,6 +1493,7 @@ async function firstPersonsChat({
       }),
     ),
   );
+  stack.use(answerRpc(WS_METHODS.libraosGatewaySignInWait, () => Effect.sync(status)));
   stack.use(
     answerRpc(WS_METHODS.libraosGatewaySwitchTeam, () =>
       Effect.sync(() => {
@@ -1382,6 +1536,7 @@ async function firstPersonsChat({
   const { router } = stack.use(
     await mountSavedThread({
       machine,
+      connectionId: start.connectionId,
       whileConnected: async () => {
         await signIn(now.signedIn);
         await act(() =>
@@ -1398,20 +1553,25 @@ async function firstPersonsChat({
     await render(
       <AppAtomRegistryProvider>
         <CloudAccountKeeper engine={ENVIRONMENT_ID} />
-        <SignOut />
+        <CloudReconnectKeeper engine={ENVIRONMENT_ID} />
+        <AccountMenu />
       </AppAtomRegistryProvider>,
       { router: false },
     ),
   );
   const opened = stack.move();
+  // Drawn after the app, so out of the pointer's reach.
+  const press = (name: string) =>
+    act(() => (page.getByRole("button", { name }).element() as HTMLElement).click());
   return {
     now,
     signIn,
-    signOut: () =>
-      // Drawn after the app, so out of the pointer's reach.
-      act(() =>
-        (page.getByRole("button", { name: "Sign out here" }).element() as HTMLElement).click(),
-      ),
+    signOut: () => press("Sign out here"),
+    /** A new sign-in approved, by default as the same person. */
+    signInAgain: async (account = now.signedIn) => {
+      now.signedIn = account;
+      await press("Sign in again here");
+    },
     switchTeam: () =>
       runAtomCommand(appAtomRegistry, libraosTeamCommands.switchTeam, {
         environmentId: ENVIRONMENT_ID,
@@ -1518,6 +1678,261 @@ it("in an outage, a message in a chat of an account this app never saw waits unt
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(sentTexts()).toContain("From the second"));
   expect(chat.remembered()).toBe("");
+});
+
+const NEW_ADDRESS = "https://cloud-again.test";
+
+/**
+ * The first person's chat with unsent text, on a workspace that LibraOS has at `NEW_ADDRESS` once
+ * it is registered again (core#2268). `endSignIn` drops the address saved here, as LibraOS does
+ * when the sign-in that registered it ends: from then on the machine answers only at the new one,
+ * which this app has once it has really paired there.
+ */
+async function chatWithDroppedAddress(name: string, account = FIRST) {
+  await using stack = new AsyncDisposableStack();
+  const machine = EnvironmentId.make(`environment-cloud-${name}`);
+  const oldHost = "a".repeat(32);
+  const old = workspaceRoute(machine, oldHost)!;
+  const dropped = new Set<string>();
+  let refused = 0;
+  machines.answers = (entry) => {
+    if (entry.target.environmentId !== machine) return true;
+    const routes = connectionRoutes(entry);
+    const answers = routes.some(({ target }) => !dropped.has(connectionRouteId(target)));
+    if (!answers) refused += 1;
+    return answers;
+  };
+  stack.defer(() => void (machines.answers = () => true));
+  const server = {
+    asked: [] as string[],
+    /** What stands in the way of a Connect; `signIn`: the browser has to approve it. */
+    refuses: null as "signIn" | string | null,
+    /** A Connect answers once this is done, or once it is approved in the browser. */
+    connects: Promise.resolve(),
+    approved: Promise.resolve(),
+  };
+  const connected = () => ({
+    kind: "connected",
+    name: "cloud",
+    environmentId: machine,
+    pairingUrl: `${NEW_ADDRESS}/pair#token=PAIRCODE123`,
+    replacedHostIds: [oldHost],
+  });
+  const status = { kind: "status", name: "cloud", environmentId: machine, relayHostId: oldHost };
+  stack.use(
+    answerRpc(WS_METHODS.agentdWorkspaceMachine, ({ action }: { readonly action: string }) => {
+      if (action === "status") return Effect.succeed(status);
+      server.asked.push(action);
+      return Effect.map(
+        Effect.promise(() => (action === "await" ? server.approved : server.connects)),
+        () => {
+          if (server.refuses === null || action === "await") return connected();
+          return server.refuses === "signIn"
+            ? {
+                kind: "signIn",
+                name: "cloud",
+                userCode: "ABCD-1234",
+                verificationUriComplete: "https://console.example/device",
+                expiresAt: 4_102_444_800_000,
+              }
+            : { kind: "error", error: { code: "failed", message: server.refuses } };
+        },
+      );
+    }),
+  );
+  const fakeFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (url.origin !== NEW_ADDRESS) return fakeFetch(input, init);
+    if (url.pathname === "/oauth/token")
+      return Response.json({
+        access_token: "fake-test-only",
+        issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
+        token_type: "Bearer",
+        expires_in: 3600,
+        scope: "orchestration:read",
+      });
+    const answer = await fakeFetch(`${window.location.origin}${url.pathname}`);
+    if (url.pathname !== "/.well-known/t3/environment") return answer;
+    return Response.json({ ...((await answer.json()) as object), environmentId: machine });
+  };
+  stack.defer(() => void (globalThis.fetch = fakeFetch));
+  const pages: string[] = [];
+  stack.use(stubGlobal("open", (url: string) => (pages.push(url), null)));
+  const chat = stack.use(
+    await firstPersonsChat({ machine, signedIn: account, connectionId: old.routeId }),
+  );
+  await type("Unsent notes");
+  const drops = async () => {
+    machines.drop.get(machine)?.();
+    await vi.waitFor(() => expect(chat.phase()).toBe("reconnecting"));
+  };
+  const opened = stack.move();
+  return {
+    ...chat,
+    server,
+    pages,
+    machine,
+    drops,
+    /** Its next tries failed too, after which one that is to be connected again would be. */
+    keepsFailing: async () => {
+      for (let tries = 0; tries < 3; tries += 1) {
+        const before = refused;
+        await runAtomCommand(appAtomRegistry, environmentCatalog.retryNow, machine, {
+          reportFailure: false,
+        });
+        await vi.waitFor(() => expect(refused).toBeGreaterThan(before));
+      }
+    },
+    endSignIn: async () => {
+      dropped.add(old.routeId);
+      await drops();
+      await expect.element(page.getByText("Cloud is reconnecting")).toBeVisible();
+      await expect.element(button("Environment disconnected")).toBeDisabled();
+    },
+    unsent: () =>
+      useComposerDraftStore.getState().getComposerDraft(scopeThreadRef(machine, SAVED_THREAD.id))
+        ?.prompt,
+    routes: () =>
+      connectionRoutes(readEnvironment(machine)!.entry).map(({ target }) =>
+        connectionRouteId(target),
+      ),
+    /** Back at the new address alone, and the text that waited in the open chat goes out. */
+    sendsAgain: async () => {
+      await vi.waitFor(() => expect(chat.phase()).toBe("connected"), { timeout: 10_000 });
+      expect(composerText()).toBe("Unsent notes");
+      await chat.send.click();
+      await vi.waitFor(() => expect(sentTexts()).toContain("Unsent notes"));
+    },
+    [Symbol.asyncDispose]: () => opened.disposeAsync(),
+  };
+}
+
+it("signing in again connects the person's running workspace again by itself, once: the open chat keeps its unsent text and can send (core#2268)", async () => {
+  await using chat = await chatWithDroppedAddress("signed-in-again");
+  const { server } = chat;
+  await chat.endSignIn();
+  expect(server.asked).toEqual([]);
+
+  const connects = Promise.withResolvers<void>();
+  server.connects = connects.promise;
+  await chat.signInAgain();
+  await expect.element(page.getByText("Reconnecting…", { exact: true })).toBeVisible();
+  await vi.waitFor(() => expect(server.asked).toEqual(["connect"]), { timeout: 10_000 });
+  // Not before this app has paired with the new address.
+  expect(chat.phase()).toBe("reconnecting");
+  // A Send's own Connect meanwhile joins it.
+  const joined = connectWorkspaceMachine({
+    name: "cloud",
+    commands: workspaceConnectCommands(ENVIRONMENT_ID, "cloud"),
+    previous: null,
+    onSignIn: () => {},
+  });
+  connects.resolve();
+  expect(await joined).toEqual({ kind: "connected", environmentId: chat.machine });
+  await chat.sendsAgain();
+  expect(chat.routes()).toEqual([`bearer:${chat.machine}:${NEW_ADDRESS}`]);
+  expect(page.getByText("Reconnecting…", { exact: true }).elements()).toHaveLength(0);
+
+  // That sign-in is done with: a dropped connection comes back by the plain retry alone.
+  await chat.drops();
+  await vi.waitFor(() => expect(chat.phase()).toBe("connected"));
+  expect(server.asked).toEqual(["connect"]);
+});
+
+it("Retry now connects a running workspace that doesn't answer any more, and says why when it can't; a dropped connection only retries (core#2268)", async () => {
+  await using chat = await chatWithDroppedAddress("retry-now");
+  const { server } = chat;
+  const retry = page.getByRole("button", { name: "Retry now", exact: true });
+
+  // Only the connection dropped, and it is back as the retry asks for it.
+  machines.offline.add(chat.machine);
+  await chat.drops();
+  await expect.element(retry).toBeVisible();
+  const before = chat.now.lists;
+  machines.offline.delete(chat.machine);
+  await retry.click();
+  await vi.waitFor(() => expect(chat.phase()).toBe("connected"));
+  await vi.waitFor(() => expect(chat.now.lists).toBeGreaterThan(before));
+  await vi.waitFor(() => expect(useCloudWakeStore.getState().wakes).toEqual({}));
+  expect(server.asked).toEqual([]);
+
+  await chat.endSignIn();
+  server.refuses = "Your LibraOS plan’s computers are all in use.";
+  await retry.click();
+  await expect.element(page.getByText("Could not reconnect environment")).toBeVisible();
+  await expect.element(page.getByText(server.refuses)).toBeVisible();
+  expect(composerText()).toBe("Unsent notes");
+
+  server.refuses = null;
+  await page.getByRole("button", { name: "Reconnect", exact: true }).click();
+  await chat.sendsAgain();
+  expect(server.asked).toEqual(["connect", "connect"]);
+});
+
+it("a sign-in opens no browser page for the workspace: Retry now does, and shows the code to compare (core#2268)", async () => {
+  await using chat = await chatWithDroppedAddress("needs-browser");
+  const { server, pages } = chat;
+  await chat.endSignIn();
+  server.refuses = "signIn";
+  await chat.signInAgain();
+  await vi.waitFor(() => expect(server.asked).toEqual(["connect"]), { timeout: 10_000 });
+  await expect.element(page.getByText("Cloud is reconnecting")).toBeVisible();
+  expect(pages).toEqual([]);
+
+  const approved = Promise.withResolvers<void>();
+  server.approved = approved.promise;
+  await page.getByRole("button", { name: "Retry now", exact: true }).click();
+  await expect.element(page.getByText("ABCD-1234")).toBeVisible();
+  expect(server.asked).toEqual(["connect", "connect", "await"]);
+  expect(pages).toEqual(["https://console.example/device"]);
+  approved.resolve();
+  await chat.sendsAgain();
+});
+
+it.each([
+  { whose: "a saved workspace", name: "saved", now: { state: "saved" }, account: FIRST },
+  // Its key was set by hand, so LibraOS Engine lists it as one it can manage.
+  { whose: "another account's", name: "others", now: { keyByHand: true }, account: SECOND },
+] as const)(
+  "signing in again neither wakes nor connects $whose (core#2268)",
+  async ({ name, now, account }) => {
+    await using chat = await chatWithDroppedAddress(`stays-${name}`);
+    const woken: unknown[] = [];
+    using _wake = answerRpc(WS_METHODS.agentdWorkspaceAction, (input: unknown) => {
+      woken.push(input);
+      return Effect.never;
+    });
+    await chat.endSignIn();
+    Object.assign(chat.now, now);
+    const before = chat.now.lists;
+    await chat.signInAgain(account);
+    await vi.waitFor(() => expect(chat.now.lists).toBeGreaterThan(before));
+    await chat.keepsFailing();
+    expect([chat.server.asked, woken]).toEqual([[], []]);
+    expect(useCloudWakeStore.getState().wakes).toEqual({});
+    expect(chat.unsent()).toBe("Unsent notes");
+  },
+);
+
+it("a machine switched off in Environments while a sign-in connects it again stays off (core#2268)", async () => {
+  await using chat = await chatWithDroppedAddress("switched-off");
+  const { server } = chat;
+  await chat.endSignIn();
+  const connects = Promise.withResolvers<void>();
+  server.connects = connects.promise;
+  await chat.signInAgain();
+  await vi.waitFor(() => expect(server.asked).toEqual(["connect"]), { timeout: 10_000 });
+  await runAtomCommand(
+    appAtomRegistry,
+    environmentCatalog.setEnabled,
+    { environmentId: chat.machine, enabled: false },
+    { reportFailure: false },
+  );
+  connects.resolve();
+  await vi.waitFor(() => expect(useCloudWakeStore.getState().wakes).toEqual({}));
+  expect(readEnvironment(chat.machine)?.entry.enabled).toBe(false);
+  expect(chat.unsent()).toBe("Unsent notes");
 });
 
 const COULD_NOT_CHECK = /couldn’t check which cloud workspaces are yours/;

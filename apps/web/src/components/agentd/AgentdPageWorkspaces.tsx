@@ -64,6 +64,7 @@ import { useWorkspaceSource, WorkspaceSourceLine } from "./AgentdWorkspaceSource
 import { useMachineOwnerName } from "./cloudAccounts";
 import { standingOf, workspacePlace } from "./cloudRun.logic";
 import { useModalReturnDirectory } from "./taskPlan";
+import { isRegisteredAgain, pairAfterWake, wakeOnce } from "./workspaceConnect";
 import { setGitHubSignIn } from "./workspaceGitHub";
 import { workspaceGitHubHash } from "./WorkspaceGitHubSignIn";
 
@@ -127,7 +128,12 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
     setActing({ name, action });
     setOutcome(null);
     setCheckout(null);
-    const result = await run({ environmentId, input: { name, action, ...options } });
+    const command = async () => {
+      const answer = await run({ environmentId, input: { name, action, ...options } });
+      if (isRegisteredAgain(answer)) await pairAfterWake(environmentId, name);
+      return answer;
+    };
+    const result = await (action === "wake" ? wakeOnce(name, command) : command());
     setActing(null);
     // Another one of this name has no sign-in yet.
     if (action === "rm") setGitHubSignIn(environmentId, name, null);

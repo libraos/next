@@ -20,7 +20,9 @@ import {
   type ModelSelections,
   type QueuedSendEnd,
   queueSend,
+  reconnect,
   replacesUnavailableBanner,
+  retryCloudMachine,
   type SendsTo,
   useCloudWakeStore,
   wakeCloudMachine,
@@ -32,6 +34,7 @@ import {
   CompanySignInTitle,
 } from "./CompanySignIn";
 import { libraosWorkspace } from "./libraosAccount.logic";
+import { ApproveWorkspaceSignIn } from "./useRunOnSend";
 
 /**
  * A thread whose machine is a saved Cloud workspace: its own banner, with Wake, in place of the
@@ -121,11 +124,15 @@ export function useWakeOnSend(input: {
         variant: "info",
         group: "environment",
         icon: <Spinner size="xs" aria-hidden="true" />,
-        title: <span aria-live="polite">{gt`Waking…`}</span>,
+        title: <span aria-live="polite">{wake?.connects ? gt`Reconnecting…` : gt`Waking…`}</span>,
         description:
-          queued !== undefined
-            ? gt`Your message is queued and sends once your workspace is back.`
-            : gt`Your files are kept.`,
+          wake?.userCode !== undefined ? (
+            <ApproveWorkspaceSignIn userCode={wake.userCode} />
+          ) : queued !== undefined ? (
+            gt`Your message is queued and sends once your workspace is back.`
+          ) : (
+            gt`Your files are kept.`
+          ),
         ...(queued !== undefined
           ? {
               actions: (
@@ -152,6 +159,34 @@ export function useWakeOnSend(input: {
       <T>Wake</T>
     </Button>
   );
+  if (wake?.error != null && wake.connects)
+    return {
+      sendWakes: saved,
+      intercept,
+      bannerItem: {
+        id,
+        variant: "error",
+        group: "environment",
+        icon: <CircleAlertIcon className="size-4" aria-hidden="true" />,
+        title: gt`Could not reconnect environment`,
+        description: reasonText(wake.error),
+        actions: (
+          <Button
+            size="xs"
+            variant="outline"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => {
+              void reconnect(machine.environmentId);
+              void retryCloudMachine(machine);
+            }}
+          >
+            <T>Reconnect</T>
+          </Button>
+        ),
+        dismissLabel: gt`Dismiss`,
+        onDismiss: () => clearWakeError(machine.environmentId),
+      },
+    };
   if (wake?.error != null)
     return {
       sendWakes: saved,

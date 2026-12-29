@@ -141,13 +141,14 @@ export const startTestRelay = async () => {
   };
   const hosts: Array<Host> = [];
   // Device sign-ins by access token; the first is TEST_SIGN_IN_TOKEN, later ones add a suffix.
-  // `minted`: made by a token exchange, which mints none itself.
+  // `minted`: made by a token exchange, which mints none itself; `mintedBy`: from which session.
   // `gatewayWorkspace`: the workspace on the company gateway it was minted for, by name.
   type SignIn = {
     session: string;
     signedOut: boolean;
     refreshRevoked: boolean;
     minted?: boolean;
+    mintedBy?: string;
     gatewayWorkspace?: string;
   };
   // The first approval answers TEST_SIGN_IN_TOKEN, which tests may also use without approving.
@@ -371,6 +372,7 @@ export const startTestRelay = async () => {
         signedOut: false,
         refreshRevoked: false,
         minted: true,
+        mintedBy: subject.session,
         ...(gatewayWorkspace === undefined ? {} : { gatewayWorkspace }),
       });
       refreshTokens.set(refreshToken, accessToken);
@@ -665,6 +667,26 @@ export const startTestRelay = async () => {
     exchanges,
     /** Whether the sign-in with this access token is signed out. */
     signedOut: (accessToken: string) => signIns.get(accessToken)?.signedOut === true,
+    /**
+     * Ends a sign-in as an admin does on Devices: with it go the sign-ins it minted, the computers
+     * they registered and the Gateway keys they made. The computer it was made on isn't told.
+     */
+    endSignIn: (accessToken: string) => {
+      const ended = signIns.get(accessToken);
+      if (ended === undefined) return;
+      for (const signIn of signIns.values()) {
+        if (signIn !== ended && signIn.mintedBy !== ended.session) continue;
+        signIn.signedOut = true;
+        signIn.refreshRevoked = true;
+        for (const key of gatewayKeys ?? []) if (key.session === signIn.session) key.revoked = true;
+        revokeHosts((host) => host.session === signIn.session);
+      }
+    },
+    /** The person signs in again on this computer: a sign-in of its own, with these tokens. */
+    signInAgain: (accessToken: string, refreshToken: string) => {
+      signIns.set(accessToken, { session: accessToken, signedOut: false, refreshRevoked: false });
+      refreshTokens.set(refreshToken, accessToken);
+    },
     refreshTrades: () => refreshTrades,
     /** The account's active computers. */
     activeHosts: () =>

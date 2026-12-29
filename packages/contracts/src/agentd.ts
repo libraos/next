@@ -1427,6 +1427,8 @@ export const AgentdWorkspaceActionResult = Schema.Union([
     filled: Schema.optionalKey(Schema.Array(AgentdWorkspaceFilled)),
     /** The clone Engine's open skipped for want of GitHub, run once the sign-in was brought in. */
     checkout: Schema.optionalKey(Schema.Struct({ error: Schema.NullOr(AgentdWorkspaceError) })),
+    /** The wake registered the workspace again (core#2268): connect pairs with its new relay host. */
+    registeredAgain: Schema.optionalKey(Schema.Boolean),
   }),
   Schema.Struct({
     kind: Schema.Literal("checked_out"),
@@ -1611,12 +1613,14 @@ export const AgentdWorkspaceMachine = Schema.Union([
   /**
    * The workspace is its own relay host. `pairingUrl` holds a one-time pairing code and the relay
    * route, at the relay's own address: adding it as an environment reaches it through the relay.
+   * `replacedHostIds`: the relay hosts it was before, which LibraOS dropped (core#2268).
    */
   Schema.Struct({
     kind: Schema.Literal("connected"),
     name: AgentdWorkspaceName,
     pairingUrl: Schema.String,
     environmentId: Schema.String,
+    replacedHostIds: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   /**
    * `environmentId` while this computer holds the workspace's relay registration, else null.

@@ -12,6 +12,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { CloudAccountKeeper } from "./cloudAccounts";
 import { CloudGatewayKeeper } from "./cloudGateway";
 import { noteCloudMachine } from "./cloudMachines";
+import { CloudReconnectKeeper } from "./cloudWake";
 import { workspaceRoute } from "./workspaceConnect";
 
 const READ_EVERY_MS = 60_000;
@@ -31,6 +32,7 @@ export function AgentdWorkspaceRoutesCleanup() {
       <CloudMachinesRead environmentId={environmentId} />
       <CloudGatewayKeeper engine={environmentId} />
       <CloudAccountKeeper engine={environmentId} />
+      <CloudReconnectKeeper engine={environmentId} />
     </>
   );
 }
