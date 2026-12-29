@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import { DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -22,6 +23,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { expect } from "vite-plus/test";
@@ -29,6 +31,7 @@ import { expect } from "vite-plus/test";
 import * as Calls from "../../testkit/story/Calls.ts";
 import * as StubAdapter from "../../testkit/story/StubAdapter.ts";
 import { workspaceTextModel } from "../agentd/WorkspaceModelGateway.ts";
+import { LibraosModelsHere } from "../gateway/libraosModelsHere.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerConfig from "../config.ts";
@@ -445,6 +448,149 @@ it.effect.each(WORKSPACE_STATES)("text in a cloud workspace (core#2263): %s", (s
     };
     expect(calls).toEqual(expected[state]);
     expect(Exit.isSuccess(generated)).toBe(expected[state].length > 0);
+  }),
+);
+
+const LIBRAOS_OFF_STATES = [
+  "off, own Claude ready",
+  "off, nobody else ready",
+  "off, built-in Codex signed out",
+  "refused before the plan was read, own Claude ready",
+  "refused before the plan was read, nobody else ready",
+  "on",
+] as const;
+
+it.effect.each(LIBRAOS_OFF_STATES)("texts with LibraOS models on this computer %s", (state) =>
+  Effect.gen(function* () {
+    const libraos = ProviderInstanceId.make("libraosClaude");
+    const claude = ProviderInstanceId.make("claudeAgent");
+    const codex = ProviderInstanceId.make("codex");
+    const calls: string[] = [];
+    const here = yield* Ref.make(!state.startsWith("off"));
+    const agent = (instanceId: ProviderInstanceId, ready: boolean): ProviderInstance => {
+      const driver = ProviderDriverKind.make(instanceId === codex ? "codex" : "claudeAgent");
+      const runner: TextGenerationOperations.Runner = (request) =>
+        Effect.sync(() => calls.push(instanceId)).pipe(
+          Effect.andThen(
+            instanceId === libraos && state !== "on"
+              ? Effect.fail(
+                  new TextGenerationError({
+                    operation: request.operation,
+                    detail:
+                      "API Error: 403 Your team's Enterprise plan's model use is on your company gateway. Your team's owner turned off LibraOS models on this computer. Continue this chat in Cloud.",
+                  }),
+                )
+              : TextGenerationOperations.decodeJsonReply(
+                  request,
+                  "Test",
+                  JSON.stringify({ title: "Written", subject: "Written", body: "" }),
+                ),
+          ),
+        );
+      return {
+        instanceId,
+        driverKind: driver,
+        continuationIdentity: { driverKind: driver, continuationKey: instanceId },
+        displayName: undefined,
+        enabled: true,
+        snapshot: makeStaticSnapshot({
+          instanceId,
+          driver,
+          enabled: true,
+          installed: true,
+          status: ready ? "ready" : "error",
+          auth: { status: ready ? "authenticated" : "unauthenticated" },
+          version: null,
+          checkedAt: "1970-01-01T00:00:00Z",
+          models: [],
+          slashCommands: [],
+          skills: [],
+        }),
+        orchestrationAdapter: makeTestOrchestrationAdapter(instanceId, driver),
+        textGeneration: TextGenerationOperations.fromRunner("Test", runner),
+      };
+    };
+    const service = yield* TextGeneration.make.pipe(
+      Effect.provideService(LibraosModelsHere, here),
+      Effect.provide(
+        Layer.mergeAll(
+          layerProviderInstanceRegistry([
+            agent(libraos, true),
+            agent(codex, false),
+            agent(claude, state.endsWith("own Claude ready")),
+          ]),
+          TextGenerators.layer.pipe(
+            Layer.provide(
+              Layer.succeed(
+                HttpClient.HttpClient,
+                HttpClient.make(() => Effect.die("unexpected http request")),
+              ),
+            ),
+            Layer.provide(NodeServices.layer),
+            Layer.provide(NodeCrypto.layer),
+          ),
+          layerEmptySourceControlRegistry,
+          ProviderInstallationGate.layer,
+        ).pipe(
+          Layer.provideMerge(
+            ServerSettings.layerTest({
+              providerInstances: {
+                [libraos]: { driver: ProviderDriverKind.make("claudeAgent"), config: {} },
+              },
+            }),
+          ),
+        ),
+      ),
+    );
+    const modelSelection = {
+      instanceId: state === "off, built-in Codex signed out" ? codex : libraos,
+      model: "claude-haiku-5-5",
+    };
+    const commit = (stagedSummary: string, policy?: { kind: "conventional_commits" }) =>
+      service.generateCommitMessage({
+        cwd: "/tmp",
+        branch: "main",
+        stagedSummary,
+        stagedPatch: "",
+        modelSelection,
+        ...(policy ? { policy: { ...policy, inferRepositoryConventions: false } } : {}),
+      });
+    const pullRequest = service.generatePrContent({
+      cwd: "/tmp",
+      baseBranch: "main",
+      headBranch: "feature",
+      commitSummary: "abc1235 Fix the test\nabc1234 Add the parser\n",
+      diffSummary: "",
+      diffPatch: "",
+      modelSelection,
+    });
+    const title = yield* service
+      .generateThreadTitle({ cwd: "/tmp", message: "hello", linkedContext: "", modelSelection })
+      .pipe(Effect.exit);
+    const refusedFirst = state.startsWith("refused") ? [libraos] : [];
+    if (state === "on" || state.endsWith("own Claude ready")) {
+      const writer = state === "on" ? libraos : claude;
+      expect(title).toEqual(Exit.succeed({ title: "Written" }));
+      expect((yield* commit("M\tsrc/a.ts")).subject).toBe("Written");
+      expect((yield* pullRequest).title).toBe("Written");
+      // The refused one is asked once, and never again.
+      expect(calls).toEqual([...refusedFirst, writer, writer, writer]);
+      return;
+    }
+    // The title stays the person's own words.
+    expect(Exit.isFailure(title)).toBe(true);
+    expect((yield* commit("M\tsrc/a.ts")).subject).toBe("Update a.ts");
+    expect((yield* commit("R100\told.ts\tsrc/new.ts")).subject).toBe("Rename new.ts");
+    expect((yield* commit("A\ta.ts\nA\tb.ts")).subject).toBe("Add 2 files");
+    expect((yield* commit("A\ta.ts\nD\tb.ts", { kind: "conventional_commits" })).subject).toBe(
+      "chore: update 2 files",
+    );
+    expect((yield* commit("A\ta.ts\n\n[truncated]")).subject).toBe("Update project files");
+    expect(yield* pullRequest).toEqual({
+      title: "Add the parser",
+      body: "- Add the parser\n- Fix the test",
+    });
+    expect(calls).toEqual(refusedFirst);
   }),
 );
 

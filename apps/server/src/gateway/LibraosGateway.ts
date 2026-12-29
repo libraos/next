@@ -128,6 +128,7 @@ import {
   enterpriseMarkerFile,
   type GatewayModelsAnswer,
 } from "./gatewayKeyModels.ts";
+import { LibraosModelsHere } from "./libraosModelsHere.ts";
 import { gatewayAgentsPendingFile, handedGatewayKeyFile } from "./handedGatewayKey.ts";
 import {
   GATEWAY_INSTANCE_IDS,
@@ -498,6 +499,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   );
   // Console hasn't said it for the connected key: `enterprise` is false for want of an answer.
   const enterpriseUnread = yield* Ref.make(false);
+  const modelsHere = yield* LibraosModelsHere;
   // False after the file failed to follow `enterprise`, so the next answer writes it again.
   const enterpriseKept = yield* Ref.make(true);
   const withFiles = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -552,7 +554,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         ),
       );
 
-  // Whether Console's plans say Enterprise for the key's account; null when it did not answer.
+  // What Console's plans say of the key's account: whether it is on Enterprise, and the owner's
+  // switch for LibraOS models on the team's computers. Null when it did not answer.
   const askEnterprise = (key: string) =>
     cloudCall(
       HttpClientRequest.get(`${consoleOrigin}/v1/plans`).pipe(HttpClientRequest.acceptJson),
@@ -560,16 +563,18 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     ).pipe(
       Effect.map((answer) => {
         const read = readPlansAnswer(answer.status, answer.body, consoleOrigin);
-        return "enterprise" in read ? read.enterprise : null;
+        return "enterprise" in read ? read : null;
       }),
       Effect.orElseSucceed(() => null),
     );
 
   /** Takes Console's word on Enterprise; true when it changed what the agents list. */
   const keepEnterprise = Effect.fn("LibraosGateway.keepEnterprise")(function* (
-    next: boolean | null,
+    plan: { readonly enterprise: boolean; readonly localModels?: false } | null,
   ) {
-    if (next === null) return false;
+    if (plan === null) return false;
+    const next = plan.enterprise;
+    yield* Ref.set(modelsHere, plan.localModels !== false);
     yield* Ref.set(enterpriseUnread, false);
     const changed = next !== (yield* Ref.get(enterprise));
     if (!changed && (yield* Ref.get(enterpriseKept))) return false;
@@ -1144,7 +1149,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     yield* Ref.set(modelsUnavailable, null);
     yield* Ref.set(refusal, null);
     yield* Ref.set(agentdSetup, null);
-    yield* keepEnterprise(false);
+    yield* keepEnterprise({ enterprise: false });
     if (Option.isSome(gatewayMcp)) yield* gatewayMcp.value.forget(LIBRAOS_GATEWAY_MCP_ID);
   });
 
@@ -1280,7 +1285,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     );
     const revision = yield* Ref.updateAndGet(keyRevision, (n) => n + 1);
     yield* PubSub.publish(keyChanges, undefined);
-    yield* keepEnterprise(kept.enterprise);
+    yield* keepEnterprise({ enterprise: kept.enterprise });
     yield* Ref.set(models, kept.models);
     yield* Ref.set(modelsUnavailable, kept.modelsUnavailable);
     yield* Ref.set(refusal, kept.refusal);
@@ -1363,7 +1368,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           yield* FiberHandle.clear(modelRetry);
           yield* FiberHandle.clear(mcpProbe);
           // Another key can be another account's: one Console did not answer for starts unsplit.
-          yield* keepEnterprise(plan ?? (replaced ? false : null));
+          yield* keepEnterprise(plan ?? (replaced ? { enterprise: false } : null));
           if (plan === null && (replaced || Option.isNone(previous)))
             yield* Ref.set(enterpriseUnread, true);
           yield* writeKeyFile(key);
@@ -1707,12 +1712,17 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     if (said !== null && said !== "none" && (yield* Ref.get(enterpriseUnread))) {
       const changed = yield* lock.withPermits(1)(
         Effect.gen(function* () {
-          return (yield* Ref.get(keyRevision)) === revision && (yield* keepEnterprise(true));
+          return (
+            (yield* Ref.get(keyRevision)) === revision &&
+            (yield* keepEnterprise({ enterprise: true }))
+          );
         }),
       );
       // Not waited for: a chat's Send can be waiting for this answer.
       if (changed) yield* FiberSet.run(companySettling, refreshWith(revision));
     }
+    if ((yield* Ref.get(keyRevision)) === revision)
+      yield* Ref.set(modelsHere, read.credits?.localModels !== false);
     const balance = withEnterpriseCredits(read.credits, yield* Ref.get(enterprise));
     // A pasted key has no sign-in to get the company gateway's with.
     const signedIn = (yield* Ref.get(signingIn)) || (yield* readAccount) !== null;
@@ -2158,7 +2168,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     const changed = yield* lock.withPermits(1)(
       Effect.gen(function* () {
         if ((yield* Ref.get(keyRevision)) !== revision) return false;
-        return yield* keepEnterprise(read.enterprise);
+        return yield* keepEnterprise(read);
       }),
     );
     if (changed) yield* refreshWith(revision);

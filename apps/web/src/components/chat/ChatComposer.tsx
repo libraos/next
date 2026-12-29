@@ -582,6 +582,8 @@ export interface ChatComposerProps {
   sendWakesEnvironment?: boolean;
   /** Send takes the draft to a machine with models of its own: none of these here stops it. */
   runsElsewhere?: boolean;
+  /** agentd: LibraOS models are turned off on this computer: the notice, and why it can't send. */
+  localModelsOff?: ReturnType<typeof useModelNotOffered>;
   /** The machine whose models are listed, when that isn't `environmentId`. */
   modelsEnvironmentId?: EnvironmentId;
   /** Shown in place of the draft's own model. */
@@ -805,6 +807,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     environmentUnavailable,
     sendWakesEnvironment = false,
     runsElsewhere = false,
+    localModelsOff = null,
     modelsEnvironmentId = environmentId,
     shownModelSelection = null,
     activePendingApproval: incomingPendingApproval,
@@ -1410,7 +1413,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     threadHasStarted(activeThread),
   );
   // agentd: a started chat whose model its agent lost with the plan (core#2205).
-  const modelNotOffered = useModelNotOffered({
+  const planModelNotOffered = useModelNotOffered({
     threadRef:
       activeThread && threadHasStarted(activeThread) && environmentUnavailable === null
         ? scopeThreadRef(environmentId, activeThread.id)
@@ -1421,6 +1424,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     refusedRun: refusedModelRun(activeThread?.runtime?.lastErrorCode, activeThreadRuns),
     onChooseModel: () => composerRef.current?.openModelPicker(),
   });
+  const modelNotOffered = localModelsOff ?? planModelNotOffered;
   const providerSendBlockReason =
     getAntigravitySendBlockReason(selectedProviderEntry?.snapshot, selectedModel, m) ??
     enterpriseDraftModelBlock ??
@@ -1433,6 +1437,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? attachmentBlockReason
       : (attachmentBlockReason ??
         runtimeModeCeilingDenial ??
+        localModelsOff?.blockReason ??
         (multipleModelSelections === null && !runsElsewhere
           ? (providerSendBlockReason ??
             (missingInstanceId === undefined

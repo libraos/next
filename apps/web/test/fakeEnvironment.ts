@@ -270,6 +270,8 @@ export interface FakeThread {
   readonly handoff?: OrchestrationV2ThreadShell["handoff"];
   /** Makes the last run one that failed with this code. */
   readonly lastErrorCode?: string;
+  /** What that run said. */
+  readonly lastError?: string;
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
@@ -325,7 +327,11 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     ...(thread.handoff === undefined ? {} : { handoff: thread.handoff }),
     ...(thread.lastErrorCode === undefined
       ? {}
-      : { lastError: "Refused.", lastErrorCode: thread.lastErrorCode }),
+      : {
+          lastError: thread.lastError ?? "Refused.",
+          lastErrorCode: thread.lastErrorCode,
+          latestRunCompletedAt: latest?.completedAt ?? null,
+        }),
     ...(thread.busy ? { pendingBackgroundTasks: [{ taskId: "task-1", kind: "command" }] } : {}),
     lineage: {
       rootThreadId: parentOf(thread) ?? thread.id,

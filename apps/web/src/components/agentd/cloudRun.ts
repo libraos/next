@@ -129,6 +129,7 @@ import { modelsLoad, readModelsThere, waitForModelsThere } from "./companyModel"
 import { gatewayLoads } from "./companyModel.logic";
 import { cloudFilesUnread, readCloudFiles, settleCloudFiles, useCloudFiles } from "./cloudFiles";
 import type { QueuedSendEnd } from "./cloudWake";
+import { readModelsOffOn, useLocalModels } from "./localModels";
 import { askAddedProjectTrust } from "./projectTrust";
 import {
   listsOwnGateway,
@@ -266,6 +267,12 @@ function keepChoice(draftId: DraftId, choice: RunOnChoice) {
   writeLocalStorageValue(RUN_ON_CHOICES_KEY, next, NO_CHOICES, RunOnChoices);
 }
 
+/** This computer, chosen knowing whether LibraOS models run on it (cloud#1043). */
+const hereNow = (): RunOnChoice => ({
+  kind: "here",
+  ...(readModelsOffOn() === null ? {} : { modelsOff: true }),
+});
+
 function isPlaced(
   machines: Atom.Type<typeof cloudMachinesAtom>,
   inDoubt: Atom.Type<typeof machinesInDoubtAtom>,
@@ -297,15 +304,18 @@ function useDraftFiles(draftId: DraftId | null) {
 
 function readRunOnTarget(draftId: DraftId): RunOnTarget | undefined {
   const { targets, choices } = useRunOnStore.getState();
+  const draft = useComposerDraftStore.getState().getDraftSession(draftId);
+  const modelsOff = draft !== null && readModelsOffOn() === draft.environmentId;
   return runOnTargetOf({
     target: targets[draftId],
-    choice: choiceFor(choices[draftId], readDraftFiles(draftId)),
+    choice: choiceFor(choices[draftId], readDraftFiles(draftId), modelsOff),
     company: readCompanyCloud(),
     placed: isPlaced(
       appAtomRegistry.get(cloudMachinesAtom),
       appAtomRegistry.get(machinesInDoubtAtom),
-      useComposerDraftStore.getState().getDraftSession(draftId),
+      draft,
     ),
+    modelsOff,
   });
 }
 
@@ -326,16 +336,19 @@ export function useRunOnTarget(draftId: DraftId | null): {
   const target = useRunOnStore((state) => (draftId === null ? undefined : state.targets[draftId]));
   const chosen = useRunOnStore((state) => (draftId === null ? undefined : state.choices[draftId]));
   const files = useDraftFiles(draftId);
-  const choice = choiceFor(chosen, files);
   const draft = useComposerDraftStore((store) =>
     draftId === null ? null : store.getDraftSession(draftId),
   );
+  const { offOn } = useLocalModels(draftId !== null);
+  const modelsOff = draft !== null && offOn === draft.environmentId;
+  const choice = choiceFor(chosen, files, modelsOff);
   const placed = isPlaced(
     useAtomValue(cloudMachinesAtom),
     useAtomValue(machinesInDoubtAtom),
     draft,
   );
-  const sendsTo = draftId === null ? undefined : runOnTargetOf({ target, choice, company, placed });
+  const sendsTo =
+    draftId === null ? undefined : runOnTargetOf({ target, choice, company, placed, modelsOff });
   const asks = company.state === "unread" || (files === "unread" && choice === undefined);
   return {
     target: asks ? target : sendsTo,
@@ -440,7 +453,7 @@ export function setRunOnTarget(draftId: DraftId, target: RunOnTarget | null) {
   setKeyed("targets", draftId, target);
   setKeyed("progress", draftId, null);
   const chosen = useRunOnStore.getState().choices[draftId];
-  if (target === null) keepChoice(draftId, { kind: "here" });
+  if (target === null) keepChoice(draftId, hereNow());
   else if (target.kind === "machine") keepChoice(draftId, target);
   // Cloud again, as once its price is confirmed: what they said about the files stands.
   else keepChoice(draftId, chosen?.kind === "cloud" ? chosen : { kind: "cloud" });
@@ -1224,14 +1237,16 @@ export async function startRunOn(input: {
       if (files !== "go" && !(picked && choice.withoutFiles === pending.place)) {
         // In a Git repository, so it isn't a folder to copy (core#2187).
         if (files === "needsGit") return askAboutFiles(null);
-        let plan = appAtomRegistry.get(folderPlanAtom(folder, picked));
+        // An earlier "here" for the folder is asked about again too, once its models are off.
+        const asked = picked || readModelsOffOn() === folder.environmentId;
+        let plan = appAtomRegistry.get(folderPlanAtom(folder, asked));
         // Where the folder itself decides, it is looked at again: what the question says would go
         // has to be what goes, and what stood in the way can be gone.
         if (plan.kind === "here" || (plan.kind === "copy" && plan.ask !== null))
           checkFolderAgain(folder);
-        if (appAtomRegistry.get(folderPlanAtom(folder, picked)).kind === "unread") {
+        if (appAtomRegistry.get(folderPlanAtom(folder, asked)).kind === "unread") {
           progress({ step: "folder" });
-          plan = await settleFolderPlan(folder, picked);
+          plan = await settleFolderPlan(folder, asked);
           if (!current()) return;
         }
         if (plan.kind === "unread") throw new Error(cloudFilesUnread());
@@ -1420,7 +1435,7 @@ export async function startRunOn(input: {
           }
           setKeyed("targets", draftId, null);
           // On its machine now, wherever that is: a company's default doesn't move it again.
-          keepChoice(draftId, { kind: "here" });
+          keepChoice(draftId, hereNow());
           if (send === null) {
             pendingSends.delete(draftId);
             setKeyed("progress", draftId, null);

@@ -27,7 +27,7 @@ import {
   normalizeSelectionOptions,
 } from "@t3tools/shared/model";
 
-import type { CompanyCloud } from "./companyCloud.logic";
+import { type CompanyCloud, isOwnChoice } from "./companyCloud.logic";
 import { gatewayAgentRank, gatewayModelName } from "./modelPickerGateway";
 
 /** The thread can go on in Cloud: one of this computer's, for an account on its company gateway. */
@@ -35,17 +35,20 @@ export function canContinueInCloud(input: {
   readonly engine: EnvironmentId | null;
   readonly threadRef: ScopedThreadRef | null;
   readonly company: CompanyCloud;
+  /** LibraOS models are turned off on this computer: a person's own gateway there no longer keeps
+   * its chats from asking for Cloud, whose steps say how to bring the company's back. */
+  readonly modelsOff?: boolean;
   readonly canMove: boolean;
   readonly shell: Pick<
     EnvironmentThreadShell,
     "id" | "archivedAt" | "lineage" | "handoff" | "linkOrigin"
   > | null;
 }): boolean {
-  const { engine, threadRef, company, canMove, shell } = input;
+  const { engine, threadRef, company, modelsOff, canMove, shell } = input;
   return (
     engine !== null &&
     threadRef?.environmentId === engine &&
-    company.state !== "none" &&
+    (company.state !== "none" || (modelsOff === true && isOwnChoice(company))) &&
     canMove &&
     shell !== null &&
     shell.archivedAt === null &&

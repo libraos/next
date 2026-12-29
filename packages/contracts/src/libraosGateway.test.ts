@@ -8,6 +8,7 @@ import {
   libraosAgentNotAllowedMessage,
   libraosCompanyGateway,
   libraosCreditsRefusal,
+  isLibraosModelsOffRefusal,
   libraosModelUseOnGatewayMessage,
   libraosPlanLimitUntil,
   libraosSignInEnded,
@@ -168,6 +169,17 @@ describe("libraosModelUseOnGatewayMessage", () => {
     expect(libraosModelUseOnGatewayMessage("403 model_use_on_gateway")).toBe(
       "Model use for your team is on your company gateway.",
     );
+  });
+
+  it("knows the owner's switch from the sentence more it comes with", () => {
+    const off = `${member} Your team's owner turned off LibraOS models on this computer. Continue this chat in Cloud.`;
+    const toOwner = `${owner} You turned off LibraOS models on members' computers. Continue this chat in Cloud.`;
+    for (const message of [off, toOwner]) {
+      expect(libraosModelUseOnGatewayMessage(message)).toBe(message);
+      expect(isLibraosModelsOffRefusal(message)).toBe(true);
+    }
+    for (const other of [owner, member, "403 model_use_on_gateway", null])
+      expect(isLibraosModelsOffRefusal(other)).toBe(false);
   });
 
   it("is no credits or plan refusal, and leaves other errors alone", () => {

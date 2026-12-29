@@ -12,6 +12,7 @@ import {
   withEnterpriseAccount,
   withEnterpriseCredits,
   withEnterprisePlans,
+  companyKeyOf,
 } from "./gatewayCredits.ts";
 
 const ORIGIN = "https://console.libraos.com";
@@ -366,6 +367,52 @@ describe("an Enterprise team on its company gateway (libraos/cloud#938)", () => 
     });
     const plans = readPlansAnswer(200, { current: null, plans: [], gateway: "yes" }, ORIGIN);
     expect("plans" in plans && plans.plans).not.toHaveProperty("gateway");
+  });
+});
+
+describe("the owner's switch for LibraOS models on the team's computers (libraos/cloud#1043)", () => {
+  const LINE = "Model use for your team is on your company gateway.";
+  const member = { member: true, admin: {}, plan: { name: "Team" } };
+  const read = (gateway: unknown) => {
+    const plans = readPlansAnswer(
+      200,
+      { current: null, plans: [], enterprise: true, gateway },
+      ORIGIN,
+    );
+    const credits = [BALANCE, member].map((body) => {
+      const answer = readCreditsAnswer(200, { ...body, gateway }, ORIGIN);
+      return "credits" in answer ? answer.credits : null;
+    });
+    return { credits, plans };
+  };
+
+  it("is off for the owner, a member and the plans, beside a company gateway or alone", () => {
+    const beside = read({ model_use_included: false, message: LINE, localModels: false });
+    for (const answer of [...beside.credits, beside.plans])
+      expect(answer).toMatchObject({ localModels: false });
+    for (const credits of beside.credits)
+      expect(credits?.gateway).toEqual({ url: null, message: LINE });
+    const alone = read({ localModels: false });
+    for (const answer of [...alone.credits, alone.plans])
+      expect(answer).toMatchObject({ localModels: false });
+    // Nothing else in it says that the team is on a company gateway.
+    for (const credits of alone.credits) expect(credits).not.toHaveProperty("gateway");
+    expect("plans" in alone.plans && alone.plans.plans).not.toHaveProperty("gateway");
+    expect(companyKeyOf(200, { ...BALANCE, gateway: { localModels: false } })).toBe("none");
+  });
+
+  it("is on when it says so, says nothing, or can't be read", () => {
+    for (const gateway of [
+      undefined,
+      "off",
+      { localModels: true },
+      { localModels: "false" },
+      { model_use_included: false, message: LINE },
+      { model_use_included: false, message: LINE, localModels: null },
+    ]) {
+      const { credits, plans } = read(gateway);
+      for (const answer of [...credits, plans]) expect(answer).not.toHaveProperty("localModels");
+    }
   });
 });
 

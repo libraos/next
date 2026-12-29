@@ -21,6 +21,7 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Ref from "effect/Ref";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -67,6 +68,7 @@ import {
   GATEWAY_INSTANCE_IDS,
   gatewayProviderInstances,
 } from "./gatewaySetup.ts";
+import { LibraosModelsHere } from "./libraosModelsHere.ts";
 import { companyKeyFile, makeCompanyGatewayKey } from "./companyGatewayKey.ts";
 import { readCompanyKeyAnswer } from "./gatewayCredits.ts";
 import * as GatewayKeyRestart from "./gatewayKeyRestart.ts";
@@ -1028,6 +1030,34 @@ it.effect("a plan change Console said once holds when its second answer fails", 
     const pi = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.pi];
     assert.deepStrictEqual(savedSlugs(pi), []);
   }).pipe(Effect.provide(layer));
+});
+
+it.effect("the owner's switch follows each read of the plan, both ways (cloud#1043)", () => {
+  const off = { localModels: false };
+  const plans = { status: 200, body: { member: true, enterprise: true } as object };
+  const credits = { status: 200, body: { member: true, plan: { name: "Team" } } as object };
+  const { layer } = setup({ plans, credits, holdStartup: true });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const here = yield* LibraosModelsHere;
+    yield* gateway.connect(GOOD_KEY);
+    assert.isTrue(yield* Ref.get(here));
+    credits.body = { ...credits.body, gateway: off };
+    assert.equal((yield* gateway.credits)?.localModels, false);
+    assert.isFalse(yield* Ref.get(here));
+    // A read that fails says nothing.
+    credits.status = 503;
+    yield* gateway.credits.pipe(Effect.ignore);
+    assert.isFalse(yield* Ref.get(here));
+    yield* gateway.plans;
+    assert.isTrue(yield* Ref.get(here));
+    plans.body = { ...plans.body, gateway: off };
+    yield* gateway.refreshModels;
+    assert.isFalse(yield* Ref.get(here));
+    // The next account's own answer counts, and until then nothing is off.
+    yield* gateway.disconnect;
+    assert.isTrue(yield* Ref.get(here));
+  }).pipe(Effect.provide(layer), Effect.provideService(LibraosModelsHere, Ref.makeUnsafe(true)));
 });
 
 it.effect("a balance read while a plan change applies names the new plan", () => {
