@@ -11,3 +11,4 @@ The 2026-12-20 sync lost four of our changes without a failing check (core#2142,
 - `apps/server/src/cli/config.test.ts` — Same.
 - `apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts` — Same.
 - `apps/desktop/src/app/DesktopEarlyElectronStartup.test.ts` — Same.
+- `apps/mobile/app.config.test.ts` — A store build carries the desktop release's version; the 2026-12-20 sync put upstream's app version back.

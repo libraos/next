@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import desktopPackage from "../desktop/package.json";
 import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-association.json";
 import androidAssetLinks from "../web/public/.well-known/assetlinks.json";
 
@@ -45,6 +46,8 @@ it.each([
   expect(config.android?.intentFilters).toEqual([]);
   expect(androidAssetLinks).toEqual([]);
   expect(config.ios?.appleTeamId).toBe("3NP2A75X35");
+  // A store build carries our release's version, not the one upstream bumps in this file.
+  expect(config.version).toBe(desktopPackage.version);
   // Nothing of upstream's EAS project, update feed, trace endpoint or sign-in reaches a build.
   expect(config.owner).toBeUndefined();
   expect(config.updates?.enabled).toBe(false);
