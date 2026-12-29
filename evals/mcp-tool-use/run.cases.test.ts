@@ -51,7 +51,16 @@ const full = base({ setup: { role: "top", world: { agentFeedback: "auto" } } });
 const APP_PREFIX = `mcp__${APP_MCP_SERVER_NAME}__`;
 const appTools = new Set(full.t3.map((tool) => tool.name.slice(APP_PREFIX.length)));
 
-/** The tools a case's checks and mocks name. A name no tool has can never match a call. */
+/**
+ * The app hides this tool from a delegated child and refuses the call. Six upstream cases still
+ * forbid or mock it there, beside the checks that decide them.
+ */
+const HIDDEN_FROM_CHILD = "watch_pull_request";
+
+/**
+ * The tools a case's checks and mocks name. One its thread is not offered can never match a call.
+ * The other checks (`linked`, `newThreads`, `device`, `secret`, `fileLinks`) hold no tool names.
+ */
 const namedTools = ({ setup, expect, expectRaw }: McpToolUseCase) => [
   ...Object.keys(setup.mocks ?? {}),
   ...[expect, ...(expectRaw ? [expectRaw] : [])].flatMap((checks) => [
@@ -66,7 +75,7 @@ const namedTools = ({ setup, expect, expectRaw }: McpToolUseCase) => [
   ]),
 ];
 
-it.effect("every case builds, and its checks and mocks name tools a model can call", () =>
+it.effect("every case builds, and its checks and mocks name tools its thread is offered", () =>
   Effect.gen(function* () {
     const problems: Array<string> = [];
     for (const testCase of cases) {
@@ -85,18 +94,17 @@ it.effect("every case builds, and its checks and mocks name tools a model can ca
           Effect.sync(() => problems.push(`build: ${Cause.pretty(cause).split("\n")[0]}`)),
         ),
       );
-      const known = new Set(
-        [...withEngine(full, testCase).nativeTools, ...full.deferred].map((tool) =>
-          normalizeToolName(tool.name),
-        ),
+      const offered = new Set(
+        [...own.nativeTools, ...own.deferred].map((tool) => normalizeToolName(tool.name)),
       );
+      if (testCase.setup.role === "delegated-child") offered.add(HIDDEN_FROM_CHILD);
       for (const tool of new Set(namedTools(testCase).flatMap((name) => name.split("|")))) {
-        if (!known.has(tool)) problems.push(`name: ${testCase.id}: no tool is named ${tool}`);
+        if (!offered.has(tool)) problems.push(`name: ${testCase.id}: is not offered ${tool}`);
       }
       // Prompts, prior text, results and patterns too: the model and the graders read them.
       const { setup, prompt, expect, expectRaw } = testCase;
       const text = JSON.stringify({ setup, prompt, expect, expectRaw });
-      for (const [name] of text.matchAll(/t3_[a-z]+(?:_[a-z]+)*/g)) {
+      for (const [name] of text.matchAll(/(?<!__)t3_[a-z]+(?:_[a-z]+)*/g)) {
         if (!appTools.has(name)) problems.push(`text: ${testCase.id}: mentions ${name}`);
       }
     }
@@ -104,14 +112,68 @@ it.effect("every case builds, and its checks and mocks name tools a model can ca
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-it("offers the app's tools once, under the app's server name", () => {
-  const offered = [...full.nativeTools, ...full.deferred].map((tool) => tool.name);
-  const listed = full.system.flatMap((block) => String(block.text).match(/^mcp__\S+$/gm) ?? []);
-  assert.isAbove(listed.length, 0);
-  const elsewhere = [...offered, ...listed].filter(
-    (name) => !name.startsWith(APP_PREFIX) && appTools.has(name.replace(/^mcp__.+?__(?:t3_)?/, "")),
+it("resolves upstream's tool names without touching other names or losing a check", () => {
+  const [example] = cases;
+  const decode = Schema.decodeUnknownSync(McpToolUseCase);
+  const call = (tool: string) => ({ tool, input: {}, result: "", resultFile: "t3_thread_send" });
+  const resolved = decode({
+    ...example,
+    setup: {
+      role: "top",
+      priorTurns: [
+        {
+          role: "assistant",
+          toolCalls: [call("t3_thread_send"), call("mcp__linear__t3_thread_send")],
+        },
+      ],
+      world: { files: { "a.md": "t3_thread_send" } },
+      mocks: { t3_thread_send: "Call t3_thread_read.", t3_widget_set: "default" },
+    },
+    prompt: "See docs/t3_thread_send.md, then t3_thread_send.",
+    expect: {
+      calls: [{ tool: "t3_thread_send|Bash" }],
+      textMust: ["\\bt3_thread_send\\b"],
+      maxCalls: { t3_thread_send: 1 },
+    },
+  });
+  assert.deepEqual(resolved.setup, {
+    role: "top",
+    priorTurns: [
+      { role: "assistant", toolCalls: [call("thread_send"), call("mcp__linear__t3_thread_send")] },
+    ],
+    world: { files: { "a.md": "t3_thread_send" } },
+    mocks: { thread_send: "Call thread_read.", t3_widget_set: "default" },
+  });
+  assert.strictEqual(resolved.prompt, "See docs/t3_thread_send.md, then thread_send.");
+  assert.deepEqual(resolved.expect, {
+    calls: [{ tool: "thread_send|Bash" }],
+    textMust: ["\\bthread_send\\b"],
+    maxCalls: { thread_send: 1 },
+  });
+  const both = { t3_thread_send: 1, thread_send: 2 };
+  assert.throws(() => decode({ ...example, expect: { maxCalls: both } }), /Two keys name one tool/);
+  assert.throws(
+    () => decode({ ...example, setup: { role: "top", mocks: both } }),
+    /Two keys name one tool/,
   );
-  assert.deepEqual(elsewhere, []);
+});
+
+it("offers each app tool once, under the app's server name", () => {
+  const names = (tools: ReadonlyArray<{ readonly name: string }>) => tools.map(({ name }) => name);
+  const listed = full.system.flatMap((block) => String(block.text).match(/^mcp__\S+$/gm) ?? []);
+  // `deferred` is what ToolSearch can load, the always-loaded tools included.
+  const lists = [[...names(full.nativeTools), ...listed], names(full.deferred)];
+  for (const offered of lists) {
+    const app = offered.flatMap((name) => {
+      const bare = /^mcp__.+?__(.+)$/.exec(name)?.[1];
+      if (bare === undefined) return [];
+      return appTools.has(bare) || appTools.has(bare.replace(/^t3_/, "")) ? [name] : [];
+    });
+    assert.deepEqual(
+      app.toSorted(),
+      [...appTools].map((name) => `${APP_PREFIX}${name}`).toSorted(),
+    );
+  }
 });
 
 it("the runner and graders name this checkout's tools", () => {

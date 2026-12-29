@@ -48,6 +48,7 @@ import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Semaphore from "effect/Semaphore";
 import * as Tool from "effect/ai/Tool";
@@ -488,18 +489,61 @@ const McpToolUseCaseFields = Schema.Struct({
   notes: Schema.optional(Schema.String),
 });
 /**
- * Upstream's cases name its tools (`t3_thread_send`). Decoding gives every such name, in checks,
- * mocks, prior calls and text alike, the one the tool has in this checkout.
+ * Upstream's name for an app tool, standing alone: not in another server's tool
+ * (`mcp__linear__t3_thread_send`), a longer word or a path. `\\b` is a regex's own boundary.
+ */
+const UPSTREAM_TOOL_NAME = /(?<=^|\\b|[^\w/.-])t3_[a-z]+(?:_[a-z]+)*(?![\w/-]|\.\w)/g;
+/** Records whose keys are tool names. */
+const KEYED_BY_TOOL = new Set(["mocks", "minCalls", "maxCalls"]);
+/** The fake machine's files and facts, and a path in this repository. */
+const NOT_TOOL_TEXT = new Set(["world", "resultFile"]);
+/** Fails on two keys for one tool: keeping one would drop the other's check or result. */
+const localToolKeys = (record: Readonly<Record<string, unknown>>) => {
+  const entries = Object.entries(record).map(([key, value]) => [
+    key.split("|").map(localToolName).join("|"),
+    value,
+  ]);
+  const resolved = Object.fromEntries(entries) as Record<string, unknown>;
+  if (Object.keys(resolved).length === entries.length) return resolved;
+  throw new Error(`Two keys name one tool: ${Object.keys(record).join(", ")}.`);
+};
+const withLocalToolNames = (value: unknown): unknown => {
+  if (typeof value === "string") return value.replace(UPSTREAM_TOOL_NAME, localToolName);
+  if (Array.isArray(value)) return value.map(withLocalToolNames);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      NOT_TOOL_TEXT.has(key)
+        ? item
+        : withLocalToolNames(KEYED_BY_TOOL.has(key) && isRecord(item) ? localToolKeys(item) : item),
+    ]),
+  );
+};
+/**
+ * Upstream's cases name its tools (`t3_thread_send`). Decoding gives each the name it has in this
+ * checkout, in what the model and the graders read. Prompts, prior text and results count: a user
+ * who asks about a tool must mean one the model has, and its answer is checked for that name.
  */
 export const McpToolUseCase = Schema.Unknown.pipe(
   Schema.decodeTo(
     McpToolUseCaseFields,
-    SchemaTransformation.transform({
+    SchemaTransformation.transformEffect({
       decode: (value) =>
-        JSON.parse(
-          JSON.stringify(value).replace(/t3_[a-z]+(?:_[a-z]+)*/g, localToolName),
-        ) as typeof McpToolUseCaseFields.Encoded,
-      encode: (value): unknown => value,
+        Effect.try({
+          try: () => {
+            if (!isRecord(value)) return value as typeof McpToolUseCaseFields.Encoded;
+            const { setup, prompt, promptContext, expect, expectRaw } = value;
+            const read = { setup, prompt, promptContext, expect, expectRaw };
+            const resolved = Object.entries(read).filter(([, part]) => part !== undefined);
+            return {
+              ...value,
+              ...(withLocalToolNames(Object.fromEntries(resolved)) as object),
+            } as typeof McpToolUseCaseFields.Encoded;
+          },
+          catch: (error) => new SchemaIssue.InvalidValue({ message: String(error) }),
+        }),
+      encode: (value) => Effect.succeed<unknown>(value),
     }),
   ),
 );

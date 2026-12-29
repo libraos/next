@@ -8,11 +8,11 @@ Upstream's app tools carry a `t3_` prefix (`t3_thread_send`); ours do not, excep
 
 Since the server was first renamed (2026-11-19) the runner also did not recognize the server name in Claude's captured template, `t3-code`. Claude models saw the app's captured tools a second time under that name, and a call to one was graded under the last word of its name (`delegate_task` as `task`).
 
-Names are now resolved where a case is decoded, so upstream's case lines merge unchanged. The server name comes from `APP_MCP_SERVER_NAME`, and earlier ones from the shared alias list (`isT3McpServerName`).
+Names are now resolved where a case is decoded, so upstream's case lines merge unchanged. This covers what the model and the graders read, prompts and results included. Another server's tool, a path, the fake world and the notes about a case keep their text, and two keys that name one tool fail the decode. The server name comes from `APP_MCP_SERVER_NAME`, and earlier ones from the shared alias list (`isT3McpServerName`).
 
 After a sync, keep upstream's lines in `cases/`. In `run.ts`, write tool names without `t3_`; the test below lists the ones left.
 
-Ours alone: `evals/mcp-tool-use/run.cases.test.ts`. It builds every case against the shipped Claude template and fails on a case that does not build, a check, mock or text that names a tool this checkout does not have, an app tool offered under another server name, and an upstream name left in the runner or graders.
+Ours alone: `evals/mcp-tool-use/run.cases.test.ts`. It builds every case against the shipped Claude template and fails on a case that does not build, a check or mock for a tool its thread is not offered, text that names a tool this checkout does not have, an app tool offered twice or under another server name, and an upstream name left in the runner or graders.
 
 ## Upstream files changed
 
