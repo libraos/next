@@ -61,7 +61,7 @@ const START_GRACE_MS = 2 * 60 * 1000;
  * "input-required" too, but no worker is there to answer. Only while offered, as the details can be
  * older than the row.
  */
-export function isRefusedStart(
+function isRefusedStart(
   row: Pick<Row, "state" | "workerRunning" | "runsOn">,
   details: Pick<Details, "startProblem" | "startProblemCode"> | null,
 ): boolean {
