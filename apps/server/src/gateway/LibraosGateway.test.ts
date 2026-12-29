@@ -21,6 +21,7 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Ref from "effect/Ref";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -67,6 +68,7 @@ import {
   GATEWAY_INSTANCE_IDS,
   gatewayProviderInstances,
 } from "./gatewaySetup.ts";
+import { LibraosModelsHere } from "./libraosModelsHere.ts";
 import { companyKeyFile, makeCompanyGatewayKey } from "./companyGatewayKey.ts";
 import { readCompanyKeyAnswer } from "./gatewayCredits.ts";
 import * as GatewayKeyRestart from "./gatewayKeyRestart.ts";
@@ -1030,6 +1032,34 @@ it.effect("a plan change Console said once holds when its second answer fails", 
   }).pipe(Effect.provide(layer));
 });
 
+it.effect("the owner's switch follows each read of the plan, both ways (cloud#1043)", () => {
+  const off = { localModels: false };
+  const plans = { status: 200, body: { member: true, enterprise: true } as object };
+  const credits = { status: 200, body: { member: true, plan: { name: "Team" } } as object };
+  const { layer } = setup({ plans, credits, holdStartup: true });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const here = yield* LibraosModelsHere;
+    yield* gateway.connect(GOOD_KEY);
+    assert.isTrue(yield* Ref.get(here));
+    credits.body = { ...credits.body, gateway: off };
+    assert.equal((yield* gateway.credits)?.localModels, false);
+    assert.isFalse(yield* Ref.get(here));
+    // A read that fails says nothing.
+    credits.status = 503;
+    yield* gateway.credits.pipe(Effect.ignore);
+    assert.isFalse(yield* Ref.get(here));
+    yield* gateway.plans;
+    assert.isTrue(yield* Ref.get(here));
+    plans.body = { ...plans.body, gateway: off };
+    yield* gateway.refreshModels;
+    assert.isFalse(yield* Ref.get(here));
+    // The next account's own answer counts, and until then nothing is off.
+    yield* gateway.disconnect;
+    assert.isTrue(yield* Ref.get(here));
+  }).pipe(Effect.provide(layer), Effect.provideService(LibraosModelsHere, Ref.makeUnsafe(true)));
+});
+
 it.effect("a balance read while a plan change applies names the new plan", () => {
   const plans = { status: 200, body: { member: true } as object };
   const waiting = Deferred.makeUnsafe<void>();
@@ -1897,9 +1927,11 @@ it.effect(
 it.effect(
   "signing in again that fails to read or save keeps the earlier sign-in, its agents and Pi's sessions",
   () => {
+    const gateway = { localModels: false };
     const { secrets, cloud, layer } = setup({
       realSettings: true,
-      plans: { status: 200, body: onEnterprise },
+      plans: { status: 200, body: { ...onEnterprise, gateway } },
+      credits: { status: 200, body: { member: true, plan: { name: "Enterprise" }, gateway } },
       proofKey: [{ status: 200, body: { bound: true } }],
     });
     return Effect.gen(function* () {
@@ -1969,6 +2001,7 @@ it.effect(
           }),
         ),
       );
+      const here = yield* LibraosModelsHere;
       yield* gateway.connect(GOOD_KEY);
       keepStableSignIn(secrets, GOOD_KEY, true);
       const claude = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.claude]!;
@@ -1983,6 +2016,8 @@ it.effect(
       const piModels = yield* fs.readFileString(path.join(piDir, "models.json"));
       const before = (yield* settings.getSettings).providerInstances;
       assert.isTrue((yield* gateway.status).signInAgain);
+      yield* gateway.credits;
+      assert.isFalse(yield* Ref.get(here));
 
       // Before the agents are rewritten (Pi's models.json), and after (the account). An
       // unreadable connected key ends the sign-in before Pi's models.json would be busy.
@@ -2011,6 +2046,7 @@ it.effect(
         const after = yield* gateway.status;
         assert.isTrue(after.connected);
         assert.isTrue(after.signInAgain);
+        assert.isFalse(yield* Ref.get(here));
         assert.deepStrictEqual(after.account, {
           email: "jo@example.com",
           workspace: "Acme",
@@ -2028,7 +2064,7 @@ it.effect(
         );
         assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/proof-key").length, 0);
       }
-    }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(layer), Effect.provideService(LibraosModelsHere, Ref.makeUnsafe(true)));
   },
 );
 

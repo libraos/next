@@ -215,6 +215,17 @@ If a gateway key of your own is set on this computer, new threads run on this co
 the reason. Choose **Use your company gateway** to replace the key, after a confirmation, or **Use
 your own gateway** to run the thread there and keep it.
 
+The owner of an Enterprise team can turn off LibraOS models on the team's own computers. A chat
+already on this computer that uses a LibraOS model then doesn't send any more: your message stays in
+the box, and the line above it says why. **Run on** says so under **Local**, which you can still
+choose for a model on your own Claude or ChatGPT account. When the owner turns the models on again,
+the chat can go on here, without a new sign-in.
+
+If your team is on a company gateway that gives out keys for workspaces, the LibraOS Next desktop app
+also takes you to Cloud: new threads start on **Cloud**, also where you had chosen this computer
+before, and **Continue in Cloud** takes a chat and its message there. Without such a gateway, and in a
+browser, there is only **Choose model**, for a model on an account of your own.
+
 The message box shows the model such a thread runs on. Once your workspace has been connected, the
 model picker lists the models of your company's gateway. If you haven't picked one, a new thread
 starts with the default model set for its project, else with the model you last used on **Cloud**,

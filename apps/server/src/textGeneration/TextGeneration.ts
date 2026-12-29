@@ -2,12 +2,17 @@ import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   isWorkspaceGatewayInstanceId,
   listsGatewayCatalog,
 } from "@t3tools/contracts/customGateway";
 import { TextGenerationError } from "@t3tools/contracts/git";
+import {
+  isLibraosGatewayInstanceId,
+  isLibraosModelsOffRefusal,
+} from "@t3tools/contracts/libraosGateway";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { isProviderAvailable, isProviderTextGenerationCapable } from "@t3tools/contracts/server";
@@ -19,6 +24,8 @@ import {
   isListedByWorkspaceGateway,
   isOnWorkspaceGateway,
 } from "@t3tools/shared/workspaceTextModels";
+import { plainCommitMessage, plainPullRequest } from "../agentd/plainTexts.ts";
+import { LibraosModelsHere } from "../gateway/libraosModelsHere.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 
@@ -57,6 +64,9 @@ type TextGenerationOp =
   | "generateReviewGuide"
   | "generateTranscriptionPostProcessing";
 
+const LIBRAOS_MODELS_OFF =
+  "Your team's owner turned off LibraOS models on this computer, and no other agent here can write this text.";
+
 const resolveInstance = (
   registry: ProviderInstanceRegistry.ProviderInstanceRegistry["Service"],
   operation: TextGenerationOp,
@@ -82,7 +92,8 @@ export const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
   const textGenerators = yield* TextGenerators.TextGenerators;
-  const generate = Effect.fn("TextGeneration.generate")(function* <A>(
+  const libraosModelsHere = yield* LibraosModelsHere;
+  const generateOnce = Effect.fn("TextGeneration.generate")(function* <A>(
     operation: TextGenerationOp,
     selection: ModelSelection,
     projectId: ProjectId | null | undefined,
@@ -127,10 +138,13 @@ export const make = Effect.gen(function* () {
     const unlisted =
       isWorkspaceGatewayInstanceId(selection.instanceId) &&
       !isListedByWorkspaceGateway((yield* readSettings).providerInstances, selection);
+    const libraosOff = !(yield* Ref.get(libraosModelsHere));
+    const turnedOff = (instanceId: string) => libraosOff && isLibraosGatewayInstanceId(instanceId);
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
       cannotInvestigate ||
       unlisted ||
+      turnedOff(selection.instanceId) ||
       selectedDisabled ||
       (selected?.enabled === true &&
         (!isProviderTextGenerationCapable(selected) ||
@@ -139,6 +153,7 @@ export const make = Effect.gen(function* () {
           (selected.status === "error" &&
             (!selected.installed || selected.auth.status === "unauthenticated"))));
     let gatewayOnly = false;
+    let nobodyElse = false;
     if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
       const settings = yield* readSettings;
       const rejected = selection;
@@ -149,6 +164,7 @@ export const make = Effect.gen(function* () {
             const provider = snapshots.find((candidate) => candidate.instanceId === instanceId);
             return (
               (sameInstance ? model !== rejected.model : instanceId !== rejected.instanceId) &&
+              !turnedOff(instanceId) &&
               provider?.enabled === true &&
               resolveProjectProviderInstanceEnabled(settings, projectId ?? null, instanceId) &&
               provider.installed &&
@@ -170,6 +186,7 @@ export const make = Effect.gen(function* () {
       // Another instance first; the rejected instance's other models only when none qualifies.
       const fallback = fallbackWhere(false) ?? fallbackWhere(true);
       gatewayOnly = fallback === null && isOnWorkspaceGateway(settings);
+      nobodyElse = fallback === null;
       selection = fallback ?? selection;
     }
     if (cannotInvestigate && selection.instanceId === rejectedId) {
@@ -178,6 +195,9 @@ export const make = Effect.gen(function* () {
         detail:
           "Review guides need a coding agent that can read the checkout. None is ready. Pick Codex or Claude as the review guide model in Settings → Source control & issues.",
       });
+    }
+    if (libraosOff && unusable && nobodyElse) {
+      return yield* new TextGenerationError({ operation, detail: LIBRAOS_MODELS_OFF });
     }
     // Signed out, an agent can still post the text to its maker before it is refused (core#2263).
     const signedOut = unusable && selected?.auth.status === "unauthenticated";
@@ -199,6 +219,36 @@ export const make = Effect.gen(function* () {
       ),
     );
   });
+  // LibraOS can refuse a text before the plan was read again: it is then written as with the switch
+  // known, once.
+  const generate: typeof generateOnce = (operation, selection, projectId, invoke) => {
+    const once = generateOnce(operation, selection, projectId, invoke);
+    return once.pipe(
+      Effect.catchIf(
+        (error) => isLibraosModelsOffRefusal(error.detail),
+        (error) =>
+          Ref.getAndSet(libraosModelsHere, false).pipe(
+            Effect.flatMap((unknown) => (unknown ? once : Effect.fail(error))),
+          ),
+      ),
+    );
+  };
+  /** The person asked for a commit or a pull request, which LibraOS models being off can't stop. */
+  const orPlain = <A>(
+    { modelSelection }: { readonly modelSelection: ModelSelection },
+    plain: () => A,
+  ) =>
+    Effect.catch((error: TextGenerationError) =>
+      Ref.get(libraosModelsHere).pipe(
+        Effect.flatMap((here) =>
+          !here &&
+          (error.detail === LIBRAOS_MODELS_OFF ||
+            isLibraosGatewayInstanceId(modelSelection.instanceId))
+            ? Effect.succeed(plain())
+            : Effect.fail(error),
+        ),
+      ),
+    );
   return TextGeneration.of({
     generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
       return generate(
@@ -206,7 +256,7 @@ export const make = Effect.gen(function* () {
         input.modelSelection,
         input.projectId,
         (service, modelSelection) => service.generateCommitMessage({ ...input, modelSelection }),
-      );
+      ).pipe(orPlain(input, () => plainCommitMessage(input)));
     }),
     generatePrContent: Effect.fn("TextGeneration.generatePrContent")(function (input) {
       return generate(
@@ -214,7 +264,7 @@ export const make = Effect.gen(function* () {
         input.modelSelection,
         input.projectId,
         (service, modelSelection) => service.generatePrContent({ ...input, modelSelection }),
-      );
+      ).pipe(orPlain(input, () => plainPullRequest(input)));
     }),
     generateBranchName: Effect.fn("TextGeneration.generateBranchName")(function* (input) {
       // The provider starts its own limit only once the installation gate lets the call in, so the

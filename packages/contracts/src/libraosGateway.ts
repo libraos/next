@@ -243,6 +243,8 @@ export const libraosSignInEnded = (
 
 /** The code of a turn the Gateway refused because the plan runs its model in another agent. */
 export const AGENT_NOT_ALLOWED_CODE = "agent_not_allowed";
+/** The code of a turn LibraOS refused because the team's model use is on its company gateway. */
+export const MODEL_USE_ON_GATEWAY_CODE = "model_use_on_gateway";
 /** The code of a turn the agent itself refused because its list lacks the model. */
 export const MODEL_NOT_OFFERED_CODE = "model_not_offered";
 
@@ -295,6 +297,17 @@ export function libraosModelUseOnGatewayMessage(error: string | null | undefined
   );
 }
 
+// With the owner's switch off (libraos/cloud#1043), that refusal says so in a sentence more: "Your
+// team's owner turned off LibraOS models on this computer." or, to the owner, "You turned off …".
+const MODELS_TURNED_OFF = /\bturned off LibraOS models on\b/i;
+
+/**
+ * Whether LibraOS refused a call because the team's owner turned off LibraOS models on the team's
+ * own computers, whatever agent words the refusal.
+ */
+export const isLibraosModelsOffRefusal = (error: string | null | undefined): boolean =>
+  error != null && MODELS_TURNED_OFF.test(error);
+
 /**
  * Cloud's `gateway` field in its plans and credits answers: the account, or a member's team, is
  * on Enterprise with no LibraOS model use, so its models run on its company gateway. Clients show
@@ -341,6 +354,13 @@ export const LibraosCompanyGateway = Schema.Struct({
   ),
 });
 export type LibraosCompanyGateway = typeof LibraosCompanyGateway.Type;
+
+/**
+ * False when the owner of an Enterprise team turned off LibraOS models on the team's own computers
+ * (libraos/cloud#1043): LibraOS refuses the calls of its sign-ins, the owner's too, and its chats go
+ * on in Cloud. Absent whenever they are allowed.
+ */
+const LibraosLocalModels = Schema.optionalKey(Schema.Literal(false));
 
 /** The model is one of a sub-provider whose list the key it sends to its endpoint decides. */
 export const isEndpointDecidedModel = (
@@ -542,6 +562,7 @@ export const LibraosGatewayOwnerCredits = Schema.Struct({
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
   /** The account's models run on its company gateway; absent otherwise or from an older server. */
   gateway: Schema.optionalKey(LibraosCompanyGateway),
+  localModels: LibraosLocalModels,
 });
 export type LibraosGatewayOwnerCredits = typeof LibraosGatewayOwnerCredits.Type;
 
@@ -577,6 +598,7 @@ export const LibraosGatewayMemberCredits = Schema.Struct({
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
   /** The team's models run on its company gateway; absent otherwise or from an older server. */
   gateway: Schema.optionalKey(LibraosCompanyGateway),
+  localModels: LibraosLocalModels,
 });
 export type LibraosGatewayMemberCredits = typeof LibraosGatewayMemberCredits.Type;
 

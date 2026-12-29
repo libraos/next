@@ -4,6 +4,7 @@ import {
   libraosAgentNotAllowedMessage,
   libraosModelUseOnGatewayMessage,
   libraosPlanLimitUntil,
+  MODEL_USE_ON_GATEWAY_CODE,
 } from "@t3tools/contracts/libraosGateway";
 import type {
   OrchestrationV2ProviderFailure,
@@ -22,7 +23,7 @@ function finalRefusal(
   const notAllowed = libraosAgentNotAllowedMessage(instanceId, error);
   if (notAllowed !== null) return { message: notAllowed, code: AGENT_NOT_ALLOWED_CODE };
   const onGateway = libraosModelUseOnGatewayMessage(error);
-  return onGateway === null ? null : { message: onGateway, code: "model_use_on_gateway" };
+  return onGateway === null ? null : { message: onGateway, code: MODEL_USE_ON_GATEWAY_CODE };
 }
 
 /**

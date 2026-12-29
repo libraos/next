@@ -122,6 +122,7 @@ import {
   useListedModelSettings,
 } from "./agentd/useCompanyModels";
 import { agentLoads } from "./agentd/companyModel.logic";
+import { useLocalModelsOff } from "./agentd/useLocalModelsOff";
 import { useWakeOnSend } from "./agentd/useWakeOnSend";
 import { useFolderOnSend } from "./agentd/useFolderOnSend";
 import { useFolderChatEnd, useFolderNotBack } from "./agentd/FolderSyncLines";
@@ -164,7 +165,10 @@ import type {
 import { isWorkspaceGatewayInstanceId } from "@t3tools/contracts/customGateway";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
-import { libraosCreditsRefusal } from "@t3tools/contracts/libraosGateway";
+import {
+  libraosCreditsRefusal,
+  MODEL_USE_ON_GATEWAY_CODE,
+} from "@t3tools/contracts/libraosGateway";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   missingWorkspacePath,
@@ -1357,11 +1361,17 @@ export default function ChatView(props: ChatViewProps) {
   const snoozedUntilMs = activeThreadShell?.snoozedUntil
     ? Date.parse(activeThreadShell.snoozedUntil)
     : null;
+  // agentd: refused as the team's models run on its gateway, maybe since a moment ago (cloud#1043).
+  const gatewayRefusedRun =
+    activeThreadShell?.runtime?.status === "failed" &&
+    activeThreadShell.runtime.lastErrorCode === MODEL_USE_ON_GATEWAY_CODE
+      ? activeThreadShell.latestRun
+      : null;
   // agentd: a workspace's gateway stops at the LibraOS plan's limit too (core#2159).
   useRefreshLibraosPlan(
     errorInstanceId !== undefined && isWorkspaceGatewayInstanceId(errorInstanceId)
       ? (limitRecoveryRun?.runId ?? null)
-      : null,
+      : (gatewayRefusedRun?.runId ?? null),
   );
   const limitRecoveryNowMs = useNowAfter(snoozedUntilMs);
   const limitRecoveryResetAt =
@@ -1789,6 +1799,24 @@ export default function ChatView(props: ChatViewProps) {
     });
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
+  const localModelsOff = useLocalModelsOff({
+    environmentId,
+    draftId: isServerThread ? null : draftId,
+    threadRef: isServerThread ? activeThreadRef : null,
+    runsHere: isServerThread || runOnTarget === undefined,
+    instanceIds: multipleModelSelections?.map((selection) => selection.instanceId) ?? [
+      missingInstanceId ?? activeProviderInstanceId,
+    ],
+    refused:
+      gatewayRefusedRun === null
+        ? null
+        : {
+            at: gatewayRefusedRun.completedAt,
+            error: activeThreadShell?.runtime?.lastError ?? null,
+          },
+    onChooseModel: () => composerRef.current?.openModelPicker(),
+  });
+  const localModelsBlock = localModelsOff?.notice?.blockReason ?? null;
   const threadErrorProvider =
     threadErrorIsServerRuntimeError && timelineThreadError !== null
       ? threadErrorProviderLabel(errorInstanceId, providerInstanceEntries, messages)
@@ -3493,7 +3521,8 @@ export default function ChatView(props: ChatViewProps) {
   // A send a target got ready for still gets a Cloud workspace its LibraOS models first. A host's
   // refusal ends it: the draft stays and Send says why (core#2082).
   const sendThroughGateway = () => {
-    if (operateScopeDenied) return;
+    // agentd: with a LibraOS model that is turned off here, the message stays and its notice says why.
+    if (operateScopeDenied || localModelsBlock !== null) return;
     const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
     if (!gatewayOnSend.intercept(sentWith)) sendWithFolder();
   };
@@ -4089,7 +4118,11 @@ export default function ChatView(props: ChatViewProps) {
   // agentd: the draft waits until its target is ready, and whose Cloud workspace it is is known.
   const holdsForTarget = () => {
     const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
-    return prepareCloudTargetForSend(sentWith) || gatewayOnSend.intercept(sentWith);
+    return (
+      prepareCloudTargetForSend(sentWith) ||
+      localModelsBlock !== null ||
+      gatewayOnSend.intercept(sentWith)
+    );
   };
   const onComposerSendStable = useStableCallback((...args: Parameters<typeof onSend>) => {
     if (holdsForTarget() || folderOnSend.intercept(args)) return args[0]?.preventDefault();
@@ -4650,7 +4683,11 @@ export default function ChatView(props: ChatViewProps) {
               onOpenProviderSetup={openProviderSetupStable}
               threadId={activeThread.id}
               threadError={
-                workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
+                (workspaceError && threadErrorIsServerRuntimeError) ||
+                // agentd: the composer's notice says it, in the person's language.
+                (gatewayRefusedRun !== null && localModelsOff?.notice)
+                  ? null
+                  : timelineThreadError
               }
               threadErrorProvider={threadErrorProvider}
               threadErrorClass={
@@ -5005,6 +5042,7 @@ export default function ChatView(props: ChatViewProps) {
                                 environmentUnavailable={activeEnvironmentUnavailableState}
                                 sendWakesEnvironment={wakeOnSend.sendWakes}
                                 runsElsewhere={runsOnCompanyCloud || asksOnWake}
+                                localModelsOff={localModelsOff?.notice ?? null}
                                 activePendingApproval={activePendingApproval}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
@@ -5077,7 +5115,10 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 onProviderModelSelect={onProviderModelSelectStable}
                                 onOpenProviderSetup={openProviderSetupStable}
-                                getModelDisabledReason={getModelDisabledReason}
+                                getModelDisabledReason={(instanceId, model) =>
+                                  localModelsOff?.pickReason(instanceId) ??
+                                  getModelDisabledReason(instanceId, model)
+                                }
                                 handleRuntimeModeChange={handleRuntimeModeChangeStable}
                                 focusComposer={focusComposerStable}
                                 scheduleComposerFocus={scheduleComposerFocusStable}

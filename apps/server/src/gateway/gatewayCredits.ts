@@ -93,6 +93,8 @@ function parseCloudRoute(
  */
 function parseCompanyGateway(value: unknown): { gateway?: LibraosCompanyGateway } {
   if (!isRecord(value) || value.model_use_included === true) return {};
+  // The owner's switch comes in the same field, alone for a team on no company gateway.
+  if ("localModels" in value && Object.keys(value).length === 1) return {};
   const url = httpsUrl(value.url);
   const said =
     typeof value.message === "string" && value.message.trim() !== "" && value.message.length <= 500
@@ -106,6 +108,10 @@ function parseCompanyGateway(value: unknown): { gateway?: LibraosCompanyGateway 
   const counted = value.usage_counted === true ? { usageCounted: true as const } : {};
   return { gateway: { url, message, ...counted } };
 }
+
+/** The owner's switch for LibraOS models on the team's computers; anything but its "off" is on. */
+const parseLocalModels = (gateway: unknown): { localModels?: false } =>
+  isRecord(gateway) && gateway.localModels === false ? { localModels: false } : {};
 
 export type CompanyWorkspaceLimits = NonNullable<LibraosCompanyGateway["workspaceLimits"]>;
 
@@ -283,6 +289,7 @@ function parseMemberCredits(
         : null,
     route: parseCloudRoute(body.route, origin, true),
     ...parseCompanyGateway(body.gateway),
+    ...parseLocalModels(body.gateway),
   };
 }
 
@@ -306,6 +313,7 @@ function parseCredits(body: unknown, origin: string): LibraosGatewayCredits | nu
         : null,
     route: parseCloudRoute(body.route, origin),
     ...parseCompanyGateway(body.gateway),
+    ...parseLocalModels(body.gateway),
   };
 }
 
@@ -484,6 +492,8 @@ export type PlansAnswer =
       readonly plans: LibraosGatewayPlans | null;
       /** The account, or a member's team, is on Enterprise; older Consoles never say so. */
       readonly enterprise: boolean;
+      /** As in the credits. */
+      readonly localModels?: false;
     }
   | UsageRefusal;
 
@@ -496,6 +506,7 @@ export function readPlansAnswer(
     return {
       plans: parsePlans(body, origin),
       enterprise: isRecord(body) && body.enterprise === true,
+      ...(isRecord(body) ? parseLocalModels(body.gateway) : {}),
     };
   if (status === 404 || status === 501) return { plans: null, enterprise: false };
   return (

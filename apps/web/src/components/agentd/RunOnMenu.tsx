@@ -35,7 +35,9 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useLocalModels } from "./localModels";
 import type { RunOnEntry } from "./runOnEntries";
+import { useModelsOffText } from "./useLocalModelsOff";
 
 export interface RunOnChoicesProps {
   readonly environmentId: EnvironmentId;
@@ -102,13 +104,24 @@ function EntryIcon({ entry }: { readonly entry: RunOnEntry }) {
   );
 }
 
-/** A label with the reason it can't be chosen, or a detail, under it. */
-function Label({ text, note }: { readonly text: string; readonly note?: string | undefined }) {
+/** A label with the reason it can't be chosen, or a detail, under it, and a `line` shown whole. */
+function Label({
+  text,
+  note,
+  line,
+}: {
+  readonly text: string;
+  readonly note?: string | undefined;
+  readonly line?: string | undefined;
+}) {
   return (
     <span className="flex min-w-0 flex-1 flex-col">
       <span className="truncate">{text}</span>
       {note === undefined ? null : (
         <span className="truncate text-muted-foreground text-xs">{note}</span>
+      )}
+      {line === undefined ? null : (
+        <span className="max-w-64 whitespace-normal text-muted-foreground text-xs">{line}</span>
       )}
     </span>
   );
@@ -146,6 +159,9 @@ export function RunOnChoices({
   );
   const links = entries.filter((entry) => !entry.target);
   // The app's own server is this computer only in the desktop app; a browser names the host.
+  const { offOn } = useLocalModels(true);
+  const modelsOff = useModelsOffText();
+  const localLine = offOn === null ? undefined : modelsOff;
   const localText = (label: string) =>
     window.desktopBridge ? { text: gt`Local`, note: label } : { text: label };
   const chosenInside =
@@ -168,7 +184,11 @@ export function RunOnChoices({
       disabled={disabled || entry.target?.blocked !== undefined}
     >
       <EntryIcon entry={entry} />
-      <Label text={text ?? entry.label} note={entry.target?.blocked} />
+      <Label
+        text={text ?? entry.label}
+        note={entry.target?.blocked}
+        line={entry.local ? localLine : undefined}
+      />
     </Choice>
   );
   const environmentDisabled = (env: EnvironmentOption) =>
@@ -187,7 +207,7 @@ export function RunOnChoices({
             disabled={environmentDisabled(local)}
           >
             <EnvironmentMachineIcon kind={local.machine} className="size-3 shrink-0" />
-            <Label {...localText(local.label)} />
+            <Label {...localText(local.label)} line={localLine} />
           </Choice>
         ) : localEntry ? (
           entryChoice(localEntry, localText(localEntry.label).text)

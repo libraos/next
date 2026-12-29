@@ -76,6 +76,7 @@ import {
   settleCompanyCloud,
   useCompanyCloud,
 } from "./companyCloud";
+import { readModelsOffOn, useLocalModels } from "./localModels";
 import { moveProblem } from "./moveProblem";
 import { listsOwnGateway, ownGatewayModelsLate, renewOwnGatewayKey } from "./ownGatewayDefault";
 import { keepsQueuedText, owesQueuedText, queuedTextGoesWith } from "./queuedAlong";
@@ -213,7 +214,8 @@ export function useCanContinueInCloud(threadRef: ScopedThreadRef | null): boolea
   const company = useCompanyCloud(here);
   const shell = useThreadShell(here ? threadRef : null);
   const canMove = useAtomValue(canMoveAtom(engine));
-  return canContinueInCloud({ engine, threadRef, company, canMove, shell });
+  const modelsOff = useLocalModels(here).offOn !== null;
+  return canContinueInCloud({ engine, threadRef, company, modelsOff, canMove, shell });
 }
 
 /** For a menu, which reads it once as it opens. */
@@ -223,6 +225,7 @@ export function readCanContinueInCloud(threadRef: ScopedThreadRef): boolean {
     engine,
     threadRef,
     company: readCompanyCloud(),
+    modelsOff: readModelsOffOn() !== null,
     canMove: appAtomRegistry.get(canMoveAtom(engine)),
     shell: readThreadShell(threadRef),
   });

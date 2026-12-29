@@ -450,6 +450,17 @@ describe("canContinueInCloud", () => {
     expect(canContinueInCloud({ ...chat, ...change })).toBe(true);
   });
 
+  it("offers it where the person's own gateway stands only while LibraOS models are off here (cloud#1043)", () => {
+    const ownChoice = {
+      ...chat,
+      company: { state: "none", account: "a", ownChoice: true },
+    } as const;
+    expect(canContinueInCloud(ownChoice)).toBe(false);
+    expect(canContinueInCloud({ ...ownChoice, modelsOff: true })).toBe(true);
+    const elsewhere = { ...chat, company: { state: "none", account: "a" } } as const;
+    expect(canContinueInCloud({ ...elsewhere, modelsOff: true })).toBe(false);
+  });
+
   it.each([
     ["another account", { company: { state: "none", account: "b" } }],
     ["nobody signed in", { company: { state: "none", account: null } }],

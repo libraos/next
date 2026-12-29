@@ -59,7 +59,11 @@ export const filesStayThere = (files: CloudFiles) => files === "stay" || files =
 
 /** Where the person put one new chat in Run on, kept with its draft: a company's default yields. */
 const RunOnChoice = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("here") }),
+  Schema.Struct({
+    kind: Schema.Literal("here"),
+    /** Chosen while LibraOS models were turned off on this computer; from before, it doesn't count. */
+    modelsOff: Schema.optionalKey(Schema.Boolean),
+  }),
   /** `withoutFiles`: the machine and project whose files they chose to leave behind. */
   Schema.Struct({
     kind: Schema.Literal("cloud"),
@@ -72,11 +76,19 @@ export type RunOnChoice = typeof RunOnChoice.Type;
 export const RunOnChoices = Schema.Record(Schema.String, RunOnChoice);
 export type RunOnChoices = typeof RunOnChoices.Type;
 
-/** The person's choice; without one, a chat about files that Cloud can't open stays with them. */
+/**
+ * The person's choice; without one, a chat about files that Cloud can't open stays with them. With
+ * LibraOS models turned off on this computer (`modelsOff`) it stays only when they chose that since:
+ * its Send then says what of the files can't go (cloud#1043).
+ */
 export const choiceFor = (
   chosen: RunOnChoice | undefined,
   files: CloudFiles,
-): RunOnChoice | undefined => chosen ?? (filesStayThere(files) ? { kind: "here" } : undefined);
+  modelsOff = false,
+): RunOnChoice | undefined => {
+  if (modelsOff) return chosen?.kind === "here" && chosen.modelsOff !== true ? undefined : chosen;
+  return chosen ?? (filesStayThere(files) ? { kind: "here" } : undefined);
+};
 
 /**
  * What a new chat runs on when it isn't the draft's own machine: what was picked, else Cloud for
@@ -88,12 +100,16 @@ export function runOnTargetOf(input: {
   readonly choice: RunOnChoice | undefined;
   readonly company: CompanyCloud;
   readonly placed: boolean;
+  /** The draft is on this computer, where LibraOS models are turned off. */
+  readonly modelsOff?: boolean;
 }): RunOnTarget | undefined {
-  const { target, choice, company, placed } = input;
+  const { target, choice, company, placed, modelsOff = false } = input;
   if (target?.kind === "machine") return target;
-  // The person's own choice keeps chats off the company gateway, until they put one on Cloud.
-  const asks = company.state === "none" && company.ownChoice === true && target !== undefined;
-  if (company.state === "none" && (!asks || target.company === false)) return target;
+  // The person's own choice keeps chats off the company gateway, until they put one on Cloud, or
+  // LibraOS models no longer run here: its Send asks them.
+  const asks =
+    company.state === "none" && company.ownChoice === true && (target !== undefined || modelsOff);
+  if (company.state === "none" && (!asks || target?.company === false)) return target;
   // Cloud, picked before LibraOS named a company gateway, waits for the same answer: whose limits.
   if (target === undefined) {
     if (choice?.kind === "machine") return choice;

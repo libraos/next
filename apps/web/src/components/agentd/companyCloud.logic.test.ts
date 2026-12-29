@@ -193,6 +193,28 @@ describe("what a new chat runs on", () => {
     expect(target({ company: HERE, target: own })).toEqual(COMPANY);
   });
 
+  it("is Cloud while LibraOS models are off here, unless the person chose this computer since (cloud#1043)", () => {
+    const off = (files: CloudFiles, chosen?: RunOnChoice, company: CompanyCloud = HERE) =>
+      target({ choice: choiceFor(chosen, files, true), company, modelsOff: true });
+    const before = { kind: "here" } as const;
+    const since = { kind: "here", modelsOff: true } as const;
+    // Its Send then says what of the files can't go.
+    for (const files of ["go", "copy", "stay", "needsGit"] as const) {
+      expect(off(files)).toEqual(COMPANY);
+      expect(off(files, before)).toEqual(COMPANY);
+      expect(off(files, since)).toBeUndefined();
+    }
+    expect(off("go", machine)).toEqual(machine);
+    // Their own gateway kept chats here; its Send asks them now.
+    const ownChoice: CompanyCloud = { state: "none", account: ACCOUNT, ownChoice: true };
+    expect(off("go", undefined, ownChoice)).toEqual(COMPANY);
+    expect(off("go", since, ownChoice)).toBeUndefined();
+    expect(off("go", undefined, NONE)).toBeUndefined();
+    // On again, both choices of this computer count.
+    for (const chosen of [before, since])
+      expect(target({ choice: choiceFor(chosen, "go") })).toBeUndefined();
+  });
+
   it("is as before for everyone not on a company gateway", () => {
     expect(target({ company: NONE })).toBeUndefined();
     expect(target({ company: NONE, target: machine })).toEqual(machine);
