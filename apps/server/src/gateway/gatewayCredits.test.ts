@@ -401,6 +401,20 @@ describe("the owner's switch for LibraOS models on the team's computers (libraos
     expect(companyKeyOf(200, { ...BALANCE, gateway: { localModels: false } })).toBe("none");
   });
 
+  it("is read for a team on Enterprise that is on no company gateway, as LibraOS sends it", () => {
+    const off = read({ model_use_included: true, localModels: false });
+    for (const answer of [...off.credits, off.plans]) {
+      expect(answer).toMatchObject({ localModels: false });
+      expect(answer).not.toHaveProperty("gateway");
+    }
+    expect("plans" in off.plans && off.plans.plans).not.toHaveProperty("gateway");
+    const on = read({ model_use_included: true, localModels: true });
+    for (const answer of [...on.credits, on.plans]) {
+      expect(answer).not.toHaveProperty("localModels");
+      expect(answer).not.toHaveProperty("gateway");
+    }
+  });
+
   it("is on when it says so, says nothing, or can't be read", () => {
     for (const gateway of [
       undefined,

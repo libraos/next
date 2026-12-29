@@ -5,14 +5,14 @@ libraos/cloud#1043: the owner's switch in Console. With it off, LibraOS refuses 
 What a reader of the code would not guess:
 
 - **It is read with the balance**, which the app already reads as the window gets the focus and after a sign-in. A chat that shows the notice reads it again once a minute, since nothing else would tell it that the models are on again. A refusal reads it at once. No Send asks.
-- **`localModels` stands beside `gateway` in our contract**, not in it. In LibraOS's answer it can be the only field there, and our `gateway` means a company gateway: an account would get its line in Settings for nothing.
+- **`localModels` stands beside `gateway` in our contract**, not in it. LibraOS sends the switch to every Enterprise team, with `model_use_included: true` for one on no company gateway, and our `gateway` means a company gateway. Such a team gets the sentence, but no Cloud: LibraOS opens no workspace for it.
 - **A stored "this computer" from before counts no more.** `RunOnChoice` keeps `modelsOff` with a choice made while they were off, which is the only one that holds a new chat here. A folder's "Run on this computer" is asked about again in the same way. A folder Cloud can't take goes to Cloud too, and its Send says why and offers both ways, as when the person picks Cloud for it.
 - **A chat opened in a worktree of this computer stays here**, since its uncommitted work wouldn't go along. The notice offers **Run in Cloud**.
 - **Nothing falls back to another account.** The model stays shown, can't be sent or picked, and the person picks one of their own. An agent's free models could otherwise take the chat unseen.
 - **A refusal counts until a later read of the plan.** `useLocalModelsOff` compares the two times, so an old refusal says nothing once the owner turned the models on again. A refusal without that sentence is core#2126's, and only makes the app read the plan.
 - **The person's own gateway key (core#2211)** makes the account one on no company gateway. While the models are off its chats ask for Cloud all the same, and the existing question or its reason comes there.
 - **Texts the app writes by itself** (`LibraosModelsHere` on the server): a LibraOS model isn't asked, another ready agent writes instead, and a title stays the person's words. A commit or a pull request the person asked for must not fail for it, so Git's own words name it. A refusal before the plan was read is followed by one more try with that known, never by a retry.
-- **Other computers and a browser** show LibraOS's own message: Continue in Cloud exists only in the desktop app, for its own computer.
+- **Continue in Cloud exists only in the desktop app, for its own computer.** A browser gets the notice without it. The phone apps, and a chat on another computer, show LibraOS's own message.
 
 Ours (no upstream counterpart):
 
