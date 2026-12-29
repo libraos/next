@@ -7,6 +7,7 @@ import instinctLogo from "./logos/instinct.png";
 import museLogo from "./logos/muse.png";
 import openClawLogo from "./logos/openclaw.png";
 import pokeLogo from "./logos/poke.png";
+import { APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";
@@ -147,8 +148,8 @@ export const MCP_APPS: readonly McpApp[] = [
       commands: (url) => [
         // Its MCP commands refuse to write while the Gateway runs.
         "openclaw gateway stop",
-        `openclaw mcp add t3code --url ${url} --transport streamable-http --auth oauth`,
-        "openclaw mcp login t3code",
+        `openclaw mcp add ${APP_MCP_SERVER_NAME} --url ${url} --transport streamable-http --auth oauth`,
+        `openclaw mcp login ${APP_MCP_SERVER_NAME}`,
         "openclaw gateway start",
       ],
     },
@@ -168,12 +169,15 @@ export const MCP_APPS: readonly McpApp[] = [
       commands: (url) => [
         // `add` signs in on its first connection (30 s by default, too short to get a code);
         // `login` would clear that sign-in and need a second code.
-        `hermes mcp add t3code --url ${url} --auth oauth --connect-timeout 315`,
+        `hermes mcp add ${APP_MCP_SERVER_NAME} --url ${url} --auth oauth --connect-timeout 315`,
       ],
     },
     steps: [
-      msg("Add t3code under mcp_servers in ~/.hermes/config.yaml, with the URL and auth: oauth."),
-      msg("Run hermes mcp login t3code."),
+      // GT reads literal text only; mcpServerName.test.ts holds the name to APP_MCP_SERVER_NAME.
+      msg(
+        "Add agentd-next under mcp_servers in ~/.hermes/config.yaml, with the URL and auth: oauth.",
+      ),
+      msg("Run hermes mcp login agentd-next."),
     ],
     note: msg("On a remote host, paste the final URL back when asked."),
     docs: "https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp",

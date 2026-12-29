@@ -9,6 +9,7 @@ describe("upstream product names in catalogs (#528)", () => {
     assert.isTrue(namesUpstream("Aktualisiere den T3-Code-Server."));
     assert.isTrue(namesUpstream("Send this report to the T3 team?"));
     assert.isTrue(namesUpstream("t3 connect devices approve"));
+    assert.isTrue(namesUpstream("Run hermes mcp login t3code."));
     assert.isFalse(namesUpstream("LibraOS Next already has a server with this name."));
     assert.isFalse(namesUpstream(["The t3@", ["version"], " update failed."]));
     assert.isFalse(namesUpstream("Use the repository's t3.json, or the current checkout."));

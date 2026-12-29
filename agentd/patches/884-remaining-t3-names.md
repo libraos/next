@@ -14,7 +14,7 @@ The web, mobile and desktop catalogs were regenerated. Each changed message has 
 
 ## Kept
 
-The compatibility names (`t3.json`, the `t3` command alias, the `t3code` MCP server name, managed policy paths, the GNOME extension uuid), the `t3` command in "restart t3" update hints, T3 Chat relay text, `apps/mobile-nitro`, the marketing site, docs and the Codex originator. The owner left these for now (12-17).
+The compatibility names (`t3.json`, the `t3` command alias, the `t3code` MCP server name (changed later, see `mcp-server-name-in-setup.md`), managed policy paths, the GNOME extension uuid), the `t3` command in "restart t3" update hints, T3 Chat relay text, `apps/mobile-nitro`, the marketing site, docs and the Codex originator. The owner left these for now (12-17).
 
 ## Files
 
