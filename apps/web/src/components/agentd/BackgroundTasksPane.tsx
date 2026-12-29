@@ -2,21 +2,18 @@ import { useAtomValue } from "@effect/atom-react";
 import type { AgentdApproval, AgentdTaskRow } from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { useLocation } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, Var } from "gt-react";
-import { useState } from "react";
 
 import { agentdEnvironment, useAgentdTasks } from "../../lib/agentdState";
 import { useQuietThreadProjection } from "../../state/entities";
 import { deriveThreadPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
 import { useCommandOutputStreaming } from "../chat/CommandOutputPanel";
 import { AgentdBackgroundTaskRow } from "./AgentdBackgroundTaskRow";
-import type { BackgroundTaskCardLink } from "./BackgroundTaskCard";
+import { useBackgroundTaskReveal } from "./backgroundTaskReveal";
 import {
   type AgentdTaskSection,
-  agentdTaskIdFromHash,
   agentdTaskSection,
   isFinishedAgentdTask,
 } from "./backgroundTasks.logic";
@@ -72,18 +69,10 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
   const streamsOutput = useCommandOutputStreaming(environmentId);
   const rows = data ?? EMPTY_ROWS;
   const { running, queued, waiting, finished } = useAtomValue(taskSections(environmentId));
-  const linkedId = useLocation({ select: (location) => agentdTaskIdFromHash(location.hash) });
-  // A new key per navigation, so opening the same task again brings its card back.
-  const linkKey = useLocation({
-    select: (location) =>
-      location.state.agentdTaskReveal ?? location.state.__TSR_key ?? location.href,
-  });
-  const [revealedKey, setRevealedKey] = useState<string | null>(null);
-  // Revealed once per navigation: a card that remounts in another section keeps its highlight only.
-  const link: BackgroundTaskCardLink = {
-    revealKey: linkKey === revealedKey ? null : linkKey,
-    onRevealed: () => setRevealedKey(linkKey),
-  };
+  const { id: linkedId, link } = useBackgroundTaskReveal(
+    threadRef,
+    projection?.thread.agentdRefusedTasks,
+  );
   const linkFor = (row: AgentdTaskRow) => (row.id === linkedId ? link : null);
 
   return (

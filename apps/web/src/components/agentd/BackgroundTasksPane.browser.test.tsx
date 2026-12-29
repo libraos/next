@@ -15,16 +15,24 @@ import {
   type AgentdWorkspaceTasks,
 } from "@t3tools/contracts/agentd";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2RefusedTask } from "@t3tools/contracts/orchestrationV2";
+import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import { create } from "zustand";
 
 import { act, fakeTimers, render } from "../../../test/render";
 import type * as AgentdState from "../../lib/agentdState";
+import { OwnerWindowContext } from "../../lib/ownerWindow";
+import { selectActiveRightPanel, useRightPanelStore } from "../../rightPanelStore";
+import { type ThreadPopout, useThreadPopoutStore } from "../../threadPopoutStore";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { agentdTaskLink } from "./backgroundTasks.logic";
 import { BackgroundTasksPane as Pane } from "./BackgroundTasksPane";
+import { useTaskRevealStore } from "./backgroundTaskReveal";
+import { useShowRefusedTask } from "./useShowRefusedTask";
 
 function BackgroundTasksPane(props: Parameters<typeof Pane>[0]) {
   return (
@@ -33,6 +41,28 @@ function BackgroundTasksPane(props: Parameters<typeof Pane>[0]) {
     </RegistryProvider>
   );
 }
+
+/** The thread's refused tasks, pushed as its detail is; undefined until that loads. */
+const useThreadDetail = create<{
+  readonly refused: ReadonlyArray<OrchestrationV2RefusedTask> | undefined;
+}>(() => ({ refused: undefined }));
+
+/** The refused tasks behind the thread's summary, a stream of its own; a live run hides them. */
+const useThreadSummary = create<{
+  readonly refused: ReadonlyArray<OrchestrationV2RefusedTask>;
+  readonly running: boolean;
+}>(() => ({ refused: [], running: false }));
+
+const threadSummary = ({ refused, running }: ReturnType<typeof useThreadSummary.getState>) => ({
+  runtime: running ? { status: "running", activeRunId: "run-1" } : null,
+  pendingBackgroundTasks: derivePendingBackgroundWork({
+    latestRun: null,
+    providerThreads: [],
+    turnItems: [],
+    hasActiveRun: running,
+    refusedTasks: refused,
+  }),
+});
 
 const bridge = vi.hoisted(() => ({
   useAgentdTasks: vi.fn<typeof AgentdState.useAgentdTasks>(),
@@ -95,6 +125,25 @@ vi.mock("../../lib/agentdState", async () => {
 vi.mock("../../state/entities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/entities")>()),
   useProjects: () => bridge.projects(),
+  readThreadShell: () => threadSummary(useThreadSummary.getState()),
+  useQuietThreadShell: (ref: unknown) => {
+    const summary = useThreadSummary();
+    return ref === null ? null : threadSummary(summary);
+  },
+  useQuietThreadProjection: () => {
+    const agentdRefusedTasks = useThreadDetail((detail) => detail.refused);
+    return agentdRefusedTasks === undefined
+      ? null
+      : {
+          projection: {
+            thread: { agentdRefusedTasks },
+            providerSessions: [],
+            providerThreads: [],
+            runs: [],
+            turnItems: [],
+          },
+        };
+  },
 }));
 
 vi.mock("../../state/query", async (importOriginal) => ({
@@ -176,6 +225,8 @@ function answer<Value>(data: Value) {
 
 function setup() {
   vi.resetAllMocks();
+  useThreadDetail.setState({ refused: undefined });
+  useThreadSummary.setState({ refused: [], running: false });
   bridge.useAgentdTasks.mockReturnValue(answer([running, finished]));
   bridge.useAgentdTask.mockImplementation((id) =>
     answer(
@@ -671,6 +722,201 @@ it("opens, scrolls to and focuses the task a link names, once per navigation", a
   await expect.element(heldRow).toHaveFocus();
 });
 
+/** The waiting line's Details over a thread with no loaded card, beside the panel it opens and closes. */
+function DetailsAndPane() {
+  const open = useRightPanelStore(
+    (state) => selectActiveRightPanel(state.byThreadKey, threadRef) === "background-tasks",
+  );
+  const show = useShowRefusedTask({
+    threadRef,
+    refusedTasks: useThreadDetail((detail) => detail.refused),
+    listRef: { current: null },
+    releaseFollow: () => {},
+  });
+  return (
+    <>
+      <button type="button" onClick={() => show()}>
+        Show refused
+      </button>
+      {open ? <BackgroundTasksPane threadRef={threadRef} /> : null}
+    </>
+  );
+}
+
+const REFUSED: OrchestrationV2RefusedTask = {
+  id: "hof-789bbb",
+  untrusted: false,
+  at: "2026-12-28T01:00:00.000Z",
+};
+
+const revealRequests = () => Object.keys(useTaskRevealStore.getState().byThread);
+const openPanel = () =>
+  act(() => useRightPanelStore.getState().open(threadRef, "background-tasks"));
+const closePanel = () => act(() => useRightPanelStore.getState().close(threadRef));
+
+function setupRefused() {
+  setup();
+  useThreadSummary.setState({ refused: [REFUSED] });
+  useRightPanelStore.getState().open(threadRef, "background-tasks");
+  const refused = { ...running, id: REFUSED.id, title: "Refused widget" };
+  bridge.useAgentdTasks.mockReturnValue(answer([running, refused]));
+  bridge.useAgentdTask.mockImplementation((id) =>
+    answer(taskDetails(id === refused.id ? refused : running, {})),
+  );
+}
+
+it("leads Details to the refused task's row once its id arrives, and only once", async () => {
+  setupRefused();
+  await using screen = await render(<DetailsAndPane />);
+  const row = screen.getByRole("button", { name: /Refused widget/ });
+  await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+  await expect.element(row).toHaveAttribute("aria-expanded", "false");
+
+  await act(() => useThreadDetail.setState({ refused: [REFUSED] }));
+  await expect.element(row).toHaveAttribute("aria-expanded", "true");
+  await expect.element(row).toHaveFocus();
+  expect(revealRequests()).toEqual([]);
+
+  // A task refused later doesn't take the panel from the one that was shown.
+  await userEvent.click(row);
+  await act(() =>
+    useThreadDetail.setState({
+      refused: [REFUSED, { id: running.id, untrusted: true, at: "2026-12-28T02:00:00.000Z" }],
+    }),
+  );
+  await expect.element(row).toHaveAttribute("aria-expanded", "false");
+  await expect
+    .element(screen.getByRole("button", { name: /Build the widget/ }))
+    .toHaveAttribute("aria-expanded", "false");
+});
+
+it.each([true, false])(
+  "keeps an old Details from opening its row when the panel is opened by hand (row shown: %s)",
+  async (shown) => {
+    setupRefused();
+    if (shown) useThreadDetail.setState({ refused: [REFUSED] });
+    await using screen = await render(<DetailsAndPane />);
+    const row = screen.getByRole("button", { name: /Refused widget/ });
+    await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+    if (shown) await expect.element(row).toHaveAttribute("aria-expanded", "true");
+    else expect(revealRequests()).toHaveLength(1);
+
+    await closePanel();
+    expect(revealRequests()).toEqual([]);
+    await act(() => useThreadDetail.setState({ refused: [REFUSED] }));
+    await openPanel();
+    await expect.element(row).toHaveAttribute("aria-expanded", "false");
+  },
+);
+
+it.each([false, true])(
+  "leads the first Details to a refusal the summary announced before the detail (a run starts: %s)",
+  async (running) => {
+    setupRefused();
+    useThreadDetail.setState({ refused: [] });
+    await using screen = await render(<DetailsAndPane />);
+    const row = screen.getByRole("button", { name: /Refused widget/ });
+    await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+    await act(() => useThreadSummary.setState({ running }));
+    await expect.element(row).toHaveAttribute("aria-expanded", "false");
+    expect(revealRequests()).toHaveLength(1);
+
+    await act(() => useThreadDetail.setState({ refused: [REFUSED] }));
+    await expect.element(row).toHaveAttribute("aria-expanded", "true");
+    await expect.element(row).toHaveFocus();
+    expect(revealRequests()).toEqual([]);
+  },
+);
+
+const LATER = { id: running.id, untrusted: false, at: "2026-12-28T02:00:00.000Z" };
+
+it.each([
+  ["the summary first", [useThreadSummary, useThreadDetail]],
+  ["the detail first", [useThreadDetail, useThreadSummary]],
+] as const)(
+  "opens nothing for a later refusal once the one Details was pressed for is over (%s)",
+  async (_, streams) => {
+    setupRefused();
+    await using screen = await render(<DetailsAndPane />);
+    await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+    await act(() => useThreadDetail.setState({ refused: [] }));
+    expect(revealRequests()).toHaveLength(1);
+
+    for (const stream of streams) await act(() => stream.setState({ refused: [LATER] }));
+    expect(revealRequests()).toEqual([]);
+    for (const name of [/Refused widget/, /Build the widget/])
+      await expect
+        .element(screen.getByRole("button", { name }))
+        .toHaveAttribute("aria-expanded", "false");
+  },
+);
+
+it("drops a waiting Details once the summary no longer announces its refusal", async () => {
+  setupRefused();
+  useThreadDetail.setState({ refused: [] });
+  await using screen = await render(<DetailsAndPane />);
+  await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+  expect(revealRequests()).toHaveLength(1);
+
+  await act(() => useThreadSummary.setState({ refused: [{ ...LATER, untrusted: true }] }));
+  expect(revealRequests()).toEqual([]);
+  await act(() => useThreadDetail.setState({ refused: [REFUSED] }));
+  await expect
+    .element(screen.getByRole("button", { name: /Refused widget/ }))
+    .toHaveAttribute("aria-expanded", "false");
+});
+
+it("drops a waiting Details when the person leaves the thread", async () => {
+  setupRefused();
+  await using screen = await render(<DetailsAndPane />);
+  await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+  expect(revealRequests()).toHaveLength(1);
+  await act(() => screen.router!.navigate({ to: "/" }));
+  expect(revealRequests()).toEqual([]);
+});
+
+it("leads Details to the row in a thread's own window, leaving the main window's location", async () => {
+  setupRefused();
+  useThreadDetail.setState({ refused: [REFUSED] });
+  const frame = document.createElement("iframe");
+  frame.name = "thread-popout";
+  document.body.append(frame);
+  const view = frame.contentWindow!;
+  const popout = {
+    key: `${threadRef.environmentId}:${threadRef.threadId}`,
+    name: frame.name,
+    threadRef,
+    window: view,
+  } as ThreadPopout;
+  useThreadPopoutStore.setState({ popouts: [popout] });
+  try {
+    await using screen = await render(
+      <OwnerWindowContext value={view}>
+        <DetailsAndPane />
+      </OwnerWindowContext>,
+    );
+    const row = screen.getByRole("button", { name: /Refused widget/ });
+    for (let press = 0; press < 2; press += 1) {
+      await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+      await expect.element(row).toHaveAttribute("aria-expanded", "true");
+      await expect.element(row).toHaveFocus();
+      expect(screen.router?.state.location.href).toBe("/");
+      expect(revealRequests()).toEqual([]);
+      await userEvent.click(row);
+      await expect.element(row).toHaveAttribute("aria-expanded", "false");
+    }
+
+    await act(() => useThreadDetail.setState({ refused: undefined }));
+    await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+    expect(revealRequests()).toHaveLength(1);
+    await act(() => useThreadPopoutStore.setState({ popouts: [] }));
+    expect(revealRequests()).toEqual([]);
+  } finally {
+    useThreadPopoutStore.setState({ popouts: [] });
+    frame.remove();
+  }
+});
+
 it.each([true, false])(
   "shows a stuck task's check and report, with Re-run check when allowed: %s",
   async (allowed) => {
@@ -833,7 +1079,10 @@ it("says why Engine refused a start and offers the card's action beside Start wi
     if (button === "Retry")
       await expect
         .element(screen.getByRole("link", { name: "Settings → Workers" }))
-        .toHaveAttribute("href", "/settings/workers#worker-providers");
+        .toHaveAttribute(
+          "href",
+          `/settings/workers?machine=${threadRef.environmentId}&taskMachine=true#worker-providers`,
+        );
     await userEvent.click(screen.getByRole("button", { name: button }));
     if (button === "Trust and start") {
       await expect
@@ -849,6 +1098,45 @@ it("says why Engine refused a start and offers the card's action beside Start wi
     { ...start, trustedFolder: "/work/new-repo", confirmTrust: true },
     start,
   ]);
+});
+
+it("gives an older failed start the card's words and Retry, and no other task a start action", async () => {
+  const gone: AgentdTaskRow = { ...setupQueuedTasks(), workerState: "gone", workerTool: "codex" };
+  const note = "dispatch failed: Codex executable not found";
+  const retry = async (row: AgentdTaskRow, extras: Partial<AgentdTask>) => {
+    bridge.useAgentdTasks.mockReturnValue(answer([row]));
+    bridge.useAgentdTask.mockReturnValue(answer(taskDetails(row, extras)));
+    const screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+    await expect.element(screen.getByRole("button", { name: /Plan the widget/ })).toBeVisible();
+    return { screen, button: screen.getByRole("button", { name: "Retry" }) };
+  };
+  bridge.retryStart.mockResolvedValue(
+    AsyncResult.success({ id: gone.id, started: true, note: null }),
+  );
+  {
+    const { screen, button } = await retry(gone, { note, startProblem: note });
+    await using _screen = screen;
+    await expect
+      .element(screen.getByText("The worker couldn’t start. Details has the reason."))
+      .toBeVisible();
+    await userEvent.click(button);
+    expect(bridge.retryStart).toHaveBeenCalledExactlyOnceWith({
+      environmentId: threadRef.environmentId,
+      input: { id: gone.id, action: "queued", worker: "codex" },
+    });
+  }
+  const others: ReadonlyArray<readonly [string, AgentdTaskRow, Partial<AgentdTask>]> = [
+    ["stopped by a person", { ...gone, workerState: "stopped" }, { note }],
+    ["stopped after work", gone, { note, workedOn: true }],
+    ["stopped at its budget", gone, { note, budgetState: "stopped" }],
+    ["finished", { ...gone, state: "cancelled" }, { note }],
+    ["starting", { ...gone, workerState: null }, {}],
+  ];
+  for (const [name, row, extras] of others) {
+    const { screen, button } = await retry(row, extras);
+    await using _screen = screen;
+    expect(button.query(), name).toBeNull();
+  }
 });
 
 it("offers the same folder conflict choices for a queued start", async () => {

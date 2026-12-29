@@ -1,16 +1,16 @@
+import { shellPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { OrchestrationV2RefusedTask } from "@t3tools/contracts/orchestrationV2";
 import type { LegendListRef } from "@legendapp/list/react";
-import { useNavigate } from "@tanstack/react-router";
 import type { RefObject } from "react";
 
-import { buildThreadRouteParams } from "../../threadRoutes";
+import { readThreadShell } from "../../state/entities";
 import {
   TIMELINE_MINIMAP_TARGET_OFFSET,
   type MessagesTimelineRow,
 } from "../chat/MessagesTimeline.logic";
-import { openBackgroundTasks } from "../chat/useRightPanelActions";
-import { agentdTaskLink } from "./backgroundTasks.logic";
+import { newestRefusedTask, refusedWaits } from "./backgroundTasks.logic";
+import { useOpenBackgroundTask } from "./backgroundTaskReveal";
 
 /** Focusable only while it is led to, so a click on a card's text never rings it. */
 function focusCard(card: HTMLElement | null | undefined) {
@@ -21,8 +21,9 @@ function focusCard(card: HTMLElement | null | undefined) {
 }
 
 /**
- * Details of a wait on tasks refused at start: scrolls to the newest one's card and focuses it, or
- * opens that task in Background tasks when the loaded timeline has no card for any of them.
+ * Details of a wait on tasks refused at start, for one reason or (undefined) any: scrolls to the
+ * last loaded card of one and focuses it, or opens the newest in Background tasks when the loaded
+ * timeline has no card for any of them.
  */
 export function useShowRefusedTask(input: {
   readonly threadRef: ScopedThreadRef | null;
@@ -31,11 +32,13 @@ export function useShowRefusedTask(input: {
   /** Stops the timeline following its end, which would scroll it back. */
   readonly releaseFollow: () => void;
 }) {
-  const navigate = useNavigate();
+  const openBackgroundTask = useOpenBackgroundTask();
   const { threadRef, refusedTasks, listRef, releaseFollow } = input;
-  return (untrusted: boolean) => {
+  return (untrusted?: boolean) => {
     if (threadRef === null) return;
-    const waiting = (refusedTasks ?? []).filter((task) => task.untrusted === untrusted);
+    const waiting = (refusedTasks ?? []).filter(
+      (task) => untrusted === undefined || task.untrusted === untrusted,
+    );
     const list = listRef.current;
     const rows = (list?.getState().data ?? []) as ReadonlyArray<MessagesTimelineRow>;
     const index = rows.findLastIndex(
@@ -60,14 +63,10 @@ export function useShowRefusedTask(input: {
         );
       return;
     }
-    openBackgroundTasks(threadRef);
-    const newest = waiting.toSorted((left, right) => right.at.localeCompare(left.at))[0];
-    if (newest === undefined) return;
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(threadRef),
-      ...agentdTaskLink(newest.id),
-      replace: true,
-    });
+    const newest = newestRefusedTask(waiting);
+    if (newest !== undefined) return openBackgroundTask(threadRef, { id: newest.id });
+    // The summary can announce a refusal before the thread's detail names its task.
+    const announced = refusedWaits(shellPendingBackgroundTasks(readThreadShell(threadRef)) ?? []);
+    openBackgroundTask(threadRef, { wait: newestRefusedTask(announced, untrusted) });
   };
 }

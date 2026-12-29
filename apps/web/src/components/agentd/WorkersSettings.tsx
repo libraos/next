@@ -1,19 +1,21 @@
 import { AgentdDefaultBudget, DEFAULT_AGENTD_BUDGET } from "@t3tools/contracts/settings";
-import { Link } from "@tanstack/react-router";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { Link, useSearch } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { useId, useState } from "react";
 
 import {
+  readEnvironmentSettings,
   updateClientSettings,
   useClientSettings,
-  usePrimarySettings,
-  useUpdatePrimarySettings,
+  useUpdateEnvironmentSettings,
 } from "~/hooks/useSettings";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
+import { useOptionalSettingsScope } from "../settings/SettingsScopeContext";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { AgentdStatusLines, useCloudWorkersLinked } from "./AgentdIndicator";
 import { AgentdPageCloud } from "./AgentdPageCloud";
@@ -33,10 +35,21 @@ import { budgetDollars } from "./startTask.logic";
 
 const validBudget = Schema.is(AgentdDefaultBudget);
 
-/** Settings → Workers: every worker choice, read by Hand to a worker for its defaults. */
+/**
+ * Settings → Workers: every worker choice, read by Hand to a worker for its defaults. For the
+ * primary machine, or the one a refused start's link names.
+ */
 export function WorkersSettings() {
   const gt = useGT();
-  const environmentId = usePrimaryEnvironmentId();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const scope = useOptionalSettingsScope()?.scope;
+  // Settings keeps `machine` from page to page, so only the link's own parameter makes it count here.
+  const fromTask = useSearch({ strict: false }).taskMachine === true;
+  const scopedEnvironmentId =
+    !fromTask || scope === undefined || scope.kind === "all" || scope.kind === "unavailable"
+      ? null
+      : scope.environmentId;
+  const environmentId = scopedEnvironmentId ?? primaryEnvironmentId;
   const { state, status } = useAgentdState(environmentId);
   const canSetUp = useCanSetUpAgentd(environmentId);
   const linked = useCloudWorkersLinked(state === "on" ? environmentId : null);
@@ -105,6 +118,7 @@ export function WorkersSettings() {
         ) : null}
         <DefaultBudgetRow
           key={budget}
+          environmentId={environmentId}
           budget={budget}
           dollarBudgets={status?.dollarBudgets ?? null}
         />
@@ -148,9 +162,11 @@ export function WorkersSettings() {
 }
 
 function DefaultBudgetRow({
+  environmentId,
   budget,
   dollarBudgets,
 }: {
+  readonly environmentId: EnvironmentId | null;
   readonly budget: string;
   /** agentd's answer for this machine; false while it has no model prices. */
   readonly dollarBudgets: boolean | null;
@@ -162,13 +178,16 @@ function DefaultBudgetRow({
   const [dollars, setDollars] = useState(budgetDollars(saved?.dollars ?? 5));
   const next = `${minutes.trim()}m,$${dollars.trim()}`;
   const valid = validBudget(next);
-  const updatePrimary = useUpdatePrimarySettings();
-  const onServer = usePrimarySettings((settings) => settings.agentdDefaultBudget);
+  const updateServer = useUpdateEnvironmentSettings(environmentId);
   const save = () => {
     if (!valid) return;
     if (next !== budget) void updateClientSettings({ agentdDefaultBudget: next });
     // The server's copy is the cap its chat agents hand code changes off with.
-    if (next !== onServer) void updatePrimary({ agentdDefaultBudget: next });
+    const onServer =
+      environmentId === null
+        ? DEFAULT_AGENTD_BUDGET
+        : readEnvironmentSettings(environmentId).agentdDefaultBudget;
+    if (next !== onServer) void updateServer({ agentdDefaultBudget: next });
   };
   return (
     <SettingsRow

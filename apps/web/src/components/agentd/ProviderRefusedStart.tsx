@@ -78,7 +78,12 @@ export function ProviderRefusedStart({
           : gt`${{ name }}’s provider is bound, but its key can’t be used.`}{" "}
         <T>
           An owner binds it here or in{" "}
-          <Link to="/settings/workers" hash="worker-providers" className="underline">
+          <Link
+            to="/settings/workers"
+            search={{ machine: environmentId, taskMachine: true }}
+            hash="worker-providers"
+            className="underline"
+          >
             Settings → Workers
           </Link>
           , then Start again runs this same task.

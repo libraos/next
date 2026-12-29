@@ -8,18 +8,17 @@ import { useId } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import { useAgentdApprovals, useAgentdTasks } from "../../lib/agentdState";
-import { buildThreadRouteParams } from "../../threadRoutes";
 import { cn } from "../../lib/utils";
 import { AgentdApprovalAnswer } from "../agentd/AgentdApprovalAnswer";
 import { groupWorkerActivity } from "../agentd/AgentdPage.logic";
-import { agentdTaskLink, agentdTasksNeedingApproval } from "../agentd/backgroundTasks.logic";
+import { useOpenBackgroundTask } from "../agentd/backgroundTaskReveal";
+import { agentdTasksNeedingApproval } from "../agentd/backgroundTasks.logic";
 import { openStartTaskDialog, useCanStartTask } from "../agentd/StartTaskDialog";
 import { useCloudRouting } from "../agentd/useCloudRouting";
 import { LiveDuration } from "./ThreadDetailsBackgroundTasks";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./threadDetailsPanelStyles";
-import { openBackgroundTasks } from "./useRightPanelActions";
 
 const MAX_WORKERS = 5;
 
@@ -83,6 +82,7 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
   const gt = useGT();
   const headingId = useId();
   const navigate = useNavigate();
+  const openBackgroundTask = useOpenBackgroundTask();
   const { data: tasks, failure } = useAgentdTasks(threadRef.environmentId);
   const keptHere = useClientSettings((settings) => settings.agentdRunTasksOn);
   const routing = useCloudRouting(threadRef.environmentId);
@@ -114,16 +114,6 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
   );
   const pendingCount = needsApproval.size + otherApprovals.length;
 
-  const openWorker = (row: AgentdTaskRow) => {
-    openBackgroundTasks(threadRef);
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(threadRef),
-      ...agentdTaskLink(row.id),
-      replace: true,
-    });
-  };
-
   return (
     <ThreadDetailsSection
       headingId={headingId}
@@ -153,7 +143,7 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
             <WorkerRow
               row={row}
               needsApproval={needsApproval.has(row.id)}
-              onOpen={() => openWorker(row)}
+              onOpen={() => openBackgroundTask(threadRef, { id: row.id })}
             />
             {needsApproval.has(row.id) ? (
               <PendingApprovals

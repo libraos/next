@@ -19,10 +19,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import { childThreadInputsTitle } from "@t3tools/client-runtime/state/threads";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
-import {
-  isRefusedTaskWait,
-  isUntrustedTaskWait,
-} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { isRefusedTaskWait } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, T, Var } from "gt-react";
 import {
@@ -277,7 +274,7 @@ interface BackgroundWorkNowInput {
     intent?: SideThreadOpenIntent,
   ) => void;
   /** agentd: leads to the card or panel row of a task refused at start, where its action is. */
-  readonly onShowRefusedTask: (untrusted: boolean) => void;
+  readonly onShowRefusedTask: (untrusted?: boolean) => void;
 }
 
 function backgroundWorkNowItem(
@@ -377,9 +374,7 @@ function backgroundWorkNowItem(
           />
         )}
         {input.tasks.every(isRefusedTaskWait) ? (
-          <InlineButton
-            onClick={() => input.onShowRefusedTask(input.tasks.some(isUntrustedTaskWait))}
-          >
+          <InlineButton onClick={() => input.onShowRefusedTask()}>
             <T>Details</T>
           </InlineButton>
         ) : (

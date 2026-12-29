@@ -30,12 +30,14 @@
 - `apps/web/src/components/ThreadNotificationCoordinator.tsx`: tell a refused task at first sight, and close its alert when the wait ends.
 - `apps/web/src/components/ThreadNotificationCoordinator.badge.browser.test.ts`: its test.
 - `apps/web/src/components/backgroundThreadAnnouncement.ts`: give such a wait its id.
-- `apps/web/src/components/chat/ThreadActivityBanners.tsx`: no Stop where only a refused task waits, and its Details leads to the task's card or its Background tasks row.
+- `apps/web/src/components/chat/ThreadActivityBanners.tsx`: no Stop where only a refused task waits, and its Details leads to the last loaded card of a refused task, whatever its reason, or to its Background tasks row.
 - `apps/web/src/components/chat/BackgroundWorkDetails.tsx`: a refused task listed among other waits leads there too.
 - `apps/web/src/components/chat/BackgroundWorkDetails.browser.test.tsx`: pass that action.
 - `apps/web/src/components/chat/useThreadLifecycle.tsx`: hand that action to the waiting line.
 - `apps/web/src/components/chat/useThreadLifecycle.browser.test.tsx`: pass that action.
+- `apps/web/src/components/chat/ThreadDetailsAgentdWorkers.tsx`: open a worker's row through the shared helper, so it is shown in a pop-out too.
 - `apps/web/src/components/chat/useTimelineFollow.ts`: `releaseFollow`, so the timeline stays on the card it was led to.
+- `apps/web/src/components/settings/settingsLayout.tsx`: taking a shown target out of the URL keeps the page's own parameters, as a refused start's link has both.
 - `apps/web/src/components/ChatView.tsx`: make that action from the thread's refused tasks and its timeline.
 - `apps/web/src/components/onboarding/WelcomePage.tsx`: ask for trust once after a project is added.
 - `apps/web/src/hooks/useNewProject.ts`: ask for trust once after a project is added.
@@ -76,3 +78,5 @@
 - `apps/mobile/src/i18n/translations/zh.json`: the new copy.
 
 A task refused at start becomes one turn in its thread, so the agent learns that nothing has started, and a mark on the thread, so every client shows it as waiting for the person until the task starts. Engine stays the authority: the mark is written from its answer alone and goes when it says otherwise. Trust and start trusts the folder and starts the clicked task alone; the others are Engine's to start, or their own card's. Next writes Claude Code's trust itself for an Engine without `checkout_add`; one that has it also gets the checkout of an added project registered, once the person trusts it.
+
+Settings → Workers shows the primary machine, except from a refusal's link, which opens the settings of the task's own machine: Settings keeps `?machine=` from page to page, so the link adds `taskMachine`, which only this page reads. A pop-out can't take the row to show from the URL, which is the main window's: `backgroundTaskReveal.ts` keeps each request by thread, and also holds a Details pressed before the thread's tasks are known until they arrive. A request is used once: it goes when its row is shown, when the panel closes or the person leaves the thread or its window, and when the refusal it waits for is over. The thread's summary and detail arrive in either order, so an empty detail doesn't end that wait: a Details pressed on the summary's word holds the refusal's reason and time, shows only the task with both, and ends when the summary announces no refusal for that reason or the detail has a later one without it. None of this reads anything more from Engine.

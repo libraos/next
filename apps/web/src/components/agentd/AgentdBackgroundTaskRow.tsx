@@ -60,7 +60,7 @@ import { StartQueuedTaskMenu } from "./StartQueuedTaskMenu";
 import { canContinueLocally, placementLabel, routeReasonText } from "./cloudRouting.logic";
 import { toastManager } from "../ui/toast";
 import { budgetDollarLimit, budgetMinutes } from "./startTask.logic";
-import { isRefusedStart } from "./threadTaskCard.logic";
+import { isFailedStart } from "./threadTaskCard.logic";
 
 function AgentdTaskLocation({ location }: { readonly location: AgentdRunsOn }) {
   switch (location) {
@@ -807,8 +807,8 @@ export function AgentdBackgroundTaskRow(props: {
       }
       notice={
         githubRefusal === undefined ? (
-          task !== null && !cloud && isRefusedStart(row, task) ? (
-            <RefusedStartNotice row={row} task={task} environmentId={environmentId} />
+          task !== null && !cloud && isFailedStart(status, task) ? (
+            <RefusedStartNotice row={status} task={task} environmentId={environmentId} />
           ) : null
         ) : (
           <CloudGitHubRefusal
