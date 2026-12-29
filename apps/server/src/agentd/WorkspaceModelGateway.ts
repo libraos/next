@@ -1,14 +1,21 @@
 // A cloud workspace on the person's own gateway (core#2138) takes its models from it by the key
 // LibraOS Engine inside names for its workers (`~/.config/libraos/workspace-model-key`), which
 // Engine replaces at a later open, wake or new: the server follows the file. It never leaves here.
-import { DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
+import { DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   ProviderDriverKind,
+  ProviderInstanceId,
   type ProviderInstanceConfigMap,
-  type ProviderInstanceId,
 } from "@t3tools/contracts/providerInstance";
+import type { ServerSettings, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isModelSelectionProviderEnabled } from "@t3tools/shared/serverSettings";
+import {
+  isListedByWorkspaceGateway,
+  workspaceDefaultModels,
+  workspaceTextModels,
+} from "@t3tools/shared/workspaceTextModels";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -20,8 +27,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../config.ts";
-import { CustomGateway, WORKSPACE_GATEWAY_ID } from "../gateway/CustomGateway.ts";
-import { customGatewayInstanceIds } from "../gateway/gatewaySetup.ts";
+import { CustomGateway } from "../gateway/CustomGateway.ts";
 import { LibraosGateway } from "../gateway/LibraosGateway.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
@@ -145,51 +151,48 @@ export type WorkspaceModelGatewayState =
   | "models_unavailable"
   | "unknown";
 
-const CLAUDE_MODEL = /claude/i;
-const LIBRAOS_DEFAULT_MODEL = DEFAULT_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")];
-const GEMINI_MODEL = /gemini/i;
-const OPENAI_MODEL = /^(?:openai\/)?(?:gpt-|o\d|codex)/i;
-
-/** The models an agent lists; none for one turned off, which no thread can use. */
-const listedSlugs = (current: ProviderInstanceConfigMap, instanceId: ProviderInstanceId) => {
-  if (current[instanceId]?.enabled === false) return [];
-  const config = current[instanceId]?.config as { readonly customModels?: unknown } | undefined;
-  const models = Array.isArray(config?.customModels) ? config.customModels : [];
-  return models.flatMap((model: unknown) =>
-    typeof model === "object" &&
-    model !== null &&
-    typeof (model as { slug?: unknown }).slug === "string"
-      ? [(model as { slug: string }).slug]
-      : [],
-  );
-};
-
 /**
- * New threads' default on the workspace's gateway: LibraOS's own default model, else the first Claude
- * model, on its Claude Code, else a GPT model on its Codex, else a Gemini model on its Antigravity.
- * A gateway can list its dearest model first (core#2179). Null when the default chosen is still
- * there and on, or no agent that is on lists one of these.
+ * New threads' default on the workspace's gateway, `workspaceDefaultModels`' first on an agent that
+ * is on. Null when the default chosen is still there and on, or no agent lists one of these.
  */
 export function workspaceDefaultModel(
   current: ProviderInstanceConfigMap,
   chosen: ModelSelection | null,
 ): ModelSelection | null {
-  if (
-    chosen !== null &&
-    Object.hasOwn(current, chosen.instanceId) &&
-    current[chosen.instanceId]?.enabled !== false
-  )
-    return null;
-  const ids = customGatewayInstanceIds(WORKSPACE_GATEWAY_ID);
-  const claudes = listedSlugs(current, ids.claude).filter((slug) => CLAUDE_MODEL.test(slug));
-  const claude =
-    claudes.find((slug) => slug.slice(slug.lastIndexOf("/") + 1) === LIBRAOS_DEFAULT_MODEL) ??
-    claudes[0];
-  if (claude !== undefined) return { instanceId: ids.claude, model: claude };
-  const codex = listedSlugs(current, ids.codex).find((slug) => OPENAI_MODEL.test(slug));
-  if (codex !== undefined) return { instanceId: ids.codex, model: codex };
-  const gemini = listedSlugs(current, ids.antigravity).find((slug) => GEMINI_MODEL.test(slug));
-  return gemini === undefined ? null : { instanceId: ids.antigravity, model: gemini };
+  const isOn = ({ instanceId }: ModelSelection) =>
+    Object.hasOwn(current, instanceId) && current[instanceId]?.enabled !== false;
+  if (chosen !== null && isOn(chosen)) return null;
+  return workspaceDefaultModels(current).find(isOn) ?? null;
+}
+
+/** Names the gateway before it lists a model: nothing is written with it, or with anything else. */
+const UNLISTED_TEXT_MODEL: ModelSelection = {
+  instanceId: ProviderInstanceId.make("gw-workspace-claude"),
+  model: DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")]!,
+};
+
+/**
+ * What writes titles and the like on the workspace's gateway (core#2263); null while the ones chosen
+ * work. The built-in text model gives way to the first choice made here, as `applyServerSettingsPatch`
+ * applies it, at first even to an agent that is off. The same model after that is the person's.
+ */
+export function workspaceTextModel(settings: ServerSettings): ServerSettingsPatch | null {
+  const { textGenerationModelSelection: chosen, workspaceTextModel: made } = settings;
+  const works = (selection: ModelSelection | null) =>
+    selection !== null &&
+    isModelSelectionProviderEnabled(settings, selection) &&
+    isListedByWorkspaceGateway(settings.providerInstances, selection);
+  const models = workspaceTextModels(settings) ?? [];
+  const next = works(made)
+    ? made
+    : (models.find(works) ?? made ?? models[0] ?? UNLISTED_TEXT_MODEL);
+  const patch: ServerSettingsPatch = {
+    ...(next === made ? {} : { workspaceTextModel: next }),
+    ...(next !== null && works(next) && !works(chosen)
+      ? { textGenerationModelSelection: next }
+      : {}),
+  };
+  return Object.keys(patch).length === 0 ? null : patch;
 }
 
 export class WorkspaceModelGateway extends Context.Service<
@@ -232,9 +235,16 @@ export const make = Effect.fn("WorkspaceModelGateway.make")(function* (
     if (model !== null) yield* settings.updateSettings({ defaultModelSelection: model });
   }).pipe(Effect.ignore({ log: true }));
 
+  const chooseTextModel = Effect.gen(function* () {
+    const patch = workspaceTextModel(yield* settings.getSettings);
+    if (patch !== null) yield* settings.updateSettings(patch);
+  }).pipe(Effect.ignore({ log: true }));
+
   const syncOnce = Effect.gen(function* () {
     const marker = yield* readMarker;
     if (marker === null) return "off" as const;
+    // First, and whatever the gateway answers: a workspace from before this has its agents already.
+    yield* chooseTextModel;
     // A LibraOS key an earlier build handed in would bill LibraOS for this gateway's work.
     yield* libraos.dropHandedKey.pipe(Effect.ignore({ log: true }));
     const route = yield* readRoute;
@@ -262,7 +272,10 @@ export const make = Effect.fn("WorkspaceModelGateway.make")(function* (
       });
       return "models_unavailable" as const;
     }
-    if (synced.kind !== "unchanged") yield* chooseDefault;
+    if (synced.kind !== "unchanged") {
+      yield* chooseDefault;
+      yield* chooseTextModel;
+    }
     return "ready" as const;
   });
 

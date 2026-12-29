@@ -63,6 +63,7 @@ import {
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
+import { workspaceTextModels } from "@t3tools/shared/workspaceTextModels";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
@@ -308,7 +309,9 @@ export function applyProviderInstanceMutation(
     providerModelPreferences:
       settings.providerModelPreferences === null ? null : providerModelPreferences,
     textGenerationModelSelection: names(settings.textGenerationModelSelection)
-      ? DEFAULT_SERVER_SETTINGS.textGenerationModelSelection
+      ? (workspaceTextModels({ ...settings, providerInstances })?.[0] ??
+        settings.workspaceTextModel ??
+        DEFAULT_SERVER_SETTINGS.textGenerationModelSelection)
       : settings.textGenerationModelSelection,
   };
 }
@@ -1059,7 +1062,7 @@ function fallbackTextGenerationProvider(
       resolveProviderInstanceEnabled(
         settings.providerInstances[instanceId] ?? { driver, config: {} },
       ),
-    { defaultModelSelection: settings.defaultModelSelection },
+    settings,
   );
   return fallback === null ? settings : { ...settings, textGenerationModelSelection: fallback };
 }

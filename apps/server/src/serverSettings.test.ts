@@ -194,6 +194,40 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }),
     ).pipe(Effect.provide(layerServerSettings())),
   );
+  it.effect("a workspace's text goes to its gateway when the agent chosen for it is removed", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const mine = ProviderInstanceId.make("claude_work");
+      const gateway = ProviderInstanceId.make("gw-workspace-claude");
+      const driver = ProviderDriverKind.make("claudeAgent");
+      yield* service.updateProviderInstances(() => ({
+        [mine]: { driver, enabled: true },
+        [gateway]: {
+          driver,
+          enabled: true,
+          config: { customModels: [{ slug: "claude-opus-5-6" }, { slug: "claude-haiku-5-5" }] },
+        },
+      }));
+      yield* service.updateSettings({
+        textGenerationModelSelection: createModelSelection(mine, "claude-sonnet-5-6"),
+      });
+      // Never the person's own Codex, the built-in choice, which nobody chose here (core#2263).
+      const haiku = { instanceId: gateway, model: "claude-haiku-5-5" };
+      const settings = yield* service.updateProviderInstance({
+        operation: "remove",
+        instanceId: mine,
+      });
+      assert.deepEqual(settings.textGenerationModelSelection, haiku);
+      // Nor when the gateway's last agent goes, as between two connections.
+      yield* service.updateSettings({ workspaceTextModel: haiku });
+      const empty = yield* service.updateProviderInstance({
+        operation: "remove",
+        instanceId: gateway,
+      });
+      assert.deepEqual(empty.textGenerationModelSelection, haiku);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("removing a custom provider instance drops the preferences that name it", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

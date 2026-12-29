@@ -154,12 +154,18 @@ export function useUpdateScopedSettings() {
   const run = useRunScopedPlan();
   /**
    * `onFailed` runs when any target rejects or drops the patch, so a draft can fall back. `source`
-   * is the target the values come from, when that is not the one shown.
+   * is the target the values come from, when that is not the one shown. `resetsTextModel` marks the
+   * patch's text model as a reset, which gives each target its own default.
    */
   return (
     patch: ScopedSettingsPatch,
-    options?: { readonly onFailed?: () => void; readonly source?: ScopedSettingsTarget },
+    options?: {
+      readonly onFailed?: () => void;
+      readonly source?: ScopedSettingsTarget;
+      readonly resetsTextModel?: boolean;
+    },
   ) => {
+    const resetsTextModel = options?.resetsTextModel === true;
     const source = options?.source ?? target;
     const lacking = source && targets.length > 1 ? targetsLackingModel(targets, source, patch) : [];
     if (lacking.length > 0) {
@@ -183,7 +189,8 @@ export function useUpdateScopedSettings() {
           );
     run(
       environments,
-      (current) => planScopedSettingsPatch(receivingScope, current, patch, { deviceOnly }, m),
+      (current) =>
+        planScopedSettingsPatch(receivingScope, current, patch, { deviceOnly, resetsTextModel }, m),
       options?.onFailed,
     );
   };

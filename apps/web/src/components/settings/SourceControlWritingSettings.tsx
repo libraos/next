@@ -19,9 +19,14 @@ import {
   useScopedSettingsMixed,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
-import { separateModelSeed, useScopedModelDisabledReason } from "./useScopedModelAvailability";
+import {
+  isSeedAllowed,
+  separateModelSeed,
+  useAwaitedModelChoice,
+  useScopedModelDisabledReason,
+} from "./useScopedModelAvailability";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { providerInstanceEntriesFor } from "../../providerInstances";
+import { NO_PROVIDER_MODEL_SELECTION, providerInstanceEntriesFor } from "../../providerInstances";
 import { useTextGenerationTargets } from "../../textGenerators";
 import {
   getTextGenerationModelOptionsByInstance,
@@ -147,7 +152,9 @@ export function SourceControlWritingSettingsSection() {
     projectEffectiveTextGenerationProviders,
   );
   const usesDedicatedModel = settings.sourceControlWriterModelSelection !== null;
-  const activeSelection = resolveAppModelSelectionState(
+  const [awaitsWriterModel, setAwaitsWriterModel] = useAwaitedModelChoice();
+  const choosesWriterModel = awaitsWriterModel && !usesDedicatedModel && !mixedWriterModel;
+  const writerSelection = resolveAppModelSelectionState(
     {
       ...settings,
       textGenerationModelSelection: resolveSourceControlWriterModelSelection(
@@ -158,10 +165,8 @@ export function SourceControlWritingSettingsSection() {
     },
     projectEffectiveTextGenerationProviders,
   );
-  const canEnableDedicatedModel = writerEntries.some(
-    (entry) =>
-      entry.instanceId === defaultModelSelection.instanceId && entry.enabled && entry.isAvailable,
-  );
+  const activeSelection = choosesWriterModel ? NO_PROVIDER_MODEL_SELECTION : writerSelection;
+  const canEnableDedicatedModel = projectEnabledInstanceIds.size > 0;
   const modelOptionsByInstance = getTextGenerationModelOptionsByInstance(
     settings,
     projectEffectiveTextGenerationProviders,
@@ -183,7 +188,10 @@ export function SourceControlWritingSettingsSection() {
       (entry) => entry.instanceId === provider.instanceId && entry.enabled && entry.isAvailable,
     ),
   );
-  const reviewGuideSelection = resolveAppModelSelectionState(
+  const [awaitsReviewGuideModel, setAwaitsReviewGuideModel] = useAwaitedModelChoice();
+  const choosesReviewGuideModel =
+    awaitsReviewGuideModel && !usesReviewGuideModel && !mixedReviewGuideModel;
+  const guideSelection = resolveAppModelSelectionState(
     {
       ...settings,
       textGenerationModelSelection: resolveReviewGuideModelSelection(
@@ -194,6 +202,9 @@ export function SourceControlWritingSettingsSection() {
     },
     projectAgentProviders,
   );
+  const reviewGuideSelection = choosesReviewGuideModel
+    ? NO_PROVIDER_MODEL_SELECTION
+    : guideSelection;
   const reviewGuideModelOptionsByInstance = getTextGenerationModelOptionsByInstance(
     settings,
     projectAgentProviders,
@@ -205,10 +216,7 @@ export function SourceControlWritingSettingsSection() {
     settings,
     instanceEntries,
   );
-  const canEnableReviewGuideModel = instanceEntries.some(
-    (entry) =>
-      entry.instanceId === reviewGuideSelection.instanceId && entry.enabled && entry.isAvailable,
-  );
+  const canEnableReviewGuideModel = projectAgentProviders.length > 0;
   const reviewGuideInstanceEntry = instanceEntries.find(
     (entry) => entry.instanceId === reviewGuideSelection.instanceId,
   );
@@ -363,7 +371,8 @@ export function SourceControlWritingSettingsSection() {
                 </span>
               ) : (
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {(usesReviewGuideModel || mixedReviewGuideModel) && canEnableReviewGuideModel ? (
+                  {(usesReviewGuideModel || mixedReviewGuideModel || choosesReviewGuideModel) &&
+                  canEnableReviewGuideModel ? (
                     <ProviderModelPicker
                       environmentId={environmentId}
                       activeInstanceId={reviewGuideSelection.instanceId}
@@ -385,6 +394,7 @@ export function SourceControlWritingSettingsSection() {
                           });
                           return;
                         }
+                        setAwaitsReviewGuideModel(false);
                         updateSettings({
                           reviewGuideModelSelection: pickModelSelection(
                             mixedReviewGuideModel ? null : reviewGuideSelection,
@@ -420,34 +430,37 @@ export function SourceControlWritingSettingsSection() {
                   ) : null}
                   <Switch
                     mixed={mixedReviewGuideModel}
-                    checked={mixedReviewGuideModel ? false : usesReviewGuideModel}
+                    checked={
+                      mixedReviewGuideModel
+                        ? false
+                        : usesReviewGuideModel || choosesReviewGuideModel
+                    }
                     disabled={!usesReviewGuideModel && !canEnableReviewGuideModel}
                     onCheckedChange={(checked) => {
                       if (!checked) {
-                        updateSettings({ reviewGuideModelSelection: null });
+                        setAwaitsReviewGuideModel(false);
+                        if (!choosesReviewGuideModel)
+                          updateSettings({ reviewGuideModelSelection: null });
                         return;
                       }
                       const seedCandidates = [
-                        activeSelection,
+                        writerSelection,
                         reviewGuideSelection,
                         ...projectAgentProviders.map((provider) =>
                           resolveAppModelSelectionState(settings, [provider]),
                         ),
                       ];
-                      const isUsableSeed = (candidate: typeof activeSelection) =>
+                      const isUsableSeed = (candidate: typeof writerSelection) =>
                         projectAgentProviders.some(
                           (provider) => provider.instanceId === candidate.instanceId,
                         ) &&
                         reviewGuideModelDisabledReason(candidate.instanceId, candidate.model) ===
-                          null;
-                      const seed = seedCandidates.find(isUsableSeed) ?? reviewGuideSelection;
-                      const reason = reviewGuideModelDisabledReason(seed.instanceId, seed.model);
-                      if (reason) {
-                        toastManager.add({
-                          type: "error",
-                          title: gt`Review guide model not saved`,
-                          description: reason,
-                        });
+                          null &&
+                        target !== null &&
+                        isSeedAllowed("reviewGuideModelSelection", targets, target, candidate);
+                      const seed = seedCandidates.find(isUsableSeed);
+                      if (seed === undefined) {
+                        setAwaitsReviewGuideModel(true);
                         return;
                       }
                       updateSettings({
@@ -567,12 +580,14 @@ export function SourceControlWritingSettingsSection() {
               </span>
             ) : (
               <div className="flex flex-wrap items-center justify-end gap-2">
-                {(usesDedicatedModel || mixedWriterModel) && !canEnableDedicatedModel ? (
+                {(usesDedicatedModel || mixedWriterModel || choosesWriterModel) &&
+                !canEnableDedicatedModel ? (
                   <span className="text-sm text-muted-foreground">
                     <T>No text generation providers available.</T>
                   </span>
                 ) : null}
-                {(usesDedicatedModel || mixedWriterModel) && canEnableDedicatedModel ? (
+                {(usesDedicatedModel || mixedWriterModel || choosesWriterModel) &&
+                canEnableDedicatedModel ? (
                   <ProviderModelPicker
                     environmentId={environmentId}
                     activeInstanceId={activeSelection.instanceId}
@@ -604,6 +619,7 @@ export function SourceControlWritingSettingsSection() {
                         });
                         return;
                       }
+                      setAwaitsWriterModel(false);
                       updateSettings({
                         sourceControlWriterModelSelection: pickModelSelection(
                           mixedWriterModel ? null : activeSelection,
@@ -639,11 +655,13 @@ export function SourceControlWritingSettingsSection() {
                 ) : null}
                 <Switch
                   mixed={mixedWriterModel}
-                  checked={mixedWriterModel ? false : usesDedicatedModel}
+                  checked={mixedWriterModel ? false : usesDedicatedModel || choosesWriterModel}
                   disabled={(mixedWriterModel || !usesDedicatedModel) && !canEnableDedicatedModel}
                   onCheckedChange={(checked) => {
                     if (!checked) {
-                      updateSettings({ sourceControlWriterModelSelection: null });
+                      setAwaitsWriterModel(false);
+                      if (!choosesWriterModel)
+                        updateSettings({ sourceControlWriterModelSelection: null });
                       return;
                     }
                     const seed = separateModelSeed({
@@ -655,6 +673,10 @@ export function SourceControlWritingSettingsSection() {
                       entries: writerEntries,
                       preferred: defaultModelSelection,
                     });
+                    if (seed === null) {
+                      setAwaitsWriterModel(true);
+                      return;
+                    }
                     const reason = writerModelDisabledReason(seed.instanceId, seed.model);
                     if (reason) {
                       toastManager.add({

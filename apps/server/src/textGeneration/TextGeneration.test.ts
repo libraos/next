@@ -6,10 +6,15 @@ import { DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER } from "@t3tools/contracts/mo
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  type ServerSettings as ServerSettingsValue,
+} from "@t3tools/contracts/settings";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import * as Quiescence from "@t3tools/shared/Quiescence";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -23,6 +28,7 @@ import { expect } from "vite-plus/test";
 
 import * as Calls from "../../testkit/story/Calls.ts";
 import * as StubAdapter from "../../testkit/story/StubAdapter.ts";
+import { workspaceTextModel } from "../agentd/WorkspaceModelGateway.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerConfig from "../config.ts";
@@ -244,6 +250,201 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
             }
           : threadDefault,
     ]);
+  }),
+);
+
+const WORKSPACE_STATES = [
+  "gateway ready",
+  "gateway without a small model",
+  "gateway not checked yet",
+  "gateway chosen, not checked yet",
+  "gateway Claude missing, own Codex signed in",
+  "gateway agents missing, own Codex signed in",
+  "nothing listed yet, own Codex signed in",
+  "only OpenCode lists a model, own Codex signed in",
+  "own Claude chosen and signed out, own Codex signed in",
+  "no gateway",
+  "OpenCode chosen",
+] as const;
+
+// What a cloud workspace reports: Codex was never signed in to, and OpenCode needs no sign-in.
+it.effect.each(WORKSPACE_STATES)("text in a cloud workspace (core#2263): %s", (state) =>
+  Effect.gen(function* () {
+    const calls: ModelSelection[] = [];
+    const listed = (slug: string) => ({ slug, name: slug, isCustom: true, capabilities: null });
+    const unchecked = state.endsWith("not checked yet");
+    const gatewayModels =
+      state === "gateway without a small model"
+        ? { claude: ["claude-opus-5-6"], codex: ["gpt-5.6-sol", "gpt-6-luna"] }
+        : state === "gateway Claude missing, own Codex signed in"
+          ? { claude: ["claude-opus-5-6", "claude-haiku-5-5"], codex: ["gpt-6-luna"] }
+          : { claude: ["claude-opus-5-6", "claude-haiku-5-5"], codex: ["gpt-5.6-sol"] };
+    const agent = (
+      id: string,
+      driverName: string,
+      snapshot: Pick<ServerProvider, "installed" | "status" | "auth"> & Partial<ServerProvider>,
+    ): ProviderInstance => {
+      const instanceId = ProviderInstanceId.make(id);
+      const driver = ProviderDriverKind.make(driverName);
+      return {
+        instanceId,
+        driverKind: driver,
+        continuationIdentity: { driverKind: driver, continuationKey: instanceId },
+        displayName: undefined,
+        enabled: true,
+        snapshot: makeStaticSnapshot({
+          instanceId,
+          driver,
+          enabled: true,
+          version: null,
+          checkedAt: "1970-01-01T00:00:00Z",
+          models: [],
+          slashCommands: [],
+          skills: [],
+          ...snapshot,
+        }),
+        orchestrationAdapter: makeTestOrchestrationAdapter(instanceId, driver),
+        textGeneration: makeRecordingTextGeneration(calls, JSON.stringify({ title: "Named" })),
+      };
+    };
+    const signedOut = {
+      installed: true,
+      status: "error",
+      auth: { status: "unauthenticated" },
+    } as const;
+    const signedIn = {
+      installed: true,
+      status: "ready",
+      auth: { status: "authenticated" },
+    } as const;
+    const empty = state.startsWith("nothing") || state.startsWith("only");
+    const missing = (id: string) =>
+      state === "gateway agents missing, own Codex signed in" ||
+      (state === "gateway Claude missing, own Codex signed in" && id === "gw-workspace-claude");
+    const onGateway = (id: string, driver: string, models: ReadonlyArray<string>) =>
+      agent(id, driver, {
+        ...(unchecked
+          ? { installed: false, status: "warning", auth: { status: "unknown" } }
+          : missing(id)
+            ? { installed: false, status: "error", auth: { status: "unknown" } }
+            : signedIn),
+        models: models.map(listed),
+      });
+    const instances = [
+      agent("codex", "codex", state.endsWith("own Codex signed in") ? signedIn : signedOut),
+      agent("claudeAgent", "claudeAgent", signedOut),
+      agent("opencode", "opencode", {
+        installed: true,
+        status: "ready",
+        auth: { status: "authenticated", type: "opencode", anonymous: true },
+        models: [{ ...listed("opencode/big-pickle"), isCustom: false }],
+      }),
+      ...(state === "no gateway" || state.startsWith("nothing")
+        ? []
+        : [
+            onGateway("gw-workspace-claude", "claudeAgent", empty ? [] : gatewayModels.claude),
+            onGateway("gw-workspace-codex", "codex", empty ? [] : gatewayModels.codex),
+          ]),
+    ];
+    const configured = (driver: string, models: ReadonlyArray<string>) => ({
+      driver: ProviderDriverKind.make(driver),
+      config: { customModels: models },
+    });
+    const settings: ServerSettingsValue = {
+      ...DEFAULT_SERVER_SETTINGS,
+      providerInstances:
+        state === "no gateway" || state.startsWith("nothing")
+          ? {}
+          : {
+              [ProviderInstanceId.make("gw-workspace-claude")]: configured(
+                "claudeAgent",
+                empty ? [] : gatewayModels.claude,
+              ),
+              [ProviderInstanceId.make("gw-workspace-codex")]: configured(
+                "codex",
+                empty ? [] : gatewayModels.codex,
+              ),
+              ...(empty
+                ? {
+                    [ProviderInstanceId.make("gw-workspace-opencode")]: {
+                      driver: ProviderDriverKind.make("opencode"),
+                      config: {},
+                    },
+                  }
+                : {}),
+            },
+    };
+    // As the server of a computer told it is on its own gateway keeps them.
+    const kept = applyServerSettingsPatch(settings, workspaceTextModel(settings) ?? {});
+    const service = yield* TextGeneration.make.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          layerProviderInstanceRegistry(instances),
+          TextGenerators.layer.pipe(
+            Layer.provide(
+              Layer.succeed(
+                HttpClient.HttpClient,
+                HttpClient.make(() => Effect.die("unexpected http request")),
+              ),
+            ),
+            Layer.provide(NodeServices.layer),
+            Layer.provide(NodeCrypto.layer),
+          ),
+          layerEmptySourceControlRegistry,
+          ProviderInstallationGate.layer,
+        ).pipe(
+          Layer.provideMerge(
+            ServerSettings.layerTest({
+              providerInstances: settings.providerInstances,
+              ...(empty ? { workspaceTextModel: kept.workspaceTextModel } : {}),
+            }),
+          ),
+        ),
+      ),
+    );
+    const chosen = empty
+      ? kept.textGenerationModelSelection
+      : state === "OpenCode chosen"
+        ? { instanceId: ProviderInstanceId.make("opencode"), model: "opencode/big-pickle" }
+        : state === "own Claude chosen and signed out, own Codex signed in"
+          ? { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-haiku-5-5" }
+          : state === "gateway chosen, not checked yet" ||
+              (state.startsWith("gateway") && state.endsWith("own Codex signed in"))
+            ? {
+                instanceId: ProviderInstanceId.make("gw-workspace-claude"),
+                model: "claude-haiku-5-5",
+              }
+            : { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6-luna" };
+    const generated = yield* service
+      .generateThreadTitle({
+        cwd: "/tmp",
+        message: "hello",
+        linkedContext: "",
+        modelSelection: chosen,
+      })
+      .pipe(Effect.exit);
+    const expected: Record<(typeof WORKSPACE_STATES)[number], ReadonlyArray<unknown>> = {
+      "gateway ready": [{ instanceId: "gw-workspace-claude", model: "claude-haiku-5-5" }],
+      // Never the agent's usual small model where the gateway doesn't list it.
+      "gateway without a small model": [{ instanceId: "gw-workspace-codex", model: "gpt-6-luna" }],
+      // Nobody is asked, so the title stays the person's own words.
+      "gateway not checked yet": [],
+      "gateway chosen, not checked yet": [chosen],
+      // The person's own Codex is ready, but nobody chose it for text.
+      "gateway Claude missing, own Codex signed in": [
+        { instanceId: "gw-workspace-codex", model: "gpt-6-luna" },
+      ],
+      "gateway agents missing, own Codex signed in": [],
+      "nothing listed yet, own Codex signed in": [],
+      "only OpenCode lists a model, own Codex signed in": [],
+      "own Claude chosen and signed out, own Codex signed in": [
+        { instanceId: "gw-workspace-claude", model: "claude-haiku-5-5" },
+      ],
+      "no gateway": [],
+      "OpenCode chosen": [chosen],
+    };
+    expect(calls).toEqual(expected[state]);
+    expect(Exit.isSuccess(generated)).toBe(expected[state].length > 0);
   }),
 );
 

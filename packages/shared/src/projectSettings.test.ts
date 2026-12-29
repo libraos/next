@@ -49,6 +49,34 @@ describe("resolveProjectSettings", () => {
     expect(resolveProjectSettings(settings, otherProjectId).settings.defaultAutoPull).toBe(true);
   });
 
+  it("keeps a cloud workspace's text on its own gateway when a project turns its agent off (core#2263)", () => {
+    const gatewayClaude = ProviderInstanceId.make("gw-workspace-claude");
+    const gatewayCodex = ProviderInstanceId.make("gw-workspace-codex");
+    const listing = (driver: string, slug: string) => ({
+      driver: ProviderDriverKind.make(driver),
+      config: { customModels: [{ slug }] },
+    });
+    const claude = { [gatewayClaude]: listing("claudeAgent", "claude-haiku-5-5") };
+    const textModel = (providerInstances: typeof claude) =>
+      resolveProjectSettings(
+        {
+          ...DEFAULT_SERVER_SETTINGS,
+          providerInstances,
+          textGenerationModelSelection: { instanceId: gatewayClaude, model: "claude-haiku-5-5" },
+          projectSettingsOverrides: {
+            [projectId]: { providerInstances: { [gatewayClaude]: { enabled: false } } },
+          },
+        },
+        projectId,
+      ).settings.textGenerationModelSelection;
+    expect(textModel({ ...claude, [gatewayCodex]: listing("codex", "gpt-6-luna") })).toEqual({
+      instanceId: gatewayCodex,
+      model: "gpt-6-luna",
+    });
+    // Nothing else on the gateway: never the person's own Codex, which is on by default.
+    expect(textModel(claude).instanceId).toBe(gatewayClaude);
+  });
+
   it("honours the aggregate's own fields only until the server has folded them", () => {
     const aggregateModel = createModelSelection(ProviderInstanceId.make("codex"), "gpt-5.5");
     const project = {

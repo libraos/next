@@ -317,6 +317,13 @@ interface OpenCodeRelease {
 export const openCodePrice = (cost: { readonly input: number; readonly output: number }) =>
   `${cost.input}/${cost.output}`;
 
+/** Signed out, OpenCode lists only its own models that are free. */
+const listsOnlyFreeModels = (
+  models: ReadonlyArray<{ readonly providerID: string; readonly price?: string | undefined }>,
+) =>
+  models.length > 0 &&
+  models.every((model) => model.providerID === "opencode" && model.price === "0/0");
+
 /**
  * `claude-opus-5` and `claude-opus-5-5` are one release line; `gemini-4-carbon` is another.
  * A parameter count such as `8b` or `70b` names a size, so it stays in the line.
@@ -377,7 +384,7 @@ function markOpenCodeLegacy(
 
 function flattenOpenCodeModels(
   input: Pick<OpenCodeRuntime.OpenCodeInventory, "providerList" | "agents">,
-): ReadonlyArray<ServerProviderModel> {
+) {
   const connected = new Set(input.providerList.connected);
   const entries: Array<{ model: ServerProviderModel; release: OpenCodeRelease }> = [];
 
@@ -418,7 +425,12 @@ function flattenOpenCodeModels(
     }
   }
 
-  return markOpenCodeLegacy(entries).toSorted((left, right) => left.name.localeCompare(right.name));
+  return {
+    models: markOpenCodeLegacy(entries).toSorted((left, right) =>
+      left.name.localeCompare(right.name),
+    ),
+    anonymous: listsOnlyFreeModels(entries.map((entry) => entry.release)),
+  };
 }
 
 interface EndpointLimit {
@@ -497,7 +509,8 @@ export const openCodeEndpointModels = Effect.fn("OpencodeProviderStatus.openCode
     );
     const [endpoint] = endpoints;
     return {
-      models: listed && withinEndpointLimits(listed, limits),
+      models: listed && withinEndpointLimits(listed.models, limits),
+      anonymous: listed?.anonymous === true,
       /** What to list when OpenCode lists no models: the saved custom ones the endpoints allow. */
       fallbackModels: withinEndpointLimits(
         providerModelsFromSettings([], settings.customModels, DEFAULT_OPENCODE_MODEL_CAPABILITIES),
@@ -518,15 +531,18 @@ const NO_MODELS_HINT =
 function openCodeProviderModels(
   settings: Pick<OpenCodeSettings, "customModels">,
   catalog: Pick<OpenCodeRuntime.OpenCodeInventory, "providerList" | "agents">,
-): ReadonlyArray<ServerProviderModel> | undefined {
-  const models = flattenOpenCodeModels(catalog);
+) {
+  const { models, anonymous } = flattenOpenCodeModels(catalog);
   return models.length === 0
     ? undefined
-    : providerModelsFromSettings(
-        models,
-        settings.customModels,
-        DEFAULT_OPENCODE_MODEL_CAPABILITIES,
-      );
+    : {
+        models: providerModelsFromSettings(
+          models,
+          settings.customModels,
+          DEFAULT_OPENCODE_MODEL_CAPABILITIES,
+        ),
+        anonymous,
+      };
 }
 
 function trimOptional(value: string | null | undefined): string | undefined {
@@ -902,7 +918,11 @@ export const withOpenCode2Catalog = (
     : {
         ...snapshot,
         status: "ready",
-        auth: { ...snapshot.auth, status: "authenticated" },
+        auth: {
+          ...snapshot.auth,
+          status: "authenticated",
+          anonymous: listsOnlyFreeModels(catalog),
+        },
         message: openCode2ReadyMessage(snapshot.version, catalog.length),
         models: openCode2ProviderModels(settings, catalog),
       };
@@ -1057,7 +1077,12 @@ const checkOpenCode2 = Effect.fn("checkOpenCode2")(function* (
     installed: true,
     version,
     status,
-    auth: { status: status === "ready" ? ("authenticated" as const) : ("unknown" as const) },
+    auth: {
+      status: status === "ready" ? ("authenticated" as const) : ("unknown" as const),
+      ...(result._tag === "Success" && listsOnlyFreeModels(result.value)
+        ? { anonymous: true }
+        : {}),
+    },
     message,
   });
   if (result._tag === "Failure") {
@@ -1271,6 +1296,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
 
   const {
     models: catalogModels,
+    anonymous,
     fallbackModels,
     endpoint,
     endpointProviders,
@@ -1297,6 +1323,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
         auth: {
           status: catalogReady ? "authenticated" : "unknown",
           type: "opencode",
+          ...(anonymous ? { anonymous } : {}),
           ...(endpoint === undefined ? {} : { endpoint }),
           ...(endpointProviders.length === 0 ? {} : { endpointProviders }),
         },

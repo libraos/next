@@ -15,6 +15,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { beforeEach } from "vite-plus/test";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { settingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
 
 import { OpenCodeSettings } from "../settings.ts";
@@ -31,6 +32,7 @@ import {
   makeOpenCode2ModelLoader,
   openCode2ProviderModels,
   type OpenCode2Model,
+  withOpenCode2Catalog,
 } from "./status.ts";
 import { readOpenCodeGoUsageLimits } from "./usageLimits.ts";
 import { probeOpenCodeRuntime } from "./versionProbe.ts";
@@ -746,6 +748,64 @@ it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
         "an OpenCode Go model badges the default reasoning variant T3 infers",
       );
       NodeAssert.equal(runtimeMock.state.sdkClientInputs.length, 0);
+    }),
+  );
+
+  it.effect("tells OpenCode with only its free public models from one somebody signed in to", () =>
+    Effect.gen(function* () {
+      const free = { id: "big-pickle", name: "Big Pickle", cost: { input: 0, output: 0 } };
+      const paid = { id: "kimi-k3", name: "Kimi K3", cost: { input: 1, output: 4 } };
+      const legacy = Effect.fn(function* (providers: Record<string, ReadonlyArray<typeof free>>) {
+        runtimeMock.state.versionStdout = DEFAULT_VERSION_STDOUT;
+        runtimeMock.state.inventory = {
+          providerList: {
+            connected: Object.keys(providers),
+            all: Object.entries(providers).map(([id, models]) => ({
+              id,
+              name: id,
+              models: Object.fromEntries(
+                models.map((model) => [model.id, { ...model, variants: {} }]),
+              ),
+            })),
+            default: {},
+          },
+          agents: [],
+          skills: [],
+        };
+        return (yield* checkProvider(makeOpenCodeSettings())).auth;
+      });
+      NodeAssert.deepEqual(yield* legacy({ opencode: [free] }), {
+        status: "authenticated",
+        type: "opencode",
+        anonymous: true,
+      });
+      // OpenCode lists its paid models once it has a key, and another maker's once connected.
+      NodeAssert.equal((yield* legacy({ opencode: [free, paid] })).anonymous, undefined);
+      NodeAssert.equal((yield* legacy({ opencode: [free], ollama: [free] })).anonymous, undefined);
+
+      const catalog = (price: string) => [
+        { providerID: "opencode", id: "big-pickle", name: "Big Pickle", variants: [], price },
+      ];
+      const current = Effect.fn(function* (price: string) {
+        runtimeMock.state.versionStdout = "opencode v2.0.18\n";
+        const settings = makeOpenCodeSettings();
+        const models = Effect.succeed(catalog(price));
+        return yield* checkProvider(settings, process.cwd(), undefined, undefined, models);
+      });
+      const signedOut = yield* current("0/0");
+      NodeAssert.equal(signedOut.auth.anonymous, true);
+      NodeAssert.equal((yield* current("1/4")).auth.anonymous, undefined);
+      // A sign-in later shows in the catalog OpenCode lists then.
+      const snapshot = {
+        ...signedOut,
+        instanceId: ProviderInstanceId.make("opencode"),
+        driver: ProviderDriverKind.make("opencode"),
+      };
+      const settings = makeOpenCodeSettings();
+      NodeAssert.equal(
+        withOpenCode2Catalog(snapshot, settings, catalog("1/4")).auth.anonymous,
+        false,
+      );
     }),
   );
 

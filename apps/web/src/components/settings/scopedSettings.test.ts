@@ -314,6 +314,30 @@ describe("scoped settings writes", () => {
     });
   });
 
+  it("resets the text model to what each environment chooses by itself (core#2263)", () => {
+    const haiku = {
+      instanceId: ProviderInstanceId.make("gw-workspace-claude"),
+      model: "claude-haiku-5-5",
+    };
+    const personal = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-opus-5" };
+    const chosen = { textGenerationModelSelection: personal };
+    const targets = [
+      environment("Laptop", { settings: chosen }),
+      environment("Server", { settings: { ...chosen, workspaceTextModel: haiku } }),
+    ];
+    const { textGenerationModelSelection } = DEFAULT_SERVER_SETTINGS;
+    const patches = (resetsTextModel: boolean) =>
+      planScopedSettingsPatch(
+        all,
+        targets,
+        { textGenerationModelSelection },
+        { resetsTextModel },
+      ).serverWrites.map(({ patch }) => patch.textGenerationModelSelection);
+    expect(patches(true)).toEqual([textGenerationModelSelection, haiku]);
+    // The same model picked by hand goes where the person sent it.
+    expect(patches(false)).toEqual([textGenerationModelSelection, textGenerationModelSelection]);
+  });
+
   it("persists client keys locally at any scope alongside server keys", async () => {
     const persistServer = vi.fn().mockResolvedValue({ _tag: "Success" });
     const persistClient = vi.fn();

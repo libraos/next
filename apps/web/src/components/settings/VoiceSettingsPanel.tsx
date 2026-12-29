@@ -89,6 +89,7 @@ import {
   getTextGenerationModelOptionsByInstance,
   resolveAppModelSelectionState,
 } from "../../modelSelection";
+import { NO_PROVIDER_MODEL_SELECTION } from "../../providerInstances";
 import { useTextGenerationTargets } from "../../textGenerators";
 import {
   useEnvironmentProvidersIgnoringCheckedAt,
@@ -145,7 +146,11 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
-import { separateModelSeed, useScopedModelDisabledReason } from "./useScopedModelAvailability";
+import {
+  separateModelSeed,
+  useAwaitedModelChoice,
+  useScopedModelDisabledReason,
+} from "./useScopedModelAvailability";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -599,7 +604,9 @@ function CleanupModelRow() {
   const instanceEntries = targets.entries;
   const hasProvider = instanceEntries.some((entry) => entry.enabled && entry.isAvailable);
   const dedicated = settings.speechPostProcessingModelSelection !== null;
-  const selection = resolveAppModelSelectionState(
+  const [awaitsModel, setAwaitsModel] = useAwaitedModelChoice();
+  const choosesModel = awaitsModel && !dedicated;
+  const cleanupSelection = resolveAppModelSelectionState(
     {
       ...settings,
       textGenerationModelSelection: resolveSpeechPostProcessingModelSelection(
@@ -609,6 +616,7 @@ function CleanupModelRow() {
     },
     textGenerationProviders,
   );
+  const selection = choosesModel ? NO_PROVIDER_MODEL_SELECTION : cleanupSelection;
   const modelOptionsByInstance = getTextGenerationModelOptionsByInstance(
     settings,
     textGenerationProviders,
@@ -631,6 +639,7 @@ function CleanupModelRow() {
       });
       return;
     }
+    setAwaitsModel(false);
     updateSettings({ speechPostProcessingModelSelection: next });
   };
   return (
@@ -647,57 +656,60 @@ function CleanupModelRow() {
           </span>
         ) : (
           <div className="flex min-w-0 flex-wrap items-center gap-2 @min-[32rem]/settings-row:justify-end">
-            {dedicated && (!hasProvider || !instanceEntry) ? (
+            {(dedicated || choosesModel) && !hasProvider ? (
               <span className="text-sm text-muted-foreground">
                 <T>No text generation providers available.</T>
               </span>
             ) : null}
+            {(dedicated || choosesModel) && hasProvider ? (
+              <ProviderModelPicker
+                environmentId={environment?.environmentId ?? null}
+                activeInstanceId={selection.instanceId}
+                model={selection.model}
+                lockedProvider={null}
+                instanceEntries={instanceEntries}
+                modelOptionsByInstance={modelOptionsByInstance}
+                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                getModelDisabledReason={modelDisabledReason}
+                onInstanceModelChange={(instanceId, model) =>
+                  setModel(pickModelSelection(selection, instanceId, model))
+                }
+              />
+            ) : null}
             {dedicated && hasProvider && instanceEntry ? (
-              <>
-                <ProviderModelPicker
-                  environmentId={environment?.environmentId ?? null}
-                  activeInstanceId={selection.instanceId}
-                  model={selection.model}
-                  lockedProvider={null}
-                  instanceEntries={instanceEntries}
-                  modelOptionsByInstance={modelOptionsByInstance}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                  getModelDisabledReason={modelDisabledReason}
-                  onInstanceModelChange={(instanceId, model) =>
-                    setModel(pickModelSelection(selection, instanceId, model))
-                  }
-                />
-                <TraitsPicker
-                  provider={instanceEntry.driverKind}
-                  models={instanceEntry.models}
-                  model={selection.model}
-                  modelOptions={selection.options ?? []}
-                  allowPromptInjectedEffort={false}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                  onModelOptionsChange={(options) =>
-                    setModel(createModelSelection(selection.instanceId, selection.model, options))
-                  }
-                />
-              </>
+              <TraitsPicker
+                provider={instanceEntry.driverKind}
+                models={instanceEntry.models}
+                model={selection.model}
+                modelOptions={selection.options ?? []}
+                allowPromptInjectedEffort={false}
+                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                onModelOptionsChange={(options) =>
+                  setModel(createModelSelection(selection.instanceId, selection.model, options))
+                }
+              />
             ) : null}
             <Switch
-              checked={dedicated}
+              checked={dedicated || choosesModel}
               disabled={!dedicated && !hasProvider}
-              onCheckedChange={(checked) =>
-                updateSettings({
-                  speechPostProcessingModelSelection: checked
-                    ? separateModelSeed({
-                        key: "speechPostProcessingModelSelection",
-                        targets: scopeTargets,
-                        source: target,
-                        settings,
-                        providers: textGenerationProviders,
-                        entries: instanceEntries,
-                        preferred: selection,
-                      })
-                    : null,
-                })
-              }
+              onCheckedChange={(checked) => {
+                if (!checked) {
+                  setAwaitsModel(false);
+                  if (!choosesModel) updateSettings({ speechPostProcessingModelSelection: null });
+                  return;
+                }
+                const seed = separateModelSeed({
+                  key: "speechPostProcessingModelSelection",
+                  targets: scopeTargets,
+                  source: target,
+                  settings,
+                  providers: textGenerationProviders,
+                  entries: instanceEntries,
+                  preferred: selection,
+                });
+                if (seed === null) setAwaitsModel(true);
+                else updateSettings({ speechPostProcessingModelSelection: seed });
+              }}
               aria-label={gt`Use a separate cleanup model`}
             />
           </div>

@@ -1,8 +1,10 @@
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { isAgentOffered } from "@t3tools/contracts/customGateway";
 import {
   isManagedDriverAllowed,
   type ManagedPolicySummary,
 } from "@t3tools/contracts/managedPolicy";
+import { isOpenCodePublicModel } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { isProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -53,7 +55,10 @@ export function isProviderRunnable(
   );
 }
 
-/** The first model the picker lists, a provider's default first; `preferred` is tried before the rest. */
+/**
+ * The first model the picker lists, a provider's default first; `preferred` is tried before the rest.
+ * Never one of OpenCode's public models: what is sent there is for the person to decide (core#2263).
+ */
 export function firstListedModel(
   source: ModelListSource,
   projectId: ProjectId | null,
@@ -61,13 +66,22 @@ export function firstListedModel(
 ): ModelSelection | null {
   const { settings, providers } = source;
   const listed = providers
-    .filter((provider) => isProviderRunnable(source, projectId, provider))
+    .filter(
+      (provider) =>
+        isProviderRunnable(source, projectId, provider) &&
+        isAgentOffered(provider, providers, settings.providerInstances),
+    )
     .flatMap((provider) => {
       const preferences = settings.providerModelPreferences?.[provider.instanceId];
       const hidden = new Set(preferences?.hiddenModels ?? []);
       const order = new Map((preferences?.modelOrder ?? []).map((slug, index) => [slug, index]));
       return provider.models
-        .filter((model) => !model.isLegacy && (model.isCustom || !hidden.has(model.slug)))
+        .filter(
+          (model) =>
+            !model.isLegacy &&
+            !isOpenCodePublicModel(model.slug) &&
+            (model.isCustom || !hidden.has(model.slug)),
+        )
         .sort((a, b) => (order.get(a.slug) ?? Infinity) - (order.get(b.slug) ?? Infinity))
         .map((model) => ({ instanceId: provider.instanceId, model }));
     });

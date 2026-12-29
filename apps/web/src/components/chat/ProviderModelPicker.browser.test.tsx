@@ -1430,6 +1430,39 @@ it("offers a company gateway's Claude model only with Claude Code, from its Code
   }
 });
 
+it("offers a workspace's gateway without the agents nobody set up there (core#2263)", async () => {
+  const signedIn = provider("claudeAgent", "claudeAgent", {
+    displayName: "Claude",
+    models: [gatewayModel("claude-opus-5-6", "Claude Opus 5.6")],
+  });
+  const openCode = provider("opencode", "opencode", {
+    displayName: "OpenCode",
+    auth: { status: "authenticated", anonymous: true },
+    models: [gatewayModel("opencode/big-pickle", "Big Pickle")],
+  });
+  const gateway = provider("gw-workspace-codex", "codex", {
+    displayName: "Codex · Company gateway",
+    models: [gatewayModel("gpt-9.2-sol", "GPT-9.2 Sol")],
+  });
+  const search = async (providers: ReadonlyArray<ServerProvider>, found: ReadonlyArray<string>) => {
+    await using _screen = await render(
+      gatewayPicker(deriveProviderInstanceEntries(providers), {
+        activeInstanceId: providers.at(-1)!.instanceId,
+        model: providers.at(-1)!.models[0]!.slug,
+      }),
+    );
+    await page.getByRole("button", { name: "Choose model" }).click();
+    for (const query of ["Big Pickle", "Claude Opus 5.6"]) {
+      await page.getByRole("combobox").fill(query);
+      await vi.waitFor(() => expect(rowNames()).toEqual(found.filter((name) => name === query)));
+    }
+    await userEvent.keyboard("{Escape}");
+  };
+  await search([openCode, signedIn, gateway], ["Claude Opus 5.6"]);
+  // On a person's own computer OpenCode's free models stay on offer.
+  await search([openCode, signedIn], ["Big Pickle", "Claude Opus 5.6"]);
+});
+
 it("runs a company gateway's bare Claude, GPT and Gemini ids on their maker's agent (core#2138)", async () => {
   // A gateway that holds no model to an agent: every agent lists every model by its bare id.
   const ids = ["claude-haiku-5-5", "gpt-9.2-sol", "gemini-3.8-flash"];

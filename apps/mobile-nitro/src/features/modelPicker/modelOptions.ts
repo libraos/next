@@ -1,6 +1,7 @@
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { isAgentOffered } from "@t3tools/contracts/customGateway";
 import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
 import type { ModelCapabilities, ProviderOptionSelection } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
@@ -83,7 +84,11 @@ export function buildModelOptions(
     byArguments = new Map();
     modelOptionsCache.set(config, byArguments);
   }
-  const key = JSON.stringify([hiddenSelection(config, current), projectId]);
+  const key = JSON.stringify([
+    hiddenSelection(config, current),
+    heldAgent(config, current),
+    projectId,
+  ]);
   let options = byArguments.get(key);
   if (!options) {
     options = computeModelOptions(config, current, projectId);
@@ -97,7 +102,18 @@ export function buildModelOptions(
 // providers.
 const modelOptionsCache = new WeakMap<ServerConfig, Map<string, ReadonlyArray<ModelOption>>>();
 
-/** The selection changes the list only when it keeps a hidden model listed. */
+/** The selection's agent, when only the selection keeps it listed. */
+function heldAgent(config: ServerConfig, current: ModelSelection | null) {
+  const provider = config.providers.find(
+    (candidate) => candidate.instanceId === current?.instanceId,
+  );
+  return provider && !isOffered(config, provider) ? provider.instanceId : null;
+}
+
+const isOffered = (config: ServerConfig | null, provider: Provider) =>
+  isAgentOffered(provider, config?.providers ?? [], config?.settings?.providerInstances);
+
+/** The selection changes the list only when it keeps a hidden model or an unoffered agent listed. */
 function hiddenSelection(config: ServerConfig, current: ModelSelection | null) {
   const hidden = current
     ? config.settings?.providerModelPreferences?.[current.instanceId]?.hiddenModels
@@ -126,7 +142,8 @@ function computeModelOptions(
       : provider.enabled) &&
     provider.installed &&
     provider.auth.status !== "unauthenticated" &&
-    !(provider.driver === "antigravity" && provider.availability === "unavailable");
+    !(provider.driver === "antigravity" && provider.availability === "unavailable") &&
+    (provider.instanceId === current?.instanceId || isOffered(config, provider));
 
   for (const provider of config?.providers ?? []) {
     if (!usable(provider)) continue;

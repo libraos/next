@@ -5,6 +5,10 @@ import {
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
+  isGatewayInstanceId,
+  isWorkspaceGatewayInstanceId,
+} from "@t3tools/contracts/customGateway";
+import {
   isManagedDriverAllowed,
   isManagedSettingPath,
   type ManagedPolicySummary,
@@ -30,6 +34,7 @@ import {
   type ServerSettingsPatch,
 } from "@t3tools/contracts/settings";
 import type { ProviderSignInKey } from "@t3tools/provider-core/client";
+import { isOnWorkspaceGateway } from "@t3tools/shared/workspaceTextModels";
 import { mSource, msg, type M } from "gt-i18n";
 
 import {
@@ -475,43 +480,62 @@ export function withGenericProviderEnvironment(
   ]);
 }
 
-/** The enabled, available provider that writes text such as titles: the chosen one, else the first. */
+type TextModelSettings = Pick<
+  ServerSettings,
+  "textGenerationModelSelection" | "providerInstances" | "workspaceTextModel"
+>;
+
+/**
+ * The enabled, available provider that writes text such as titles: the chosen one, else the first.
+ * As in `fallbackTextGenerationModelSelection`, OpenCode off a gateway is only ever chosen, and so
+ * is anything off its gateway in a cloud workspace.
+ */
 export function resolveTextGenerationProvider(
-  instanceId: ProviderInstanceId,
+  settings: TextModelSettings,
   providers: ReadonlyArray<ServerProvider>,
 ): ServerProvider | undefined {
+  const { instanceId } = settings.textGenerationModelSelection;
+  const isAutomatic = isOnWorkspaceGateway(settings)
+    ? (provider: ServerProvider) => isWorkspaceGatewayInstanceId(provider.instanceId)
+    : (provider: ServerProvider) =>
+        provider.driver !== "opencode" || isGatewayInstanceId(provider.instanceId);
   const usable = providers.filter(
     (provider) =>
       provider.supportsTextGeneration !== false &&
       provider.enabled &&
       provider.availability !== "unavailable",
   );
-  return usable.find((provider) => provider.instanceId === instanceId) ?? usable[0];
+  return usable.find((provider) => provider.instanceId === instanceId) ?? usable.find(isAutomatic);
 }
 
 /**
  * The model a "use a separate model" switch starts from: the first of `candidates`, which come in
- * order of preference, that every target has, else the first the shown target has.
+ * order of preference, that every target has, else the first the shown target has. Null without one.
  */
 export function chooseSeparateModel<Target>(input: {
-  readonly candidates: readonly [ModelSelection, ...ModelSelection[]];
+  readonly candidates: readonly ModelSelection[];
   readonly shownTarget: Target;
   readonly targetsLacking: (selection: ModelSelection) => readonly Target[];
-}): ModelSelection {
+}): ModelSelection | null {
   const { candidates, shownTarget, targetsLacking } = input;
   const usable = candidates.filter((selection) => selection.model !== "");
   return (
     usable.find((selection) => targetsLacking(selection).length === 0) ??
     usable.find((selection) => !targetsLacking(selection).includes(shownTarget)) ??
-    candidates[0]
+    usable[0] ??
+    null
   );
 }
 
 type ProviderInstanceUpsert = Extract<ProviderInstanceMutation, { readonly operation: "upsert" }>;
 
-/** The write that saves `next`. Turning off the text generation provider also resets that choice. */
+/**
+ * The write that saves `next`. Turning off the text generation provider also resets that choice,
+ * but not in a cloud workspace on its own gateway: the built-in one there is the person's own Codex,
+ * and the server falls back to the gateway (core#2263).
+ */
 export function planProviderInstanceUpdate(input: {
-  readonly settings: Pick<ServerSettings, "textGenerationModelSelection">;
+  readonly settings: TextModelSettings;
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly instanceId: ProviderInstanceId;
   readonly previous: ProviderInstanceConfig;
@@ -526,8 +550,8 @@ export function planProviderInstanceUpdate(input: {
     input.canWriteSettings &&
     next.enabled === false &&
     resolveProviderInstanceEnabled(previous) &&
-    resolveTextGenerationProvider(settings.textGenerationModelSelection.instanceId, providers)
-      ?.instanceId === instanceId;
+    !isOnWorkspaceGateway(settings) &&
+    resolveTextGenerationProvider(settings, providers)?.instanceId === instanceId;
   return {
     patch: resetsTextGeneration
       ? { textGenerationModelSelection: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection }

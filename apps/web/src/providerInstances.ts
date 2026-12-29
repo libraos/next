@@ -1,5 +1,6 @@
 import * as Function from "effect/Function";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { isAgentOffered } from "@t3tools/contracts/customGateway";
 import { DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
@@ -180,6 +181,17 @@ export function providerInstanceEntriesFor(
     deriveProviderInstanceEntries(providers),
     (entries) => applyProviderInstanceSettings(entries, settings, projectId),
     sortProviderInstanceEntries,
+  );
+}
+
+/** The entries a person may pick from (`isAgentOffered`), and `held`, which a started thread is on. */
+export function offeredProviderInstanceEntries(
+  entries: ReadonlyArray<ProviderInstanceEntry>,
+  configured: Readonly<Record<string, unknown>> | undefined,
+  held?: ProviderInstanceId | null,
+): ReadonlyArray<ProviderInstanceEntry> {
+  return entries.filter(
+    (entry) => entry.instanceId === held || isAgentOffered(entry.snapshot, entries, configured),
   );
 }
 

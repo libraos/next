@@ -5,6 +5,7 @@ import {
   isLibraosGatewayInstanceId,
   LIBRAOS_GATEWAY_INSTANCE_IDS,
 } from "./libraosGateway.ts";
+import type { ServerProvider } from "./server.ts";
 
 // A gateway the user adds by URL (a company proxy, LiteLLM, OpenRouter): it becomes provider
 // instances for the agents that speak its format. The server keeps its key; clients see hasKey.
@@ -40,6 +41,20 @@ export const isWorkspaceGatewayInstanceId = (instanceId: string): boolean =>
 /** The instance is one a gateway's key added: its account, billing and refusals are the gateway's. */
 export const isGatewayInstanceId = (instanceId: string): boolean =>
   isLibraosGatewayInstanceId(instanceId) || customGatewayIdOfInstance(instanceId) !== null;
+
+/**
+ * Whether pickers offer `provider`, one of the machine's `providers`. A cloud workspace on its own
+ * gateway leaves out the agents off it that nobody signed in to or configured (core#2263).
+ */
+export const isAgentOffered = (
+  provider: Pick<ServerProvider, "instanceId" | "auth">,
+  providers: ReadonlyArray<Pick<ServerProvider, "instanceId">>,
+  configured: Readonly<Record<string, unknown>> | undefined,
+): boolean =>
+  isGatewayInstanceId(provider.instanceId) ||
+  !providers.some((each) => isWorkspaceGatewayInstanceId(each.instanceId)) ||
+  Object.hasOwn(configured ?? {}, provider.instanceId) ||
+  (provider.auth.status === "authenticated" && provider.auth.anonymous !== true);
 
 /**
  * A company gateway's 429 while Console holds the person, or their team, at the plan's limit

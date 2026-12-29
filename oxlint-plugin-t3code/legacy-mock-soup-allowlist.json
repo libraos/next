@@ -420,6 +420,7 @@
   "apps/web/src/components/settings/ThemeImportDialog.browser.test.tsx",
   "apps/web/src/components/settings/TypographySettings.browser.test.tsx",
   "apps/web/src/components/settings/VoiceSettingsPanel.browser.test.tsx",
+  "apps/web/src/components/settings/WorkspaceTextModel.browser.test.tsx",
   "apps/web/src/components/settings/scopedSettings.test.ts",
   "apps/web/src/components/settings/useProjectScriptSettings.browser.test.tsx",
   "apps/web/src/components/sidebar/SidebarHostPressureWarning.browser.test.tsx",

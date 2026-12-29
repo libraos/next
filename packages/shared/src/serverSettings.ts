@@ -4,6 +4,7 @@ import {
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
+  isOpenCodePublicModel,
 } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
@@ -37,6 +38,7 @@ import * as Schema from "effect/Schema";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
+import { isTextModelAutomatic, workspaceTextModels } from "./workspaceTextModels.ts";
 import {
   getBackgroundActivityBaseProfile,
   normalizeBackgroundActivitySettings,
@@ -70,13 +72,31 @@ const TEXT_GENERATION_FALLBACK_DRIVERS = [
   "antigravity",
 ].map((driver) => ProviderDriverKind.make(driver));
 
-/** Configured instances come after every default instance, so they only win when no default qualifies. */
+/**
+ * Configured instances come after every default instance, so they only win when no default qualifies.
+ * OpenCode's public models are never an automatic choice: only a person sends text there (core#2263).
+ * A cloud workspace on its own gateway falls back to that gateway's models alone, so to nothing
+ * while it lists none.
+ */
 export function fallbackTextGenerationModelSelection(
   providerInstances: ServerSettings["providerInstances"],
   isEnabled: (instanceId: ProviderInstanceId, driver: ProviderDriverKind, model: string) => boolean,
-  options?: { readonly defaultModelSelection?: ModelSelection | null },
+  options?: Partial<Pick<ServerSettings, "defaultModelSelection" | "workspaceTextModel">>,
 ): ModelSelection | null {
   const threadDefault = options?.defaultModelSelection;
+  const workspaceModels = workspaceTextModels({
+    providerInstances,
+    defaultModelSelection: threadDefault ?? null,
+    workspaceTextModel: options?.workspaceTextModel ?? null,
+  });
+  if (workspaceModels !== null) {
+    return (
+      workspaceModels.find(({ instanceId, model }) => {
+        const instance = providerInstances[instanceId];
+        return instance !== undefined && isEnabled(instanceId, instance.driver, model);
+      }) ?? null
+    );
+  }
   // The thread default's custom model wins on its instance; the driver default still serves when that model is unusable.
   const selectionsFor = (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => {
     const instance = providerInstances[instanceId];
@@ -102,7 +122,12 @@ export function fallbackTextGenerationModelSelection(
   ];
   for (const [instanceId, driver] of candidates) {
     for (const selection of selectionsFor(instanceId, driver)) {
-      if (isEnabled(instanceId, driver, selection.model)) return selection;
+      if (
+        !isOpenCodePublicModel(selection.model) &&
+        isEnabled(instanceId, driver, selection.model)
+      ) {
+        return selection;
+      }
     }
   }
   return null;
@@ -683,6 +708,9 @@ export function applyServerSettingsPatch(
     ...(patch.defaultModelSelection !== undefined
       ? { defaultModelSelection: patch.defaultModelSelection }
       : {}),
+    ...(patch.workspaceTextModel !== undefined
+      ? { workspaceTextModel: patch.workspaceTextModel }
+      : {}),
     ...(patch.fallbackModelSelection !== undefined
       ? { fallbackModelSelection: patch.fallbackModelSelection }
       : {}),
@@ -776,7 +804,10 @@ export function applyServerSettingsPatch(
       )
     : updated;
   if (!selectionPatch) {
-    return nextWithReplacements;
+    // Text moves to the workspace's gateway, and along with its choice, until the person picks a model.
+    return patch.workspaceTextModel && isTextModelAutomatic(current)
+      ? { ...nextWithReplacements, textGenerationModelSelection: patch.workspaceTextModel }
+      : nextWithReplacements;
   }
 
   const instanceId = selectionPatch.instanceId ?? current.textGenerationModelSelection.instanceId;

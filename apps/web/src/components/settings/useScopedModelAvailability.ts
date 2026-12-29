@@ -13,8 +13,10 @@ import {
   textGeneratorForSelection,
   type UnifiedSettings,
 } from "@t3tools/contracts/settings";
+import { isTextModelAllowedUnasked } from "@t3tools/shared/workspaceTextModels";
 import * as Equal from "effect/Equal";
 import { useGT } from "gt-react";
+import { useState } from "react";
 
 import { getClientSettings, mergeEnvironmentSettings } from "../../hooks/useSettings";
 import {
@@ -122,7 +124,23 @@ export function targetsLackingModel(
     });
 }
 
-/** `chooseSeparateModel` over the selected environments: `preferred`, then each ready provider's. */
+/** Whether a switch may save `selection` unasked on every target that has the model. */
+export function isSeedAllowed(
+  key: ModelSettingKey,
+  targets: readonly ScopedSettingsTarget[],
+  source: ScopedSettingsTarget,
+  selection: ModelSelection,
+): boolean {
+  const lacking = targetsLackingModel(targets, source, { [key]: selection });
+  return [source, ...targets.filter((target) => !lacking.includes(target))].every(({ settings }) =>
+    isTextModelAllowedUnasked(settings, selection),
+  );
+}
+
+/**
+ * `chooseSeparateModel` over the selected environments: `preferred`, then each ready provider's.
+ * Null when only the person can say where the text may go.
+ */
 export function separateModelSeed(input: {
   readonly key: ModelSettingKey;
   readonly targets: readonly ScopedSettingsTarget[];
@@ -131,9 +149,9 @@ export function separateModelSeed(input: {
   readonly providers: readonly ServerProvider[];
   readonly entries: readonly ProviderInstanceEntry[];
   readonly preferred: ModelSelection;
-}): ModelSelection {
+}): ModelSelection | null {
   const { key, targets, source, settings, providers, entries, preferred } = input;
-  if (source === null) return preferred;
+  if (source === null) return null;
   const ready = new Set(
     entries.filter(isProviderInstancePickerReady).map((entry) => entry.instanceId),
   );
@@ -143,10 +161,18 @@ export function separateModelSeed(input: {
       ...providers
         .filter((provider) => ready.has(provider.instanceId))
         .map((provider) => resolveAppModelSelectionState(settings, [provider])),
-    ],
+    ].filter((selection) => isSeedAllowed(key, targets, source, selection)),
     shownTarget: source,
     targetsLacking: (selection) => targetsLackingModel(targets, source, { [key]: selection }),
   });
+}
+
+/** A "use a separate model" switch turned on with nothing saved yet: the person picks the model. */
+export function useAwaitedModelChoice() {
+  const { targets } = useSettingsScope();
+  const scope = targets.map((target) => `${target.environmentId}:${target.projectId}`).join(",");
+  const [awaitedIn, setAwaitedIn] = useState<string | null>(null);
+  return [awaitedIn === scope, (awaited: boolean) => setAwaitedIn(awaited ? scope : null)] as const;
 }
 
 /** Why no selected environment can run a model. Saving skips the ones that lack it. */

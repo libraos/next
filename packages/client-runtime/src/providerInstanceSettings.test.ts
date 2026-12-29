@@ -2,6 +2,7 @@ import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ServerSettings } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -9,6 +10,7 @@ import {
   buildProviderInstanceOverridePatch,
   managedInstanceLocks,
   canWriteProviderOverride,
+  planProviderInstanceUpdate,
   resolveProviderInstanceEnablement,
   resolveRemoteOperateAccess,
 } from "./providerInstanceSettings.ts";
@@ -51,6 +53,50 @@ describe("buildProviderInstanceOverridePatch", () => {
     ).toEqual({
       [projectId]: { newWorktreesStartFromOrigin: true, providerInstances: {} },
     });
+  });
+});
+
+describe("planProviderInstanceUpdate", () => {
+  const agent = (id: string, driver: string) =>
+    ({
+      instanceId: ProviderInstanceId.make(id),
+      driver: ProviderDriverKind.make(driver),
+      enabled: true,
+    }) as ServerProvider;
+  const turnOff = (
+    chosen: ServerProvider,
+    providers: ReadonlyArray<ServerProvider>,
+    workspaceTextModel: ServerSettings["workspaceTextModel"] = null,
+  ) =>
+    planProviderInstanceUpdate({
+      settings: {
+        workspaceTextModel,
+        providerInstances: Object.fromEntries(
+          providers.map(({ instanceId, driver }) => [instanceId, { driver }]),
+        ),
+        textGenerationModelSelection: {
+          instanceId: chosen.instanceId,
+          model: "claude-haiku-5-5",
+        },
+      },
+      providers,
+      instanceId: chosen.instanceId,
+      previous: { driver: chosen.driver, enabled: true },
+      next: { driver: chosen.driver, enabled: false },
+      canWriteSettings: true,
+    }).patch;
+
+  it("resets text to the built-in agent, but not in a workspace on its own gateway (core#2263)", () => {
+    const codex = agent("codex", "codex");
+    const claude = agent("claudeAgent", "claudeAgent");
+    const gateway = agent("gw-workspace-claude", "claudeAgent");
+    expect(turnOff(claude, [codex, claude])).toHaveProperty("textGenerationModelSelection");
+    // The built-in agent there is the person's own Codex, which they chose for no text.
+    expect(turnOff(gateway, [codex, claude, gateway])).toEqual({});
+    expect(turnOff(claude, [codex, claude, gateway])).toEqual({});
+    // Nor before its gateway has listed anything.
+    const waiting = { instanceId: gateway.instanceId, model: "claude-haiku-5-5" };
+    expect(turnOff(claude, [codex, claude], waiting)).toEqual({});
   });
 });
 

@@ -3,6 +3,10 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import {
+  isWorkspaceGatewayInstanceId,
+  listsGatewayCatalog,
+} from "@t3tools/contracts/customGateway";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -11,6 +15,10 @@ import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settin
 import * as DateTime from "effect/DateTime";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import { fallbackTextGenerationModelSelection } from "@t3tools/shared/serverSettings";
+import {
+  isListedByWorkspaceGateway,
+  isOnWorkspaceGateway,
+} from "@t3tools/shared/workspaceTextModels";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 
@@ -105,9 +113,24 @@ export const make = Effect.gen(function* () {
       operation === "generateReviewGuide" &&
       (textGenerator !== undefined ||
         (selected !== undefined && !investigates(selected.instanceId)));
+    const readSettings = serverSettings.getSettings.pipe(
+      Effect.mapError(
+        (cause) =>
+          new TextGenerationError({
+            operation,
+            detail: "Could not read fallback model settings.",
+            cause,
+          }),
+      ),
+    );
+    // Until its gateway lists a model, a workspace's own choice names one that isn't there.
+    const unlisted =
+      isWorkspaceGatewayInstanceId(selection.instanceId) &&
+      !isListedByWorkspaceGateway((yield* readSettings).providerInstances, selection);
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
       cannotInvestigate ||
+      unlisted ||
       selectedDisabled ||
       (selected?.enabled === true &&
         (!isProviderTextGenerationCapable(selected) ||
@@ -115,17 +138,9 @@ export const make = Effect.gen(function* () {
             ?.supportsTextGeneration === false ||
           (selected.status === "error" &&
             (!selected.installed || selected.auth.status === "unauthenticated"))));
+    let gatewayOnly = false;
     if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
-      const settings = yield* serverSettings.getSettings.pipe(
-        Effect.mapError(
-          (cause) =>
-            new TextGenerationError({
-              operation,
-              detail: "Could not read fallback model settings.",
-              cause,
-            }),
-        ),
-      );
+      const settings = yield* readSettings;
       const rejected = selection;
       const fallbackWhere = (sameInstance: boolean) =>
         fallbackTextGenerationModelSelection(
@@ -143,14 +158,19 @@ export const make = Effect.gen(function* () {
               isProviderTextGenerationCapable(provider) &&
               provider.models.find((candidate) => candidate.slug === model)
                 ?.supportsTextGeneration !== false &&
+              // A gateway refuses a model it doesn't list, such as its agent's usual small one.
+              (!listsGatewayCatalog(instanceId) ||
+                provider.models.some((candidate) => candidate.slug === model)) &&
               (operation !== "generateReviewGuide" || investigates(instanceId)) &&
               !exhaustedUsageWindow(provider, now, model)
             );
           },
-          { defaultModelSelection: settings.defaultModelSelection },
+          settings,
         );
       // Another instance first; the rejected instance's other models only when none qualifies.
-      selection = fallbackWhere(false) ?? fallbackWhere(true) ?? selection;
+      const fallback = fallbackWhere(false) ?? fallbackWhere(true);
+      gatewayOnly = fallback === null && isOnWorkspaceGateway(settings);
+      selection = fallback ?? selection;
     }
     if (cannotInvestigate && selection.instanceId === rejectedId) {
       return yield* new TextGenerationError({
@@ -159,11 +179,17 @@ export const make = Effect.gen(function* () {
           "Review guides need a coding agent that can read the checkout. None is ready. Pick Codex or Claude as the review guide model in Settings → Source control & issues.",
       });
     }
-    if (selectedDisabled && selection.instanceId === selected.instanceId) {
+    // Signed out, an agent can still post the text to its maker before it is refused (core#2263).
+    const signedOut = unusable && selected?.auth.status === "unauthenticated";
+    // A workspace whose gateway has no agent ready keeps the raw title.
+    if (
+      ((selectedDisabled || signedOut) && selection.instanceId === selected.instanceId) ||
+      (unusable && gatewayOnly)
+    ) {
       return yield* new TextGenerationError({
         operation,
         detail:
-          "No text generation provider is available. Enable a provider that can generate text in Settings → Providers.",
+          "No text generation provider is available. Enable or sign in to a provider that can generate text in Settings → Providers.",
       });
     }
     return yield* installationGate.execute(

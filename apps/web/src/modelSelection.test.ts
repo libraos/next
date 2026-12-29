@@ -1,4 +1,4 @@
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@t3tools/contracts/settings";
@@ -7,6 +7,8 @@ import { createModelSelection } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
+import type { ScopedSettingsTarget } from "./components/settings/scopedSettings";
+import { separateModelSeed } from "./components/settings/useScopedModelAvailability";
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
 import { NO_PROVIDER_MODEL_SELECTION, providerInstanceEntriesFor } from "./providerInstances";
 import { resolveModelPickerSelectedModel } from "./components/chat/ModelPickerContent";
@@ -647,6 +649,80 @@ describe("instance-scoped model selection", () => {
     expect(resolveAppModelSelectionState(settings, [unsupported])).toEqual(
       NO_PROVIDER_MODEL_SELECTION,
     );
+  });
+});
+
+it("shows OpenCode as the text model only when a person chose it (core#2263)", () => {
+  const openCode = provider({
+    provider: ProviderDriverKind.make("opencode"),
+    instanceId: "opencode",
+    models: ["opencode/big-pickle"],
+  });
+  const claude = provider({ instanceId: "claude_work", models: ["claude-haiku-5-5"] });
+  const settings = settingsWithProviderInstances();
+  // As the server, which never writes with it by itself.
+  expect(resolveAppModelSelectionState(settings, [openCode])).toEqual(NO_PROVIDER_MODEL_SELECTION);
+  expect(resolveAppModelSelectionState(settings, [openCode, claude]).instanceId).toBe(
+    claude.instanceId,
+  );
+  const chosen = createModelSelection(openCode.instanceId, "opencode/big-pickle");
+  expect(
+    resolveAppModelSelectionState({ ...settings, textGenerationModelSelection: chosen }, [
+      openCode,
+      claude,
+    ]),
+  ).toEqual(chosen);
+});
+
+describe("a separate text model nobody picked yet (core#2263)", () => {
+  const codex = provider({ instanceId: "codex", models: ["gpt-6-luna"] });
+  const openCode = provider({
+    provider: ProviderDriverKind.make("opencode"),
+    instanceId: "opencode",
+    models: ["opencode/big-pickle"],
+  });
+  const haiku = createModelSelection(
+    ProviderInstanceId.make("gw-workspace-claude"),
+    "claude-haiku-5-5",
+  );
+  const luna = createModelSelection(codex.instanceId, "gpt-6-luna");
+  const seed = (
+    providers: ReadonlyArray<ServerProvider>,
+    ...machines: [Partial<UnifiedSettings>, ...Partial<UnifiedSettings>[]]
+  ) => {
+    const [source, ...others] = machines.map((machine, index) => ({
+      environmentId: EnvironmentId.make(`machine-${index}`),
+      projectId: null,
+      settings: { ...DEFAULT_UNIFIED_SETTINGS, ...machine },
+      label: `Machine ${index}`,
+      sources: {} as ScopedSettingsTarget["sources"],
+    }));
+    const { settings } = source!;
+    return separateModelSeed({
+      key: "sourceControlWriterModelSelection",
+      targets: [source!, ...others],
+      source: source!,
+      settings,
+      providers,
+      entries: providerInstanceEntriesFor(providers, settings, null),
+      preferred: resolveAppModelSelectionState(settings, providers),
+    });
+  };
+  const workspace = { workspaceTextModel: haiku, textGenerationModelSelection: haiku };
+
+  it("is asked for rather than taken off a workspace's gateway or from OpenCode's public ones", () => {
+    expect(seed([codex], workspace)).toBeNull();
+    const qwen = createModelSelection(openCode.instanceId, "ollama/qwen");
+    expect(seed([openCode], { textGenerationModelSelection: qwen })).toBeNull();
+    // A switch for every machine would send the laptop's Codex to the workspace too.
+    expect(seed([codex], {}, workspace)).toBeNull();
+  });
+
+  it("starts from the text model the person did pick", () => {
+    expect(seed([codex], {})).toMatchObject(luna);
+    expect(seed([codex], { ...workspace, textGenerationModelSelection: luna })).toMatchObject(luna);
+    const pickle = createModelSelection(openCode.instanceId, "opencode/big-pickle");
+    expect(seed([openCode], { textGenerationModelSelection: pickle })).toEqual(pickle);
   });
 });
 

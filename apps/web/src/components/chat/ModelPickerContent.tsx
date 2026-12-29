@@ -97,6 +97,7 @@ import { InlineButton } from "../ui/button";
 import { Badge } from "../ui/badge";
 import {
   isProviderInstancePickerReady,
+  offeredProviderInstanceEntries,
   resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
@@ -531,7 +532,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     configAtom,
     (config) => config?.settings?.providerInstances,
   );
-  const instanceEntries = props.instanceEntries.filter(
+  const instanceEntries = offeredProviderInstanceEntries(
+    props.instanceEntries,
+    configuredInstances,
+    props.lockedProvider === null ? null : props.activeInstanceId,
+  ).filter(
     (entry) =>
       isProviderDriverOffered(managedPolicy, showOtherAgents, entry.driverKind) ||
       // A connected gateway's agents (Pi among them) were asked for, whatever discovery offers.

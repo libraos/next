@@ -44,6 +44,54 @@ describe("mobile model options", () => {
     ]);
   });
 
+  it("offers a workspace's gateway agents, not ones nobody set up (core#2263)", () => {
+    const agent = (instanceId: string, driver: string, slug: string, auth: object) => ({
+      instanceId,
+      driver,
+      enabled: true,
+      installed: true,
+      auth,
+      models: [{ slug, name: slug, isCustom: false, capabilities: null }],
+    });
+    const openCode = agent("opencode", "opencode", "opencode/big-pickle", {
+      status: "authenticated",
+      anonymous: true,
+    });
+    const claude = agent("claudeAgent", "claudeAgent", "opus", { status: "authenticated" });
+    const gateway = agent("gw-workspace-claude", "claudeAgent", "haiku", { status: "unknown" });
+    const listed = (
+      providers: ReadonlyArray<object>,
+      current: ModelSelection | null = null,
+      openCodeSettings?: object,
+    ) => {
+      const config = {
+        providers,
+        settings: {
+          ...DEFAULT_SERVER_SETTINGS,
+          providerInstances: {
+            "gw-workspace-claude": { driver: "claudeAgent" },
+            ...(openCodeSettings ? { opencode: openCodeSettings } : {}),
+          },
+        },
+      } as unknown as ServerConfig;
+      return buildModelOptions(config, current, undefined, null).map(
+        (option) => option.providerKey,
+      );
+    };
+    const workspace = [openCode, claude, gateway];
+    expect(listed(workspace)).toEqual(["claudeAgent", "gw-workspace-claude"]);
+    // One the person configured, and the thread's own agent.
+    const configured = { driver: "opencode", enabled: true };
+    expect(listed(workspace, null, configured)).toContain("opencode");
+    const current = {
+      instanceId: ProviderInstanceId.make("opencode"),
+      model: "opencode/big-pickle",
+    };
+    expect(listed(workspace, current)).toContain("opencode");
+    // Nothing changes on a computer without a workspace's gateway.
+    expect(listed([openCode, claude])).toEqual(["opencode", "claudeAgent"]);
+  });
+
   it("distinguishes same-name OpenCode models without changing their routing", () => {
     const sources = [
       { id: "anthropic", label: "Anthropic" },
