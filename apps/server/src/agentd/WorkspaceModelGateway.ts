@@ -203,10 +203,16 @@ export class WorkspaceModelGateway extends Context.Service<
   }
 >()("t3/agentd/WorkspaceModelGateway") {}
 
-/** How often the key file is looked at; a full read runs only once it or the marker changed. */
-const LOOK_EVERY = Duration.seconds(30);
-/** Every this many looks, Engine's settings are read again whatever changed. */
-const READ_AGAIN_EVERY = 20;
+/**
+ * How often the key file is looked at; a full read runs only once it or the marker changed. Often,
+ * as a wake replaces the key of a server that ran on through the save, and the message that woke
+ * the workspace comes seconds later: a turn begun with the old key fails (core#2271).
+ */
+const LOOK_EVERY = Duration.seconds(2);
+/** After this many looks, a gateway or Engine that did not answer is asked again. */
+const ASK_AGAIN_AFTER = 15;
+/** After this many looks, Engine's settings are read again whatever changed. */
+const READ_AGAIN_AFTER = 300;
 
 export const make = Effect.fn("WorkspaceModelGateway.make")(function* (
   readRoute: Effect.Effect<EngineWorkerRoute | null>,
@@ -301,16 +307,13 @@ export const make = Effect.fn("WorkspaceModelGateway.make")(function* (
     while (true) {
       const seen = `${yield* stamp(markerFile)}|${yield* stamp(keyFile)}`;
       // A key Engine puts in changes the file; a gateway or Engine that didn't answer is asked again.
-      const due =
-        seen !== last ||
-        state === "models_unavailable" ||
-        state === "unknown" ||
-        looks >= READ_AGAIN_EVERY;
-      if (due) {
+      const unanswered = state === "models_unavailable" || state === "unknown";
+      if (seen !== last || looks >= (unanswered ? ASK_AGAIN_AFTER : READ_AGAIN_AFTER)) {
         state = seen.startsWith("none|") ? "off" : yield* sync;
         last = seen;
         looks = 0;
-      } else looks += 1;
+      }
+      looks += 1;
       yield* Effect.sleep(LOOK_EVERY);
     }
   });
