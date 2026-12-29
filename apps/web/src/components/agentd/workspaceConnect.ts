@@ -132,11 +132,13 @@ export async function connectWorkspaceMachine(input: {
     return old !== null && savedIds.has(old.routeId) ? [old] : [];
   });
   // A new host for the same environment (the old one is confirmed gone): its old route goes
-  // first, or pairing would refuse the new address.
+  // first, or pairing would refuse the new address. The environment of a workspace that took
+  // another identity stays, with its unsent text; what LibraOS revoked, the server's list removes.
   if (
     replaced.length === 0 &&
     input.previous !== null &&
     route !== null &&
+    input.previous.environmentId === route.environmentId &&
     input.previous.routeId !== route.routeId
   )
     await commands.removeRoute(input.previous);

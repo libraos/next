@@ -1237,10 +1237,12 @@ it("a Wake that registered the workspace again connects this app to it (core#226
   expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
 });
 
-it("unsent text in a Cloud chat stays when registering the workspace again fails, and when the retry moves it (core#2268)", async () => {
+it("unsent text in a Cloud chat stays when registering the workspace again fails, when the retry moves it, and when it gets a new identity (core#2268)", async () => {
   using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
   using _cloud = savedCloudWorkspace(CLOUD);
-  const [oldHost, failedHost, newHost] = ["a", "b", "c"].map((digit) => digit.repeat(32));
+  const [oldHost, failedHost, newHost, otherHost] = ["a", "b", "c", "d"].map((digit) =>
+    digit.repeat(32),
+  );
   const old = workspaceRoute(CLOUD, oldHost)!;
   // What the server answers after the failed try: the host it revoked, not the one saved here.
   const failed = [{ environmentId: CLOUD, relayHostId: failedHost }];
@@ -1274,24 +1276,50 @@ it("unsent text in a Cloud chat stays when registering the workspace again fails
   expect(await dropped.promise).toEqual(failed);
   expect(state()).toEqual({ draft: "Unsent notes", routes: [old.routeId] });
 
+  const reconnect = (
+    previous: typeof old,
+    { environmentId, routeId }: typeof old,
+    host: string,
+    replacedHostIds?: string[],
+  ) =>
+    connectWorkspaceMachine({
+      name: "cloud",
+      previous,
+      onSignIn: () => {},
+      commands: {
+        ...workspaceConnectCommands(ENVIRONMENT_ID, "cloud"),
+        machine: async () => ({
+          kind: "connected",
+          name: "cloud",
+          environmentId,
+          pairingUrl: `https://${host}.relay.invalid/pair#token=PAIRCODE123&relay=https%3A%2F%2Fconsole.example&host=${host}&hk=KEY&dt=lrd_x`,
+          ...(replacedHostIds === undefined ? {} : { replacedHostIds }),
+        }),
+        pair: () => saveRoute(environmentId, "Cloud", routeId, `https://${host}.relay.invalid`),
+      },
+    });
   const next = workspaceRoute(CLOUD, newHost)!;
-  const reconnected = await connectWorkspaceMachine({
-    name: "cloud",
-    previous: old,
-    onSignIn: () => {},
-    commands: {
-      ...workspaceConnectCommands(ENVIRONMENT_ID, "cloud"),
-      machine: async () => ({
-        kind: "connected",
-        name: "cloud",
-        environmentId: CLOUD,
-        pairingUrl: `https://${newHost}.relay.invalid/pair#token=PAIRCODE123&relay=https%3A%2F%2Fconsole.example&host=${newHost}&hk=KEY&dt=lrd_x`,
-        replacedHostIds: [oldHost!],
-      }),
-      pair: () => saveRoute(CLOUD, "Cloud", next.routeId, `https://${newHost}.relay.invalid`),
-    },
+  expect(await reconnect(old, next, newHost!, [oldHost!])).toEqual({
+    kind: "connected",
+    environmentId: CLOUD,
   });
-  expect(reconnected).toEqual({ kind: "connected", environmentId: CLOUD });
+  expect(state()).toEqual({ draft: "Unsent notes", routes: [next.routeId] });
+
+  // Another account's computer took its id: the server names no host to give up.
+  const renewed = EnvironmentId.make("environment-cloud-renewed");
+  await using _renewed = {
+    [Symbol.asyncDispose]: async () => {
+      markCloudMachine(CLOUD, "cloud");
+      await runAtomCommand(appAtomRegistry, environmentCatalog.remove, renewed, {
+        reportFailure: false,
+      });
+    },
+  };
+  expect(await reconnect(next, workspaceRoute(renewed, otherHost)!, otherHost!)).toEqual({
+    kind: "connected",
+    environmentId: renewed,
+  });
+  expect(readEnvironment(renewed)).not.toBeNull();
   expect(state()).toEqual({ draft: "Unsent notes", routes: [next.routeId] });
 });
 
