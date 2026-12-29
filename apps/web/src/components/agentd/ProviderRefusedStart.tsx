@@ -80,7 +80,7 @@ export function ProviderRefusedStart({
           An owner binds it here or in{" "}
           <Link
             to="/settings/workers"
-            search={{ machine: environmentId }}
+            search={{ machine: environmentId, taskMachine: true }}
             hash="worker-providers"
             className="underline"
           >

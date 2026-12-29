@@ -57,11 +57,16 @@ vi.mock("./AgentdIndicator", () => ({
 }));
 vi.mock("./WorkerPermissionMode", () => ({ WorkerPermissionModeRow: () => null }));
 vi.mock("./WorkerGatewaySettings", () => ({ WorkerGatewaySettings: () => null }));
-vi.mock("./WorkerProviderSettings", () => ({
-  WorkerProviderSettings: (props: { environmentId: string }) => (
-    <p>Providers of {props.environmentId}</p>
-  ),
-}));
+vi.mock("./WorkerProviderSettings", async () => {
+  const { SettingsSection } = await import("../settings/settingsLayout");
+  return {
+    WorkerProviderSettings: (props: { environmentId: string }) => (
+      <SettingsSection id="worker-providers" title="Worker providers">
+        <p>Providers of {props.environmentId}</p>
+      </SettingsSection>
+    ),
+  };
+});
 vi.mock("./LocalWorkerLimitRow", () => ({ LocalWorkerLimitRow: () => null }));
 vi.mock("./RunTasksOnSetting", () => ({
   RunTasksOnSetting: () => null,
@@ -108,13 +113,28 @@ it("manages Cloud Workers in Settings → Workers without the LibraOS Engine pag
   expect(screen.container.querySelector('a[href*="agentd-cloud"]')).toBeNull();
 });
 
-it("shows the providers of the machine the link names, else the primary one's", async () => {
+it.each([
+  ["a plain Workers URL", "/settings/workers", null, environmentId],
+  // Settings keeps the machine chosen on another page in the URL.
+  [
+    "the sidebar entry with another machine selected",
+    "/settings/workers?machine=second-machine",
+    "second-machine",
+    environmentId,
+  ],
+  [
+    "a refused start's link",
+    "/settings/workers?machine=second-machine&taskMachine=true#worker-providers",
+    "second-machine",
+    "second-machine",
+  ],
+])("%s shows the right machine's providers", async (_name, url, machine, shown) => {
   setup();
-  await using screen = await render(<WorkersSettings />, { router: "/settings/workers" });
-  await expect.element(page.getByText("Providers of environment-workers")).toBeVisible();
-  state.scope = { kind: "environment", environmentId: "second-machine" };
-  await screen.rerender(<WorkersSettings />);
-  await expect.element(page.getByText("Providers of second-machine")).toBeVisible();
+  if (machine !== null) state.scope = { kind: "environment", environmentId: machine };
+  await using screen = await render(<WorkersSettings />, { router: url });
+  // The page takes its target out of the URL once it is shown.
+  await vi.waitFor(() => expect(screen.router?.state.location.hash).toBe(""));
+  await expect.element(page.getByText(`Providers of ${shown}`)).toBeVisible();
 });
 
 it("sets up Cloud Workers right in Settings → Workers", async () => {

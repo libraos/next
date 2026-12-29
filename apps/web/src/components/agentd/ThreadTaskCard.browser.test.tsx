@@ -331,7 +331,7 @@ it("shows each start Engine refuses in plain words, with its action and no raw t
         .element(screen.getByRole("link", { name: "Settings → Workers" }))
         .toHaveAttribute(
           "href",
-          `/settings/workers?machine=${threadRef.environmentId}#worker-providers`,
+          `/settings/workers?machine=${threadRef.environmentId}&taskMachine=true#worker-providers`,
         );
   }
 });

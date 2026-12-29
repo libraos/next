@@ -93,7 +93,7 @@ it("names the missing provider, binds it in place, and starts the same task agai
     .toBeVisible();
   expect(
     screen.container.querySelector(
-      `a[href="/settings/workers?machine=${environmentId}#worker-providers"]`,
+      `a[href="/settings/workers?machine=${environmentId}&taskMachine=true#worker-providers"]`,
     ),
   ).not.toBeNull();
 

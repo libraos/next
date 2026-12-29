@@ -1,6 +1,6 @@
 import { AgentdDefaultBudget, DEFAULT_AGENTD_BUDGET } from "@t3tools/contracts/settings";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { useId, useState } from "react";
@@ -36,15 +36,17 @@ import { budgetDollars } from "./startTask.logic";
 const validBudget = Schema.is(AgentdDefaultBudget);
 
 /**
- * Settings → Workers: every worker choice, read by Hand to a worker for its defaults. For the machine
- * the Settings scope names, else the primary one.
+ * Settings → Workers: every worker choice, read by Hand to a worker for its defaults. For the
+ * primary machine, or the one a refused start's link names.
  */
 export function WorkersSettings() {
   const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const scope = useOptionalSettingsScope()?.scope;
+  // Settings keeps `machine` from page to page, so only the link's own parameter makes it count here.
+  const fromTask = useSearch({ strict: false }).taskMachine === true;
   const scopedEnvironmentId =
-    scope === undefined || scope.kind === "all" || scope.kind === "unavailable"
+    !fromTask || scope === undefined || scope.kind === "all" || scope.kind === "unavailable"
       ? null
       : scope.environmentId;
   const environmentId = scopedEnvironmentId ?? primaryEnvironmentId;

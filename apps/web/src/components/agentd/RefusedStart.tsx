@@ -64,7 +64,7 @@ export function RefusedStartReason({
           The model provider this task uses isn’t set up. Set it up in{" "}
           <Link
             to="/settings/workers"
-            search={{ machine: environmentId }}
+            search={{ machine: environmentId, taskMachine: true }}
             hash="worker-providers"
             className="underline"
           >

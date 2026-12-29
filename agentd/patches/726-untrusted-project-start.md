@@ -37,6 +37,7 @@
 - `apps/web/src/components/chat/useThreadLifecycle.browser.test.tsx`: pass that action.
 - `apps/web/src/components/chat/ThreadDetailsAgentdWorkers.tsx`: open a worker's row through the shared helper, so it is shown in a pop-out too.
 - `apps/web/src/components/chat/useTimelineFollow.ts`: `releaseFollow`, so the timeline stays on the card it was led to.
+- `apps/web/src/components/settings/settingsLayout.tsx`: taking a shown target out of the URL keeps the page's own parameters, as a refused start's link has both.
 - `apps/web/src/components/ChatView.tsx`: make that action from the thread's refused tasks and its timeline.
 - `apps/web/src/components/onboarding/WelcomePage.tsx`: ask for trust once after a project is added.
 - `apps/web/src/hooks/useNewProject.ts`: ask for trust once after a project is added.
@@ -78,4 +79,4 @@
 
 A task refused at start becomes one turn in its thread, so the agent learns that nothing has started, and a mark on the thread, so every client shows it as waiting for the person until the task starts. Engine stays the authority: the mark is written from its answer alone and goes when it says otherwise. Trust and start trusts the folder and starts the clicked task alone; the others are Engine's to start, or their own card's. Next writes Claude Code's trust itself for an Engine without `checkout_add`; one that has it also gets the checkout of an added project registered, once the person trusts it.
 
-Settings → Workers follows the machine the Settings scope names (`?machine=`, which Settings already had), and the primary one without it, so a refusal's link opens the settings of the task's own machine. A pop-out can't take the row to show from the URL, which is the main window's: `backgroundTaskReveal.ts` keeps it by thread, and also holds a Details pressed before the thread's tasks are known until they arrive. None of this reads anything more from Engine.
+Settings → Workers shows the primary machine, except from a refusal's link, which opens the settings of the task's own machine: Settings keeps `?machine=` from page to page, so the link adds `taskMachine`, which only this page reads. A pop-out can't take the row to show from the URL, which is the main window's: `backgroundTaskReveal.ts` keeps each request by thread, and also holds a Details pressed before the thread's tasks are known until they arrive. A request is used once: it goes when its row is shown, when the panel closes or the person leaves the thread or its window, and when the synced thread has no such task. None of this reads anything more from Engine.
