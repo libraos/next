@@ -36,6 +36,7 @@ relay". Source strings outside catalogs (literal names, server messages) are not
 
 - The `t3` command, `T3CODE_*` variables, `t3code.*` storage keys and telemetry attributes, the `t3code://` and
   `t3-thread://` link schemes, the `t3-code` theme id and the `hermes mcp login t3code` server name are unchanged.
+  The server name changed later: `mcp-server-name-in-setup.md`.
 - `T3_PROJECT_FILE_SCHEMA_URL` (`https://t3.codes/schema/t3.json`) is an id written into users' t3.json files.
 
 ## Windows
