@@ -6,7 +6,9 @@ const path = require("node:path");
 const appConfig = fs.readFileSync(path.join(__dirname, "app.config.ts"), "utf8");
 const version =
   process.env.T3CODE_MOBILE_VERSION ??
-  appConfig.match(/^ {2}version: repoEnv\.T3CODE_MOBILE_VERSION \?\? "([^"]+)"/m)?.[1];
+  appConfig.match(/^ {2}version: repoEnv\.T3CODE_MOBILE_VERSION \?\? "([^"]+)"/m)?.[1] ??
+  // The app follows the desktop release (app.config.ts), so no version is written there.
+  require("../desktop/package.json").version;
 const majorVersion = version?.match(/^(\d+)\./)?.[1];
 if (!majorVersion) {
   throw new Error("fingerprint.config.js could not read the app version from app.config.ts");

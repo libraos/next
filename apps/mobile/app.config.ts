@@ -1,5 +1,6 @@
 import type { ExpoConfig } from "expo/config";
 
+import desktopPackage from "../desktop/package.json";
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { HOSTED_RELAY_ENABLED } from "../../packages/shared/src/hostedRelay.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
@@ -245,7 +246,8 @@ const config: ExpoConfig = {
   slug: "libraos-next",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.6.3",
+  // Store builds follow the desktop release unless T3CODE_MOBILE_VERSION pins a version.
+  version: repoEnv.T3CODE_MOBILE_VERSION ?? desktopPackage.version,
   runtimeVersion: {
     // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
     policy: runtimeVersionPolicy,
