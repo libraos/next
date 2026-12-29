@@ -8,14 +8,14 @@ What a reader of the code would not guess:
 - **The server inside can be of any version**, since it isn't asked. Its relay status (`removed`, close codes 4401 and 4403) says the same, but it is written by the running server, can be from before a new registration, and an older one lacks it. Connect puts this app's version inside first, as before. The one case it can't: a chat runs there on a server from before core#2138. Then nothing is changed, the answer says that a chat is running on an older LibraOS Next and to connect once it ends, and that Connect registers it again.
 - **The environment ID, the chats and the folder copies stay**, as do code pairings inside and the key of the workspace's own gateway. The LibraOS key the ended sign-in had made was revoked with it, so a workspace that ran on it gets a new one and its server starts again. A key the person set stays.
 - **The old host's address is given up last.** An app that drops the only address of an environment also drops the unsent text in its chats. So the record names the hosts it was before (`replacedHostIds`), Connect answers them, and the app adds the new address before it removes theirs. Only an address this app already saved for that workspace lets the new one in. Disconnect and Remove give all of them up.
-- **A try that fails before anything changed inside leaves the kept registration as it was**, so the next Connect tries again. The new sign-in is ended apart from it.
+- **A failed try is not a Disconnect.** A host revoked under the workspace's name takes its addresses out of the app, so the new registration is kept under a key of its own (as a removed workspace's is) until it is in use. Whatever fails before that, or a restart, revokes the new host alone; the old record stays with its address and is marked `dropped`. The mark is what the next Connect or wake goes by, since the server inside may already hold the failed try's host. Only a workspace that had to take another identity gives the old record up, and its address then stays in the app.
 - **Another person's or team's registration is never touched**: the checks of a reused registration (account, team, Console, host, environment, host key) come first.
 - **The phone apps need nothing.** They reach a workspace through the account's list by its environment ID, and only the desktop app beside LibraOS Engine connects one.
 
 Ours, no upstream file changes:
 
 - `apps/server/src/agentd/AgentdWorkspaceSessions.ts`: the check and the new registration on Connect and on a wake.
-- `apps/server/src/agentd/workspaceRelay.ts`: `registrationDropped`, `replacedHostIds` and every route of a record.
+- `apps/server/src/agentd/workspaceRelay.ts`: `registrationDropped`, `replacedHostIds`, `dropped` and every route of a record.
 - `apps/server/src/agentd/AgentdWorkspaceSessions.test.ts`: the cases above; the fake inside asks the test relay for its pairing link, as the real one does.
 - `apps/server/src/agentd/relay/testRelay.ts`: ends a sign-in as an admin does, and signs in again.
 - `packages/contracts/src/agentd.ts`: `replacedHostIds` on Connect's answer, `registeredAgain` on a wake's. Both optional, so an older app or server goes on as before.

@@ -52,6 +52,8 @@ export const WorkspaceHostRecord = Schema.Struct({
   hostKey: Schema.optionalKey(Schema.String),
   /** The hosts it was before, which LibraOS dropped: an app may still have the workspace saved there. */
   replacedHostIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** LibraOS dropped this host, and a new registration was begun: until one is in use, this stays. */
+  dropped: Schema.optionalKey(Schema.Boolean),
   environmentId: Schema.String,
   refreshToken: Schema.String,
   accessToken: Schema.String,

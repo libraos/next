@@ -407,6 +407,7 @@ process.stdin.on("end", async () => {
     const grant = JSON.parse(stdin.split("\\n").find((line) => line.startsWith("{")));
     if (scenario === "adopt_fails") { process.stderr.write("cannot keep " + grant.hostToken + "\\n"); process.exit(1); }
     fs.writeFileSync("adopted", JSON.stringify(grant));
+    if (scenario === "adopt_unanswered") process.exit(1);
     console.log(JSON.stringify({ adopted: true, hostId: "h" }));
   } else if (stdin.includes("relay workspace gateway")) {
     const handed = JSON.parse(stdin.split("\\n").find((line) => line.startsWith("{")));
@@ -3168,11 +3169,138 @@ describe("AgentdWorkspaceSessions machine", () => {
         // The one that may have been made is revoked; the workspace isn't disconnected for it.
         expect(consoleRelay.activeHosts()).toEqual([]);
         expect(consoleRelay.signedOut(`${TEST_MINTED_SIGN_IN_TOKEN}-2`)).toBe(true);
-        expect(record(secrets)).toEqual(kept);
+        expect(record(secrets)).toEqual({ ...kept, dropped: true });
         expect(yield* routes()).toMatchObject({ routes: [] });
         consoleRelay.answerRegistration(null);
         expect(yield* run("connect")).toMatchObject({ kind: "connected" });
         expect(consoleRelay.activeHosts()).toHaveLength(1);
+      }).pipe(Effect.scoped),
+  );
+
+  /** From the next registration on, the workspace does this. */
+  const failOnceRegistered = (
+    machine: Effect.Success<ReturnType<typeof machines>>,
+    scenario: string,
+  ) =>
+    machine.consoleRelay.onRegistration(() =>
+      NodeFS.writeFileSync(NodePath.join(machine.home, "scenario"), scenario),
+    );
+  /** The routes the app is told to drop. */
+  const routesOf = (answer: AgentdWorkspaceMachine) =>
+    answer.kind === "routes" ? answer.routes : null;
+
+  it.effect.each([
+    { on: "company gateway", how: "connect", fails: "adopt_unanswered" },
+    { on: "company gateway", how: "wake", fails: "marker_fails" },
+    { on: "company gateway", how: "wake", fails: "new_version_fails" },
+    { on: "LibraOS", how: "connect", fails: "new_version_fails" },
+  ] as const)(
+    "a new registration that fails inside on $how ($fails, $on) never drops the saved address, and the next try replaces it (core#2268)",
+    ({ on, how, fails }) =>
+      Effect.gen(function* () {
+        const machine = yield* connectedCloud(on, { workers: "missing" });
+        const { run, wake, consoleRelay, secrets, home, routes } = machine;
+        signInAgain(machine);
+        failOnceRegistered(machine, fails);
+        yield* how === "wake" ? wake() : run("connect");
+        const failed = consoleRelay.registrations.length;
+        expect(failed).toBe(2);
+        // Only the new registration is revoked: the app still has the workspace under the old one,
+        // and dropping its last address would drop the unsent text of its chats too.
+        expect(consoleRelay.activeHosts()).toEqual([]);
+        expect(routesOf(yield* routes())).not.toContainEqual(ROUTE);
+        expect(record(secrets)).toMatchObject({ hostId: TEST_HOST_ID, revoke: "none" });
+        expect(yield* run("status", false)).toEqual({
+          kind: "status",
+          name: "dev",
+          environmentId: "env-ws",
+          relayHostId: TEST_HOST_ID,
+        });
+
+        consoleRelay.onRegistration(() => {});
+        NodeFS.rmSync(NodePath.join(home, "scenario"), { force: true });
+        const again = yield* how === "wake" ? wake() : run("connect");
+        if (how === "wake") expect(again).toMatchObject({ registeredAgain: true });
+        // The app adds the new address first, then drops the one it has.
+        expect(yield* run("connect")).toMatchObject({
+          kind: "connected",
+          environmentId: "env-ws",
+          replacedHostIds: [TEST_HOST_ID],
+        });
+        expect(consoleRelay.registrations).toHaveLength(failed + 1);
+        expect(consoleRelay.activeHosts()).toHaveLength(1);
+        expect(routesOf(yield* routes())).not.toContainEqual(ROUTE);
+        if (on === "LibraOS") {
+          // Also Engine's workers inside are off the key that went with the failed try.
+          const key = NodeFS.readFileSync(NodePath.join(home, "gateway-key"), "utf8");
+          expect(NodeFS.readFileSync(NodePath.join(home, "workers-key"), "utf8")).toBe(key);
+          expect(consoleRelay.gatewayKeys().filter(({ revoked }) => !revoked)).toHaveLength(1);
+        }
+        // Disconnect is the person's own word: then the old address goes too.
+        expect((yield* run("disconnect")).kind).toBe("disconnected");
+        expect(routesOf(yield* routes())).toContainEqual(ROUTE);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each([0, 1, 2, 3, 4, 5, 6])(
+    "a restart after write %i of a new registration never drops the saved address, and the next Connect goes on (core#2268)",
+    (crashAfter) =>
+      Effect.gen(function* () {
+        const machine = yield* connectedCloud("company gateway");
+        const { run, consoleRelay, secrets, home, restart, recordWrites, crash } = machine;
+        signInAgain(machine);
+        const adopted = NodePath.join(home, "adopted");
+        const before = NodeFS.readFileSync(adopted, "utf8");
+        const stop = recordWrites();
+        expect((yield* run("connect")).kind).toBe("connected");
+        const writes = stop();
+        const [made] = consoleRelay.activeHosts();
+        // Mark the kept record, write the new one and its index entry, name its host there, move it
+        // to the workspace's name, delete the first copy and its index entry.
+        expect(writes).toHaveLength(7);
+        yield* crash();
+        secrets.clear();
+        for (const [key, value] of writes[crashAfter]!) secrets.set(key, value);
+        // The workspace is handed the new host only once a record names it.
+        const named = [...secrets.values()].some((value) =>
+          new TextDecoder().decode(value).includes(made!.id),
+        );
+        if (!named) NodeFS.writeFileSync(adopted, before);
+
+        const restarted = yield* restart();
+        yield* restarted.run("status", false);
+        yield* TestClock.adjust("2 seconds");
+        yield* retryAt(restarted.run, "1 second");
+        expect(routesOf(yield* restarted.routes())).not.toContainEqual(ROUTE);
+        expect(yield* restarted.run("connect")).toMatchObject({
+          kind: "connected",
+          environmentId: "env-ws",
+          replacedHostIds: [TEST_HOST_ID],
+        });
+        expect(routesOf(yield* restarted.routes())).not.toContainEqual(ROUTE);
+        expect(consoleRelay.activeHosts()).toHaveLength(1);
+        expect(retiredKeys(secrets)).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "a dropped workspace whose id another account's computer took keeps its saved address when the new registration fails (core#2268)",
+    () =>
+      Effect.gen(function* () {
+        const machine = yield* connectedCloud("company gateway");
+        const { run, consoleRelay, home, routes } = machine;
+        signInAgain(machine);
+        consoleRelay.addComputer({ environmentId: "env-ws", hostKey: "OTHER", listed: false });
+        failOnceRegistered(machine, "adopt_unanswered");
+        expect((yield* run("connect")).kind).toBe("error");
+        expect(routesOf(yield* routes())).not.toContainEqual(ROUTE);
+        consoleRelay.onRegistration(() => {});
+        NodeFS.rmSync(NodePath.join(home, "scenario"));
+        expect(yield* run("connect")).toMatchObject({
+          kind: "connected",
+          environmentId: "env-new-1",
+        });
+        expect(routesOf(yield* routes())).not.toContainEqual(ROUTE);
       }).pipe(Effect.scoped),
   );
 

@@ -6,6 +6,8 @@ import {
   BearerConnectionProfile,
   BearerConnectionRegistration,
   BearerConnectionTarget,
+  connectionRouteId,
+  connectionRoutes,
 } from "@t3tools/client-runtime/connection";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -83,6 +85,12 @@ import { useCloudGatewayStore } from "./agentd/cloudGateway";
 import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
 import { dictatedSend, useCloudWakeStore, watchQueuedSend } from "./agentd/cloudWake";
 import { keepFolderAnswer, settleFolderPlan } from "./agentd/folderSync";
+import { AgentdWorkspaceRoutesCleanup } from "./agentd/AgentdWorkspaceRoutesCleanup";
+import {
+  connectWorkspaceMachine,
+  workspaceConnectCommands,
+  workspaceRoute,
+} from "./agentd/workspaceConnect";
 import { setGitHubSignIn } from "./agentd/workspaceGitHub";
 
 // Machines a test took offline, as a saved workspace's is: its session ends and connecting fails.
@@ -655,23 +663,37 @@ const widgetIdentity = {
 } as const;
 const widget = { id: WIDGET, title: "widget", repositoryIdentity: widgetIdentity };
 
-/** Adds a machine served by the same fake socket, and waits for it to connect. */
-async function addMachine(environmentId: EnvironmentId, label: string) {
-  const base = { environmentId, label, connectionId: "in-memory-test" };
-  const registered = await runAtomCommand(
+/** Saves a route to a machine, as pairing does: the first one adds the machine. */
+const saveRoute = (
+  environmentId: EnvironmentId,
+  label: string,
+  connectionId: string,
+  origin = window.location.origin,
+) => {
+  const base = { environmentId, label, connectionId };
+  return runAtomCommand(
     appAtomRegistry,
     environmentCatalog.register,
     new BearerConnectionRegistration({
       target: new BearerConnectionTarget(base),
       profile: new BearerConnectionProfile({
         ...base,
-        httpBaseUrl: window.location.origin,
-        wsBaseUrl: window.location.origin.replace(/^http/, "ws"),
+        httpBaseUrl: origin,
+        wsBaseUrl: origin.replace(/^http/, "ws"),
       }),
       credential: new BearerConnectionCredential({ token: "fake-test-only" }),
     }),
     { reportFailure: false },
   );
+};
+
+/** Adds a machine served by the same fake socket, and waits for it to connect. */
+async function addMachine(
+  environmentId: EnvironmentId,
+  label: string,
+  connectionId = "in-memory-test",
+) {
+  const registered = await saveRoute(environmentId, label, connectionId);
   expect(registered._tag).toBe("Success");
   await vi.waitFor(() =>
     expect(readEnvironment(environmentId)?.connection.phase).toBe("connected"),
@@ -1126,12 +1148,14 @@ function hostSessions() {
 async function mountSavedThread({
   label = "Cloud",
   machine = CLOUD,
+  connectionId,
   beforeMachine = () => {},
   whileConnected = async () => {},
   goesOffline = true,
 }: {
   readonly label?: string;
   readonly machine?: EnvironmentId;
+  readonly connectionId?: string | undefined;
   readonly beforeMachine?: () => void;
   readonly whileConnected?: () => Promise<void>;
   readonly goesOffline?: boolean;
@@ -1151,7 +1175,7 @@ async function mountSavedThread({
     expect(readEnvironmentScope(ENVIRONMENT_ID, AuthOrchestrationOperateScope)).toBe(true),
   );
   beforeMachine();
-  stack.use(await addMachine(machine, label));
+  stack.use(await addMachine(machine, label, connectionId));
   await expect.element(page.getByText("Answer 0 for thread-on-cloud.")).toBeVisible();
   await whileConnected();
   if (!goesOffline) return Object.assign(stack.move(), { router });
@@ -1211,6 +1235,64 @@ it("a Wake that registered the workspace again connects this app to it (core#226
   await vi.waitFor(() => expect(asked).toEqual([{ name: "cloud", action: "connect" }]));
   await vi.waitFor(() => expect(useCloudWakeStore.getState().wakes).toEqual({}));
   expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
+});
+
+it("unsent text in a Cloud chat stays when registering the workspace again fails, and when the retry moves it (core#2268)", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using _cloud = savedCloudWorkspace(CLOUD);
+  const [oldHost, failedHost, newHost] = ["a", "b", "c"].map((digit) => digit.repeat(32));
+  const old = workspaceRoute(CLOUD, oldHost)!;
+  // What the server answers after the failed try: the host it revoked, not the one saved here.
+  const failed = [{ environmentId: CLOUD, relayHostId: failedHost }];
+  const dropped = Promise.withResolvers<unknown>();
+  using _machine = answerRpc(
+    WS_METHODS.agentdWorkspaceMachine,
+    (input: { action: string; removed?: unknown }) =>
+      Effect.sync(() => {
+        if (input.action !== "routes")
+          return { kind: "status", name: "cloud", environmentId: null };
+        if (input.removed !== undefined) dropped.resolve(input.removed);
+        return { kind: "routes", routes: input.removed ? [] : failed, pending: false };
+      }),
+  );
+  await using _app = await mountSavedThread({ connectionId: old.routeId });
+  const thread = scopeThreadRef(CLOUD, SAVED_THREAD.id);
+  await act(() => useComposerDraftStore.getState().setPrompt(thread, "Unsent notes"));
+  const state = () => ({
+    draft: useComposerDraftStore.getState().getComposerDraft(thread)?.prompt,
+    routes: connectionRoutes(readEnvironment(CLOUD)!.entry).map(({ target }) =>
+      connectionRouteId(target),
+    ),
+  });
+
+  using _bridge = stubGlobal("desktopBridge", { getClientPlatform: () => "linux" });
+  await using _cleanup = await render(
+    <AppAtomRegistryProvider>
+      <AgentdWorkspaceRoutesCleanup />
+    </AppAtomRegistryProvider>,
+  );
+  expect(await dropped.promise).toEqual(failed);
+  expect(state()).toEqual({ draft: "Unsent notes", routes: [old.routeId] });
+
+  const next = workspaceRoute(CLOUD, newHost)!;
+  const reconnected = await connectWorkspaceMachine({
+    name: "cloud",
+    previous: old,
+    onSignIn: () => {},
+    commands: {
+      ...workspaceConnectCommands(ENVIRONMENT_ID, "cloud"),
+      machine: async () => ({
+        kind: "connected",
+        name: "cloud",
+        environmentId: CLOUD,
+        pairingUrl: `https://${newHost}.relay.invalid/pair#token=PAIRCODE123&relay=https%3A%2F%2Fconsole.example&host=${newHost}&hk=KEY&dt=lrd_x`,
+        replacedHostIds: [oldHost!],
+      }),
+      pair: () => saveRoute(CLOUD, "Cloud", next.routeId, `https://${newHost}.relay.invalid`),
+    },
+  });
+  expect(reconnected).toEqual({ kind: "connected", environmentId: CLOUD });
+  expect(state()).toEqual({ draft: "Unsent notes", routes: [next.routeId] });
 });
 
 it("Retry now wakes a Cloud workspace the gateway saved since the list was read", async () => {
