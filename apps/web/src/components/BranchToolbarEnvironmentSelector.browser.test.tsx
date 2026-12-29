@@ -11,7 +11,7 @@ vi.mock(import("~/state/server"), async (importOriginal) => {
   const { Atom } = await import("effect/reactivity");
   return {
     // Modules the selector reaches build their atoms from these as they load.
-    ...(await importOriginal()),
+    ...(await importOriginal<typeof import("~/state/server")>()),
     primaryServerKeybindingsAtom: Atom.make([
       {
         command: "thread.pin",
@@ -29,7 +29,7 @@ vi.mock(import("~/state/server"), async (importOriginal) => {
 });
 
 vi.mock(import("~/connection/catalog"), async (importOriginal) => {
-  const original = await importOriginal();
+  const original = await importOriginal<typeof import("~/connection/catalog")>();
   return {
     ...original,
     environmentCatalog: { ...original.environmentCatalog, setPinned: {} },
