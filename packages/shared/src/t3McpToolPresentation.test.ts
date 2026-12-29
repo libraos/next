@@ -47,6 +47,8 @@ describe("resolveT3McpToolPresentation", () => {
   it("resolves the legacy t3_-prefixed names that stored history still carries", () => {
     for (const legacy of [
       "agentd-next-c26f2f1fb6fbbcc2_worktree_status",
+      "agentd-next-d4ecfe87-382d-47a5-80cc-e86859fc985e_worktree_status",
+      "agentd-next-thread_opencode2-adapter_worktree_status",
       "mcp__t3-code__t3_thread_list",
       "t3-code-direct.t3_thread_wait",
       "t3_project_read",
@@ -88,7 +90,29 @@ describe("normalizeLegacyAppMcpAllowedTool", () => {
   });
 });
 
+describe("a person's server with a numbered name", () => {
+  it.each([
+    "libraos-next-2_thread_list",
+    "agentd-next-2_thread_list",
+    "mcp__libraos-next-2__queue",
+  ])("does not present %s as the app's tool", (name) => {
+    expect(resolveT3McpToolPresentation(name)).toBeNull();
+  });
+
+  it("still presents a thread server's tool", () => {
+    expect(resolveT3McpToolPresentation("libraos-next-c26f2f1fb6fbbcc2_thread_list")).toEqual(
+      resolveT3McpToolPresentation("mcp__libraos-next__thread_list"),
+    );
+  });
+});
+
 describe("normalizeLegacyAppMcpToolList", () => {
+  it("keeps the sign of Pi's added and removed tools", () => {
+    expect(
+      normalizeLegacyAppMcpToolList("-mcp__agentd-next__delegate_task,+mcp__t3-code__t3_queue"),
+    ).toBe("-mcp__libraos-next__delegate_task,+mcp__libraos-next__queue");
+  });
+
   it("rewrites the earlier names inside a launch argument's list and nothing else", () => {
     expect(
       normalizeLegacyAppMcpToolList(

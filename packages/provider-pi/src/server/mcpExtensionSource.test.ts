@@ -423,6 +423,54 @@ describe("Pi MCP tool exposure", () => {
     );
   });
 
+  it.each(["mcp__agentd-next__", "mcp__t3-code__t3_"])(
+    "honours the tool choices a session recorded under %s",
+    async (earlier) => {
+      const publicTools = ["orchestrator_capabilities", "delegate_task", "task_status"].map(
+        (name) => `mcp__libraos-next__${name}`,
+      );
+      const event = { systemPrompt: "" };
+      const beforeRename = [
+        {
+          toolsAdded: ["read", `${earlier}orchestrator_capabilities`, `${earlier}delegate_task`],
+        },
+        { toolsAdded: [`${earlier}task_status`], toolsRemoved: [`${earlier}delegate_task`] },
+      ];
+      const start = async (records: Parameters<typeof bridge.setSessionRecords>[0]) => {
+        bridge.setSessionRecords(records);
+        // Pi switches on every tool the record does not name, so all the renamed ones.
+        bridge.restoreActiveTools(["read", ...publicTools]);
+        await bridge.handlers.get("session_start")!(event, discoveryContext);
+        const onStart = bridge.getActiveTools();
+        bridge.restoreActiveTools(["read", ...publicTools]);
+        await bridge.handlers.get("session_tree")!(event, discoveryContext);
+        assert.sameMembers([...bridge.getActiveTools()], [...onStart]);
+        return publicTools.filter((name) => onStart.includes(name));
+      };
+      const bridge = await loadMcpBridge({
+        modern: true,
+        toolSearchAvailable: true,
+        activatesOnRegistration: true,
+      });
+      const withoutDelegate = publicTools.filter((name) => !name.endsWith("delegate_task"));
+      assert.deepEqual(await start(beforeRename), withoutDelegate, "first start after the rename");
+      const late = await bridge.callModelTool("mcp__libraos_next__delegate_task", {});
+      assert.isTrue(late.isError, "the alias runs a tool the session switched off");
+
+      // The first run under the new name records the old names as removed; that is not a choice.
+      const renamed = {
+        toolsAdded: withoutDelegate,
+        toolsRemoved: [`${earlier}orchestrator_capabilities`, `${earlier}task_status`],
+      };
+      assert.deepEqual(await start([...beforeRename, renamed]), withoutDelegate, "next start");
+      assert.deepEqual(
+        await start([...beforeRename, renamed, { toolsAdded: [publicTools[1]!] }]),
+        publicTools,
+        "switched on again under the new name",
+      );
+    },
+  );
+
   it.each(["legacy Pi", "disabled tool search"])(
     "keeps tool execution available with %s",
     async (mode) => {

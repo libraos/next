@@ -810,6 +810,36 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     if (added.length > 0 || kept.length !== loaded.length) pi.setActiveTools([...kept, ...added]);
   };
 
+  // Pi keeps a tool off when the session's record switched it off, but matches the record by name. A
+  // choice recorded under an earlier server name, before the first record under this one, still holds.
+  const keepEarlierToolsOff = (ctx: Pick<ExtensionContext, "sessionManager">) => {
+    const publicPrefix = "mcp__libraos-next__";
+    const isOn = new Map<string, boolean>();
+    let renamed = false;
+    for (const entry of ctx.sessionManager.getBranch()) {
+      if (entry.type !== "message" || entry.message.role !== "system") continue;
+      const removed = entry.message.toolsRemoved ?? [];
+      const added = entry.message.toolsAdded ?? [];
+      renamed ||= [...removed, ...added].some((tool) => tool.name.startsWith(publicPrefix));
+      for (const [tools, on] of [
+        [removed, false],
+        [added, true],
+      ] as const) {
+        for (const tool of tools) {
+          if (tool.name.startsWith(publicPrefix)) isOn.delete(tool.name.slice(publicPrefix.length));
+          const earlier = /^mcp__(?:agentd-next|t3-code)__(?:t3_)?(.+)$/.exec(tool.name)?.[1];
+          if (!renamed && earlier !== undefined) isOn.set(earlier, on);
+        }
+      }
+    }
+    const current = pi.getActiveTools();
+    const kept = current.filter(
+      (name) =>
+        !name.startsWith(publicPrefix) || isOn.get(name.slice(publicPrefix.length)) !== false,
+    );
+    if (kept.length !== current.length) pi.setActiveTools(kept);
+  };
+
   // Pi runs a message's tool calls after message_end handlers replace it.
   pi.on("message_end", (event) => {
     const message = event.message;
@@ -828,7 +858,10 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   });
 
   // Tree navigation restores its saved loadout after session_start.
-  pi.on("session_tree", (_event, ctx) => reconcileDiscovery(ctx));
+  pi.on("session_tree", (_event, ctx) => {
+    keepEarlierToolsOff(ctx);
+    reconcileDiscovery(ctx);
+  });
   pi.on("model_select", (_event, ctx) => reconcileDiscovery(ctx));
   pi.on("session_start", async (_event, ctx) => {
     // T3 selects the thread's model over RPC after session_start. Eager tools
@@ -840,6 +873,8 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       const message = error instanceof Error ? error.message : String(error);
       ctx.ui.notify(`libraos-next MCP unavailable: ${message}`, "warning");
     }
+    keepEarlierToolsOff(ctx);
+    reconcileDiscovery();
   });
 
   // Keep guidance in the system prompt so leading slash commands still expand.

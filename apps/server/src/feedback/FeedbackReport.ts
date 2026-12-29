@@ -1,5 +1,8 @@
 import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts/agentFeedback";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import {
+  isOpenCodeThreadToolName,
+  resolveT3McpToolId,
+} from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
@@ -254,8 +257,8 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
   if (toolNames.includes(tool)) return tool;
   const currentTool = tool.replace(/^t3_/, "");
   if (currentTool !== tool && toolNames.includes(currentTool)) return currentTool;
-  // OpenCode 2 prefixes tools with `libraos-next-<thread>_`, underscores and all: the longest name wins.
-  if (!/^(?:(?:libraos|agentd)-next|t3-code)-/iu.test(name)) return undefined;
+  // OpenCode 2 prefixes tools with the thread's server name; earlier ones hold underscores, so the longest name wins.
+  if (!isOpenCodeThreadToolName(name)) return undefined;
   return toolNames
     .filter((candidate) => name.endsWith(`_${candidate}`))
     .toSorted((a, b) => b.length - a.length)[0];

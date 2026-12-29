@@ -120,6 +120,20 @@ describe("AcpMcpOverAcpBridge", () => {
     }),
   );
 
+  it.effect.each(["libraos-next", "agentd-next", "t3-code"])(
+    "serves the server id %s",
+    (serverId) =>
+      Effect.gen(function* () {
+        const bridge = yield* makeAcpMcpOverAcpBridge({
+          endpoint: "http://127.0.0.1:1/mcp",
+          authorization: "Bearer bridge-test",
+          allocateConnectionId: Effect.succeed("connection-1"),
+          fetchImplementation: () => Promise.reject(new Error("unused")),
+        });
+        expect(yield* bridge.connect({ serverId })).toEqual({ connectionId: "connection-1" });
+      }),
+  );
+
   it.effect("aborts an in-flight HTTP request when the ACP call is interrupted", () =>
     Effect.gen(function* () {
       const started = Promise.withResolvers<AbortSignal>();

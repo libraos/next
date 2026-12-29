@@ -132,7 +132,7 @@ const ev = (
 });
 
 const externalMcpRules = [
-  rule(`${APP_MCP_SERVER_NAME}-*`, "*", "deny"),
+  rule(`${APP_MCP_SERVER_NAME}-????????????????_*`, "*", "deny"),
   rule(`${PREVIOUS_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
   rule(`${LEGACY_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
   rule(`${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2_*`, "*", "allow"),
@@ -4175,6 +4175,22 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       }),
   );
 
+  it("denies other threads' app servers but not a person's server with a numbered name", () => {
+    // OpenCode's rule match: `*` is any text, `?` one character, and the last match wins.
+    const effect = (action: string) =>
+      externalMcpRules.findLast((entry) =>
+        new RegExp(`^${entry.action.replaceAll("*", ".*").replaceAll("?", ".")}$`, "s").test(
+          action,
+        ),
+      )?.effect;
+    assert.equal(effect(`${APP_MCP_SERVER_NAME}-63abb5df2b188bdd_thread_list`), "deny");
+    assert.equal(effect("agentd-next-d4ecfe87-382d-47a5-80cc-e86859fc985e_thread_list"), "deny");
+    assert.equal(effect(`${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2_thread_list`), "allow");
+    for (const tool of ["search", "thread_list", "create_issue"]) {
+      assert.isUndefined(effect(`libraos-next-2_${tool}`));
+    }
+  });
+
   it.effect("reconnects T3 MCP that OpenCode left failed before prompting", () =>
     Effect.gen(function* () {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
@@ -5548,7 +5564,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             sessionID: FORK,
             permissions: [
               rule("*", "*", "allow"),
-              rule(`${APP_MCP_SERVER_NAME}-*`, "*", "deny"),
+              rule(`${APP_MCP_SERVER_NAME}-????????????????_*`, "*", "deny"),
               rule(`${PREVIOUS_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
               rule(`${LEGACY_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
               rule(`${APP_MCP_SERVER_NAME}-7c81f4ba96860743_*`, "*", "allow"),

@@ -495,7 +495,12 @@ const mcpRules = (
   ...(mcpServerName === null
     ? []
     : [
-        { action: `${APP_MCP_SERVER_NAME}-*`, resource: "*", effect: "deny" as const },
+        // Only `t3McpServerName`'s shape: a person's own server may be named `libraos-next-2`.
+        {
+          action: `${APP_MCP_SERVER_NAME}-${"?".repeat(16)}_*`,
+          resource: "*",
+          effect: "deny" as const,
+        },
         { action: "agentd-next-*", resource: "*", effect: "deny" as const },
         { action: "t3-code-*", resource: "*", effect: "deny" as const },
         { action: `${mcpServerName}_*`, resource: "*", effect: "allow" as const },

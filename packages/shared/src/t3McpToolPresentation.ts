@@ -169,9 +169,21 @@ export function normalizeLegacyAppMcpAllowedTool(entry: string): string {
   }`;
 }
 
+/**
+ * Whether a tool belongs to the server OpenCode 2 gets per thread: `libraos-next-<16 hex>_<tool>`, or
+ * an earlier name with the thread's id. A person's own server can be named `libraos-next-2`.
+ */
+export function isOpenCodeThreadToolName(name: string): boolean {
+  return /^(?:libraos-next-[0-9a-f]{16}_|(?:agentd-next|t3-code)-(?!\d{1,3}_))/i.test(name);
+}
+
 /** `normalizeLegacyAppMcpAllowedTool` for each entry of a launch argument's comma- or space-separated list. */
 export function normalizeLegacyAppMcpToolList(list: string): string {
-  return list.replace(/(?<![^\s,"'])mcp__[^\s,"'()]+/g, normalizeLegacyAppMcpAllowedTool);
+  // Pi's `--tools` also takes `+name` and `-name`.
+  return list.replace(
+    /(?<![^\s,"'])([+-]?)(mcp__[^\s,"'()]+)/g,
+    (_match, sign: string, entry: string) => sign + normalizeLegacyAppMcpAllowedTool(entry),
+  );
 }
 
 // `server: null` removes the server, so that call reads as a removal.
@@ -588,8 +600,8 @@ function parseT3McpToolName(value: string): string | null {
   if (Object.hasOwn(T3_MCP_TOOLS, candidate)) return candidate;
   const current = normalizeLegacyAppMcpToolName(candidate);
   if (current !== candidate && Object.hasOwn(T3_MCP_TOOLS, current)) return current;
-  // OpenCode 2 thread prefixes can contain underscores; choose the longest known tool-name suffix.
-  if (!/^(?:(?:libraos|agentd)-next|t3-code)-/i.test(label)) return null;
+  // Earlier OpenCode 2 thread prefixes can contain underscores; choose the longest known tool-name suffix.
+  if (!isOpenCodeThreadToolName(label)) return null;
   let longest: string | null = null;
   for (const tool of Object.keys(T3_MCP_TOOLS)) {
     if (label.endsWith(`_${tool}`) && tool.length > (longest?.length ?? 0)) longest = tool;
