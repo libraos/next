@@ -21,6 +21,8 @@ const FORBIDDEN = [
   "ARK85ZXQ4Z",
   "com.t3tools",
   "pingdotgg",
+  // Upstream's name for our command, on the pairing screen: ours is `lnext pair`.
+  "t3 pair",
 ] as const;
 
 const ENV_PREFIXES = ["EXPO_PUBLIC_CLERK_", "EXPO_PUBLIC_OTLP_"] as const;

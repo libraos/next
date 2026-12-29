@@ -51,6 +51,8 @@ describe("findForbiddenReferences", () => {
       findForbiddenReferences('a="https://clerk.t3.codes/x";b="ARK85ZXQ4Z.com.t3tools.t3code"'),
     ).toEqual(["clerk.t3.codes", "ARK85ZXQ4Z", "com.t3tools"]);
     expect(findForbiddenReferences("https://libraos.com/docs/next/")).toEqual([]);
+    expect(findForbiddenReferences("open Sharing & access or run t3 pair.")).toEqual(["t3 pair"]);
+    expect(findForbiddenReferences("open Sharing & access or run lnext pair.")).toEqual([]);
   });
 
   it("still reports t3.codes when it appears outside the Clerk host", () => {
