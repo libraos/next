@@ -6,7 +6,14 @@ import type {
 } from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { RepositoryIdentity } from "@t3tools/contracts/environment";
-import type { OrchestrationV2RefusedTask } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2PendingBackgroundTask,
+  OrchestrationV2RefusedTask,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  isRefusedTaskWait,
+  isUntrustedTaskWait,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -86,11 +93,24 @@ export function agentdTaskIdFromHash(hash: string): string | null {
     : null;
 }
 
+/** A refusal as a thread's summary names it: the newest of its reason, by time and without its id. */
+export type RefusedWait = Pick<OrchestrationV2RefusedTask, "untrusted" | "at">;
+
+export function refusedWaits(
+  tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
+): ReadonlyArray<RefusedWait> {
+  return tasks.flatMap((task) =>
+    isRefusedTaskWait(task) && task.needsUserActionAt !== undefined
+      ? [{ untrusted: isUntrustedTaskWait(task), at: task.needsUserActionAt }]
+      : [],
+  );
+}
+
 /** The task refused last, for one reason or (undefined) any; trust goes first among equals. */
-export function newestRefusedTask(
-  tasks: ReadonlyArray<OrchestrationV2RefusedTask> | undefined,
+export function newestRefusedTask<Task extends RefusedWait>(
+  tasks: ReadonlyArray<Task> | undefined,
   untrusted?: boolean,
-): OrchestrationV2RefusedTask | undefined {
+): Task | undefined {
   return (tasks ?? [])
     .filter((task) => untrusted === undefined || task.untrusted === untrusted)
     .toSorted(

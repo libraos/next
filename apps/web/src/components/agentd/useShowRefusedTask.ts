@@ -1,13 +1,15 @@
+import { shellPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { OrchestrationV2RefusedTask } from "@t3tools/contracts/orchestrationV2";
 import type { LegendListRef } from "@legendapp/list/react";
 import type { RefObject } from "react";
 
+import { readThreadShell } from "../../state/entities";
 import {
   TIMELINE_MINIMAP_TARGET_OFFSET,
   type MessagesTimelineRow,
 } from "../chat/MessagesTimeline.logic";
-import { newestRefusedTask } from "./backgroundTasks.logic";
+import { newestRefusedTask, refusedWaits } from "./backgroundTasks.logic";
 import { useOpenBackgroundTask } from "./backgroundTaskReveal";
 
 /** Focusable only while it is led to, so a click on a card's text never rings it. */
@@ -61,8 +63,10 @@ export function useShowRefusedTask(input: {
         );
       return;
     }
-    // The wait can show before the thread's detail, which names its tasks, has loaded.
     const newest = newestRefusedTask(waiting);
-    openBackgroundTask(threadRef, newest === undefined ? { untrusted } : { id: newest.id });
+    if (newest !== undefined) return openBackgroundTask(threadRef, { id: newest.id });
+    // The summary can announce a refusal before the thread's detail names its task.
+    const announced = refusedWaits(shellPendingBackgroundTasks(readThreadShell(threadRef)) ?? []);
+    openBackgroundTask(threadRef, { wait: newestRefusedTask(announced, untrusted) });
   };
 }

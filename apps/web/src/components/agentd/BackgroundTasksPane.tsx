@@ -7,7 +7,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, Var } from "gt-react";
 
 import { agentdEnvironment, useAgentdTasks } from "../../lib/agentdState";
-import { useQuietThreadProjection, useThreadStatus } from "../../state/entities";
+import { useQuietThreadProjection } from "../../state/entities";
 import { deriveThreadPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
 import { useCommandOutputStreaming } from "../chat/CommandOutputPanel";
 import { AgentdBackgroundTaskRow } from "./AgentdBackgroundTaskRow";
@@ -62,7 +62,6 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
   const { environmentId } = threadRef;
   const { data, error, failure, isPending } = useAgentdTasks(environmentId);
   const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
-  const status = useThreadStatus(threadRef);
   const sessionTasks = deriveThreadPendingBackgroundTasks(projection);
   // Tasks listed under a workspace are background tasks too: no "none" line beneath them.
   const inWorkspaces = useWorkspacesWithTasks(environmentId).workspaces.length > 0;
@@ -70,11 +69,10 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
   const streamsOutput = useCommandOutputStreaming(environmentId);
   const rows = data ?? EMPTY_ROWS;
   const { running, queued, waiting, finished } = useAtomValue(taskSections(environmentId));
-  const { id: linkedId, link } = useBackgroundTaskReveal(threadRef, {
-    refusedTasks: projection?.thread.agentdRefusedTasks,
-    // A cached copy can be from before the refusal.
-    arrived: projection !== null && status === "live",
-  });
+  const { id: linkedId, link } = useBackgroundTaskReveal(
+    threadRef,
+    projection?.thread.agentdRefusedTasks,
+  );
   const linkFor = (row: AgentdTaskRow) => (row.id === linkedId ? link : null);
 
   return (
