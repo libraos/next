@@ -61,7 +61,6 @@ The app passes its server to each session and never writes an agent's config, an
 - `apps/web/src/components/mcp/mcpApps.ts` — Hermes Agent steps name `libraos-next`.
 - `docs/user/tools.md` — reserved names.
 - `evals/mcp-tool-use/run.test.ts` — the server name, or the checks above.
-- `evals/mcp-tool-use/run.ts` — the server name.
 - `packages/client-runtime/src/toolsSettings.test.ts` — the server name, or the checks above.
 - `packages/client-runtime/src/work-log/itemDetail.test.ts` — the server name, or the checks above.
 - `packages/contracts/src/agentTools.test.ts` — the server name, or the checks above.
