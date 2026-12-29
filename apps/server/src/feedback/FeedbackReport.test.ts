@@ -42,6 +42,8 @@ describe("resolveFeedbackSubject", () => {
       // A person's own server, not a thread's.
       ["libraos-next-2_feedback", "general"],
       ["agentd-next-2_feedback", "general"],
+      ["my-libraos-next_feedback", "general"],
+      ["mcp__my-libraos-next__feedback", "general"],
     ] as const) {
       expect(resolveFeedbackSubject(name, tools), name).toBe(subject);
     }

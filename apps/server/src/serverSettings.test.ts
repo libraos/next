@@ -340,16 +340,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       yield* fs.writeFileString(
         config.settingsPath,
         `{ "responseStreamingMode": "turn",
-           "mcpServers": { "libraos-next": { "command": "notes-mcp" } },
+           "mcpServers": { "libraos-next": { "command": "notes-mcp" },
+                           "my-libraos-next": { "command": "other-mcp" } },
            "projectSettingsOverrides": {
              "project-app": { "mcpServers": { "libraos-next": { "enabled": false } } } } }`,
       );
       const settings = yield* (yield* ServerSettingsModule.ServerSettingsService).getSettings;
       assert.equal(settings.responseStreamingMode, "turn");
-      assert.deepEqual(Object.keys(settings.mcpServers), ["libraos-next-2"]);
+      assert.deepEqual(Object.keys(settings.mcpServers), ["my-libraos-next-2", "my-libraos-next"]);
       assert.deepEqual(
         settings.projectSettingsOverrides[ProjectId.make("project-app")]?.mcpServers,
-        { "libraos-next-2": { enabled: false } },
+        { "my-libraos-next-2": { enabled: false } },
       );
     }).pipe(Effect.provide(layerServerSettings())),
   );

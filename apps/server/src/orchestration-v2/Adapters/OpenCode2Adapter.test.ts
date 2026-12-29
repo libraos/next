@@ -17,6 +17,7 @@ import {
   ChatFileAttachment,
   ChatImageAttachment,
 } from "@t3tools/contracts/chatAttachment";
+import { suggestMcpServerName } from "@t3tools/contracts/agentTools";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
   OrchestrationV2ProviderFailure,
@@ -4175,7 +4176,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       }),
   );
 
-  it("denies other threads' app servers but not a person's server with a numbered name", () => {
+  it("denies other threads' app servers but not a person's server with a similar name", () => {
     // OpenCode's rule match: `*` is any text, `?` one character, and the last match wins.
     const effect = (action: string) =>
       externalMcpRules.findLast((entry) =>
@@ -4188,6 +4189,18 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     assert.equal(effect(`${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2_thread_list`), "allow");
     for (const tool of ["search", "thread_list", "create_issue"]) {
       assert.isUndefined(effect(`libraos-next-2_${tool}`));
+    }
+    // The names a person's `libraos-next` gets match no rule, whatever the tool is called.
+    const first = suggestMcpServerName(APP_MCP_SERVER_NAME, new Set());
+    for (const name of [first, suggestMcpServerName(APP_MCP_SERVER_NAME, new Set([first]))]) {
+      for (const tool of [
+        "search",
+        "abcdefghijklmn_o",
+        "abcdefghijklmnop_q",
+        ...T3_MCP_TOOL_NAMES,
+      ]) {
+        assert.isUndefined(effect(`${name}_${tool}`), `${name}_${tool}`);
+      }
     }
   });
 

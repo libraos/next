@@ -90,11 +90,15 @@ describe("normalizeLegacyAppMcpAllowedTool", () => {
   });
 });
 
-describe("a person's server with a numbered name", () => {
+describe("a person's server with a name like the app's", () => {
   it.each([
     "libraos-next-2_thread_list",
     "agentd-next-2_thread_list",
     "mcp__libraos-next-2__queue",
+    "my-libraos-next_thread_list",
+    "my-libraos-next-2_thread_list",
+    "my-libraos-next.thread_list",
+    "mcp__my-libraos-next__thread_list",
   ])("does not present %s as the app's tool", (name) => {
     expect(resolveT3McpToolPresentation(name)).toBeNull();
   });

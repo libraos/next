@@ -37,6 +37,16 @@ describe("isAgentMcpServerInT3", () => {
     }
   });
 
+  it("names a person's server apart from the app's and still knows an earlier import", () => {
+    const first = suggestMcpServerName("libraos-next", new Set());
+    expect(first).toBe("my-libraos-next");
+    expect(suggestMcpServerName("libraos-next", new Set([first]))).toBe("my-libraos-next-2");
+    expect(suggestMcpServerName("libraos-next-direct", new Set())).toBe("my-libraos-next-direct");
+    for (const imported of [first, "my-libraos-next-2", "libraos-next-2"]) {
+      expect(isAgentMcpServerInT3(agentServer("libraos-next"), { [imported]: saved })).toBe(true);
+    }
+  });
+
   it("pairs each variable once, ignoring case only in HTTP header names", () => {
     type Variable = { name: string; value: string; sensitive: boolean };
     const http = (headers: ReadonlyArray<Variable>) => ({

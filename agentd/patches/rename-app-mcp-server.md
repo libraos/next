@@ -15,7 +15,7 @@ Agents see the app's MCP server as `libraos-next`, and its tools as `mcp__librao
 
 The app passes its server to each session and never writes an agent's config, and 86 says nothing about these files. An entry named `agentd-next` there was added by the person. The app's server used to replace it, because the names matched. It would now load beside the app's, so the app switches it off for its own sessions and leaves the file alone: Claude (`deniedMcpServers`), Codex (`enabled = false`, only when the entry exists, because a partial one fails the thread), Copilot (`disabledServers`) and OpenCode 1 (`mcp.disconnect`). OpenCode 2 already denies it by rule. For Codex, the entry's tool choices (`enabled`, `enabled_tools`, `default_tools_approval_mode`, `tools`) are carried to the new name, because Codex used to merge them.
 
-`libraos-next` and `libraos-next-direct` are now reserved names. A person's own server already saved under one gets the next free name (`libraos-next-2`) when settings are read, because a reserved name would make the whole file unreadable. Its secret values and sign-in have to be entered again.
+`libraos-next` and `libraos-next-direct` are now reserved names. A person's own server already saved under one becomes `my-libraos-next` (then `my-libraos-next-2`) when settings are read, because a reserved name would make the whole file unreadable. That name does not begin like the app's thread servers, so no rule for them can match it. Importing a server an agent calls `libraos-next` picks the same name. Its secret values and sign-in have to be entered again.
 
 ## What a person might notice
 
@@ -27,7 +27,7 @@ The app passes its server to each session and never writes an agent's config, an
 ## Known limits
 
 - Cursor, Pi, Muse and other ACP agents read their own config and give the app no per-session way to switch one server off. An `agentd-next` entry there loads beside the app's server: the agent lists the same tools twice, or shows its own connection error for that entry if its address or token no longer works. The app's tools work either way. Removing the entry ends it.
-- In OpenCode 2, a server that a person put in OpenCode's own config as `agentd-next-…` or `t3-code-…` stays denied in the app's threads, as before. One named `libraos-next-2` works, except a tool whose name has `_` as its 15th character.
+- In OpenCode 2, a server that a person put in OpenCode's own config as `agentd-next-…` or `t3-code-…` stays denied in the app's threads, as before. The app never picks a `libraos-next-…` name for a person's server. One written there by hand works, except a tool that fits the thread shape, such as `libraos-next-2` with `_` as the tool name's 15th character.
 
 ## Kept
 
@@ -62,9 +62,10 @@ The app passes its server to each session and never writes an agent's config, an
 - `docs/user/tools.md` — reserved names.
 - `evals/mcp-tool-use/run.test.ts` — the server name, or the checks above.
 - `evals/mcp-tool-use/run.ts` — the server name.
+- `packages/client-runtime/src/toolsSettings.test.ts` — the server name, or the checks above.
 - `packages/client-runtime/src/work-log/itemDetail.test.ts` — the server name, or the checks above.
 - `packages/contracts/src/agentTools.test.ts` — the server name, or the checks above.
-- `packages/contracts/src/agentTools.ts` — reserved names.
+- `packages/contracts/src/agentTools.ts` — reserved names; the name a person's server of the same name gets.
 - `packages/contracts/src/settings.ts` — comment: why the stored ids stay.
 - `packages/effect-acp/test/fixtures/acp-mock-peer.ts` — the server name.
 - `packages/provider-acp/src/server/adapter.ts` — the server name.
