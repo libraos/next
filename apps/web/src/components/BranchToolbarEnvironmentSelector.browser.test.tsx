@@ -7,9 +7,11 @@ const mocks = vi.hoisted(() => ({
   setPinnedSpy: vi.fn<(input: { environmentId: EnvironmentId; pinned: boolean }) => void>(),
 }));
 
-vi.mock(import("~/state/server"), async () => {
+vi.mock(import("~/state/server"), async (importOriginal) => {
   const { Atom } = await import("effect/reactivity");
   return {
+    // Modules the selector reaches build their atoms from these as they load.
+    ...(await importOriginal<typeof import("~/state/server")>()),
     primaryServerKeybindingsAtom: Atom.make([
       {
         command: "thread.pin",
@@ -26,13 +28,13 @@ vi.mock(import("~/state/server"), async () => {
   } as never;
 });
 
-vi.mock(
-  import("~/connection/catalog"),
-  () =>
-    ({
-      environmentCatalog: { setPinned: {} },
-    }) as never,
-);
+vi.mock(import("~/connection/catalog"), async (importOriginal) => {
+  const original = await importOriginal<typeof import("~/connection/catalog")>();
+  return {
+    ...original,
+    environmentCatalog: { ...original.environmentCatalog, setPinned: {} },
+  } as never;
+});
 
 vi.mock(import("~/state/use-atom-command"), () => ({
   useAtomCommand: (() => async (input: { environmentId: EnvironmentId; pinned: boolean }) => {
