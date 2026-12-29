@@ -26,16 +26,14 @@ import {
   useAgentdTasks,
 } from "../../lib/agentdState";
 import { formatEnvironmentQueryError } from "../../state/query";
-import { buildThreadRouteParams } from "../../threadRoutes";
 import { LiveDuration } from "../chat/ThreadDetailsBackgroundTasks";
 import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { TimelineRowCtx, type TimelineRow } from "../chat/timelineRowContext";
-import { openBackgroundTasks } from "../chat/useRightPanelActions";
 import { Button } from "../ui/button";
 import { useAmountsHidden, useReasonText } from "./amounts";
 import { RecheckTaskButton, StopTaskButton } from "./AgentdBackgroundTaskRow";
+import { useOpenBackgroundTask } from "./backgroundTaskReveal";
 import {
-  agentdTaskLink,
   finishedAgentdTaskLabel,
   isFinishedAgentdTask,
   queuedAgentdTaskWait,
@@ -44,7 +42,7 @@ import {
 import { placementLine } from "./cloudRouting.logic";
 import { CloudTaskReviewDialog } from "./CloudTaskReview";
 import { ExternalLinkButton } from "./GitHubAppInstall";
-import { RefusedStartReason, RetryStartButton } from "./RefusedStart";
+import { InstallAgentHint, RefusedStartReason, RetryStartButton } from "./RefusedStart";
 import { budgetWithoutDollars } from "./startTask.logic";
 import { useTaskDirectory } from "./taskPlan";
 import {
@@ -58,6 +56,7 @@ import {
   threadTaskPhase,
   threadTaskPlacement,
   threadTaskProgressLine,
+  threadTaskStartProblem,
   type ThreadTaskFix,
 } from "./threadTaskCard.logic";
 import { useCloudRouting } from "./useCloudRouting";
@@ -121,7 +120,7 @@ export function ThreadTaskCard({
 }) {
   const gt = useGT();
   const resolve = useMessages();
-  const navigate = useNavigate();
+  const openBackgroundTask = useOpenBackgroundTask();
   const { environmentId } = threadRef;
   const id = offer.id as AgentdHandoffId;
   const listed = useAgentdTasks(environmentId).data?.find((row) => row.id === id) ?? null;
@@ -150,7 +149,7 @@ export function ThreadTaskCard({
   const placement = threadTaskPlacement(offer, status, routing.route);
   const reason = placement?.reason ?? null;
   const member = offer.member === true || routing.route?.member === true;
-  const startProblem = task?.parked ?? task?.startProblem ?? task?.note ?? task?.queueBlock ?? null;
+  const startProblem = threadTaskStartProblem(task);
   const failedCheck = threadTaskFailedCheck(task?.verdict?.check);
   const branch = task?.branch ?? status?.branch ?? null;
   const [retryError, setRetryError] = useState<string | null>(null);
@@ -203,16 +202,6 @@ export function ThreadTaskCard({
   const steps = useAgentdTaskProgress(showProgress && known !== null ? id : null, environmentId);
   const events = steps.data?.events ?? [];
   const progress = threadTaskProgressLine(phase, latestProgress(known, events.at(-1)), resolve);
-
-  const openDetails = () => {
-    openBackgroundTasks(threadRef);
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(threadRef),
-      ...agentdTaskLink(id),
-      replace: true,
-    });
-  };
 
   return (
     <section
@@ -311,6 +300,7 @@ export function ThreadTaskCard({
         {phase === "not-started" ? (
           <p className="text-warning-foreground" data-testid="thread-task-refused">
             <RefusedStartReason
+              environmentId={environmentId}
               code={untrusted ? "folder_not_trusted" : task?.startProblemCode}
               worker={task?.workerTool ?? null}
             />
@@ -321,6 +311,7 @@ export function ThreadTaskCard({
             {failedCheck ??
               (task?.startProblemCode !== undefined || isUntrustedProblem(startProblem) ? (
                 <RefusedStartReason
+                  environmentId={environmentId}
                   code={task?.startProblemCode ?? "folder_not_trusted"}
                   worker={task?.workerTool ?? null}
                 />
@@ -422,7 +413,7 @@ export function ThreadTaskCard({
                 />
               ))
             : null}
-          <Button size="xs" variant="ghost" onClick={openDetails}>
+          <Button size="xs" variant="ghost" onClick={() => openBackgroundTask(threadRef, { id })}>
             <T>Details</T>
           </Button>
         </div>
@@ -514,11 +505,7 @@ function FixButton({
         </Button>
       );
     case "install-agent":
-      return (
-        <span className="text-muted-foreground">
-          <T>Install Claude Code or Codex on this machine and sign in, then Retry.</T>
-        </span>
-      );
+      return <InstallAgentHint />;
     case "trust-folder":
       return (
         <RetryStartButton

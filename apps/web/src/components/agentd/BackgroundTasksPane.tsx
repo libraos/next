@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import type { AgentdApproval, AgentdTaskRow } from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { useLocation } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, Var } from "gt-react";
@@ -13,10 +12,10 @@ import { useQuietThreadProjection } from "../../state/entities";
 import { deriveThreadPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
 import { useCommandOutputStreaming } from "../chat/CommandOutputPanel";
 import { AgentdBackgroundTaskRow } from "./AgentdBackgroundTaskRow";
+import { useBackgroundTaskReveal } from "./backgroundTaskReveal";
 import type { BackgroundTaskCardLink } from "./BackgroundTaskCard";
 import {
   type AgentdTaskSection,
-  agentdTaskIdFromHash,
   agentdTaskSection,
   isFinishedAgentdTask,
 } from "./backgroundTasks.logic";
@@ -72,17 +71,18 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
   const streamsOutput = useCommandOutputStreaming(environmentId);
   const rows = data ?? EMPTY_ROWS;
   const { running, queued, waiting, finished } = useAtomValue(taskSections(environmentId));
-  const linkedId = useLocation({ select: (location) => agentdTaskIdFromHash(location.hash) });
-  // A new key per navigation, so opening the same task again brings its card back.
-  const linkKey = useLocation({
-    select: (location) =>
-      location.state.agentdTaskReveal ?? location.state.__TSR_key ?? location.href,
-  });
-  const [revealedKey, setRevealedKey] = useState<string | null>(null);
-  // Revealed once per navigation: a card that remounts in another section keeps its highlight only.
+  // A new key per request, so opening the same task again brings its card back.
+  const { id: askedId, key: linkKey } = useBackgroundTaskReveal(
+    threadRef,
+    projection?.thread.agentdRefusedTasks,
+  );
+  const [revealed, setRevealed] = useState<{ key: string; id: string | null } | null>(null);
+  // A newer refusal doesn't move the highlight off the task that was shown.
+  const linkedId = revealed?.key === linkKey ? revealed.id : askedId;
+  // Revealed once per request: a card that remounts in another section keeps its highlight only.
   const link: BackgroundTaskCardLink = {
-    revealKey: linkKey === revealedKey ? null : linkKey,
-    onRevealed: () => setRevealedKey(linkKey),
+    revealKey: linkKey === revealed?.key ? null : linkKey,
+    onRevealed: () => setRevealed({ key: linkKey, id: linkedId }),
   };
   const linkFor = (row: AgentdTaskRow) => (row.id === linkedId ? link : null);
 

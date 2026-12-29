@@ -107,6 +107,32 @@ export function threadTaskPhase(
   return "running";
 }
 
+/** Why a task didn't start, in Engine's words: an older Engine has them only in the task's note. */
+export function threadTaskStartProblem(
+  details: Pick<AgentdTask, "parked" | "startProblem" | "note" | "queueBlock"> | null,
+): string | null {
+  return details?.parked ?? details?.startProblem ?? details?.note ?? details?.queueBlock ?? null;
+}
+
+/**
+ * A start that failed here, for the Background tasks row: refused with a reason, or the card's own
+ * not-started. Not one the row already explains (parked, for someone else), nor one stopped at its
+ * budget or whose worker Engine still looks for.
+ */
+export function isFailedStart(
+  row: Row,
+  details: Details & Pick<AgentdTask, "queuePickup">,
+): boolean {
+  return (
+    isRefusedStart(row, details) ||
+    (threadTaskPhase(row, details) === "not-started" &&
+      details.parked === undefined &&
+      details.queuePickup === undefined &&
+      details.budgetState !== "stopped" &&
+      row.workerState !== "suspect")
+  );
+}
+
 /** A stopped task's failing check, its first line; null when its worker stopped with none failed. */
 export function threadTaskFailedCheck(check: string | null | undefined): string | null {
   if (check == null || !isFailedCheck(check)) return null;

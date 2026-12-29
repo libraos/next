@@ -8,6 +8,7 @@ import {
   type AgentdWorkerTool,
 } from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isUntrustedProblem } from "@t3tools/shared/agentdThreadTask";
 import { Link } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -24,15 +25,18 @@ import { Button } from "../ui/button";
 import { useReasonText } from "./amounts";
 import { workerName } from "./backgroundTasks.logic";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
-import { threadTaskFixes, threadTaskPhase } from "./threadTaskCard.logic";
+import { threadTaskFixes, threadTaskPhase, threadTaskStartProblem } from "./threadTaskCard.logic";
 
 const isCommandError = Schema.is(AgentdCommandError);
 
 /** Why Engine refused to start it, by Engine's code: its own words can name folders. */
 export function RefusedStartReason({
+  environmentId,
   code,
   worker,
 }: {
+  /** The task's machine, whose settings the link opens. */
+  readonly environmentId: EnvironmentId;
   readonly code: string | undefined;
   readonly worker: string | null;
 }) {
@@ -58,7 +62,12 @@ export function RefusedStartReason({
       return (
         <T>
           The model provider this task uses isn’t set up. Set it up in{" "}
-          <Link to="/settings/workers" hash="worker-providers" className="underline">
+          <Link
+            to="/settings/workers"
+            search={{ machine: environmentId }}
+            hash="worker-providers"
+            className="underline"
+          >
             Settings → Workers
           </Link>
           , and the task starts by itself.
@@ -88,6 +97,15 @@ export function RefusedStartReason({
       );
   }
   return <T>The worker couldn’t start. Details has the reason.</T>;
+}
+
+/** For a start that failed as no agent was found. */
+export function InstallAgentHint() {
+  return (
+    <span className="text-muted-foreground">
+      <T>Install Claude Code or Codex on this machine and sign in, then Retry.</T>
+    </span>
+  );
 }
 
 const isWorker = (value: string | null): value is AgentdWorkerTool =>
@@ -192,8 +210,8 @@ export function RetryStartButton({
 }
 
 /**
- * A task refused at start, in Background tasks: the card's sentence and its start actions, from the
- * card's own rules. For a task `isRefusedStart` names.
+ * A task that failed to start, in Background tasks: the card's sentence and its start actions, from
+ * the card's own rules. For a task `isFailedStart` names.
  */
 export function RefusedStartNotice({
   row,
@@ -205,6 +223,7 @@ export function RefusedStartNotice({
   readonly environmentId: EnvironmentId;
 }) {
   const [retryError, setRetryError] = useState<string | null>(null);
+  const canStart = useAtomValue(agentdEnvironment.retryStart.permissionAtom(environmentId));
   // Its placement's fixes and a stopped worker's are not start actions: the row has its own.
   const fixes = threadTaskFixes({
     phase: threadTaskPhase(row, task),
@@ -212,7 +231,7 @@ export function RefusedStartNotice({
     member: false,
     offer: { id: task.id },
     route: null,
-    startProblem: task.startProblem ?? null,
+    startProblem: task.startProblem ?? threadTaskStartProblem(task),
     startProblemCode: task.startProblemCode,
     retryError,
   });
@@ -221,12 +240,20 @@ export function RefusedStartNotice({
     <div className="space-y-1.5 text-xs">
       <p className="text-warning-foreground">
         <RefusedStartReason
-          code={trust ? "folder_not_trusted" : (task.startProblemCode ?? "folder_not_trusted")}
+          environmentId={environmentId}
+          code={
+            trust || isUntrustedProblem(task.startProblem, task.startProblemCode)
+              ? "folder_not_trusted"
+              : task.startProblemCode
+          }
           worker={task.workerTool}
         />
       </p>
       {trust || fixes.some((fix) => fix.kind === "retry") ? (
         <div className="flex flex-wrap items-center gap-1.5">
+          {canStart && fixes.some((fix) => fix.kind === "install-agent") ? (
+            <InstallAgentHint />
+          ) : null}
           <RetryStartButton
             key={trust ? "trust" : "retry"}
             environmentId={environmentId}

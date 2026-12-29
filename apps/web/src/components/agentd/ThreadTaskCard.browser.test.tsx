@@ -4,6 +4,7 @@ import { RegistryProvider } from "@effect/atom-react";
 import type { AgentdTask, AgentdTaskProgress, AgentdTaskRow } from "@t3tools/contracts/agentd";
 import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2RefusedTask } from "@t3tools/contracts/orchestrationV2";
 import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import type { LegendListRef } from "@legendapp/list/react";
@@ -325,6 +326,13 @@ it("shows each start Engine refuses in plain words, with its action and no raw t
       expect(screen.getByRole("button", { name }).query() !== null, `${code}: ${name}`).toBe(
         name === button,
       );
+    if (code === "provider_not_bound")
+      await expect
+        .element(screen.getByRole("link", { name: "Settings → Workers" }))
+        .toHaveAttribute(
+          "href",
+          `/settings/workers?machine=${threadRef.environmentId}#worker-providers`,
+        );
   }
 });
 
@@ -647,9 +655,11 @@ const ignore = () => {};
 function WaitingThread({
   threadRef,
   entries,
+  refusedTasks = [{ id: ID, untrusted: true, at: "2026-12-28T01:00:00.000Z" }],
 }: {
   readonly threadRef: ScopedThreadRef;
   readonly entries: Entries;
+  readonly refusedTasks?: ReadonlyArray<OrchestrationV2RefusedTask> | undefined;
 }) {
   const listRef = useRef<LegendListRef | null>(null);
   const routeThreadKey = `${threadRef.environmentId}:${threadRef.threadId}`;
@@ -671,7 +681,7 @@ function WaitingThread({
   });
   const onShowRefusedTask = useShowRefusedTask({
     threadRef,
-    refusedTasks: [{ id: ID, untrusted: true, at: "2026-12-28T01:00:00.000Z" }],
+    refusedTasks,
     listRef,
     releaseFollow: follow.releaseFollow,
   });
@@ -721,6 +731,16 @@ function WaitingThread({
                 description: "Let Claude Code work in this project",
                 needsUserAction: true,
               },
+              ...(refusedTasks.some((task) => !task.untrusted)
+                ? [
+                    {
+                      taskId: "agentd-refused:start",
+                      kind: "command" as const,
+                      description: "A task did not start",
+                      needsUserAction: true as const,
+                    },
+                  ]
+                : []),
             ],
             turnItems: [],
             stopDisabled: false,
@@ -793,5 +813,41 @@ it.each([true, false])(
       await vi.waitFor(() => expect(screen.router?.state.location.hash).toBe(`agentd-task-${ID}`));
       expect(panel()).toContain("background-tasks");
     }
+  },
+);
+
+const TRUST = { id: "hof-aaaaaa0001", untrusted: true, at: "2026-12-28T01:00:00.000Z" };
+const SIGN_IN = { id: "hof-aaaaaa0002", untrusted: false, at: "2026-12-28T02:00:00.000Z" };
+
+it.each([
+  ["the last loaded card, whatever its reason", [TRUST, SIGN_IN], SIGN_IN.id, null],
+  ["the only loaded card", [SIGN_IN], SIGN_IN.id, null],
+  ["the newest refused task's row with no card", [], null, SIGN_IN.id],
+] as const)(
+  "Details of a trust and a sign-in refusal leads to %s",
+  async (name, cards, card, row) => {
+    state.row = null;
+    state.task = null;
+    state.route = route();
+    const ref = { ...threadRef, threadId: ThreadId.make(`two-refusals ${name}`) };
+    const entries = cards.map(({ id }) => ({
+      id: `card-${id}`,
+      kind: "agentd-task" as const,
+      createdAt: TRUST.at,
+      runId: null,
+      offer: { id },
+    })) as Entries;
+    await using screen = await render(
+      <RegistryProvider>
+        <WaitingThread threadRef={ref} entries={entries} refusedTasks={[TRUST, SIGN_IN]} />
+      </RegistryProvider>,
+    );
+    // The waiting line comes after the cards, each with a Details of its own.
+    const details = screen.getByRole("button", { name: "Details", exact: true });
+    await details.last().click();
+    if (card !== null)
+      await expect.poll(() => document.activeElement?.getAttribute("data-agentd-task")).toBe(card);
+    else
+      await vi.waitFor(() => expect(screen.router?.state.location.hash).toBe(`agentd-task-${row}`));
   },
 );

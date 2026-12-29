@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   setUp: true,
   linked: true as boolean | null,
   checklistShown: false,
+  scope: undefined as { kind: string; environmentId?: string } | undefined,
 }));
 
 vi.mock("~/lib/agentdState", () => ({
@@ -24,6 +25,21 @@ vi.mock("~/lib/agentdState", () => ({
 vi.mock("~/state/environments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/state/environments")>()),
   usePrimaryEnvironmentId: () => environmentId,
+}));
+vi.mock("../settings/SettingsScopeContext", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../settings/SettingsScopeContext")>()),
+  useOptionalSettingsScope: () =>
+    state.scope === undefined
+      ? null
+      : {
+          scope: state.scope,
+          search: { machine: state.scope.environmentId },
+          groups: [],
+          connectedEnvironments: [],
+          targets: [],
+          singleEnvironment: false,
+          selectScope: () => {},
+        },
 }));
 vi.mock("./WorkerReadiness", () => ({
   useAgentdState: () => ({
@@ -41,7 +57,11 @@ vi.mock("./AgentdIndicator", () => ({
 }));
 vi.mock("./WorkerPermissionMode", () => ({ WorkerPermissionModeRow: () => null }));
 vi.mock("./WorkerGatewaySettings", () => ({ WorkerGatewaySettings: () => null }));
-vi.mock("./WorkerProviderSettings", () => ({ WorkerProviderSettings: () => null }));
+vi.mock("./WorkerProviderSettings", () => ({
+  WorkerProviderSettings: (props: { environmentId: string }) => (
+    <p>Providers of {props.environmentId}</p>
+  ),
+}));
 vi.mock("./LocalWorkerLimitRow", () => ({ LocalWorkerLimitRow: () => null }));
 vi.mock("./RunTasksOnSetting", () => ({
   RunTasksOnSetting: () => null,
@@ -73,6 +93,7 @@ function setup(account: AgentdCloudSetup | null = LINKED) {
   state.setUp = true;
   state.linked = account === null ? null : account.problem !== "setup";
   state.checklistShown = false;
+  state.scope = undefined;
 }
 
 it("manages Cloud Workers in Settings → Workers without the LibraOS Engine page", async () => {
@@ -85,6 +106,15 @@ it("manages Cloud Workers in Settings → Workers without the LibraOS Engine pag
   await expect.element(page.getByRole("button", { name: "Replace the account key" })).toBeVisible();
   expect(cloud?.textContent).toContain("Available LibraOS credit");
   expect(screen.container.querySelector('a[href*="agentd-cloud"]')).toBeNull();
+});
+
+it("shows the providers of the machine the link names, else the primary one's", async () => {
+  setup();
+  await using screen = await render(<WorkersSettings />, { router: "/settings/workers" });
+  await expect.element(page.getByText("Providers of environment-workers")).toBeVisible();
+  state.scope = { kind: "environment", environmentId: "second-machine" };
+  await screen.rerender(<WorkersSettings />);
+  await expect.element(page.getByText("Providers of second-machine")).toBeVisible();
 });
 
 it("sets up Cloud Workers right in Settings → Workers", async () => {

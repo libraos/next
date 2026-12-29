@@ -6,6 +6,7 @@ import type {
 } from "@t3tools/contracts/agentd";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import type { OrchestrationV2RefusedTask } from "@t3tools/contracts/orchestrationV2";
 import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -83,6 +84,19 @@ export function agentdTaskIdFromHash(hash: string): string | null {
   return anchor.startsWith(TASK_ANCHOR_PREFIX) && anchor.length > TASK_ANCHOR_PREFIX.length
     ? anchor.slice(TASK_ANCHOR_PREFIX.length)
     : null;
+}
+
+/** The task refused last, for one reason or (undefined) any; trust goes first among equals. */
+export function newestRefusedTask(
+  tasks: ReadonlyArray<OrchestrationV2RefusedTask> | undefined,
+  untrusted?: boolean,
+): OrchestrationV2RefusedTask | undefined {
+  return (tasks ?? [])
+    .filter((task) => untrusted === undefined || task.untrusted === untrusted)
+    .toSorted(
+      (left, right) =>
+        right.at.localeCompare(left.at) || Number(right.untrusted) - Number(left.untrusted),
+    )[0];
 }
 
 export function workerName(tool: string | null): string | null {
