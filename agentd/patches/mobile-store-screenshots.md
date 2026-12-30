@@ -6,7 +6,7 @@ The inherited screenshot tool still built upstream's bundle id and Xcode project
 
 - `scripts/mobile-showcase-environment.ts`: our sample projects, computers, threads, terminal, diff and icons, and a thread row layout without the agent's logo.
 - `scripts/mobile-showcase.config.ts`: our simulator names, and the iPhone 6.3" size (1206x2622) that App Store Connect asks for.
-- `scripts/mobile-showcase.ts`: our bundle id, Xcode project name and temporary file names; ad hoc signing, so the simulator build needs no team; 120 s instead of 60 s for a server or Metro to start on a hosted runner; calls to our diagnostics when a scene does not render in time or an iOS capture fails.
+- `scripts/mobile-showcase.ts`: our bundle id, Xcode project name and temporary file names; ad hoc signing, so the simulator build needs no team; 120 s instead of 60 s for a server or Metro to start on a hosted runner; the app-version runtime policy for the capture build and its Metro, and one manifest request before the first launch, because the fingerprint policy made each manifest take longer than the development launcher waits (10 s), which left the app on the launcher's home screen; calls to our diagnostics when a scene does not render in time or an iOS capture fails.
 - `.gitignore`: the diagnostics directory.
 - `scripts/mobile-e2e/journey.ts`: the new titles of the sample threads it looks for.
 - `apps/mobile/src/features/showcase/showcaseCaptureModel.ts`: the new id of the main sample thread.

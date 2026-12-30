@@ -75,6 +75,8 @@ const MOBILE_BUILD_ENV = {
   ANDROID_HOME: ANDROID_SDK_ROOT,
   APP_VARIANT: "production",
   EXPO_NO_GIT_STATUS: "1",
+  // The fingerprint policy recomputes on every manifest request and outlasts the dev launcher's 10 s timeout.
+  MOBILE_VERSION_POLICY: "appVersion",
   // iPad self-rotation needs the capture build's fullscreen mode (app.config.ts).
   T3_SHOWCASE_CAPTURE_BUILD: "1",
   JAVA_HOME:
@@ -776,8 +778,14 @@ async function warmMetroBundle(
   host: string,
   config: ShowcaseConfig,
 ): Promise<void> {
-  const url = `http://${host}:${config.metroPort}/apps/mobile/index.bundle?platform=${platform}&dev=true&minify=false`;
-  await runCommand("curl", ["--fail", "--silent", "--show-error", "--output", "/dev/null", url]);
+  const origin = `http://${host}:${config.metroPort}`;
+  const fetchQuietly = (...args: ReadonlyArray<string>) =>
+    runCommand("curl", ["--fail", "--silent", "--show-error", "--output", "/dev/null", ...args]);
+  // The first manifest is the slowest, and the dev launcher gives up on it after 10 s.
+  await fetchQuietly("--header", `expo-platform: ${platform}`, `${origin}/`);
+  await fetchQuietly(
+    `${origin}/apps/mobile/index.bundle?platform=${platform}&dev=true&minify=false`,
+  );
 }
 
 async function buildIos(): Promise<string> {
