@@ -13,10 +13,7 @@ because the icon's pale gold has almost no contrast on white.
 ## Upstream files changed
 
 - `apps/mobile/assets/welcome-motion/mark.png`: the N as the animated mark layer, dark.
-- `apps/mobile/assets/welcome-motion/light/mark.png`: the N as the animated mark layer, light, in the
-  darker colours.
-- `apps/mobile/assets/splash/welcome-dark.png`: the N in the iOS launch image; it stays the exact
-  first frame of the Welcome animation.
+- `apps/mobile/assets/welcome-motion/light/mark.png`: the N as the animated mark layer, light, in the darker colours.
+- `apps/mobile/assets/splash/welcome-dark.png`: the N in the iOS launch image; it stays the exact first frame of the Welcome animation.
 - `apps/mobile/assets/splash/welcome-light.png`: the same for the light launch image.
-- `apps/mobile/assets/welcome.jpg`: the N in the still that `apps/mobile-nitro` shows when the layers
-  do not load.
+- `apps/mobile/assets/welcome.jpg`: the N in the still that `apps/mobile-nitro` shows when the layers do not load.
