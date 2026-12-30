@@ -6,8 +6,8 @@ import * as NodeProcess from "node:process";
 
 const COMMAND_TIMEOUT_MS = 30_000;
 const LOG_TIMEOUT_MS = 120_000;
-// Covers both 120 s waits for the first scene.
-const LOG_WINDOW = "6m";
+// Covers the four 120 s waits for the first scene and the waits for Metro between them.
+const LOG_WINDOW = "15m";
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 
 interface CommandResult {

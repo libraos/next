@@ -782,14 +782,26 @@ async function warmMetroBundle(
   host: string,
   config: ShowcaseConfig,
 ): Promise<void> {
-  const origin = `http://${host}:${config.metroPort}`;
-  const fetchQuietly = (...args: ReadonlyArray<string>) =>
-    runCommand("curl", ["--fail", "--silent", "--show-error", "--output", "/dev/null", ...args]);
-  // The first manifest is the slowest, and the dev launcher gives up on it after 10 s.
-  await fetchQuietly("--header", `expo-platform: ${platform}`, `${origin}/`);
-  await fetchQuietly(
-    `${origin}/apps/mobile/index.bundle?platform=${platform}&dev=true&minify=false`,
+  const curl = ["--fail", "--silent", "--show-error"];
+  const manifest: unknown = JSON.parse(
+    await commandOutput("curl", [
+      ...curl,
+      "--header",
+      `expo-platform: ${platform}`,
+      "--header",
+      "accept: application/json",
+      `http://${host}:${config.metroPort}/`,
+    ]),
   );
+  // The app loads the bundle its manifest names; another URL has other transform options and warms nothing.
+  const bundleUrl =
+    typeof manifest === "object" && manifest !== null && "launchAsset" in manifest
+      ? Object(manifest.launchAsset).url
+      : undefined;
+  if (typeof bundleUrl !== "string") {
+    throw new Error(`Metro's ${platform} manifest names no bundle to warm.`);
+  }
+  await runCommand("curl", [...curl, "--output", "/dev/null", bundleUrl]);
 }
 
 async function buildIos(): Promise<string> {
@@ -1244,8 +1256,9 @@ async function captureIos(
         : ready;
     };
     if (sceneIndex === 0) {
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        const isLastAttempt = attempt === 1;
+      // On a hosted runner the dev launcher's own 10 s wait for Metro fails more often than not.
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const isLastAttempt = attempt === 3;
         try {
           // A fresh Expo build can spend over 30 s applying a bundled update; killing it returns to the launcher.
           await waitForScene(120_000);
