@@ -1247,6 +1247,7 @@ async function captureIos(
   await NodeFSP.rm(readyPath, { force: true });
   await NodeFSP.writeFile(scenePath, firstScene);
   await launchShowcaseApp(false);
+  const earlierFrames: Array<Buffer> = [];
   for (const [sceneIndex, scene] of capture.scenes.entries()) {
     if (sceneIndex > 0) await NodeFSP.rm(readyPath, { force: true });
     await NodeFSP.writeFile(scenePath, scene);
@@ -1283,17 +1284,30 @@ async function captureIos(
       showcaseCaptureDirectory(outputDirectory, capture),
       `${scene}.png`,
     );
-    await runCommand("xcrun", [
-      "simctl",
-      "io",
-      simulator.udid,
-      "screenshot",
-      ...iosDisplayArgs(capture.device),
-      destination,
-    ]);
+    const takeFrame = async () => {
+      await runCommand("xcrun", [
+        "simctl",
+        "io",
+        simulator.udid,
+        "screenshot",
+        ...iosDisplayArgs(capture.device),
+        destination,
+      ]);
+      return await NodeFSP.readFile(destination);
+    };
+    let frame = await takeFrame();
+    // On a loaded host the app reports a scene before the display shows it; no two scenes look alike.
+    for (let retry = 0; earlierFrames.some((earlier) => earlier.equals(frame)); retry += 1) {
+      if (retry === 6) {
+        throw new Error(`iOS showcase scene '${scene}' still showed an earlier scene after 30 s.`);
+      }
+      await delay(5_000);
+      frame = await takeFrame();
+    }
+    earlierFrames.push(frame);
     if (capture.device.orientation === "landscape") {
       // Headless displays stay portrait despite app rotation; post-rotate only captures still in portrait.
-      const { width, height } = readPngDimensions(await NodeFSP.readFile(destination));
+      const { width, height } = readPngDimensions(frame);
       if (height > width) {
         await runCommand("sips", ["--rotate", capture.device.fold ? "90" : "270", destination]);
       }
