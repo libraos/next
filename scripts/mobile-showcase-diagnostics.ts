@@ -161,6 +161,57 @@ async function describeEndpoint(url: string): Promise<string> {
   }
 }
 
+/** What is using the host: the launcher's 10 s wait is lost to load, not to Metro's own work. */
+async function describeHostLoad(): Promise<string> {
+  // The first sample of macOS top reports CPU since boot; the second reports it now.
+  const { output, problem } = await runBounded("top", [
+    "-l",
+    "2",
+    "-n",
+    "15",
+    "-o",
+    "cpu",
+    "-stats",
+    "pid,command,cpu,mem",
+  ]);
+  const latest = output.slice(Math.max(0, output.lastIndexOf("Processes:")));
+  return problem ? `${latest}\n[top: ${problem}]\n` : latest;
+}
+
+const LAUNCHER_TIMEOUT_MS = 10_000;
+const QUICK_ANSWER_MS = LAUNCHER_TIMEOUT_MS / 2;
+const SETTLE_TIMEOUT_MS = 300_000;
+
+/**
+ * The Expo dev launcher asks Metro once with a 10 s timeout and stays on its home screen when that
+ * runs out. Metro starts a process for each such request, which takes seconds while a new
+ * simulator settles on a hosted runner. Resolves once the same request is answered with time to
+ * spare.
+ */
+export async function waitForQuickDevServer(devServerUrl: string): Promise<void> {
+  const deadline = Date.now() + SETTLE_TIMEOUT_MS;
+  for (;;) {
+    const startedAt = Date.now();
+    const answer = await fetch(devServerUrl, {
+      method: "HEAD",
+      headers: { "expo-platform": "ios", accept: "application/expo+json,application/json" },
+      signal: AbortSignal.timeout(3 * LAUNCHER_TIMEOUT_MS),
+    }).then(
+      (response) => `answered ${response.status}`,
+      (error: unknown) => `did not answer (${errorText(error)})`,
+    );
+    const elapsedMs = Date.now() - startedAt;
+    NodeProcess.stdout.write(`Metro ${answer} the dev launcher's request in ${elapsedMs}ms\n`);
+    if (answer === "answered 200" && elapsedMs < QUICK_ANSWER_MS) return;
+    if (Date.now() > deadline) {
+      throw new Error(
+        `Metro ${answer} the dev launcher's request in ${elapsedMs}ms after ${SETTLE_TIMEOUT_MS}ms of waiting; the launcher gives up after ${LAUNCHER_TIMEOUT_MS}ms.`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
+  }
+}
+
 interface IosDiagnosticsRequest {
   readonly directory: string;
   /** Null when the capture failed before it had a simulator. */
@@ -210,6 +261,9 @@ export async function collectIosDiagnostics(request: IosDiagnosticsRequest): Pro
         ...endpointLines,
       ];
       await NodeFSP.writeFile(NodePath.join(directory, "state.txt"), `${lines.join("\n")}\n`);
+    }),
+    attempt("host load", async () => {
+      await NodeFSP.writeFile(NodePath.join(directory, "host-load.txt"), await describeHostLoad());
     }),
     attempt("app log", async () => {
       if (!udid) return;

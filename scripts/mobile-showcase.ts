@@ -29,7 +29,11 @@ import showcaseConfig, {
   SHOWCASE_THEMES,
   type ShowcaseTheme,
 } from "./mobile-showcase.config.ts";
-import { collectIosDiagnostics, saveIosScreenshot } from "./mobile-showcase-diagnostics.ts";
+import {
+  collectIosDiagnostics,
+  saveIosScreenshot,
+  waitForQuickDevServer,
+} from "./mobile-showcase-diagnostics.ts";
 import {
   SHOWCASE_ENVIRONMENTS,
   SHOWCASE_PROJECTS,
@@ -1207,6 +1211,7 @@ async function captureIos(
   );
   const firstScene = capture.scenes[0] ?? "threads";
   const launchShowcaseApp = async (terminateRunningProcess: boolean) => {
+    await waitForQuickDevServer(metroUrl);
     await runCommand("xcrun", [
       "simctl",
       "launch",
