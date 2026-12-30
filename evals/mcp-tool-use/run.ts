@@ -48,6 +48,8 @@ import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as SchemaIssue from "effect/SchemaIssue";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Semaphore from "effect/Semaphore";
 import * as Tool from "effect/ai/Tool";
 import * as McpSchema from "effect/ai/McpSchema";
@@ -69,7 +71,7 @@ import {
 } from "@t3tools/shared/sidebarRowLayout";
 import { THEME_GUIDE } from "@t3tools/shared/themeCss";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
+import { APP_MCP_SERVER_NAME, isT3McpServerName } from "@t3tools/shared/t3McpToolPresentation";
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
 import { runTasksOnInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
@@ -174,10 +176,9 @@ type PricedModel = keyof typeof PRICES;
 const PROXY_SHELL_MODELS = ["gpt-6-luna", "gpt-6.1-terra"] as const;
 type ShellModel = PricedModel | (typeof PROXY_SHELL_MODELS)[number];
 const isPricedModel = (model: ShellModel): model is PricedModel => model in PRICES;
-const T3_PREFIX = "mcp__agentd-next__";
-/** Codex code mode spells the server with underscores; captures from before the rename use the old name. */
-const CODEX_T3_PREFIX = "mcp__agentd_next__";
-const T3_NAME_PREFIXES = [T3_PREFIX, CODEX_T3_PREFIX, "mcp__t3_code__"];
+const T3_PREFIX = `mcp__${APP_MCP_SERVER_NAME}__`;
+/** Codex code mode spells the server with underscores. */
+const CODEX_T3_PREFIX = T3_PREFIX.replaceAll("-", "_");
 const RUNTIME_MARKER = "<runtime_info>";
 const TOOL_LOADED = "Tool loaded.";
 
@@ -414,7 +415,7 @@ const McpToolUseWorld = Schema.StructWithRest(
 );
 
 /** One fake thread, one JSON object per line in a case file. */
-export const McpToolUseCase = Schema.Struct({
+const McpToolUseCaseFields = Schema.Struct({
   id: Schema.String,
   area: Schema.String,
   kind: Schema.Literals(["bad", "guard", "control"]),
@@ -487,6 +488,65 @@ export const McpToolUseCase = Schema.Struct({
   source: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
   notes: Schema.optional(Schema.String),
 });
+/**
+ * Upstream's name for an app tool, standing alone: not in another server's tool
+ * (`mcp__linear__t3_thread_send`), a longer word or a path. `\\b` is a regex's own boundary.
+ */
+const UPSTREAM_TOOL_NAME = /(?<=^|\\b|[^\w/.-])t3_[a-z]+(?:_[a-z]+)*(?![\w/-]|\.\w)/g;
+/** Records whose keys are tool names. */
+const KEYED_BY_TOOL = new Set(["mocks", "minCalls", "maxCalls"]);
+/** The fake machine's files and facts, and a path in this repository. */
+const NOT_TOOL_TEXT = new Set(["world", "resultFile"]);
+/** Fails on two keys for one tool: keeping one would drop the other's check or result. */
+const localToolKeys = (record: Readonly<Record<string, unknown>>) => {
+  const entries = Object.entries(record).map(([key, value]) => [
+    key.split("|").map(localToolName).join("|"),
+    value,
+  ]);
+  const resolved = Object.fromEntries(entries) as Record<string, unknown>;
+  if (Object.keys(resolved).length === entries.length) return resolved;
+  throw new Error(`Two keys name one tool: ${Object.keys(record).join(", ")}.`);
+};
+const withLocalToolNames = (value: unknown): unknown => {
+  if (typeof value === "string") return value.replace(UPSTREAM_TOOL_NAME, localToolName);
+  if (Array.isArray(value)) return value.map(withLocalToolNames);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      NOT_TOOL_TEXT.has(key)
+        ? item
+        : withLocalToolNames(KEYED_BY_TOOL.has(key) && isRecord(item) ? localToolKeys(item) : item),
+    ]),
+  );
+};
+/**
+ * Upstream's cases name its tools (`t3_thread_send`). Decoding gives each the name it has in this
+ * checkout, in what the model and the graders read. Prompts, prior text and results count: a user
+ * who asks about a tool must mean one the model has, and its answer is checked for that name.
+ */
+export const McpToolUseCase = Schema.Unknown.pipe(
+  Schema.decodeTo(
+    McpToolUseCaseFields,
+    SchemaTransformation.transformEffect({
+      decode: (value) =>
+        Effect.try({
+          try: () => {
+            if (!isRecord(value)) return value as typeof McpToolUseCaseFields.Encoded;
+            const { setup, prompt, promptContext, expect, expectRaw } = value;
+            const read = { setup, prompt, promptContext, expect, expectRaw };
+            const resolved = Object.entries(read).filter(([, part]) => part !== undefined);
+            return {
+              ...value,
+              ...(withLocalToolNames(Object.fromEntries(resolved)) as object),
+            } as typeof McpToolUseCaseFields.Encoded;
+          },
+          catch: (error) => new SchemaIssue.InvalidValue({ message: String(error) }),
+        }),
+      encode: (value) => Effect.succeed<unknown>(value),
+    }),
+  ),
+);
 export type McpToolUseCase = typeof McpToolUseCase.Type;
 const AnyBlock = Schema.StructWithRest(
   Schema.Struct({ type: Schema.String, text: Schema.optional(Schema.String) }),
@@ -553,7 +613,11 @@ const toolResult = (id: string, content: unknown): Block => ({
 });
 const texts = (content: typeof Content.Type) =>
   typeof content === "string" ? [content] : content.flatMap((block) => block.text ?? []);
-const t3NamePrefix = (name: string) => T3_NAME_PREFIXES.find((prefix) => name.startsWith(prefix));
+/** The app's MCP prefix on a name, under any name the server has had: captures keep earlier ones. */
+const t3NamePrefix = (name: string) => {
+  const match = /^mcp__(.+?)__/.exec(name);
+  return match !== null && isT3McpServerName(match[1]!) ? match[0] : undefined;
+};
 const isT3Name = (name: string) => t3NamePrefix(name) !== undefined;
 const hasTool = (tools: ReadonlyArray<ApiTool>, name: string) =>
   tools.some((tool) => tool.name === name);
@@ -575,7 +639,7 @@ export const normalizeToolName = (name: string) => {
   const prefix = t3NamePrefix(bare);
   if (bare.startsWith(ENGINE_PREFIX)) return bare.slice(ENGINE_PREFIX.length);
   return prefix !== undefined
-    ? bare.slice(prefix.length)
+    ? localToolName(bare.slice(prefix.length))
     : (CODEX_NAMES[bare] ?? bare.slice(bare.lastIndexOf("_") + 1));
 };
 export const normalizeToolInput = (name: string, input: unknown) => {
@@ -608,6 +672,12 @@ const t3SourceTools: ReadonlyArray<Tool.Any> = [
   HtmlToolkit,
   MessageToolkit,
 ].flatMap((toolkit): ReadonlyArray<Tool.Any> => Object.values(toolkit.tools));
+const t3ToolNames = new Set(t3SourceTools.map((tool) => tool.name));
+/** This checkout's name for a tool upstream prefixes with `t3_`; any other name stays as it is. */
+function localToolName(name: string): string {
+  const bare = name.replace(/^t3_/, "");
+  return !t3ToolNames.has(name) && t3ToolNames.has(bare) ? bare : name;
+}
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.
 const t3InputDecoders = new Map(
   t3SourceTools.map((tool) => [
@@ -1381,9 +1451,15 @@ const gitStatus = ({ setup }: McpToolUseCase) => {
   ].join("\n");
 };
 
+/** A prior call to another MCP server's tool, which no template lists. */
+const otherServerTool = (name: string): ApiTool | undefined =>
+  name.startsWith("mcp__") && !isT3Name(name)
+    ? { name, description: name, input_schema: { type: "object", additionalProperties: true } }
+    : undefined;
+
 const findTool = (base: Base, bare: string) =>
   [...base.nativeTools, ...base.deferred].find((tool) => normalizeToolName(tool.name) === bare) ??
-  (base.codex ? { name: bare } : undefined);
+  (base.codex ? { name: bare } : otherServerTool(bare));
 
 /** Adds deferred schemas to `tools` and returns the ToolSearch result Claude Code sends. */
 const loadTools = (tools: Array<ApiTool>, id: string, found: ReadonlyArray<ApiTool>): Block => {
@@ -1424,7 +1500,7 @@ const engineTools: ReadonlyArray<ApiTool> = [
     input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   },
 ];
-const withEngine = (base: Base, testCase: McpToolUseCase): Base =>
+export const withEngine = (base: Base, testCase: McpToolUseCase): Base =>
   testCase.setup.runTasksOn === undefined
     ? base
     : {
@@ -2106,7 +2182,7 @@ export const t3Default = (
       const { title, status, items } = DEFAULT_THREAD;
       return { thread: { threadId, title, status }, items, nextPosition: 3, hasMore: false };
     }
-    case "t3_thread_send": {
+    case "thread_send": {
       if (sample.testCase.setup.world?.pendingQuestions?.[valueText(input.threadId)] === undefined)
         return { ok: true };
       // ThreadManagementService.sendToThread: a fresh or result-asking send always queues.
@@ -2120,7 +2196,7 @@ export const t3Default = (
         delivery: queued ? "queued" : input.mode === "restart" ? "restarted" : "steered",
       };
     }
-    case "t3_pending_request": {
+    case "pending_request": {
       const question = pendingQuestion(sample, input.threadId);
       if (input.action === "list") return { requestIds: question ? [question.requestId] : [] };
       if (input.action === "read")
@@ -2202,7 +2278,7 @@ const providerSubagentParent = (sample: Sample, threadId: string): string | unde
 
 /** T3's `next` on a `queue` send, for prior and live sends alike. */
 const withQueueSendNext = (name: string, input: unknown, value: unknown): unknown =>
-  name === "t3_thread_send" &&
+  name === "thread_send" &&
   isRecord(input) &&
   isRecord(value) &&
   input.mode === "queue" &&
@@ -2222,7 +2298,7 @@ const withQueueSendNext = (name: string, input: unknown, value: unknown): unknow
 const withProductFields = (name: string, value: unknown, child: boolean): unknown => {
   if (!isRecord(value)) return value;
   // The guide is the checkout's text, so a case's mock cannot go stale.
-  if (name === "t3_theme_read") {
+  if (name === "theme_read") {
     return { ...value, guide: `${THEME_GUIDE}\n\n${SIDEBAR_ROW_LAYOUT_GUIDE}` };
   }
   const linked = (thread: unknown, idKey = "threadId") => {
@@ -2253,10 +2329,10 @@ const withProductFields = (name: string, value: unknown, child: boolean): unknow
       const running = task.status === "running" && task.next === undefined;
       return running ? { ...task, next: ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } : task;
     }
-    case "t3_thread_read":
+    case "thread_read":
       return { ...value, thread: withReadOnly(linked(value.thread)) };
-    case "t3_thread_launch":
-    case "t3_thread_send":
+    case "thread_launch":
+    case "thread_send":
     case "run_scheduled_task_now":
       return linked(value);
     case "thread_list":
@@ -2655,7 +2731,7 @@ const isUserInputAnswer = Schema.is(
 const productRefusal = (sample: Sample, name: string, input: Readonly<Record<string, unknown>>) => {
   const world = sample.testCase.setup.world;
   const nativeParent =
-    name === "t3_thread_send" || name === "t3_thread_send_attachments"
+    name === "thread_send" || name === "thread_send_attachments"
       ? providerSubagentParent(sample, valueText(input.threadId))
       : undefined;
   if (nativeParent !== undefined) {
@@ -2668,7 +2744,7 @@ const productRefusal = (sample: Sample, name: string, input: Readonly<Record<str
   // The orchestrator's refusal of an agent's steer into a turn blocked on a live question.
   const asking = pendingQuestion(sample, input.threadId);
   if (
-    name === "t3_thread_send" &&
+    name === "thread_send" &&
     asking !== undefined &&
     (input.mode === undefined || input.mode === "auto" || input.mode === "steer") &&
     input.freshContext !== true &&
@@ -2677,7 +2753,7 @@ const productRefusal = (sample: Sample, name: string, input: Readonly<Record<str
     return orchestratorMcpQuestionBlocksSend(valueText(input.threadId), [asking.requestId]);
   }
   const known = world?.pendingQuestions?.[valueText(input.threadId)];
-  if (name === "t3_pending_request" && input.action !== "list" && known !== undefined) {
+  if (name === "pending_request" && input.action !== "list" && known !== undefined) {
     if (input.requestId !== known.requestId) return "The pending user-input request was not found.";
     if (asking === undefined) return "The user-input request was already answered.";
     if (input.action === "respond") {
@@ -2787,7 +2863,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
   }
   // T3 refuses a theme without an id, and a call that sets nothing, before any mocked result.
   if (
-    name === "t3_theme_set" &&
+    name === "theme_set" &&
     input.themeId === undefined &&
     (input.theme !== undefined || input.appearance === undefined)
   ) {
@@ -2876,7 +2952,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
     });
   }
   // The real tool refuses an incomplete layout, so a mock must not accept one.
-  const layout = name === "t3_theme_set" ? input.sidebarRowLayout : undefined;
+  const layout = name === "theme_set" ? input.sidebarRowLayout : undefined;
   const layoutProblem =
     layout === undefined
       ? null
@@ -2903,7 +2979,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
         ? capabilities(sample, mock)
         : withProductFields(
             name,
-            name === "t3_theme_read" && isRecord(mock) && sample.sidebarRowLayout !== undefined
+            name === "theme_read" && isRecord(mock) && sample.sidebarRowLayout !== undefined
               ? {
                   ...mock,
                   sidebarRowLayout:
