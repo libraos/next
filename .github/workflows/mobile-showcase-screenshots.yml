@@ -40,6 +40,10 @@ env:
   DEVICES: >-
     --device iphone-6.9 --device iphone-6.3 --device iphone-6.5 --device ipad-13
   DUO_DEVICES: --device iphone-duo-closed --device iphone-duo-open
+  # Without agent-activity, the lock screen scene: on a hosted runner the simulator refuses the
+  # home button press that wakes it ("The input was refused").
+  SCENES: >-
+    --scene thread --scene terminal --scene review --scene threads --scene environments
 
 jobs:
   ios:
@@ -70,10 +74,10 @@ jobs:
           brew install cameroncooke/axe/axe
           axe --version
       - name: Capture
-        # Unquoted on purpose: DEVICES is a list of flags.
-        run: node scripts/mobile-showcase.ts $DEVICES --appearance "$APPEARANCE"
+        # Unquoted on purpose: DEVICES and SCENES are lists of flags.
+        run: node scripts/mobile-showcase.ts $DEVICES $SCENES --appearance "$APPEARANCE"
       - name: Validate
-        run: node scripts/mobile-showcase.ts $DEVICES --appearance "$APPEARANCE" --validate-only
+        run: node scripts/mobile-showcase.ts $DEVICES $SCENES --appearance "$APPEARANCE" --validate-only
       - name: Capture and validate the iPhone Duo
         if: inputs.devices == 'iphone-and-ipad-and-duo'
         # agent-device folds the simulator; scripts/package.json pins its version.
