@@ -53,6 +53,8 @@ type Strained = {
   readonly canMove: boolean;
 };
 
+const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
+
 // Leaving the warning for another screen collapses it, as opening a thread does.
 const CollapseWarning = createContext<() => void>(() => {});
 
@@ -99,7 +101,8 @@ export function HostPressurePill(props: {
               ]
             : [];
         });
-  if (strained.length === 0) return props.fallback;
+  // A capture host under load strains its sample servers; a store screenshot does not report that.
+  if (SHOWCASE_ENABLED || strained.length === 0) return props.fallback;
   const only = strained.length === 1 ? strained[0]! : null;
   const title = m(
     only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),

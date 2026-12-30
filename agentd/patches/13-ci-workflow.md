@@ -33,7 +33,7 @@ upstream's private task cache.
 - `mobile-eas-production.yml`: built and submitted the production mobile apps and OTA updates.
 - `mobile-fingerprint-check.yml`: detected whether a PR changes the mobile native fingerprint.
 - `mobile-fingerprint-label.yml`: applied the "Native Change" label from that check.
-- `mobile-showcase-screenshots.yml`: captured the mobile store screenshots on demand.
+- `mobile-showcase-screenshots.yml`: captured the mobile store screenshots on demand. Back as our own workflow, iPhone and iPad by default and without the Android job: [mobile-store-screenshots.md](mobile-store-screenshots.md).
 - `pr-limits.yml`: enforced upstream's open-PR limit and closed PRs after their triage window.
 - `pr-size.yml`: labeled PRs by size.
 - `pr-vouch.yml`: labeled PRs by whether their author is vouched, and managed the vouch list from comments.

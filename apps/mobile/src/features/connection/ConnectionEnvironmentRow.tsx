@@ -29,6 +29,8 @@ import { ConnectionStatusDot } from "./ConnectionStatusDot";
 import { environmentStatusText } from "./environmentStatusText";
 import type { MessageResolver } from "../../i18n/messages";
 
+const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
+
 function connectionStatusLabel(
   environment: ConnectedEnvironmentSummary,
   resolve: MessageResolver,
@@ -86,9 +88,11 @@ export function ConnectionEnvironmentRow(props: {
   const statusLabel = connectionStatusLabel(props.environment, m);
   const statusTraceId = enabled ? props.environment.connectionErrorTraceId : null;
   const hasConnectionFailure = enabled && props.environment.connectionError !== null;
-  const freeze = enabled
-    ? hostFreezeNotice(props.environment.environmentLabel, serverConfig?.lastEventLoopStall, m)
-    : null;
+  // A capture host under load stalls its sample servers; a store screenshot does not report that.
+  const freeze =
+    enabled && !SHOWCASE_ENABLED
+      ? hostFreezeNotice(props.environment.environmentLabel, serverConfig?.lastEventLoopStall, m)
+      : null;
   const isRetrying =
     enabled &&
     (props.environment.connectionState === "connecting" ||

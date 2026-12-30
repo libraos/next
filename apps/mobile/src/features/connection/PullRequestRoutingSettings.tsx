@@ -16,6 +16,9 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { environmentCatalog } from "../../connection/catalog";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
+import { showcaseEnvironmentDisplayUrl } from "../showcase/showcaseEnvironmentRows";
+
+const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 
 const options: ReadonlyArray<{
   value: PullRequestRoutingPermission;
@@ -57,6 +60,10 @@ export function PullRequestRoutingSettings() {
         {[...catalog.entries.values()].map((entry) => {
           const environmentId = entry.target.environmentId;
           const selected = pullRequestRoutingPermissionFor(entry, permissions);
+          const actualDisplayUrl = connectionCatalogDisplayUrl(entry);
+          const displayUrl = SHOWCASE_ENABLED
+            ? showcaseEnvironmentDisplayUrl(entry.target.label, actualDisplayUrl)
+            : actualDisplayUrl;
           const disabled =
             !catalog.isReady || saving || pullRequestRoutingConnectionKey(entry) === null;
           return (
@@ -73,7 +80,7 @@ export function PullRequestRoutingSettings() {
                     {entry.target.label}
                   </Text>
                   <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-                    {connectionCatalogDisplayUrl(entry) ?? "Hosted relay"}
+                    {displayUrl ?? "Hosted relay"}
                   </Text>
                 </View>
                 <Text className="text-sm text-foreground-muted">

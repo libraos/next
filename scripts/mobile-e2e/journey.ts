@@ -27,7 +27,7 @@ export interface StepResult {
 
 // Threads of the fixture's first environment (scripts/mobile-showcase-environment.ts).
 const THREAD_TITLE =
-  /Make remote coding feel local|Put the command center in your pocket|Tune the handoff haptics/;
+  /Show which computers are online|Pair a phone by scanning a code|Keep the scroll position/;
 const BACK = /^(Back|Navigate up|Go back)$/i;
 
 const backButton = (snapshot: Snapshot) =>

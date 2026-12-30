@@ -10,19 +10,19 @@ import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 
 export const SHOWCASE_PENDING_TASK_DEFINITIONS = [
   {
-    projectId: "t3code",
-    id: "offline-launch-checklist",
+    projectId: "libraos-next",
+    id: "dark-app-icon",
     // oxlint-disable-next-line t3code/no-untranslated-copy -- showcase fixture data
-    text: "Ship the offline launch checklist before touchdown ✈️",
-    branch: "feat/offline-launchpad",
+    text: "Add a dark version of the app icon",
+    branch: "feat/dark-app-icon",
     minutesAgo: 8,
   },
   {
-    projectId: "react",
-    id: "train-tunnel-suspense",
+    projectId: "orders-api",
+    id: "empty-order-test",
     // oxlint-disable-next-line t3code/no-untranslated-copy -- showcase fixture data
-    text: "Polish the Suspense handoff for the train tunnel 🚇",
-    branch: "perf/tunnel-handoff",
+    text: "Write a test for an empty order",
+    branch: "test/empty-order",
     minutesAgo: 27,
   },
 ] as const;

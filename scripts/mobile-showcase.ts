@@ -30,6 +30,11 @@ import showcaseConfig, {
   type ShowcaseTheme,
 } from "./mobile-showcase.config.ts";
 import {
+  collectIosDiagnostics,
+  saveIosScreenshot,
+  waitForQuickDevServer,
+} from "./mobile-showcase-diagnostics.ts";
+import {
   SHOWCASE_ENVIRONMENTS,
   SHOWCASE_PROJECTS,
   SHOWCASE_THREADS,
@@ -38,16 +43,20 @@ import {
 
 const REPO_ROOT = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
 const MOBILE_ROOT = NodePath.join(REPO_ROOT, "apps/mobile");
-const ANDROID_PACKAGE = "com.t3tools.t3code";
+// The production variant of apps/mobile/app.config.ts; the package is also the iOS bundle id.
+const ANDROID_PACKAGE = "com.libraos.next";
 const APP_SCHEME = "t3code";
+const IOS_PROJECT_NAME = "LibraOSNext";
 // Manifest flags update expo-dev-launcher preferences before loading, hiding dev chrome in captures.
 const DEV_CLIENT_LAUNCH_FLAGS = "disableOnboarding=1&disableFab=1&disableAutoLaunch=1";
 const IOS_READY_FILENAME = "T3ShowcaseReadyScene";
+const IOS_SCENE_FILENAME = "T3ShowcaseScene";
+const DIAGNOSTICS_ROOT = NodePath.join(REPO_ROOT, "artifacts/app-store/diagnostics");
 const SERVER_HOST = "0.0.0.0";
 const IOS_SIMULATOR_ARCH = NodeProcess.arch === "arm64" ? "arm64" : "x86_64";
 const IOS_APP_PATH = NodePath.join(
   MOBILE_ROOT,
-  ".showcase/ios-derived-data/Build/Products/Debug-iphonesimulator/T3Code.app",
+  `.showcase/ios-derived-data/Build/Products/Debug-iphonesimulator/${IOS_PROJECT_NAME}.app`,
 );
 const ANDROID_APK_PATH = NodePath.join(
   MOBILE_ROOT,
@@ -70,6 +79,8 @@ const MOBILE_BUILD_ENV = {
   ANDROID_HOME: ANDROID_SDK_ROOT,
   APP_VARIANT: "production",
   EXPO_NO_GIT_STATUS: "1",
+  // The fingerprint policy recomputes on every manifest request and outlasts the dev launcher's 10 s timeout.
+  MOBILE_VERSION_POLICY: "appVersion",
   // iPad self-rotation needs the capture build's fullscreen mode (app.config.ts).
   T3_SHOWCASE_CAPTURE_BUILD: "1",
   JAVA_HOME:
@@ -249,6 +260,17 @@ export function showcaseCaptureDirectory(
   );
 }
 
+function iosDiagnosticsDirectory(capture: ShowcaseCapture): string {
+  return NodePath.join(
+    DIAGNOSTICS_ROOT,
+    `${capture.device.id}-${capture.appearance}-${capture.theme}`,
+  );
+}
+
+function iosDisplayArgs(device: ShowcaseIosDevice): ReadonlyArray<string> {
+  return device.fold ? ["--display", device.fold === "closed" ? "1" : "3"] : [];
+}
+
 async function finalizeCapture(destination: string, device: ShowcaseDevice): Promise<void> {
   const normalized = normalizeStorePng(await NodeFSP.readFile(destination));
   await NodeFSP.writeFile(destination, normalized);
@@ -423,7 +445,7 @@ function printUsage(config: ShowcaseConfig): void {
   NodeProcess.stdout.write(`App screenshot showcase
 
 Usage:
-  pnpm --filter @t3tools/mobile screenshots [options]
+  pnpm screenshots:mobile [options]
 
 Options:
   --platform ios|android|all  Capture one platform (repeatable)
@@ -525,7 +547,7 @@ export async function stopProcess(child: NodeChildProcess.ChildProcess): Promise
 export async function waitForPort(
   port: number,
   label = "Process",
-  timeoutMs = 60_000,
+  timeoutMs = 120_000,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -760,8 +782,26 @@ async function warmMetroBundle(
   host: string,
   config: ShowcaseConfig,
 ): Promise<void> {
-  const url = `http://${host}:${config.metroPort}/apps/mobile/index.bundle?platform=${platform}&dev=true&minify=false`;
-  await runCommand("curl", ["--fail", "--silent", "--show-error", "--output", "/dev/null", url]);
+  const curl = ["--fail", "--silent", "--show-error"];
+  const manifest: unknown = JSON.parse(
+    await commandOutput("curl", [
+      ...curl,
+      "--header",
+      `expo-platform: ${platform}`,
+      "--header",
+      "accept: application/json",
+      `http://${host}:${config.metroPort}/`,
+    ]),
+  );
+  // The app loads the bundle its manifest names; another URL has other transform options and warms nothing.
+  const bundleUrl =
+    typeof manifest === "object" && manifest !== null && "launchAsset" in manifest
+      ? Object(manifest.launchAsset).url
+      : undefined;
+  if (typeof bundleUrl !== "string") {
+    throw new Error(`Metro's ${platform} manifest names no bundle to warm.`);
+  }
+  await runCommand("curl", [...curl, "--output", "/dev/null", bundleUrl]);
 }
 
 async function buildIos(): Promise<string> {
@@ -774,9 +814,9 @@ async function buildIos(): Promise<string> {
     "xcodebuild",
     [
       "-workspace",
-      NodePath.join(MOBILE_ROOT, "ios/T3Code.xcworkspace"),
+      NodePath.join(MOBILE_ROOT, `ios/${IOS_PROJECT_NAME}.xcworkspace`),
       "-scheme",
-      "T3Code",
+      IOS_PROJECT_NAME,
       "-configuration",
       "Debug",
       "-sdk",
@@ -786,6 +826,11 @@ async function buildIos(): Promise<string> {
       "-quiet",
       `ARCHS=${IOS_SIMULATOR_ARCH}`,
       "ONLY_ACTIVE_ARCH=YES",
+      // Ad hoc signing: a simulator build needs no certificate, team or profile.
+      "CODE_SIGN_STYLE=Manual",
+      "CODE_SIGN_IDENTITY=-",
+      "DEVELOPMENT_TEAM=",
+      "PROVISIONING_PROFILE_SPECIFIER=",
       "build",
     ],
     { cwd: MOBILE_ROOT, env: MOBILE_BUILD_ENV },
@@ -1082,7 +1127,7 @@ async function presentIosLockScreen(udid: string): Promise<void> {
 
 /** Press home only if a screenshot proves the lock screen is dark; a lit display would unlock instead. */
 async function wakeIosLockScreen(udid: string): Promise<void> {
-  const probe = NodePath.join(NodeOS.tmpdir(), `t3-showcase-wake-${udid}.png`);
+  const probe = NodePath.join(NodeOS.tmpdir(), `libraos-showcase-wake-${udid}.png`);
   try {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await delay(2_000);
@@ -1113,7 +1158,7 @@ async function unlockIosSimulator(udid: string): Promise<void> {
 }
 
 function showcaseAgentAlert(): { readonly title: string; readonly body: string } {
-  const thread = SHOWCASE_THREADS.find((candidate) => candidate.id === "pocket-command-center");
+  const thread = SHOWCASE_THREADS.find((candidate) => candidate.id === "pair-with-code");
   const project = SHOWCASE_PROJECTS.find((candidate) => candidate.id === thread?.projectId);
   if (!thread || !project) throw new Error("The showcase fixture lost its agent-activity thread.");
   return { title: thread.title, body: `Approval: ${project.title}` };
@@ -1125,7 +1170,7 @@ async function captureIos(
   outputDirectory: string,
   config: ShowcaseConfig,
   metroHost: string,
-  pairingUrls: ReadonlyArray<string>,
+  issuePairingUrls: () => Promise<ReadonlyArray<string>>,
   registerCleanup: (cleanup: IosCaptureCleanup) => void,
 ): Promise<void> {
   const { simulator, createdByRunner } = await ensureIosSimulator(capture.device);
@@ -1168,7 +1213,8 @@ async function captureIos(
   const metroUrl = `http://${metroHost}:${config.metroPort}?${DEV_CLIENT_LAUNCH_FLAGS}`;
   const scenePath = NodePath.join(
     await iosAppContainer(simulator.udid),
-    "Library/Caches/T3ShowcaseScene",
+    "Library/Caches",
+    IOS_SCENE_FILENAME,
   );
   const readyPath = NodePath.join(
     await iosAppContainer(simulator.udid),
@@ -1177,6 +1223,7 @@ async function captureIos(
   );
   const firstScene = capture.scenes[0] ?? "threads";
   const launchShowcaseApp = async (terminateRunningProcess: boolean) => {
+    await waitForQuickDevServer(metroUrl);
     await runCommand("xcrun", [
       "simctl",
       "launch",
@@ -1186,7 +1233,8 @@ async function captureIos(
       "--initialUrl",
       metroUrl,
       "--showcasePairingUrl",
-      JSON.stringify(pairingUrls),
+      // One-time and good for 5 minutes: a simulator boot or an earlier launch outlives or spends them.
+      JSON.stringify(await issuePairingUrls()),
       "--showcaseScene",
       firstScene,
       "--showcaseTheme",
@@ -1199,6 +1247,7 @@ async function captureIos(
   await NodeFSP.rm(readyPath, { force: true });
   await NodeFSP.writeFile(scenePath, firstScene);
   await launchShowcaseApp(false);
+  const earlierFrames: Array<Buffer> = [];
   for (const [sceneIndex, scene] of capture.scenes.entries()) {
     if (sceneIndex > 0) await NodeFSP.rm(readyPath, { force: true });
     await NodeFSP.writeFile(scenePath, scene);
@@ -1209,14 +1258,20 @@ async function captureIos(
         : ready;
     };
     if (sceneIndex === 0) {
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        const isLastAttempt = attempt === 1;
+      // On a hosted runner the dev launcher's own 10 s wait for Metro fails more often than not.
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const isLastAttempt = attempt === 3;
         try {
           // A fresh Expo build can spend over 30 s applying a bundled update; killing it returns to the launcher.
           await waitForScene(120_000);
           break;
         } catch (error) {
           if (isLastAttempt) throw error;
+          await saveIosScreenshot(
+            simulator.udid,
+            NodePath.join(iosDiagnosticsDirectory(capture), "screen-before-relaunch.png"),
+            iosDisplayArgs(capture.device),
+          );
           await launchShowcaseApp(true);
         }
       }
@@ -1229,17 +1284,30 @@ async function captureIos(
       showcaseCaptureDirectory(outputDirectory, capture),
       `${scene}.png`,
     );
-    await runCommand("xcrun", [
-      "simctl",
-      "io",
-      simulator.udid,
-      "screenshot",
-      ...(capture.device.fold ? ["--display", capture.device.fold === "closed" ? "1" : "3"] : []),
-      destination,
-    ]);
+    const takeFrame = async () => {
+      await runCommand("xcrun", [
+        "simctl",
+        "io",
+        simulator.udid,
+        "screenshot",
+        ...iosDisplayArgs(capture.device),
+        destination,
+      ]);
+      return await NodeFSP.readFile(destination);
+    };
+    let frame = await takeFrame();
+    // On a loaded host the app reports a scene before the display shows it; no two scenes look alike.
+    for (let retry = 0; earlierFrames.some((earlier) => earlier.equals(frame)); retry += 1) {
+      if (retry === 6) {
+        throw new Error(`iOS showcase scene '${scene}' still showed an earlier scene after 30 s.`);
+      }
+      await delay(5_000);
+      frame = await takeFrame();
+    }
+    earlierFrames.push(frame);
     if (capture.device.orientation === "landscape") {
       // Headless displays stay portrait despite app rotation; post-rotate only captures still in portrait.
-      const { width, height } = readPngDimensions(await NodeFSP.readFile(destination));
+      const { width, height } = readPngDimensions(frame);
       if (height > width) {
         await runCommand("sips", ["--rotate", capture.device.fold ? "90" : "270", destination]);
       }
@@ -1247,6 +1315,8 @@ async function captureIos(
     if (scene === "agent-activity") await unlockIosSimulator(simulator.udid);
     await finalizeCapture(destination, capture.device);
   }
+  // A booted simulator keeps its memory, and a hosted runner has none left by the third device.
+  await runCommand("xcrun", ["simctl", "shutdown", simulator.udid]).catch(() => undefined);
 }
 
 function androidSdkTool(relativePath: string): string {
@@ -1559,10 +1629,11 @@ async function main(): Promise<void> {
     const directory = showcaseCaptureDirectory(outputDirectory, capture);
     await NodeFSP.rm(directory, { recursive: true, force: true });
     await NodeFSP.mkdir(directory, { recursive: true });
+    await NodeFSP.rm(iosDiagnosticsDirectory(capture), { recursive: true, force: true });
   }
 
   const showcaseRootDir = await NodeFSP.mkdtemp(
-    NodePath.join(NodeOS.tmpdir(), "t3-mobile-showcase-"),
+    NodePath.join(NodeOS.tmpdir(), "libraos-mobile-showcase-"),
   );
   const showcaseServers: NodeChildProcess.ChildProcess[] = [];
   const showcaseEnvironments: ShowcaseEnvironment[] = [];
@@ -1602,29 +1673,55 @@ async function main(): Promise<void> {
 
     for (const capture of captures) {
       const pairingHost = capture.device.platform === "ios" ? "127.0.0.1" : "10.0.2.2";
-      const pairingUrls = await Promise.all(
-        showcaseEnvironments.map(async (environment) => {
-          const credential = await issuePairingCredential(environment.baseDir);
-          return buildShowcasePairingUrl(pairingHost, environment.port, credential);
-        }),
-      );
+      const issuePairingUrls = () =>
+        Promise.all(
+          showcaseEnvironments.map(async (environment) => {
+            const credential = await issuePairingCredential(environment.baseDir);
+            return buildShowcasePairingUrl(pairingHost, environment.port, credential);
+          }),
+        );
       if (capture.device.platform === "ios") {
+        const iosCapture = capture as ShowcaseCapture & { readonly device: ShowcaseIosDevice };
+        let udid: string | null = null;
         await captureIos(
-          capture as ShowcaseCapture & { readonly device: ShowcaseIosDevice },
+          iosCapture,
           iosAppPath,
           outputDirectory,
           showcaseConfig,
           metroHost,
-          pairingUrls,
-          (cleanup) => iosCleanups.push(cleanup),
-        );
+          issuePairingUrls,
+          (cleanup) => {
+            udid = cleanup.udid;
+            iosCleanups.push(cleanup);
+          },
+        ).catch(async (error: unknown) => {
+          await collectIosDiagnostics({
+            directory: iosDiagnosticsDirectory(iosCapture),
+            udid,
+            bundleId: ANDROID_PACKAGE,
+            processName: IOS_PROJECT_NAME,
+            displayArgs: iosDisplayArgs(iosCapture.device),
+            containerFiles: [IOS_SCENE_FILENAME, IOS_READY_FILENAME].map((file) =>
+              NodePath.join("Library/Caches", file),
+            ),
+            endpoints: [
+              { label: "Metro", url: `http://${metroHost}:${showcaseConfig.metroPort}/status` },
+              ...showcaseEnvironments.map(({ label, port }) => ({
+                label: `Showcase server "${label}"`,
+                url: `http://127.0.0.1:${port}/.well-known/t3/environment`,
+              })),
+            ],
+            error,
+          });
+          throw error;
+        });
       } else {
         await captureAndroid(
           capture as ShowcaseCapture & { readonly device: ShowcaseAndroidDevice },
           androidApkPath,
           outputDirectory,
           showcaseConfig,
-          pairingUrls,
+          await issuePairingUrls(),
           (cleanup) => androidCleanups.push(cleanup),
         );
       }

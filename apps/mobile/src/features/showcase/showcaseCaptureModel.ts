@@ -2,7 +2,7 @@ import type { MobileThemeId, MobileThemeIds } from "../../lib/mobileTheme";
 import type { ShowcaseScene } from "./nativeShowcaseScene";
 import { isShowcaseNativeContentReady, type ShowcaseRenderSignal } from "./showcaseRenderSignal";
 
-export const SHOWCASE_THREAD_ID = "remote-command-center";
+export const SHOWCASE_THREAD_ID = "computer-status";
 
 function sceneFromPathname(pathname: string): ShowcaseScene | null {
   const routePath = pathname.split(/[?#]/u, 1)[0] ?? pathname;
