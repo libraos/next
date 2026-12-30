@@ -16,6 +16,8 @@ const asset = (name) => NodePath.join(root, "apps/mobile/assets", name);
 
 const FRAME = { width: 1920, height: 1140 };
 const LAYER = { width: 420, height: 324 };
+// At rest the orbits layer covers the top of the frame (270 of 380 units).
+const ORBITS = { width: FRAME.width, height: 810 };
 // The box upstream's mark filled in the layer. The N keeps its centre and height.
 const UPSTREAM = { x: 38, y: 58, width: 345, height: 219 };
 const SIZE = UPSTREAM.height;
@@ -39,12 +41,28 @@ const markSvg = await NodeFSP.readFile(
   NodePath.join(root, BRAND_ASSET_PATHS.productionIconComposerProject, "Assets", "text.svg"),
   "utf8",
 );
+if (!/<svg[^>]*\sviewBox="0 0 100 100"/.test(markSvg)) {
+  throw new Error("text.svg no longer has the view box 0 0 100 100");
+}
 const lightMarkSvg = LIGHT_STOPS.reduce((svg, [from, to]) => {
   if (!svg.includes(from)) throw new Error(`text.svg no longer uses ${from}`);
   return svg.replace(from, to);
 }, markSvg);
 
-const readPixels = (file) => sharp(file).ensureAlpha().raw().toBuffer();
+// The loops below index by these sizes; artwork of another size would come out shifted, without an error.
+async function readPixels(file, size) {
+  const { data, info } = await sharp(file)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  if (info.width !== size.width || info.height !== size.height) {
+    const name = typeof file === "string" ? NodePath.relative(root, file) : "the rendered mark";
+    throw new Error(
+      `${name} is ${info.width}x${info.height}, not ${size.width}x${size.height}: check the geometry constants`,
+    );
+  }
+  return data;
+}
 
 function renderLayer(svg) {
   const body = svg.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
@@ -133,14 +151,18 @@ function stillBackground(still, horizon, orbits) {
   };
 }
 
+// Written only once every image is ready, so a failure leaves the artwork as it was.
+const outputs = [];
+const layers = {};
 for (const [folder, splash, svg, backdrop] of [
   ["welcome-motion", "splash/welcome-dark.png", markSvg, 0],
   ["welcome-motion/light", "splash/welcome-light.png", lightMarkSvg, 255],
 ]) {
   const png = await renderLayer(svg);
-  const layer = await readPixels(png);
-  const horizon = await readPixels(asset(`${folder}/horizon.jpg`));
-  const frame = await readPixels(asset(splash));
+  const layer = await readPixels(png, LAYER);
+  const horizon = await readPixels(asset(`${folder}/horizon.jpg`), FRAME);
+  const frame = await readPixels(asset(splash), FRAME);
+  layers[folder] = layer;
   replaceMark(
     frame,
     layer,
@@ -149,28 +171,26 @@ for (const [folder, splash, svg, backdrop] of [
       backdrop * (1 - HORIZON_OPACITY) +
       horizon[index - HORIZON_DROP * FRAME.width * 4] * HORIZON_OPACITY,
   );
-  await NodeFSP.writeFile(asset(`${folder}/mark.png`), png);
-  await NodeFSP.writeFile(
-    asset(splash),
-    await encodeFrame(frame).png({ compressionLevel: 9 }).toBuffer(),
-  );
+  outputs.push([`${folder}/mark.png`, png]);
+  outputs.push([splash, await encodeFrame(frame).png({ compressionLevel: 9 }).toBuffer()]);
 }
 
-const still = await readPixels(asset("welcome.jpg"));
+const still = await readPixels(asset("welcome.jpg"), FRAME);
 replaceMark(
   still,
-  await readPixels(asset("welcome-motion/mark.png")),
+  layers["welcome-motion"],
   MARK_Y_REST,
   stillBackground(
     still,
-    await readPixels(asset("welcome-motion/horizon.jpg")),
-    await readPixels(asset("welcome-motion/orbits.png")),
+    await readPixels(asset("welcome-motion/horizon.jpg"), FRAME),
+    await readPixels(asset("welcome-motion/orbits.png"), ORBITS),
   ),
 );
 // The quantisation, sampling and scan order of upstream's file.
-await NodeFSP.writeFile(
-  asset("welcome.jpg"),
+outputs.push([
+  "welcome.jpg",
   await encodeFrame(still)
     .jpeg({ quality: 95, quantisationTable: 3, chromaSubsampling: "4:4:4", progressive: true })
     .toBuffer(),
-);
+]);
+for (const [name, bytes] of outputs) await NodeFSP.writeFile(asset(name), bytes);
