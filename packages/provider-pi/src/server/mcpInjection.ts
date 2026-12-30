@@ -1,5 +1,6 @@
 import { trimUnescapedCliArgEdges } from "@t3tools/contracts/baseSchemas";
 import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
+import { normalizeLegacyAppMcpToolList } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
@@ -229,6 +230,14 @@ function withoutToolSelectionArgs(args: ReadonlyArray<string>): ReadonlyArray<st
   return filtered;
 }
 
+const TOOL_SELECTION_ARGS = new Set(["--tools", "-t", "--exclude-tools", "-xt"]);
+
+/** Tool selections saved under the app server's earlier names select the same tools under its current one. */
+const withCurrentToolNames = (args: ReadonlyArray<string>) =>
+  args.map((arg, index) =>
+    TOOL_SELECTION_ARGS.has(args[index - 1] ?? "") ? normalizeLegacyAppMcpToolList(arg) : arg,
+  );
+
 function piT3McpExtensionDestPath(cacheDir: string): string {
   return `${cacheDir.replace(/\\/g, "/")}/${PI_T3_MCP_EXTENSION_FILENAME}`;
 }
@@ -280,7 +289,9 @@ export function buildPiRpcLaunch(input: {
       ? withoutExplicitExtensions(input.launchArgs)
       : input.launchArgs;
   const launchArgs =
-    input.disableTools === true ? withoutToolSelectionArgs(extensionSafeArgs) : extensionSafeArgs;
+    input.disableTools === true
+      ? withoutToolSelectionArgs(extensionSafeArgs)
+      : withCurrentToolNames(extensionSafeArgs);
   const args = [
     "--mode",
     "rpc",

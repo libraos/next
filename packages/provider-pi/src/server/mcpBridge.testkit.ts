@@ -41,6 +41,11 @@ interface RegisteredTool {
   }>;
 }
 
+interface SessionRecord {
+  readonly toolsAdded?: ReadonlyArray<string>;
+  readonly toolsRemoved?: ReadonlyArray<string>;
+}
+
 type AgentStartHook = (
   event: {
     systemPrompt: string;
@@ -76,6 +81,18 @@ export async function loadMcpBridge(
   const tools: RegisteredTool[] = [];
   const requests: Array<{ readonly method: string; readonly params?: unknown }> = [];
   let activeTools = ["read"];
+  let sessionRecords: ReadonlyArray<SessionRecord> = [];
+  const sessionManager = {
+    getBranch: () =>
+      sessionRecords.map(({ toolsAdded = [], toolsRemoved = [] }) => ({
+        type: "message",
+        message: {
+          role: "system",
+          toolsAdded: toolsAdded.map((name) => ({ name })),
+          toolsRemoved: toolsRemoved.map((name) => ({ name })),
+        },
+      })),
+  };
   let bridgeSourcePath = "/fixture/pi-t3-extension.ts";
   const transports: Array<{
     readonly url: string;
@@ -142,7 +159,8 @@ export async function loadMcpBridge(
       });
     },
     pi: {
-      on: (name: string, handler: AgentStartHook) => handlers.set(name, handler),
+      on: (name: string, handler: AgentStartHook) =>
+        handlers.set(name, (event, ctx) => handler(event, Object.assign({ sessionManager }, ctx))),
       registerCommand: () => {},
       registerTool: (tool: RegisteredTool) => {
         if (options.allowsTool && !options.allowsTool(tool.name)) return;
@@ -231,6 +249,10 @@ export async function loadMcpBridge(
     servers,
     transports,
     getActiveTools: () => activeTools,
+    /** What Pi's transcript says about tools, oldest first. */
+    setSessionRecords: (records: ReadonlyArray<SessionRecord>) => {
+      sessionRecords = records;
+    },
     restoreActiveTools: (names: string[]) => {
       activeTools = names;
     },

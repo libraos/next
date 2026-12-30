@@ -1183,9 +1183,9 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
                   {
                     threadId,
                     turnId,
-                    serverName: "agentd-next-direct",
+                    serverName: "libraos-next-direct",
                     mode: "form",
-                    message: `Allow the agentd-next-direct MCP server to run tool "${toolName}"?`,
+                    message: `Allow the libraos-next-direct MCP server to run tool "${toolName}"?`,
                     _meta: {
                       codex_approval_kind: "mcp_tool_call",
                       tool_name: toolName,
@@ -1219,6 +1219,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       const saved = {
         projectId: first.thread.appThread.projectId,
         instanceId: CODEX_DEFAULT_INSTANCE_ID,
+        // The stored id, as saved before the server was renamed.
         server: "agentd-next-direct",
         tool: "thread_wait",
       } as const;
@@ -2036,6 +2037,10 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
                       switched: { command: "node" },
                       remote: { url: "https://example.com/mcp" },
                       "dotted.name": { command: "node" },
+                      "agentd-next": {
+                        url: "http://127.0.0.1:3773/mcp",
+                        tools: { thread_list: { approval_mode: "prompt" } },
+                      },
                     },
                   },
                   origins: {},
@@ -2103,13 +2108,18 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       });
       assert.isUndefined(config.mcp_servers);
       assert.deepEqual(config.skills, { config: [{ name: "grill-me", enabled: false }] });
-      assert.deepEqual(config["mcp_servers.agentd-next"], {
+      // The user's own entry under the earlier name stays off, and its tool choices still apply.
+      assert.equal(config["mcp_servers.agentd-next.enabled"], false);
+      // Codex has no such entry, and a partial one would fail the thread.
+      assert.notProperty(config, "mcp_servers.agentd-next-direct.enabled");
+      assert.deepEqual(config["mcp_servers.libraos-next"], {
+        tools: { thread_list: { approval_mode: "prompt" } },
         url: "http://127.0.0.1:43123/mcp",
         tool_timeout_sec: 3_900,
         http_headers: { Authorization: "Bearer secret-codex-token" },
         disabled_tools: ["thread_wait", "delegate_task"],
       });
-      assert.deepEqual(config["mcp_servers.agentd-next-direct"], {
+      assert.deepEqual(config["mcp_servers.libraos-next-direct"], {
         url: "http://127.0.0.1:43123/mcp",
         tool_timeout_sec: 3_900,
         http_headers: {

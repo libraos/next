@@ -116,19 +116,28 @@ function tool(
   return { displayName, labels, icon, summaryAction };
 }
 
-/** The name agents see the app's MCP server under: tools read as `mcp__agentd-next__<tool>`. */
-export const APP_MCP_SERVER_NAME = "agentd-next";
+/** The name agents see the app's MCP server under: tools read as `mcp__libraos-next__<tool>`. */
+export const APP_MCP_SERVER_NAME = "libraos-next";
 // Codex registers this second server for app tools kept out of Code Mode.
-export const APP_MCP_DIRECT_SERVER_NAME = "agentd-next-direct";
+export const APP_MCP_DIRECT_SERVER_NAME = "libraos-next-direct";
+/** The names before the product was renamed; stored rules, history and agents' own configs still use them. */
+export const PREVIOUS_APP_MCP_SERVER_NAME = "agentd-next";
+export const PREVIOUS_APP_MCP_DIRECT_SERVER_NAME = "agentd-next-direct";
 /** Legacy server name and tool prefix (`mcp__t3-code__t3_thread_list`); stored allow lists and history still use them. */
 export const LEGACY_APP_MCP_SERVER_NAME = "t3-code"; // legacy: sessions started before the rename still send it
 const LEGACY_APP_MCP_TOOL_PREFIX = "t3_";
 
 const T3_MCP_SERVER_ALIASES = new Set([
   APP_MCP_SERVER_NAME,
-  "agentd_next",
+  "libraos_next",
   APP_MCP_DIRECT_SERVER_NAME,
-  "agentd_next_direct",
+  "libraos_next_direct",
+  PREVIOUS_APP_MCP_SERVER_NAME,
+  "agentd_next", // legacy
+  PREVIOUS_APP_MCP_DIRECT_SERVER_NAME,
+  "agentd_next_direct", // legacy
+  "agentd-desktop", // legacy
+  "agentd_desktop", // legacy
   LEGACY_APP_MCP_SERVER_NAME,
   "t3_code", // legacy
   "t3code", // legacy
@@ -144,15 +153,37 @@ function normalizeLegacyAppMcpToolName(tool: string): string {
 }
 
 /**
- * Rewrites an allow-list entry naming the legacy server or tools (`mcp__t3-code__t3_thread_list`,
- * `mcp__t3-code__*`, legacy) to the current form; any other entry passes through.
+ * Rewrites a permission entry naming an earlier server or its tools (`mcp__agentd-next__thread_list`,
+ * `mcp__t3-code__t3_thread_list`, `mcp__t3-code__*`, `mcp__agentd-next`, legacy) to the current
+ * form; any other entry passes through.
  */
 export function normalizeLegacyAppMcpAllowedTool(entry: string): string {
-  const match = /^mcp__(?:t3-code|t3_code)__(?<tool>.+)$/.exec(entry); // legacy
-  const tool = match?.groups?.tool;
-  return tool === undefined
-    ? entry
-    : `mcp__${APP_MCP_SERVER_NAME}__${normalizeLegacyAppMcpToolName(tool)}`;
+  const match =
+    /^mcp__(?:agentd[-_]next|agentd[-_]desktop|t3[-_]code)(?:__(?<tool>.+)|(?<all>\*?))$/.exec(
+      entry,
+    ); // legacy
+  if (match === null) return entry;
+  const tool = match.groups?.tool;
+  return `mcp__${APP_MCP_SERVER_NAME}${
+    tool === undefined ? (match.groups?.all ?? "") : `__${normalizeLegacyAppMcpToolName(tool)}`
+  }`;
+}
+
+/**
+ * Whether a tool belongs to the server OpenCode 2 gets per thread: `libraos-next-<16 hex>_<tool>`, or
+ * an earlier name with the thread's id. A person's own server can be named `libraos-next-2`.
+ */
+export function isOpenCodeThreadToolName(name: string): boolean {
+  return /^(?:libraos-next-[0-9a-f]{16}_|(?:agentd-next|t3-code)-(?!\d{1,3}_))/i.test(name);
+}
+
+/** `normalizeLegacyAppMcpAllowedTool` for each entry of a launch argument's comma- or space-separated list. */
+export function normalizeLegacyAppMcpToolList(list: string): string {
+  // Pi's `--tools` also takes `+name` and `-name`.
+  return list.replace(
+    /(?<![^\s,"'])([+-]?)(mcp__[^\s,"'()]+)/g,
+    (_match, sign: string, entry: string) => sign + normalizeLegacyAppMcpAllowedTool(entry),
+  );
 }
 
 // `server: null` removes the server, so that call reads as a removal.
@@ -553,7 +584,7 @@ function parseT3McpToolName(value: string): string | null {
   }
 
   const namespaceMatch =
-    /^(?<server>(?:agentd[-_]next|t3[-_]code)[-_]direct|agentd[-_]next|t3-code|t3_code|t3code)(?:[.:/]|\s*·\s*)(?<tool>.+)$/i.exec(
+    /^(?<server>(?:(?:libraos|agentd)[-_]next|t3[-_]code)[-_]direct|(?:libraos|agentd)[-_]next|t3-code|t3_code|t3code)(?:[.:/]|\s*·\s*)(?<tool>.+)$/i.exec(
       label,
     );
   if (namespaceMatch?.groups) {
@@ -562,13 +593,15 @@ function parseT3McpToolName(value: string): string | null {
   }
 
   const prefixed =
-    /^(?:mcp[-_]{1,2})?(?:agentd[-_ ]?next|t3[-_ ]?code)(?:__|[-_.:/ ])(?<tool>.+)$/i.exec(label);
+    /^(?:mcp[-_]{1,2})?(?:(?:libraos|agentd)[-_ ]?next|t3[-_ ]?code)(?:__|[-_.:/ ])(?<tool>.+)$/i.exec(
+      label,
+    );
   const candidate = prefixed?.groups?.tool ?? label;
   if (Object.hasOwn(T3_MCP_TOOLS, candidate)) return candidate;
   const current = normalizeLegacyAppMcpToolName(candidate);
   if (current !== candidate && Object.hasOwn(T3_MCP_TOOLS, current)) return current;
-  // OpenCode 2 thread prefixes can contain underscores; choose the longest known tool-name suffix.
-  if (!/^(?:agentd-next|t3-code)-/i.test(label)) return null;
+  // Earlier OpenCode 2 thread prefixes can contain underscores; choose the longest known tool-name suffix.
+  if (!isOpenCodeThreadToolName(label)) return null;
   let longest: string | null = null;
   for (const tool of Object.keys(T3_MCP_TOOLS)) {
     if (label.endsWith(`_${tool}`) && tool.length > (longest?.length ?? 0)) longest = tool;

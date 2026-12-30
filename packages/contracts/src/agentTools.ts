@@ -26,6 +26,8 @@ const MCP_SERVER_NAME_PATTERN = /^[a-z][a-z0-9_-]*$/;
 const MCP_SERVER_NAME_MAX_CHARS = 48;
 /** Current and legacy app identities; Codex also gets a direct-only server. */
 const RESERVED_MCP_SERVER_NAMES: ReadonlySet<string> = new Set([
+  "libraos-next",
+  "libraos-next-direct",
   "agentd-next",
   "agentd-next-direct",
   "t3-code",
@@ -283,9 +285,18 @@ const mcpServerNameBase = (name: string) =>
 const numberedMcpServerName = (base: string, suffix: number) =>
   `${base.slice(0, MCP_SERVER_NAME_MAX_CHARS - String(suffix).length - 1)}-${suffix}`;
 
+/**
+ * A person's server named like the app's becomes `my-libraos-next`: OpenCode 2 names the app's
+ * thread servers `libraos-next-<thread>`, so a number behind the name could be taken for one.
+ */
+const suggestedMcpServerNameBase = (name: string) => {
+  const base = mcpServerNameBase(name);
+  return base === "libraos-next" || base === "libraos-next-direct" ? `my-${base}` : base;
+};
+
 /** A name T3 accepts for a server an agent named `name`, unused among `taken`. */
 export function suggestMcpServerName(name: string, taken: ReadonlySet<string>): string {
-  const base = mcpServerNameBase(name);
+  const base = suggestedMcpServerNameBase(name);
   const free = (candidate: string) =>
     !taken.has(candidate) && !RESERVED_MCP_SERVER_NAMES.has(candidate);
   if (free(base)) return base;
@@ -298,7 +309,10 @@ export function suggestMcpServerName(name: string, taken: ReadonlySet<string>): 
 /** Whether `suggestMcpServerName` can pick `candidate` for a server an agent named `name`. */
 export function isSuggestedMcpServerName(name: string, candidate: string): boolean {
   if (RESERVED_MCP_SERVER_NAMES.has(candidate)) return false;
-  const base = mcpServerNameBase(name);
   const suffix = Number(/-(\d+)$/.exec(candidate)?.[1]);
-  return candidate === base || (suffix >= 2 && candidate === numberedMcpServerName(base, suffix));
+  // An earlier import numbered the plain name.
+  return [suggestedMcpServerNameBase(name), mcpServerNameBase(name)].some(
+    (base) =>
+      candidate === base || (suffix >= 2 && candidate === numberedMcpServerName(base, suffix)),
+  );
 }

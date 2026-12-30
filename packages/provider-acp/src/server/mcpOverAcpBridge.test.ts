@@ -68,7 +68,7 @@ describe("AcpMcpOverAcpBridge", () => {
         },
       });
 
-      const connected = yield* bridge.connect({ serverId: "t3-code" });
+      const connected = yield* bridge.connect({ serverId: "libraos-next" });
       expect(connected).toEqual({ connectionId: "connection-1" });
       const initialize = yield* bridge
         .message({ connectionId: connected.connectionId, method: "initialize" })
@@ -120,6 +120,20 @@ describe("AcpMcpOverAcpBridge", () => {
     }),
   );
 
+  it.effect.each(["libraos-next", "agentd-next", "t3-code"])(
+    "serves the server id %s",
+    (serverId) =>
+      Effect.gen(function* () {
+        const bridge = yield* makeAcpMcpOverAcpBridge({
+          endpoint: "http://127.0.0.1:1/mcp",
+          authorization: "Bearer bridge-test",
+          allocateConnectionId: Effect.succeed("connection-1"),
+          fetchImplementation: () => Promise.reject(new Error("unused")),
+        });
+        expect(yield* bridge.connect({ serverId })).toEqual({ connectionId: "connection-1" });
+      }),
+  );
+
   it.effect("aborts an in-flight HTTP request when the ACP call is interrupted", () =>
     Effect.gen(function* () {
       const started = Promise.withResolvers<AbortSignal>();
@@ -133,7 +147,7 @@ describe("AcpMcpOverAcpBridge", () => {
           return new Promise<Response>(() => {});
         },
       });
-      const connected = yield* bridge.connect({ serverId: "t3-code" });
+      const connected = yield* bridge.connect({ serverId: "agentd-next" });
       const request = yield* bridge
         .message({ connectionId: connected.connectionId, method: "tools/list" })
         .pipe(Effect.forkChild);

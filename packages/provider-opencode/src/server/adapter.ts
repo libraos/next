@@ -13,6 +13,10 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { getModelSelectionStringOptionValue, trimMessageText } from "@t3tools/shared/model";
 import { causeErrorTag } from "@t3tools/shared/observability";
+import {
+  APP_MCP_SERVER_NAME,
+  PREVIOUS_APP_MCP_SERVER_NAME,
+} from "@t3tools/shared/t3McpToolPresentation";
 import { mcpServerVariableRecord } from "@t3tools/contracts/agentTools";
 import type {
   PlanId,
@@ -1358,7 +1362,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
         if (hasT3Mcp) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>
             client.mcp.add({
-              name: "agentd-next",
+              name: APP_MCP_SERVER_NAME,
               config: {
                 type: "remote",
                 url: mcpSession.endpoint,
@@ -1366,6 +1370,21 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                 oauth: false,
               },
             }),
+          );
+          // An entry the user's OpenCode config holds under the earlier name used to be replaced by
+          // ours. It would now load beside it, so it stays off for this server.
+          yield* OpenCodeRuntime.runOpenCodeSdk("mcp.status", (signal) =>
+            client.mcp.status(undefined, { signal, throwOnError: true }),
+          ).pipe(
+            Effect.flatMap((response) =>
+              Object.hasOwn(response.data ?? {}, PREVIOUS_APP_MCP_SERVER_NAME)
+                ? OpenCodeRuntime.runOpenCodeSdk("mcp.disconnect", (signal) =>
+                    client.mcp.disconnect({ name: PREVIOUS_APP_MCP_SERVER_NAME }, { signal }),
+                  )
+                : Effect.void,
+            ),
+            Effect.timeout("2 seconds"),
+            Effect.ignore,
           );
         }
         // A server T3 starts serves this session alone. An external one shares

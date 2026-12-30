@@ -124,6 +124,8 @@ import {
   APP_MCP_DIRECT_SERVER_NAME,
   LEGACY_APP_MCP_SERVER_NAME,
   APP_MCP_SERVER_NAME,
+  PREVIOUS_APP_MCP_DIRECT_SERVER_NAME,
+  PREVIOUS_APP_MCP_SERVER_NAME,
 } from "@t3tools/shared/t3McpToolPresentation";
 import { oauthCallbackUrl } from "@t3tools/shared/oauthCallback";
 import * as CodexClient from "effect-codex-app-server/client";
@@ -1881,12 +1883,14 @@ const CODEX_LATE_BACKGROUND_COMPACTION_CONFIG = {
 const CODEX_T3_MCP_TOOL_TIMEOUT_SEC = 65 * 60;
 const CODEX_T3_MCP_SERVER = APP_MCP_SERVER_NAME;
 // Holds T3 tools Codex must call directly, never from Code Mode. Calls arrive as
-// `t3-code-direct.<tool>`; t3McpToolPresentation.ts must keep resolving that form.
+// `libraos-next-direct.<tool>`; t3McpToolPresentation.ts must keep resolving that form.
 const CODEX_T3_DIRECT_MCP_SERVER = APP_MCP_DIRECT_SERVER_NAME;
 // The names this adapter registers T3's MCP server under, and so the ones Codex gives for it.
 const CODEX_T3_MCP_SERVERS: ReadonlySet<string> = new Set([
   CODEX_T3_MCP_SERVER,
   CODEX_T3_DIRECT_MCP_SERVER,
+  PREVIOUS_APP_MCP_SERVER_NAME,
+  PREVIOUS_APP_MCP_DIRECT_SERVER_NAME,
   LEGACY_APP_MCP_SERVER_NAME,
   "t3-code-direct", // legacy
 ]);
@@ -1937,6 +1941,8 @@ interface CodexMcpServerNames {
    * to compact at that limit, so a background start above it would never run.
    */
   readonly defaultCompactLimit: boolean;
+  /** What the config sets for the app's server under its earlier names, by that name. */
+  readonly previousApp?: ReadonlyMap<string, Readonly<Record<string, Schema.Json>>>;
 }
 
 const NO_CODEX_MCP_SERVER_NAMES: CodexMcpServerNames = {
@@ -1949,6 +1955,17 @@ const NO_CODEX_MCP_SERVER_NAMES: CodexMcpServerNames = {
 function codexSkillsConfig(skills: unknown): ReadonlyArray<Schema.Json> {
   const entries = skills !== null && typeof skills === "object" && Reflect.get(skills, "config");
   return Array.isArray(entries) ? (entries as ReadonlyArray<Schema.Json>) : [];
+}
+
+/** The tool limits and approval choices of an entry; Codex used to merge them into the app's own. */
+function codexServerChoices(server: unknown): Readonly<Record<string, Schema.Json>> {
+  if (server === null || typeof server !== "object") return {};
+  return Object.fromEntries(
+    ["enabled", "enabled_tools", "default_tools_approval_mode", "tools"].flatMap((key) => {
+      const value: unknown = Reflect.get(server, key);
+      return value == null ? [] : [[key, value as Schema.Json]];
+    }),
+  );
 }
 
 function codexMcpServerNames(config: {
@@ -1977,6 +1994,12 @@ function codexMcpServerNames(config: {
         ]),
     ),
     all: entries.map(([name]) => name),
+    previousApp: new Map(
+      [PREVIOUS_APP_MCP_SERVER_NAME, PREVIOUS_APP_MCP_DIRECT_SERVER_NAME].map((name) => [
+        name,
+        codexServerChoices(entries.find(([entry]) => entry === name)?.[1]),
+      ]),
+    ),
     defaultCompactLimit,
   };
 }
@@ -2035,12 +2058,14 @@ export function codexThreadRuntimeParams(input: {
           // the user's servers go in the same way, one key each.
           ...codexUserMcpServers(tools.servers, threadId, input.mcpServerNames),
           [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
+            ...input.mcpServerNames?.previousApp?.get(PREVIOUS_APP_MCP_SERVER_NAME),
             ...t3Server,
             disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
           },
           // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
           // keeps polling it. A second, direct-only registration makes it a plain tool call.
           [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}`]: {
+            ...input.mcpServerNames?.previousApp?.get(PREVIOUS_APP_MCP_DIRECT_SERVER_NAME),
             ...t3Server,
             http_headers: {
               ...t3Server.http_headers,
@@ -2096,7 +2121,13 @@ export function codexThreadRuntimeParams(input: {
       // A partial entry for a server Codex has no definition of fails the thread, so only the
       // names its config defines are switched off.
       ...Object.fromEntries(
-        (tools.disabledAgentMcpServers ?? [])
+        [
+          // The user's own entries under the app server's earlier names, which ours used to replace.
+          ...(t3Server === undefined
+            ? []
+            : [PREVIOUS_APP_MCP_SERVER_NAME, PREVIOUS_APP_MCP_DIRECT_SERVER_NAME]),
+          ...(tools.disabledAgentMcpServers ?? []),
+        ]
           .filter(
             (name) =>
               (input.mcpServerNames?.all ?? []).includes(name) &&
@@ -7908,7 +7939,11 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 ? {
                     projectId: context.input.appThread.projectId,
                     instanceId: adapterOptions.instanceId,
-                    server,
+                    // Saved under the earlier name; see CodexMcpToolApproval.
+                    server:
+                      server === CODEX_T3_MCP_SERVER
+                        ? PREVIOUS_APP_MCP_SERVER_NAME
+                        : PREVIOUS_APP_MCP_DIRECT_SERVER_NAME,
                     tool,
                   }
                 : undefined;

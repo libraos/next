@@ -1,5 +1,8 @@
 import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts/agentFeedback";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import {
+  isOpenCodeThreadToolName,
+  resolveT3McpToolId,
+} from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
@@ -246,7 +249,7 @@ export type FeedbackReport = typeof FeedbackReport.Type;
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 const APP_TOOL_PREFIX =
-  /^(?:mcp[-_]{1,2})?(?:agentd[-_]next|t3[-_]?code)(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
+  /^(?:mcp[-_]{1,2})?(?:(?:libraos|agentd)[-_]next|t3[-_]?code)(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
 
 /** The bare name of a registered AgentD tool however a provider prefixed it, else undefined. */
 export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
@@ -254,8 +257,8 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
   if (toolNames.includes(tool)) return tool;
   const currentTool = tool.replace(/^t3_/, "");
   if (currentTool !== tool && toolNames.includes(currentTool)) return currentTool;
-  // OpenCode 2 prefixes tools with `agentd-next-<thread>_`, underscores and all: the longest name wins.
-  if (!/^(?:agentd-next|t3-code)-/iu.test(name)) return undefined;
+  // OpenCode 2 prefixes tools with the thread's server name; earlier ones hold underscores, so the longest name wins.
+  if (!isOpenCodeThreadToolName(name)) return undefined;
   return toolNames
     .filter((candidate) => name.endsWith(`_${candidate}`))
     .toSorted((a, b) => b.length - a.length)[0];

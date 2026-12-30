@@ -122,8 +122,8 @@ The sign-in stays on the computer running LibraOS Next, and agents pick it up wh
 start. **Sign out** stops access through that sign-in at once and asks the service to revoke it.
 New sessions get the server as configured again.
 
-Set `"enabled": false` on a server to switch it off without removing it. The names `agentd-next`, `agentd-next-direct`, `t3-code`, and
-`t3-code-direct` are reserved by LibraOS Next's own servers.
+Set `"enabled": false` on a server to switch it off without removing it. The names `libraos-next`,
+`libraos-next-direct`, `agentd-next`, `agentd-next-direct`, `t3-code`, and `t3-code-direct` are reserved by LibraOS Next's own servers.
 
 These servers come on top of the ones each agent loads from its own config, which LibraOS Next never
 edits. Claude, Codex, Grok Build, OpenCode, GitHub Copilot and the ACP agents (such as Kiro and Antigravity) get

@@ -1,9 +1,10 @@
 import { CopilotClient } from "@microsoft/copilot-sdk";
 import { assert, describe, it, vi } from "@effect/vitest";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { ProviderContinuationRequests } from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
@@ -719,6 +720,27 @@ describe("CopilotAdapter", () => {
             );
           }),
         ),
+    );
+
+    it.effect("leaves out a user's own entry under the app server's earlier name", () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { copilot, thread } = yield* open({});
+          yield* (yield* McpProviderSessions.McpProviderSessions).set({
+            environmentId: EnvironmentId.make("environment-copilot-test"),
+            threadId: thread.threadId,
+            providerSessionId: "mcp-copilot-test",
+            providerInstanceId: MODEL.instanceId,
+            endpoint: "http://t3.invalid/mcp",
+            authorizationHeader: "Bearer test",
+            browserToolsAvailable: false,
+          });
+          yield* thread.turn("Hello");
+          const { options } = copilot.session;
+          assert.property(options.mcp?.servers, "libraos-next");
+          assert.deepEqual(options.mcp?.disabledServers, ["agentd-next"]);
+        }),
+      ),
     );
 
     it.effect.each([

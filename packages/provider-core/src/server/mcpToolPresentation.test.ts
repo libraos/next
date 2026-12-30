@@ -63,6 +63,6 @@ describe("mcpToolPresentation known servers", () => {
   });
 
   it("leaves the app's own tools to their own presentation", () => {
-    expect(mcpToolPresentation({ toolName: "mcp__agentd-next__thread_start" })).toEqual({});
+    expect(mcpToolPresentation({ toolName: "mcp__libraos-next__thread_start" })).toEqual({});
   });
 });

@@ -659,12 +659,12 @@ describe("CursorAdapter", () => {
                 if (
                   teamBlocksT3 &&
                   [openInput.options.mcpServers, input.options?.mcpServers].some(
-                    (set) => set?.["agentd-next"],
+                    (set) => set?.["libraos-next"],
                   )
                 ) {
                   const blocked = Object.assign(new Error("Blocked by team policy"), {
                     name: "InlineMcpServersBlockedError",
-                    servers: [{ name: "agentd-next", reason: "teamPolicy" }],
+                    servers: [{ name: "libraos-next", reason: "teamPolicy" }],
                   });
                   return Effect.fail(
                     new CursorAgentSdk.CursorAgentSdkRunnerError({
@@ -717,6 +717,7 @@ describe("CursorAdapter", () => {
       let runOrdinal = 4;
       let lastProviderTurn: OrchestrationV2ProviderTurn | undefined;
       let notices = 0;
+      let noticeText = "";
       const send = Effect.fn("CursorInstructions.send")(function* (
         compact = false,
         nativeThreadHasTurns?: boolean,
@@ -741,7 +742,9 @@ describe("CursorAdapter", () => {
           : yield* thread.startTurn("Open the app.", turnOptions);
         yield* turn.awaitTerminal();
         lastProviderTurn = harness.providerTurns().find((t) => t.runAttemptId === turn.attemptId);
-        notices = harness.turnItems(turn).filter((item) => item.type === "system_notice").length;
+        const shown = harness.turnItems(turn).filter((item) => item.type === "system_notice");
+        notices = shown.length;
+        noticeText = shown[0]?.message ?? "";
         const sent = sentMessages.at(-1)!;
         return [
           sent.includes("## LibraOS Next orchestration"),
@@ -859,8 +862,9 @@ describe("CursorAdapter", () => {
       yield* Effect.flip(send(false, false));
       assert.deepEqual(yield* send(false, false), told(false, false, true));
       assert.isUndefined(sentServers.at(-1));
-      assert.property(sentServers.at(-2), "agentd-next");
+      assert.property(sentServers.at(-2), "libraos-next");
       assert.equal(notices, 1);
+      assert.include(noticeText, "can allow the libraos-next server");
       assert.deepEqual(yield* send(), told(false, false, false));
       assert.isUndefined(sentServers.at(-1));
       assert.equal(notices, 0, "later turns skip the blocked server without another notice");
@@ -1972,7 +1976,7 @@ describe("CursorAdapter", () => {
       browserToolsAvailable: true,
     };
     assert.deepEqual(cursorMcpServers(mcpSession), {
-      "agentd-next": {
+      "libraos-next": {
         type: "http",
         url: "http://127.0.0.1:43123/mcp",
         headers: { Authorization: "Bearer secret-cursor-mcp-token" },

@@ -1117,12 +1117,12 @@ describe("extractMcpToolCallIdentity", () => {
       kind: "execute",
       title: "mcp.t3-code.orchestrator_capabilities",
       status: "in_progress",
-      rawInput: { server: "agentd-next", tool: "orchestrator_capabilities", arguments: {} },
+      rawInput: { server: "libraos-next", tool: "orchestrator_capabilities", arguments: {} },
       _meta: { is_mcp_tool_call: true },
     });
 
     expect(extractMcpToolCallIdentity(toolCall)).toEqual({
-      server: "agentd-next",
+      server: "libraos-next",
       tool: "orchestrator_capabilities",
     });
   });
@@ -1143,7 +1143,7 @@ describe("extractMcpToolCallIdentity", () => {
     } as EffectAcpSchema.SessionNotification["update"]);
 
     expect(extractMcpToolCallIdentity(toolCall)).toEqual({
-      server: "agentd-next",
+      server: "libraos-next",
       tool: "html_render",
     });
   });
@@ -1161,7 +1161,7 @@ describe("extractMcpToolCallIdentity", () => {
     });
 
     expect(extractMcpToolCallIdentity(toolCall)).toEqual({
-      server: "agentd-next",
+      server: "libraos-next",
       tool: "html_render",
       input: { title: "GenUI test card", height: 97, html: "<div>hi</div>" },
     });
@@ -1186,7 +1186,7 @@ describe("extractMcpToolCallIdentity", () => {
     } as EffectAcpSchema.SessionNotification["update"]);
 
     expect(extractMcpToolCallIdentity(toolCall)).toEqual({
-      server: "agentd-next",
+      server: "libraos-next",
       tool: "html_render",
       input: { height: 109, title: "Counter Demo 2", path: "/tmp/demo2.html" },
     });
@@ -1225,11 +1225,11 @@ describe("extractMcpToolCallIdentity", () => {
 
     const call = '"$T3_ACP_MCP_NODE" acp-mcp-call';
     const page = { path: "/tmp/p.html" };
-    const render = { server: "agentd-next", tool: "html_render" };
+    const render = { server: "libraos-next", tool: "html_render" };
     const rows: ReadonlyArray<readonly [string, unknown]> = [
       [
         '/usr/bin/node /srv/t3/bin.ts acp-mcp-call delegate_task {"task":"x"}',
-        { server: "agentd-next", tool: "delegate_task", input: { task: "x" } },
+        { server: "libraos-next", tool: "delegate_task", input: { task: "x" } },
       ],
       [`${call} html_render - <<'EOF'\n{"path":"/tmp/p.html"}\nEOF`, { ...render, input: page }],
       [
@@ -1247,7 +1247,7 @@ describe("extractMcpToolCallIdentity", () => {
       ],
       [
         `${call} orchestrator_capabilities '{}'\n${call} html_render '{}'`,
-        { server: "agentd-next", tool: "orchestrator_capabilities", input: {} },
+        { server: "libraos-next", tool: "orchestrator_capabilities", input: {} },
       ],
       [
         `cat > p.html <<'END-HTML'\n<p>hi</p>\nEND-HTML\n${call} html_render '{"path":"p.html"}'`,
@@ -1294,7 +1294,7 @@ describe("extractMcpToolCallIdentity", () => {
 
     expect(toolCall.title).toBe("Ran command");
     expect(extractMcpToolCallIdentity(toolCall)).toEqual({
-      server: "agentd-next",
+      server: "libraos-next",
       tool: "orchestrator_capabilities",
       input: {},
     });
@@ -1326,13 +1326,13 @@ describe("extractMcpToolCallIdentity", () => {
         status: "pending",
       });
       expect(extractMcpToolCallIdentity(toolCall), title).toEqual({
-        server: "agentd-next",
+        server: "libraos-next",
         tool: "delegate_task",
       });
     }
   });
 
-  it.each(["agentd-next", "t3-code"])(
+  it.each(["libraos-next", "agentd-next", "t3-code"])(
     "unwraps the %s deferred proxy across ACP transports",
     (server) => {
       const input = { title: "Chart", html: "<p>hi</p>", height: 240 };
@@ -1366,7 +1366,7 @@ describe("extractMcpToolCallIdentity", () => {
           ...call,
         });
         expect(extractMcpToolCallIdentity(toolCall), call.title).toEqual({
-          server: "agentd-next",
+          server: "libraos-next",
           tool: "html_render",
           input,
         });
@@ -1391,7 +1391,7 @@ describe("extractMcpToolCallIdentity", () => {
         }),
       ),
     ).toEqual({
-      server: "agentd-next",
+      server: "libraos-next",
       tool: "html_render",
       input: htmlArgs,
     });
@@ -1434,10 +1434,10 @@ describe("extractMcpToolCallIdentity", () => {
       toolCallId: "nested-proxy",
       title: "MCP Tool tool_call",
       status: "completed",
-      rawInput: { ServerName: "agentd-next", ToolName: "tool_call", Arguments: input },
+      rawInput: { ServerName: "libraos-next", ToolName: "tool_call", Arguments: input },
     });
     expect(extractMcpToolCallIdentity(toolCall)).toEqual({
-      server: "agentd-next",
+      server: "libraos-next",
       tool: "tool_call",
       input,
     });
@@ -1454,7 +1454,7 @@ describe("extractMcpToolCallIdentity", () => {
         rawInput: { tool_id: `t3-code::${tool}`, arguments: { threadId: "thread-1" } },
       });
       expect(extractMcpToolCallIdentity(toolCall), tool).toEqual({
-        server: "agentd-next",
+        server: "libraos-next",
         tool,
       });
     }

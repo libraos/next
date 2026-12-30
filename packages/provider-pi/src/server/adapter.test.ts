@@ -1749,7 +1749,7 @@ describe("PiAdapter", () => {
           loadMcpBridge({ modern: true, result: { content, structuredContent: metadata } }),
         );
         const tool = bridge.tools.find(
-          (entry) => entry.name === "mcp__agentd-next__preview_snapshot",
+          (entry) => entry.name === "mcp__libraos-next__preview_snapshot",
         )!;
         const result = yield* Effect.promise(() => tool.execute("screenshot", {}));
         assert.deepEqual(result.structuredContent, { content, structuredContent: metadata });

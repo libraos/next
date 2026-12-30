@@ -55,7 +55,7 @@ import {
 import { looksLikeInterimNarration } from "@t3tools/shared/orchestrationV2Timeline";
 import { isSubstantiveReply } from "@t3tools/shared/turnFoldReplies";
 import { type SelfInvocation, selfInvocationArgs } from "@t3tools/shared/nodeRuntime";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { APP_MCP_SERVER_NAME, resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import {
   compactDynamicToolOutput,
   compactT3McpToolOutput,
@@ -1286,7 +1286,7 @@ export function acpMcpContext(
   return {
     servers: [
       {
-        name: "agentd-next",
+        name: APP_MCP_SERVER_NAME,
         command: self.command,
         args: [...selfInvocationArgs(self, ["acp-mcp-bridge"])],
         env: [
@@ -1301,7 +1301,7 @@ export function acpMcpContext(
       ...bridgedUserServers,
     ],
     acpServers: [
-      { type: "acp", name: "agentd-next", serverId: "agentd-next" },
+      { type: "acp", name: APP_MCP_SERVER_NAME, serverId: APP_MCP_SERVER_NAME },
       ...bridgedUserServers,
     ],
     httpServers:
@@ -1309,7 +1309,7 @@ export function acpMcpContext(
         ? [
             {
               type: "http",
-              name: "agentd-next",
+              name: APP_MCP_SERVER_NAME,
               url: session.endpoint,
               headers: [
                 { name: "Authorization", value: session.authorizationHeader },

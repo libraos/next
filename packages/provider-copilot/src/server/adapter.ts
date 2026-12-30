@@ -31,6 +31,7 @@ import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapsh
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+import { PREVIOUS_APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -483,7 +484,11 @@ interface SessionConfig {
   readonly user: CopilotUserSettings;
 }
 
-const disabledServers = (mcp: SessionConfig["mcp"]) => mcp?.tools?.disabledAgentMcpServers ?? [];
+/** The user's own entry under the app server's earlier name would load beside the app's, so it stays off. */
+const disabledServers = (mcp: SessionConfig["mcp"]) =>
+  mcp === undefined
+    ? []
+    : [PREVIOUS_APP_MCP_SERVER_NAME, ...(mcp.tools?.disabledAgentMcpServers ?? [])];
 
 /** Everything Copilot reads only while loading a session. */
 const sessionConfigKey = ({ cwd, trusted, extraRoots, systemMessage, mcp, user }: SessionConfig) =>

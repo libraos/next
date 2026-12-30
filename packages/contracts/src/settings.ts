@@ -1588,6 +1588,8 @@ export const CloudSpeechCredentials = Schema.Struct({
 export const CodexMcpToolApproval = Schema.Struct({
   projectId: ProjectId,
   instanceId: ProviderInstanceId,
+  // Stored ids, not the names agents see: the server's current name is saved as `agentd-next`, so
+  // approvals saved before it was renamed still count and older clients still read the settings.
   server: Schema.Literals(["agentd-next", "agentd-next-direct", "t3-code", "t3-code-direct"]),
   tool: TrimmedNonEmptyString,
 });

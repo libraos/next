@@ -1,4 +1,8 @@
-import type { McpServerName, McpServerProjectOverride } from "@t3tools/contracts/agentTools";
+import {
+  suggestMcpServerName,
+  type McpServerName,
+  type McpServerProjectOverride,
+} from "@t3tools/contracts/agentTools";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
@@ -53,6 +57,10 @@ import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
 import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+import {
+  APP_MCP_DIRECT_SERVER_NAME,
+  APP_MCP_SERVER_NAME,
+} from "@t3tools/shared/t3McpToolPresentation";
 import * as ServerConfig from "./config.ts";
 import { type DeepPartial, deepMerge } from "@t3tools/shared/Struct";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
@@ -701,10 +709,34 @@ const withoutUndefined = (value: Record<string, unknown>) =>
 
 function readMcpServerSnippets(file: unknown): unknown {
   if (!Predicate.isObject(file)) return file;
+  // The app's own server took these names; a user's server saved under one gets a free name, since
+  // a reserved name would make the whole file unreadable.
+  const projectFiles = Predicate.isObject(file.projectSettingsOverrides)
+    ? Object.values(file.projectSettingsOverrides)
+    : [];
+  const taken = new Set(
+    [file, ...projectFiles].flatMap((owner) =>
+      Predicate.isObject(owner) && Predicate.isObject(owner.mcpServers)
+        ? Object.keys(owner.mcpServers)
+        : [],
+    ),
+  );
+  const renamed = new Map(
+    [APP_MCP_SERVER_NAME, APP_MCP_DIRECT_SERVER_NAME]
+      .filter((name) => taken.has(name))
+      .map((name) => {
+        const free = suggestMcpServerName(name, taken);
+        taken.add(free);
+        return [name, free];
+      }),
+  );
   const servers = (value: unknown) =>
     Predicate.isObject(value)
       ? Object.fromEntries(
-          Object.entries(value).map(([name, entry]) => [name, readMcpServerSnippet(entry)]),
+          Object.entries(value).map(([name, entry]) => [
+            renamed.get(name) ?? name,
+            readMcpServerSnippet(entry),
+          ]),
         )
       : value;
   const projects = file.projectSettingsOverrides;

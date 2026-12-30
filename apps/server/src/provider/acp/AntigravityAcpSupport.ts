@@ -1,5 +1,6 @@
 import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 import { APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
+import { PREVIOUS_APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import { LEGACY_APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
@@ -241,7 +242,8 @@ export function antigravityPermissionMode(runtimeMode: RuntimeMode): string {
  */
 // Only calls that name T3's server: before agy 1.5.8 "Running <tool>" names no server, so another
 // MCP server's tool of the same name would pass.
-const ANTIGRAVITY_T3_MCP_TITLE = /^Run mcp_(?:agentd-next|t3-code)_(?<tool>[A-Za-z0-9_]+)\??$/;
+const ANTIGRAVITY_T3_MCP_TITLE =
+  /^Run mcp_(?:libraos-next|agentd-next|t3-code)_(?<tool>[A-Za-z0-9_]+)\??$/;
 
 // call_mcp_tool is the one call whose rawInput names a server and tool; in every other call
 // rawInput is the tool's own arguments.
@@ -271,6 +273,7 @@ function isAntigravityT3McpRequest(request: EffectAcpSchema.RequestPermissionReq
   if (proxiedTool !== undefined) {
     return (
       (rawInput?.ServerName === APP_MCP_SERVER_NAME ||
+        rawInput?.ServerName === PREVIOUS_APP_MCP_SERVER_NAME ||
         rawInput?.ServerName === LEGACY_APP_MCP_SERVER_NAME) &&
       rawInput.ToolName === proxiedTool &&
       isAntigravityT3McpTool(proxiedTool, unknownRecord(rawInput.Arguments))

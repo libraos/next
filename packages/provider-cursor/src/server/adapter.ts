@@ -10,6 +10,7 @@ import type {
 } from "@cursor/sdk";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
+import { APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivity";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { mcpServerVariableRecord } from "@t3tools/contracts/agentTools";
@@ -126,7 +127,7 @@ export function cursorRuntimeAgentPolicy(
   };
 }
 
-const T3_MCP_SERVER = "agentd-next";
+const T3_MCP_SERVER = APP_MCP_SERVER_NAME;
 
 export function cursorMcpServers(
   session: McpProviderSession.McpProviderSessionConfig | undefined,
@@ -302,7 +303,7 @@ function cursorBlockedMcpServersNotice(servers: ReadonlyArray<string>): string {
   return [
     ...(servers.includes(T3_MCP_SERVER)
       ? [
-          "Your Grok Build team's MCP policy blocks LibraOS Next's MCP server, so Grok Build runs in this thread without LibraOS Next tools such as delegation, thread tools, and device control. A Grok Build team admin can allow the agentd-next server.",
+          `Your Grok Build team's MCP policy blocks LibraOS Next's MCP server, so Grok Build runs in this thread without LibraOS Next tools such as delegation, thread tools, and device control. A Grok Build team admin can allow the ${T3_MCP_SERVER} server.`,
         ]
       : []),
     ...(others.length === 0
