@@ -6,14 +6,20 @@ const SHOWCASE_LOCAL_ENVIRONMENT_DISPLAY_URLS: Readonly<Record<string, string>> 
   "Cloud workspace": "https://workspace.example.com/",
 };
 
+/** The address a store screenshot shows for a sample computer, in place of the capture host's loopback one. */
+export function showcaseEnvironmentDisplayUrl<Actual extends string | null>(
+  environmentLabel: string,
+  actualDisplayUrl: Actual,
+): string | Actual {
+  return SHOWCASE_LOCAL_ENVIRONMENT_DISPLAY_URLS[environmentLabel] ?? actualDisplayUrl;
+}
+
 export function applyShowcaseLocalEnvironmentDisplayUrls(
   environments: ReadonlyArray<ConnectedEnvironmentSummary>,
 ): ReadonlyArray<ConnectedEnvironmentSummary> {
   return environments.map((environment) => ({
     ...environment,
-    displayUrl:
-      SHOWCASE_LOCAL_ENVIRONMENT_DISPLAY_URLS[environment.environmentLabel] ??
-      environment.displayUrl,
+    displayUrl: showcaseEnvironmentDisplayUrl(environment.environmentLabel, environment.displayUrl),
   }));
 }
 

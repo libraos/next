@@ -13,6 +13,8 @@ The inherited screenshot tool still built upstream's bundle id and Xcode project
 - `apps/mobile/src/features/showcase/showcaseAgentActivity.ts`: the new sample thread ids.
 - `apps/mobile/src/features/showcase/showcasePendingTasks.ts`: our two queued sample tasks.
 - `apps/mobile/src/features/showcase/showcaseEnvironmentRows.ts`: our computers' addresses; the hosted relay sample rows are gone, since our build has no hosted relay.
+- `apps/mobile/src/features/connection/PullRequestRoutingSettings.tsx`: in a capture, the routing list shows the sample computers' addresses, as the list above it does, not the capture host's `127.0.0.1`.
+- `apps/mobile/src/features/connection/ConnectionEnvironmentRow.tsx`: in a capture, no "froze for" line: an overloaded capture host really stalls its sample servers.
 - `apps/mobile/src/features/settings/SettingsEnvironmentsRouteScreen.tsx`: no longer adds those relay rows in a capture. The `showcase…` props of `CloudEnvironmentRows.tsx` stay, unused, to keep that file as upstream has it.
 
 ## Upstream names kept
