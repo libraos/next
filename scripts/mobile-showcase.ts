@@ -1170,7 +1170,7 @@ async function captureIos(
   outputDirectory: string,
   config: ShowcaseConfig,
   metroHost: string,
-  pairingUrls: ReadonlyArray<string>,
+  issuePairingUrls: () => Promise<ReadonlyArray<string>>,
   registerCleanup: (cleanup: IosCaptureCleanup) => void,
 ): Promise<void> {
   const { simulator, createdByRunner } = await ensureIosSimulator(capture.device);
@@ -1233,7 +1233,8 @@ async function captureIos(
       "--initialUrl",
       metroUrl,
       "--showcasePairingUrl",
-      JSON.stringify(pairingUrls),
+      // One-time and good for 5 minutes: a simulator boot or an earlier launch outlives or spends them.
+      JSON.stringify(await issuePairingUrls()),
       "--showcaseScene",
       firstScene,
       "--showcaseTheme",
@@ -1656,12 +1657,13 @@ async function main(): Promise<void> {
 
     for (const capture of captures) {
       const pairingHost = capture.device.platform === "ios" ? "127.0.0.1" : "10.0.2.2";
-      const pairingUrls = await Promise.all(
-        showcaseEnvironments.map(async (environment) => {
-          const credential = await issuePairingCredential(environment.baseDir);
-          return buildShowcasePairingUrl(pairingHost, environment.port, credential);
-        }),
-      );
+      const issuePairingUrls = () =>
+        Promise.all(
+          showcaseEnvironments.map(async (environment) => {
+            const credential = await issuePairingCredential(environment.baseDir);
+            return buildShowcasePairingUrl(pairingHost, environment.port, credential);
+          }),
+        );
       if (capture.device.platform === "ios") {
         const iosCapture = capture as ShowcaseCapture & { readonly device: ShowcaseIosDevice };
         let udid: string | null = null;
@@ -1671,7 +1673,7 @@ async function main(): Promise<void> {
           outputDirectory,
           showcaseConfig,
           metroHost,
-          pairingUrls,
+          issuePairingUrls,
           (cleanup) => {
             udid = cleanup.udid;
             iosCleanups.push(cleanup);
@@ -1703,7 +1705,7 @@ async function main(): Promise<void> {
           androidApkPath,
           outputDirectory,
           showcaseConfig,
-          pairingUrls,
+          await issuePairingUrls(),
           (cleanup) => androidCleanups.push(cleanup),
         );
       }
