@@ -1301,6 +1301,8 @@ async function captureIos(
     if (scene === "agent-activity") await unlockIosSimulator(simulator.udid);
     await finalizeCapture(destination, capture.device);
   }
+  // A booted simulator keeps its memory, and a hosted runner has none left by the third device.
+  await runCommand("xcrun", ["simctl", "shutdown", simulator.udid]).catch(() => undefined);
 }
 
 function androidSdkTool(relativePath: string): string {
