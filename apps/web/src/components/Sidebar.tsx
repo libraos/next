@@ -3948,6 +3948,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const codeSidebar = useCodeSidebar({
     enabled: sidebarTab === "code",
     threads: listedThreads,
+    projectKeys: tabProjectKeys,
     delegatedUnderParent,
     olderSettled: olderSettledShelf.environments,
     now: snoozeNow,
@@ -4029,11 +4030,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             {codeSidebar ? (
               <CodeSidebarActions
                 attention={codeSidebar.attention}
-                onOpen={codeSidebar.openSessions}
-                onAdd={() => {
+                onOpen={codeSidebar.openInbox}
+                onAdd={openAddProjectCommandPalette}
+                onAdded={() => {
                   clearThreadSearch();
                   setProjectScopeKeys([]);
-                  openAddProjectCommandPalette();
                 }}
               />
             ) : null}

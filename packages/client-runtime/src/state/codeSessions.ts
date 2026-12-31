@@ -1,23 +1,18 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { isOlderSettledThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { EnvironmentThreadShell } from "./models.ts";
 import type { OlderSettledShelfEnvironment } from "./olderSettledThreads.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
 import { resolveThreadListStatus } from "./threadStatus.ts";
 
-export const sessionSections = [
-  "attention",
-  "blocked",
-  "working",
-  "active",
-  "snoozed",
-  "settled",
-] as const;
-export type SessionSection = (typeof sessionSections)[number];
+export const inboxSections = ["attention", "blocked", "working", "active"] as const;
+export type SessionSection = (typeof inboxSections)[number] | "snoozed" | "settled";
 
 export function sessionSection(thread: EnvironmentThreadShell, now: string): SessionSection {
-  if (effectiveSnoozed(thread, { now })) return "snoozed";
+  // Settled wins over a snooze: the server's older settled counts include snoozed threads.
   if (thread.settledOverride === "settled") return "settled";
+  if (effectiveSnoozed(thread, { now })) return "snoozed";
   switch (resolveThreadListStatus(thread)) {
     case "approval":
     case "input":
@@ -29,10 +24,17 @@ export function sessionSection(thread: EnvironmentThreadShell, now: string): Ses
       return "blocked";
     case "working":
     case "preparing":
+    // Only a thread at work reads as its machine's connection.
+    case "connecting":
+    case "reconnecting":
+    case "offline":
       return "working";
     case "waiting":
-      // Also covers an idle runtime, whose turn is over.
-      return thread.runtime?.status === "idle" ? "active" : "working";
+      // An idle runtime's turn is over, unless work the agent waits on holds its completion.
+      return thread.runtime?.status === "idle" &&
+        !backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])
+        ? "active"
+        : "working";
     default:
       return "active";
   }
@@ -74,40 +76,6 @@ export function sessionSummary(
   };
 }
 
-export function sessionWorkspace(thread: EnvironmentThreadShell) {
-  return thread.worktreePath ?? thread.branch ?? "";
-}
-
 export function sessionTime(thread: EnvironmentThreadShell) {
   return (thread.settledOverride === "settled" ? thread.settledAt : null) ?? thread.updatedAt;
-}
-
-export function sessionMatches(
-  thread: EnvironmentThreadShell,
-  filter: {
-    readonly agent: string;
-    readonly workspace: string;
-    readonly section: string;
-    readonly query: string;
-    readonly projectName: string;
-    readonly now: string;
-    readonly serverMatch: boolean;
-  },
-) {
-  if (filter.agent && thread.providerInstanceId !== filter.agent) return false;
-  if (filter.workspace && sessionWorkspace(thread) !== filter.workspace) return false;
-  if (filter.section && sessionSection(thread, filter.now) !== filter.section) return false;
-  const query = filter.query.trim().toLowerCase();
-  return (
-    !query ||
-    filter.serverMatch ||
-    [
-      thread.title,
-      thread.branch,
-      thread.worktreePath,
-      thread.providerInstanceId,
-      filter.projectName,
-      thread.source.latestVisibleMessage?.text,
-    ].some((value) => value?.toLowerCase().includes(query))
-  );
 }

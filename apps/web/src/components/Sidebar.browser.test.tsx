@@ -24,6 +24,7 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
+import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -39,12 +40,14 @@ import { useNowMinute } from "../hooks/useNowMinute";
 import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSettings";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { I18nProvider } from "../i18n/I18nProvider";
+import { getFormattingLocale } from "../i18n/runtime";
 import {
   readEnvironmentServerConfigLoaded,
   readThreadShell,
   useProjects,
   useQuietThreadShells,
   useServerConfigEnvironmentIds,
+  waitForProject,
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
 import { useEnvironmentIdentities } from "../state/environments";
@@ -54,18 +57,22 @@ import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
+import { Route as SessionsRoute } from "../routes/_chat.sessions";
 import Sidebar from "./Sidebar";
 import { CodeSessions } from "./agentd/CodeSessions";
+import { askAddedProjectTrust } from "./agentd/projectTrust";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 import { SidebarProvider } from "./ui/sidebar";
+import { toastManager } from "./ui/toast";
 
 vi.mock(import("../state/olderSettledShelf"), async (original) => {
   const actual = await original();
   return { ...actual, useOlderSettledShelf: vi.fn(actual.useOlderSettledShelf) };
 });
 vi.mock("../state/assets", { spy: true });
+vi.mock("../i18n/runtime", { spy: true });
 vi.mock("@t3tools/client-runtime/state/thread-sort", { spy: true });
 vi.mock("../state/entities", { spy: true });
 vi.mock("../state/environments", { spy: true });
@@ -382,6 +389,8 @@ it("groups sessions under project and machine headings with default settings", a
       hasPendingUserInput: true,
     },
     { ...threadShell(remote.id, 2), environmentId: remote.environmentId },
+    // Its project has not arrived, so the Inbox cannot list it and the badge must not count it.
+    { ...threadShell(ProjectId.make("unsynced"), 5), hasPendingApprovals: true },
   ]);
   vi.mocked(useHandleNewThread).mockReturnValue({
     activeDraftThread: null,
@@ -416,7 +425,9 @@ it("groups sessions under project and machine headings with default settings", a
   const history = screen.getByRole("button", { name: "Settled threads in Local project (1)" });
   await expect.element(history).toBeVisible();
   await expect
-    .element(screen.getByRole("button", { name: "Settled threads in Remote project (0)" }))
+    .element(
+      screen.getByRole("button", { name: "Settled threads in Remote project on Build server (0)" }),
+    )
     .toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Local project This computer" }));
   await expect.element(history).toBeVisible();
@@ -428,14 +439,242 @@ it("groups sessions under project and machine headings with default settings", a
       search: { view: "history", project: expect.any(String) },
     }),
   );
-  await userEvent.click(screen.getByRole("button", { name: /^Inbox/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Inbox 1", exact: true }));
   expect(navigate).toHaveBeenLastCalledWith({ to: "/sessions", search: { view: "inbox" } });
-  await screen.getByRole("combobox", { name: "Search threads" }).fill("no-matching-thread");
+  await expect.element(screen.getByText("Session history")).not.toBeInTheDocument();
+  const ui = useUiStateStore.getState();
+  stack.defer(() => useUiStateStore.setState(ui, true));
+  const scope = [`local:${local.workspaceRoot}`];
+  await act(() =>
+    useUiStateStore.setState({
+      sidebarProjectScopeKeys: scope,
+      sidebarExcludedEnvironmentIds: [remote.environmentId],
+    }),
+  );
+  const search = screen.getByRole("combobox", { name: "Search threads" });
+  await search.fill("no-matching-thread");
   await expect
     .element(screen.getByRole("button", { name: "New project", exact: true }))
     .toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "New project", exact: true }));
   expect(openCommandPalette).toHaveBeenCalledWith({ open: "add-project" });
+  // Opening the picker, or cancelling it, leaves the list as it was.
+  await expect.element(search).toHaveValue("no-matching-thread");
+  expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(scope);
+  vi.mocked(waitForProject).mockRejectedValueOnce(new Error("not synced"));
+  await act(() => askAddedProjectTrust(scopeProjectRef(remote.environmentId, remote.id)));
+  await expect.element(search).toHaveValue("");
+  expect(useUiStateStore.getState()).toMatchObject({
+    sidebarProjectScopeKeys: [],
+    sidebarExcludedEnvironmentIds: [],
+  });
+});
+
+it("marks the open project's Settled entry and tells two same-named projects apart", async () => {
+  using stack = new DisposableStack();
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  const local = project("API");
+  const remote = { ...project("API"), environmentId: EnvironmentId.make("remote") };
+  vi.mocked(usePrimaryEnvironmentId).mockReturnValue(local.environmentId);
+  vi.mocked(useEnvironmentIdentities).mockReturnValue([
+    { environmentId: local.environmentId, label: "Local host" },
+    { environmentId: remote.environmentId, label: "Build server" },
+  ]);
+  vi.mocked(useProjects).mockReturnValue([local, remote]);
+  const settled = {
+    ...threadShell(local.id, 1),
+    settledOverride: "settled" as const,
+    settledAt: "2026-01-01T00:00:00Z",
+  };
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    settled,
+    { ...settled, environmentId: remote.environmentId },
+  ]);
+  stack.defer(() => {
+    vi.mocked(usePrimaryEnvironmentId).mockReset();
+    vi.mocked(useEnvironmentIdentities).mockReset();
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  const search = new URLSearchParams({
+    view: "history",
+    project: `remote:${remote.workspaceRoot}`,
+  });
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+    { router: `/sessions?${search}` },
+  );
+  const entry = (name: string) => screen.getByRole("button", { name, exact: true });
+  await expect
+    .element(entry("Settled threads in API on Build server (1)"))
+    .toHaveAttribute("aria-current", "page");
+  await expect
+    .element(entry("Settled threads in API (1)"))
+    .not.toHaveAttribute("aria-current", "page");
+  await expect.element(entry("Inbox")).not.toHaveAttribute("aria-current", "page");
+});
+
+it("writes settled counts and dates the way the chosen language does", async () => {
+  using stack = new DisposableStack();
+  const web = project("web");
+  const settledAt = "2026-12-26T14:30:00Z";
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  vi.mocked(usePrimaryEnvironmentId).mockReturnValue(web.environmentId);
+  vi.mocked(getFormattingLocale).mockReturnValue("de");
+  vi.mocked(useProjects).mockReturnValue([web]);
+  vi.mocked(useQuietThreadShells).mockReturnValue(
+    Array.from({ length: 1234 }, (_, index) => ({
+      ...threadShell(web.id, index),
+      settledOverride: "settled" as const,
+      settledAt,
+    })),
+  );
+  stack.defer(() => {
+    vi.mocked(getFormattingLocale).mockReset();
+    vi.mocked(usePrimaryEnvironmentId).mockReset();
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  {
+    await using sidebar = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+      { locale: "de" },
+    );
+    await expect
+      .element(sidebar.getByRole("button", { name: "Erledigte Threads in web (1.234)" }))
+      .toBeInTheDocument();
+  }
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    { ...threadShell(web.id, 1), settledOverride: "settled", settledAt },
+  ]);
+  await using history = await render(
+    <SidebarProvider>
+      <CodeSessions project={`local:${web.workspaceRoot}`} />
+    </SidebarProvider>,
+    { locale: "de" },
+  );
+  const day = new Intl.DateTimeFormat("de", { dateStyle: "medium" }).format(new Date(settledAt));
+  await expect.element(history.getByRole("heading", { name: `${day} 1` })).toBeVisible();
+});
+
+it("lists a snoozed question in the Inbox at its wake time, not at the next minute", async () => {
+  using _timers = fakeTimers({ now: new Date("2026-12-26T12:00:10Z") });
+  using stack = new DisposableStack();
+  const web = project("web");
+  vi.mocked(useProjects).mockReturnValue([web]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    {
+      ...threadShell(web.id, 1),
+      hasPendingUserInput: true,
+      pendingUserInputAt: "2026-12-26T11:00:00Z",
+      snoozedAt: "2026-12-26T11:30:00Z",
+      snoozedUntil: "2026-12-26T12:00:30Z",
+    },
+  ]);
+  stack.defer(() => {
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  await using screen = await render(
+    <SidebarProvider>
+      <CodeSessions project={undefined} />
+    </SidebarProvider>,
+  );
+  const heading = screen.getByRole("heading", { name: "Needs you 1" });
+  await expect.element(heading).not.toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(21_000));
+  await expect.element(heading).toBeVisible();
+});
+
+it("finds a settled thread from below the paging cutoff by its title", async () => {
+  using stack = new DisposableStack();
+  const web = project("web");
+  const settled = (index: number) => ({
+    ...threadShell(web.id, index),
+    settledOverride: "settled" as const,
+    settledAt: "2026-12-26T14:30:00Z",
+  });
+  const old = settled(77);
+  vi.mocked(useProjects).mockReturnValue([web]);
+  // The server's search returned the old thread, so its row is in the list.
+  vi.mocked(useQuietThreadShells).mockReturnValue([settled(1), old]);
+  const shelf = vi.mocked(shelfHooks.useOlderSettledShelf);
+  const real = shelf.getMockImplementation()!;
+  shelf.mockImplementation((input) => ({
+    ...real(input),
+    isListed: (thread) => thread.id !== old.id,
+  }));
+  stack.defer(() => {
+    shelf.mockImplementation(real);
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  await using screen = await render(
+    <SidebarProvider>
+      <CodeSessions project={`local:${web.workspaceRoot}`} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByText("Thread 1", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Thread 77", { exact: true })).not.toBeInTheDocument();
+  await screen.getByRole("searchbox", { name: "Search threads" }).fill("Thread 77");
+  await expect.element(screen.getByText("Thread 77", { exact: true })).toBeVisible();
+});
+
+it("leaves the person where they are when Resume ends after they moved on", async () => {
+  using stack = new DisposableStack();
+  const web = project("web");
+  vi.mocked(useProjects).mockReturnValue([web]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    {
+      ...threadShell(web.id, 1),
+      settledOverride: "settled",
+      settledAt: "2026-12-26T14:30:00Z",
+    },
+  ]);
+  vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
+  let request = Promise.withResolvers<unknown>();
+  vi.mocked(useOrchestrationCommand).mockReturnValue((() => request.promise) as never);
+  using toast = vi.spyOn(toastManager, "add");
+  stack.defer(() => {
+    vi.mocked(useOrchestrationCommand).mockReset();
+    vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  await using screen = await render(
+    <SidebarProvider>
+      <CodeSessions project={`local:${web.workspaceRoot}`} />
+    </SidebarProvider>,
+  );
+  const router = screen.router!;
+  const button = screen.getByRole("button", { name: "Resume" });
+  const failure = AsyncResult.failure(Cause.fail(new Error("The machine is asleep.")));
+
+  await userEvent.click(button);
+  await act(() => request.resolve(failure));
+  await vi.waitFor(() =>
+    expect(toast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ description: "The machine is asleep." }),
+    ),
+  );
+
+  for (const result of [failure, AsyncResult.success(undefined)]) {
+    request = Promise.withResolvers<unknown>();
+    await userEvent.click(button);
+    await act(() => router.history.push(`/elsewhere-${result._tag}`));
+    await act(() => request.resolve(result));
+    await expect.element(button).toBeEnabled();
+    expect(router.state.location.pathname).toBe(`/elsewhere-${result._tag}`);
+  }
+  expect(toast).toHaveBeenCalledOnce();
 });
 
 it("keeps each sidebar tab's own search text and scroll position", async () => {
@@ -486,7 +725,7 @@ it("keeps each sidebar tab's own search text and scroll position", async () => {
   await expect.element(search).toHaveValue("sixty");
 });
 
-it("keeps Code history scoped when a second project and a scratch chat have settled threads", async () => {
+it("keeps the Inbox and a project's Settled page to their own Code threads", async () => {
   const prev = { width: window.innerWidth, height: window.innerHeight };
   await page.viewport(390, 844);
   await using _viewport = { [Symbol.asyncDispose]: () => page.viewport(prev.width, prev.height) };
@@ -516,12 +755,14 @@ it("keeps Code history scoped when a second project and a scratch chat have sett
     vi.mocked(useProjects).mockReset();
     vi.mocked(useQuietThreadShells).mockReset();
   });
-  const ui = (inbox: boolean) => (
+  const parse = SessionsRoute.options.validateSearch as (search: object) => object;
+  expect(parse({ view: "history" })).toEqual({ view: "inbox" });
+  const ui = (target?: Project) => (
     <SidebarProvider>
-      <CodeSessions key={String(inbox)} inbox={inbox} project={undefined} />
+      <CodeSessions key={target?.id ?? ""} project={target && `local:${target.workspaceRoot}`} />
     </SidebarProvider>
   );
-  await using screen = await render(ui(true), { router: "/" });
+  await using screen = await render(ui(), { router: "/" });
   await expect.element(screen.getByText("Approval required")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Back", exact: true })).toBeVisible();
   await expect.element(screen.getByRole("heading", { name: "Needs you 1" })).toBeVisible();
@@ -534,17 +775,15 @@ it("keeps Code history scoped when a second project and a scratch chat have sett
   await expect.element(screen.getByText("Thread 41", { exact: true })).toBeVisible();
   await userEvent.click(active);
   await expect.element(screen.getByText("Thread 41", { exact: true })).not.toBeInTheDocument();
-  await screen.rerender(ui(false));
+  await screen.rerender(ui(one));
   await expect.element(screen.getByText("Thread 11", { exact: true })).toBeVisible();
-  await expect.element(screen.getByText("Thread 20", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Thread 20", { exact: true })).not.toBeInTheDocument();
   await expect.element(screen.getByText("Thread 30", { exact: true })).not.toBeInTheDocument();
   const search = screen.getByRole("searchbox", { name: "Search threads" });
   await search.fill("Thread 11");
   await expect.element(screen.getByText("Thread 11", { exact: true })).toBeVisible();
-  await expect.element(screen.getByText("Thread 20", { exact: true })).not.toBeInTheDocument();
-  await search.fill("");
-  await userEvent.click(screen.getByRole("combobox", { name: "All projects" }));
-  await userEvent.click(page.getByRole("option", { name: "website" }));
+  await expect.element(screen.getByText("Thread 10", { exact: true })).not.toBeInTheDocument();
+  await screen.rerender(ui(two));
   await expect.element(screen.getByText("Thread 20", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("Thread 11", { exact: true })).not.toBeInTheDocument();
   const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);

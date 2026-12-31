@@ -3,13 +3,12 @@ import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environ
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   filterVisibleThreadListThreads,
+  inboxSections,
   resolveOlderSettledScopes,
-  sessionMatches,
+  searchThreadList,
   sessionProjectKey,
   sessionSection,
-  sessionSections,
   sessionTime,
-  sessionWorkspace,
   type SessionSection,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
@@ -18,8 +17,13 @@ import {
   threadSearchMatchKey,
 } from "@t3tools/client-runtime/state/thread-search";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
-import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { useRouter } from "@tanstack/react-router";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
@@ -28,7 +32,6 @@ import {
   CircleAlertIcon,
   CircleDashedIcon,
   CircleHelpIcon,
-  ClockIcon,
   HistoryIcon,
   InboxIcon,
   MinusIcon,
@@ -37,9 +40,10 @@ import { useState } from "react";
 
 import { isElectron } from "../../env";
 import { cn } from "../../lib/utils";
-import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
+import { useClientSettings } from "../../hooks/useSettings";
 import { useThreadActions } from "../../hooks/useThreadActions";
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { sidebarTabForProject } from "../../sidebarTabStore";
 import { useDelegatedUnderParent, useQuietThreadShells } from "../../state/entities";
 import { useConnectedEnvironmentIds } from "../../state/environments";
@@ -48,14 +52,17 @@ import { environmentPresentations } from "../../state/presentation";
 import { useThreadSearch } from "../../state/queries";
 import { threadTriagePermitted } from "../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { formatShortTimestamp } from "../../timestampFormat";
 import { useUiStateStore } from "../../uiStateStore";
 import { sidebarProviderEntriesAtom } from "../Sidebar";
+import { useSnoozeWakeClock } from "../Sidebar.logic";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectTrigger, SelectPopup, SelectItem, SelectValue } from "../ui/select";
 import { SidebarInset, SidebarTrigger, useSidebar } from "../ui/sidebar";
-import { toastManager } from "../ui/toast";
+import { stackedThreadToast, toastManager } from "../ui/toast";
+import { useCountFormat } from "./CodeSidebar";
 
 function Filter(props: {
   label: string;
@@ -87,7 +94,9 @@ function Filter(props: {
   );
 }
 
-function SectionIcon({ section }: { section: SessionSection }) {
+type PageSection = Exclude<SessionSection, "snoozed">;
+
+function SectionIcon({ section }: { section: PageSection }) {
   switch (section) {
     case "attention":
       return <CircleHelpIcon className="size-4 text-warning" />;
@@ -97,26 +106,26 @@ function SectionIcon({ section }: { section: SessionSection }) {
       return <CircleDashedIcon className="size-4 text-info" />;
     case "settled":
       return <CheckCircle2Icon className="size-4 text-success" />;
-    case "snoozed":
-      return <ClockIcon className="size-4" />;
     case "active":
       return <MinusIcon className="size-4" />;
   }
 }
 
-export function CodeSessions({ inbox, project }: { inbox: boolean; project: string | undefined }) {
+/** The Inbox across Code projects, or one project's Settled page. */
+export function CodeSessions({ project }: { project: string | undefined }) {
+  const inbox = project === undefined;
   const gt = useGT();
-  const navigate = useNavigate();
+  const messages = useMessages();
+  const router = useRouter();
+  const locale = useFormattingLocale();
+  const formatCount = useCountFormat();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const { isMobile, setOpenMobile } = useSidebar();
   const [projectKey, setProjectKey] = useState(project ?? "");
-  const [agent, setAgent] = useState("");
-  const [workspace, setWorkspace] = useState("");
-  const [section, setSection] = useState("");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(THREAD_LIST_SETTLED_PAGE_COUNT);
-  const [oldest, setOldest] = useState(false);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<SessionSection>>(
-    new Set(inbox ? ["working", "active"] : []),
+  const [collapsed, setCollapsed] = useState<ReadonlySet<PageSection>>(
+    new Set(["working", "active"]),
   );
   const [resuming, setResuming] = useState<string | null>(null);
   const { unsettleThread } = useThreadActions();
@@ -152,7 +161,6 @@ export function CodeSessions({ inbox, project }: { inbox: boolean; project: stri
   const search = useThreadSearch(connected, query, {
     projectIdsByEnvironment: groupProjectIdsByEnvironment(members),
   });
-  const hits = new Set(search.matches.map(threadSearchMatchKey));
   const shelf = useOlderSettledShelf({
     scopes: resolveOlderSettledScopes({
       environmentIds: [...configs.keys()],
@@ -161,79 +169,86 @@ export function CodeSessions({ inbox, project }: { inbox: boolean; project: stri
     expanded: !inbox,
     visibleCount: limit,
   });
-  const threads = filterVisibleThreadListThreads(useQuietThreadShells(true), {
+  const searching = query.trim().length > 0;
+  const threads = filterVisibleThreadListThreads(useQuietThreadShells(searching), {
     delegatedUnderParent: useDelegatedUnderParent(),
     scopedProjectKeys,
   });
-  const now = useNowMinute() + ":00Z";
-  const listed = threads.filter((t) => sessionSection(t, now) === "settled" && shelf.isListed(t));
+  // The badge's clock: a snooze ends here the moment it ends in the sidebar.
+  const now = new Date(useSnoozeWakeClock(threads)).toISOString();
+  const settled = threads.filter((t) => sessionSection(t, now) === "settled");
+  const listed = settled.filter(shelf.isListed);
   const failed = useOlderSettledShelfGrowth(shelf, listed);
-  const more =
-    shelf.unloadedCount(threads) > 0 ||
-    threads.some((t) => sessionSection(t, now) === "settled" && !shelf.isListed(t));
-  const labels: Record<SessionSection, string> = {
+  const more = shelf.unloadedCount(threads) > 0 || listed.length < settled.length;
+  const labels: Record<PageSection, string> = {
     attention: gt`Needs you`,
     blocked: gt`Blocked`,
     working: gt`Working`,
     active: gt`Active`,
-    snoozed: gt`Snoozed`,
     settled: gt({ context: "sidebar section" })`Settled`,
   };
   const agentName = (t: EnvironmentThreadShell) =>
     providers.get(t.environmentId)?.get(t.providerInstanceId)?.displayName ?? t.providerInstanceId;
-  const agents = new Map(threads.map((t) => [t.providerInstanceId, agentName(t)]));
-  const workspaces = new Map(
-    threads
-      .map(sessionWorkspace)
-      .filter(Boolean)
-      .map((value) => [value, value]),
-  );
-  const rows = threads
-    .filter((t) => {
-      const state = sessionSection(t, now);
-      if (inbox) return state !== "settled" && state !== "snoozed";
-      const serverMatch = hits.has(
-        threadSearchMatchKey({ environmentId: t.environmentId, threadId: t.id }),
-      );
-      if (!serverMatch && state === "settled" && !shelf.isListed(t)) return false;
-      return sessionMatches(t, {
-        agent,
-        workspace,
-        section: project ? "settled" : section,
-        query,
-        now,
-        serverMatch,
-        projectName: byProject.get(sessionProjectKey(t))!.name,
-      });
-    })
-    .sort((a, b) => (Date.parse(sessionTime(b)) - Date.parse(sessionTime(a))) * (oldest ? -1 : 1));
-  const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-  const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-  const byDay = Map.groupBy(rows, (t) => day.format(new Date(sessionTime(t))));
-  const sections = inbox
-    ? sessionSections.map((key) => ({
+  // The paging cutoff keeps an unsearched list free of gaps. Search covers every settled thread,
+  // so rows the server returned from below the cutoff show too.
+  const rows = (
+    inbox
+      ? threads
+      : searching
+        ? searchThreadList(
+            settled,
+            query,
+            new Map(search.matches.map((match) => [threadSearchMatchKey(match), {}])),
+            undefined,
+            { projectTitleOf: (t) => byProject.get(sessionProjectKey(t))?.name },
+          ).results
+        : listed
+  ).toSorted((a, b) => Date.parse(sessionTime(b)) - Date.parse(sessionTime(a)));
+  const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+  const sections: Array<{
+    key: PageSection;
+    label: string;
+    threads: EnvironmentThreadShell[];
+  }> = inbox
+    ? inboxSections.map((key) => ({
         key,
         label: labels[key],
         threads: rows.filter((t) => sessionSection(t, now) === key),
       }))
-    : Array.from(byDay, ([label, threads]) => ({ key: null, label, threads }));
-  const toggle = (key: SessionSection) => {
+    : Array.from(
+        Map.groupBy(rows, (t) => day.format(new Date(sessionTime(t)))),
+        ([label, threads]) => ({ key: "settled", label, threads }),
+      );
+  const isEmpty = sections.every((group) => group.threads.length === 0);
+  const toggle = (key: PageSection) => {
     const next = new Set(collapsed);
     if (!next.delete(key)) next.add(key);
     setCollapsed(next);
   };
   const open = (t: EnvironmentThreadShell) =>
-    navigate({
+    router.navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(scopeThreadRef(t.environmentId, t.id)),
     });
   const resume = async (t: EnvironmentThreadShell) => {
     const ref = scopeThreadRef(t.environmentId, t.id);
+    const { href } = router.latestLocation;
     setResuming(scopedThreadKey(ref));
     const result = await unsettleThread(ref);
     setResuming(null);
+    if (router.latestLocation.href !== href) return;
     if (result._tag === "Success") await open(t);
-    else toastManager.add({ type: "error", title: gt`Failed to un-settle thread` });
+    else if (!isAtomCommandInterrupted(result)) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Failed to un-settle thread`,
+          description:
+            thrownErrorMessage(squashAtomCommandFailure(result), messages) ??
+            gt`An error occurred.`,
+        }),
+      );
+    }
   };
   return (
     <SidebarInset className="h-dvh overflow-hidden">
@@ -252,57 +267,28 @@ export function CodeSessions({ inbox, project }: { inbox: boolean; project: stri
         )}
         {inbox ? <InboxIcon className="size-4" /> : <HistoryIcon className="size-4" />}
         <h1 className="truncate text-sm font-medium" dir="auto">
-          {inbox ? gt`Inbox` : project ? projectOptions.get(project) : gt`Session history`}
+          {inbox ? gt`Inbox` : projectOptions.get(project)}
         </h1>
         {project ? <span className="text-sm text-muted-foreground">/ {labels.settled}</span> : null}
       </WorkspacePageHeader>
       <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 sm:px-6">
         <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border py-3">
           {!inbox ? (
-            <div className="mb-1 w-full">
-              <Input
-                type="search"
-                placeholder={gt`Search threads`}
-                aria-label={gt`Search threads`}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
+            <Input
+              type="search"
+              placeholder={gt`Search threads`}
+              aria-label={gt`Search threads`}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
           ) : null}
-          {!project ? (
+          {inbox ? (
             <Filter
               label={gt`All projects`}
               options={projectOptions}
               value={projectKey}
-              onChange={(value) => {
-                setProjectKey(value);
-                setAgent("");
-                setWorkspace("");
-                setLimit(THREAD_LIST_SETTLED_PAGE_COUNT);
-              }}
+              onChange={setProjectKey}
             />
-          ) : null}
-          {!inbox ? (
-            <>
-              <Filter
-                label={gt`Workspace`}
-                options={workspaces}
-                value={workspace}
-                onChange={setWorkspace}
-              />
-              <Filter label={gt`All agents`} options={agents} value={agent} onChange={setAgent} />
-              {!project ? (
-                <Filter
-                  label={gt`Status`}
-                  options={new Map(Object.entries(labels))}
-                  value={section}
-                  onChange={setSection}
-                />
-              ) : null}
-              <Button size="xs" variant="ghost" onClick={() => setOldest(!oldest)}>
-                {oldest ? gt`Oldest first` : gt`Newest first`}
-              </Button>
-            </>
           ) : null}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-10">
@@ -319,7 +305,7 @@ export function CodeSessions({ inbox, project }: { inbox: boolean; project: stri
                     >
                       {group.label}{" "}
                       <span className="text-xs tabular-nums text-muted-foreground">
-                        {group.threads.length}
+                        {formatCount(group.threads.length)}
                       </span>
                       <ChevronDownIcon
                         aria-hidden
@@ -333,99 +319,97 @@ export function CodeSessions({ inbox, project }: { inbox: boolean; project: stri
                     <>
                       {group.label}{" "}
                       <span className="text-xs tabular-nums text-muted-foreground">
-                        {group.threads.length}
+                        {formatCount(group.threads.length)}
                       </span>
                     </>
                   )}
                 </h2>
                 <div className="flex flex-col gap-1">
-                  {(group.key !== null && collapsed.has(group.key) ? [] : group.threads).map(
-                    (t) => {
-                      const state = sessionSection(t, now);
-                      const member = byProject.get(sessionProjectKey(t))!;
-                      const key = scopedThreadKey(scopeThreadRef(t.environmentId, t.id));
-                      const request = resolveThreadRequest(t);
-                      const preview =
-                        state === "attention"
-                          ? request === "approval"
-                            ? gt`Approval required`
-                            : t.source.latestVisibleMessage?.text
-                          : state === "blocked"
-                            ? t.runtime?.lastError
-                            : null;
-                      return (
-                        <div key={key} className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => void open(t)}
-                            className={
-                              inbox && state === "attention"
-                                ? "mb-1 flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-left hover:bg-accent"
-                                : "flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-accent"
-                            }
-                          >
-                            <span className="shrink-0">
-                              <SectionIcon section={state} />
-                              <span className="sr-only">{labels[state]}</span>
+                  {(collapsed.has(group.key) ? [] : group.threads).map((t) => {
+                    const state = group.key;
+                    const member = byProject.get(sessionProjectKey(t))!;
+                    const key = scopedThreadKey(scopeThreadRef(t.environmentId, t.id));
+                    const request = resolveThreadRequest(t);
+                    const preview =
+                      state === "attention"
+                        ? request === "approval"
+                          ? gt`Approval required`
+                          : t.source.latestVisibleMessage?.text
+                        : state === "blocked"
+                          ? t.runtime?.lastError
+                          : null;
+                    return (
+                      <div key={key} className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void open(t)}
+                          className={
+                            inbox && state === "attention"
+                              ? "mb-1 flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-left hover:bg-accent"
+                              : "flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-accent"
+                          }
+                        >
+                          <span className="shrink-0">
+                            <SectionIcon section={state} />
+                            <span className="sr-only">{labels[state]}</span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span dir="auto" className="block truncate text-sm font-medium">
+                              {t.title}
                             </span>
-                            <span className="min-w-0 flex-1">
-                              <span dir="auto" className="block truncate text-sm font-medium">
-                                {t.title}
-                              </span>
-                              <span className="mt-1 block truncate text-xs text-muted-foreground">
-                                <bdi>{agentName(t)}</bdi> · <bdi>{member.name}</bdi>
-                                {member.environment && connected.length > 1 ? (
-                                  <>
-                                    {" "}
-                                    · <bdi>{member.environment}</bdi>
-                                  </>
-                                ) : null}
-                                {t.branch ? (
-                                  <>
-                                    {" "}
-                                    · <bdi dir="ltr">{t.branch}</bdi>
-                                  </>
-                                ) : null}
-                              </span>
-                              {inbox && preview ? (
-                                <span
-                                  dir="auto"
-                                  className="mt-2 line-clamp-2 text-sm text-muted-foreground"
-                                >
-                                  {preview}
-                                </span>
+                            <span className="mt-1 block truncate text-xs text-muted-foreground">
+                              <bdi>{agentName(t)}</bdi> · <bdi>{member.name}</bdi>
+                              {member.environment && connected.length > 1 ? (
+                                <>
+                                  {" "}
+                                  · <bdi>{member.environment}</bdi>
+                                </>
+                              ) : null}
+                              {t.branch ? (
+                                <>
+                                  {" "}
+                                  · <bdi dir="ltr">{t.branch}</bdi>
+                                </>
                               ) : null}
                             </span>
-                            {inbox ? (
-                              <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground" />
-                            ) : (
-                              <time
-                                className="text-xs text-muted-foreground"
-                                dateTime={sessionTime(t)}
+                            {inbox && preview ? (
+                              <span
+                                dir="auto"
+                                className="mt-2 line-clamp-2 text-sm text-muted-foreground"
                               >
-                                {time.format(new Date(sessionTime(t)))}
-                              </time>
-                            )}
-                          </button>
-                          {state === "settled" && threadTriagePermitted(t.environmentId) ? (
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              disabled={resuming !== null}
-                              onClick={() => void resume(t)}
+                                {preview}
+                              </span>
+                            ) : null}
+                          </span>
+                          {inbox ? (
+                            <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                          ) : (
+                            <time
+                              className="text-xs text-muted-foreground"
+                              dateTime={sessionTime(t)}
                             >
-                              <T>Resume</T>
-                            </Button>
-                          ) : null}
-                        </div>
-                      );
-                    },
-                  )}
+                              {formatShortTimestamp(sessionTime(t), timestampFormat, locale)}
+                            </time>
+                          )}
+                        </button>
+                        {state === "settled" && threadTriagePermitted(t.environmentId) ? (
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            disabled={resuming !== null}
+                            onClick={() => void resume(t)}
+                          >
+                            <T>Resume</T>
+                          </Button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             ) : null,
           )}
-          {rows.length === 0 ? (
+          {isEmpty ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
               {shelf.loading || search.isPending
                 ? gt`Loading`

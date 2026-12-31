@@ -99,3 +99,31 @@ it("lists an idle thread as active and a running thread that waits on another th
   expect(sessionSection(idle, now)).toBe("active");
   expect(sessionSection(blocked, now)).toBe("working");
 });
+
+it("keeps a held completion and a run on a reconnecting machine in working", () => {
+  const now = "2026-04-10T00:00:00.000Z";
+  const base = shell("held", null);
+  const idle = { status: "idle" } as NonNullable<EnvironmentThreadShell["runtime"]>;
+  const running = { ...idle, status: "running" as const };
+  const command = (awaited: boolean) =>
+    [{ kind: "command", awaited }] as unknown as EnvironmentThreadShell["pendingBackgroundTasks"];
+  const section = (over: Partial<EnvironmentThreadShell>) =>
+    sessionSection({ ...base, ...over }, now);
+  expect(section({ runtime: idle, pendingBackgroundTasks: command(true) })).toBe("working");
+  expect(section({ runtime: idle, pendingBackgroundTasks: command(false) })).toBe("active");
+  for (const connectionPhase of ["connecting", "reconnecting", "offline"] as const) {
+    expect(section({ runtime: running, connectionPhase })).toBe("working");
+    expect(section({ runtime: idle, connectionPhase })).toBe("active");
+  }
+});
+
+it("counts and lists a settled thread under a snooze as settled", () => {
+  const now = "2026-04-10T00:00:00.000Z";
+  const thread = {
+    ...shell("both", "2026-05-01T00:00:00.000Z"),
+    settledOverride: "settled" as const,
+    settledAt: "2026-04-09T00:00:00.000Z",
+  };
+  expect(sessionSection(thread, now)).toBe("settled");
+  expect(sessionSummary([thread], new Map(), now).settledCount([thread])).toBe(1);
+});
