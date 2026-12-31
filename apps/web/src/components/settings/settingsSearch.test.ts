@@ -204,7 +204,7 @@ describe("searchSettings", () => {
   });
 
   it("finds the desktop's CLI setting by the command's earlier name", async () => {
-    vi.stubGlobal("window", { desktopBridge: {} });
+    vi.stubGlobal("window", { desktopBridge: { getAppBranding: () => null } });
     vi.resetModules();
     try {
       const desktop = await import("./settingsSearch");
