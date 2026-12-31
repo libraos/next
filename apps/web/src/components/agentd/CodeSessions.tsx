@@ -24,6 +24,7 @@ import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
   CheckCircle2Icon,
+  ChevronDownIcon,
   CircleAlertIcon,
   CircleDashedIcon,
   CircleHelpIcon,
@@ -35,6 +36,7 @@ import {
 import { useState } from "react";
 
 import { isElectron } from "../../env";
+import { cn } from "../../lib/utils";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { useThreadActions } from "../../hooks/useThreadActions";
@@ -113,6 +115,9 @@ export function CodeSessions({ inbox, project }: { inbox: boolean; project: stri
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(THREAD_LIST_SETTLED_PAGE_COUNT);
   const [oldest, setOldest] = useState(false);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<SessionSection>>(
+    new Set(inbox ? ["working", "active"] : []),
+  );
   const [resuming, setResuming] = useState<string | null>(null);
   const { unsettleThread } = useThreadActions();
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
@@ -207,10 +212,16 @@ export function CodeSessions({ inbox, project }: { inbox: boolean; project: stri
   const byDay = Map.groupBy(rows, (t) => day.format(new Date(sessionTime(t))));
   const sections = inbox
     ? sessionSections.map((key) => ({
+        key,
         label: labels[key],
         threads: rows.filter((t) => sessionSection(t, now) === key),
       }))
-    : Array.from(byDay, ([label, threads]) => ({ label, threads }));
+    : Array.from(byDay, ([label, threads]) => ({ key: null, label, threads }));
+  const toggle = (key: SessionSection) => {
+    const next = new Set(collapsed);
+    if (!next.delete(key)) next.add(key);
+    setCollapsed(next);
+  };
   const open = (t: EnvironmentThreadShell) =>
     navigate({
       to: "/$environmentId/$threadId",
@@ -299,92 +310,117 @@ export function CodeSessions({ inbox, project }: { inbox: boolean; project: stri
             group.threads.length > 0 ? (
               <section key={group.label} className="mt-5">
                 <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-                  {group.label}
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    {group.threads.length}
-                  </span>
+                  {group.key === "working" || group.key === "active" ? (
+                    <button
+                      type="button"
+                      aria-expanded={!collapsed.has(group.key)}
+                      onClick={() => toggle(group.key)}
+                      className="-mx-2 flex h-8 flex-1 cursor-pointer items-center gap-2 rounded-lg px-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      {group.label}{" "}
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {group.threads.length}
+                      </span>
+                      <ChevronDownIcon
+                        aria-hidden
+                        className={cn(
+                          "ml-auto size-4 text-muted-foreground",
+                          collapsed.has(group.key) && "-rotate-90",
+                        )}
+                      />
+                    </button>
+                  ) : (
+                    <>
+                      {group.label}{" "}
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {group.threads.length}
+                      </span>
+                    </>
+                  )}
                 </h2>
                 <div className="flex flex-col gap-1">
-                  {group.threads.map((t) => {
-                    const state = sessionSection(t, now);
-                    const member = byProject.get(sessionProjectKey(t))!;
-                    const key = scopedThreadKey(scopeThreadRef(t.environmentId, t.id));
-                    const request = resolveThreadRequest(t);
-                    const preview =
-                      state === "attention"
-                        ? request === "approval"
-                          ? gt`Approval required`
-                          : t.source.latestVisibleMessage?.text
-                        : state === "blocked"
-                          ? t.runtime?.lastError
-                          : null;
-                    return (
-                      <div key={key} className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void open(t)}
-                          className={
-                            inbox && state === "attention"
-                              ? "mb-1 flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-left hover:bg-accent"
-                              : "flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-accent"
-                          }
-                        >
-                          <span className="shrink-0">
-                            <SectionIcon section={state} />
-                            <span className="sr-only">{labels[state]}</span>
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span dir="auto" className="block truncate text-sm font-medium">
-                              {t.title}
-                            </span>
-                            <span className="mt-1 block truncate text-xs text-muted-foreground">
-                              <bdi>{agentName(t)}</bdi> · <bdi>{member.name}</bdi>
-                              {member.environment && connected.length > 1 ? (
-                                <>
-                                  {" "}
-                                  · <bdi>{member.environment}</bdi>
-                                </>
-                              ) : null}
-                              {t.branch ? (
-                                <>
-                                  {" "}
-                                  · <bdi dir="ltr">{t.branch}</bdi>
-                                </>
-                              ) : null}
-                            </span>
-                            {inbox && preview ? (
-                              <span
-                                dir="auto"
-                                className="mt-2 line-clamp-2 text-sm text-muted-foreground"
-                              >
-                                {preview}
-                              </span>
-                            ) : null}
-                          </span>
-                          {inbox ? (
-                            <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground" />
-                          ) : (
-                            <time
-                              className="text-xs text-muted-foreground"
-                              dateTime={sessionTime(t)}
-                            >
-                              {time.format(new Date(sessionTime(t)))}
-                            </time>
-                          )}
-                        </button>
-                        {state === "settled" && threadTriagePermitted(t.environmentId) ? (
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            disabled={resuming !== null}
-                            onClick={() => void resume(t)}
+                  {(group.key !== null && collapsed.has(group.key) ? [] : group.threads).map(
+                    (t) => {
+                      const state = sessionSection(t, now);
+                      const member = byProject.get(sessionProjectKey(t))!;
+                      const key = scopedThreadKey(scopeThreadRef(t.environmentId, t.id));
+                      const request = resolveThreadRequest(t);
+                      const preview =
+                        state === "attention"
+                          ? request === "approval"
+                            ? gt`Approval required`
+                            : t.source.latestVisibleMessage?.text
+                          : state === "blocked"
+                            ? t.runtime?.lastError
+                            : null;
+                      return (
+                        <div key={key} className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void open(t)}
+                            className={
+                              inbox && state === "attention"
+                                ? "mb-1 flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-left hover:bg-accent"
+                                : "flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-accent"
+                            }
                           >
-                            <T>Resume</T>
-                          </Button>
-                        ) : null}
-                      </div>
-                    );
-                  })}
+                            <span className="shrink-0">
+                              <SectionIcon section={state} />
+                              <span className="sr-only">{labels[state]}</span>
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span dir="auto" className="block truncate text-sm font-medium">
+                                {t.title}
+                              </span>
+                              <span className="mt-1 block truncate text-xs text-muted-foreground">
+                                <bdi>{agentName(t)}</bdi> · <bdi>{member.name}</bdi>
+                                {member.environment && connected.length > 1 ? (
+                                  <>
+                                    {" "}
+                                    · <bdi>{member.environment}</bdi>
+                                  </>
+                                ) : null}
+                                {t.branch ? (
+                                  <>
+                                    {" "}
+                                    · <bdi dir="ltr">{t.branch}</bdi>
+                                  </>
+                                ) : null}
+                              </span>
+                              {inbox && preview ? (
+                                <span
+                                  dir="auto"
+                                  className="mt-2 line-clamp-2 text-sm text-muted-foreground"
+                                >
+                                  {preview}
+                                </span>
+                              ) : null}
+                            </span>
+                            {inbox ? (
+                              <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                            ) : (
+                              <time
+                                className="text-xs text-muted-foreground"
+                                dateTime={sessionTime(t)}
+                              >
+                                {time.format(new Date(sessionTime(t)))}
+                              </time>
+                            )}
+                          </button>
+                          {state === "settled" && threadTriagePermitted(t.environmentId) ? (
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              disabled={resuming !== null}
+                              onClick={() => void resume(t)}
+                            >
+                              <T>Resume</T>
+                            </Button>
+                          ) : null}
+                        </div>
+                      );
+                    },
+                  )}
                 </div>
               </section>
             ) : null,
