@@ -26,7 +26,7 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use LibraOS Next in another ap
 
 ## Approve access and permissions
 
-The first time an outside agent connects, approve its sign-in page (via an already-authorized browser or a one-time pairing code from **Settings → Sharing & access** / `lnext auth pairing create`).
+The first time an outside agent connects, approve its sign-in page (via an already-authorized browser or a one-time pairing code from **Settings → Sharing & access** / `libraos auth pairing create`).
 
 - **Read only**: Inspect projects, threads, providers, and models.
 - **Supervised → Full access**: Also launch, message, and stop threads up to the granted permission mode. Managing [workflow runs](./workflows.md) or using approval-skipping agent modes requires **Full access** (or your policy's maximum mode).
@@ -42,25 +42,25 @@ Tools that act as a running LibraOS Next thread (`create_threads`, `request_secr
 
 Conversation tools do not replace LibraOS Engine tasks or approvals. Use the Engine tools for authoritative worker handoffs.
 
-## Host scripts (`lnext thread`)
+## Host scripts (`libraos thread`)
 
 On the server machine itself, drive threads directly without OAuth:
 
 ```sh
-id=$(lnext thread start . "Find why the tests are slow")
-lnext thread send "$id" "Now fix it" --wait
-lnext thread send "$id" "Start over: review the diff" --fresh
-lnext thread show "$id"
-lnext thread configure "$id" --provider codex --model gpt-5.5
-lnext thread settle "$id"
-lnext thread list
+id=$(libraos thread start . "Find why the tests are slow")
+libraos thread send "$id" "Now fix it" --wait
+libraos thread send "$id" "Start over: review the diff" --fresh
+libraos thread show "$id"
+libraos thread configure "$id" --provider codex --model gpt-5.5
+libraos thread settle "$id"
+libraos thread list
 ```
 
 - Pass `--worktree <base-branch>`, `--title` / `--generate-title`, `--provider <id> --model <slug>`, `--option id=value` (e.g. `reasoningEffort=high` for Codex, `effort=high` for Claude), or `-` to read the prompt from stdin.
 - Without `--worktree`, a thread starts where the project's new threads do by default. Pass `--local` to start it in the project folder even when that default is a new worktree.
 - `--wait` prints the reply and exits `1` on failure/stop or `2` when waiting for user input. Add `--json` for structured output including the thread ID.
-- `lnext thread configure` prints a thread's provider and model. With `--provider` and `--model` (and `--option`), it saves them right away, as the `thread_configure` tool does. A running turn keeps its model, and the next turn uses the new one. A running turn blocks a provider change.
-- To start a fresh provider session in the same thread, pass `--fresh` to `lnext thread send`. The composer's `/clear` does not work here: `lnext thread send` passes it to the provider as ordinary message text.
-- `lnext thread list` shows a thread that asked a question as `needs input`. `lnext thread send` answers that question instead of queuing a new turn. With `--fresh` it exits with an error until the question is answered.
-- `lnext thread settle` moves a finished thread out of the active list, as Settle does in the app. A new message brings it back, or run `lnext thread unsettle`.
-- `lnext thread show --json` gives each message `createdBy` (`user`, `agent`, or `system`), `creationSource`, and `senderThreadId`. `creationSource` records how the message reached the thread (`web`, `mobile`, `mcp`, `provider`, or `server`). For messages sent from the composer, the web and desktop apps use `web` and the mobile app uses `mobile`. The Nitro mobile trial uses `mobile` for new chats and `web` for follow-ups. `mcp` covers sends from another thread, an outside agent, or a `lnext thread` command. A person's answer to an agent's question can have `creationSource` set to `server`. A `null` `createdBy` or `creationSource` means that detail is unknown. A `null` `senderThreadId` means no thread on this machine is recorded as the sender. A sender on a linked machine is not shown.
+- `libraos thread configure` prints a thread's provider and model. With `--provider` and `--model` (and `--option`), it saves them right away, as the `thread_configure` tool does. A running turn keeps its model, and the next turn uses the new one. A running turn blocks a provider change.
+- To start a fresh provider session in the same thread, pass `--fresh` to `libraos thread send`. The composer's `/clear` does not work here: `libraos thread send` passes it to the provider as ordinary message text.
+- `libraos thread list` shows a thread that asked a question as `needs input`. `libraos thread send` answers that question instead of queuing a new turn. With `--fresh` it exits with an error until the question is answered.
+- `libraos thread settle` moves a finished thread out of the active list, as Settle does in the app. A new message brings it back, or run `libraos thread unsettle`.
+- `libraos thread show --json` gives each message `createdBy` (`user`, `agent`, or `system`), `creationSource`, and `senderThreadId`. `creationSource` records how the message reached the thread (`web`, `mobile`, `mcp`, `provider`, or `server`). For messages sent from the composer, the web and desktop apps use `web` and the mobile app uses `mobile`. The Nitro mobile trial uses `mobile` for new chats and `web` for follow-ups. `mcp` covers sends from another thread, an outside agent, or a `libraos thread` command. A person's answer to an agent's question can have `creationSource` set to `server`. A `null` `createdBy` or `creationSource` means that detail is unknown. A `null` `senderThreadId` means no thread on this machine is recorded as the sender. A sender on a linked machine is not shown.

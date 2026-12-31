@@ -4,14 +4,14 @@ Drive LibraOS Next from your phone, browser at its server address, or another de
 
 ## Name your environments
 
-Environments use their machine's name. To rename one on every device, choose **Rename…** from its menu in **Settings → Environments**, run `lnext environment name "Big Box"` on the host, or set `"environmentName"` in its `userdata/settings.json`. Connected devices show the new name right away.
+Environments use their machine's name. To rename one on every device, choose **Rename…** from its menu in **Settings → Environments**, run `libraos environment name "Big Box"` on the host, or set `"environmentName"` in its `userdata/settings.json`. Connected devices show the new name right away.
 
 Closing the desktop app's last window stops its local server unless you turn on **Settings → Labs → Keep running in tray** on Windows or Linux; then LibraOS Next keeps running in the system tray until you choose **Quit** from the tray icon. On Linux this needs a desktop with a system tray. For unattended access, use the [background service](./background-service.md).
 
 ## Pair over a LAN or private network
 
 - **Desktop host**: Enable **Settings → Sharing & access → Network access** (restarts desktop) and create a one-time pairing link.
-- **CLI host**: Run `lnext up --lan` (background service, which needs a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL`) or `lnext serve --lan` (foreground), then run `lnext pair` to generate a QR code / pairing URL (`libraos-next://pair` opens directly in the desktop app).
+- **CLI host**: Run `libraos up --lan` (background service, which needs a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL`) or `libraos serve --lan` (foreground), then run `libraos pair` to generate a QR code / pairing URL (`libraos-next://pair` opens directly in the desktop app).
 - **Session lifetime**: Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
 
 ### Reach one machine several ways
@@ -23,7 +23,7 @@ A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH). LibraOS 
 Join both devices to a tailnet with [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) enabled (on Linux, grant [operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission)).
 
 - **Desktop**: Enable **Settings → Sharing & access → Tailscale HTTPS**. In WSL-only mode, sign in to Tailscale on Windows and keep WSL localhost forwarding enabled.
-- **CLI**: Run `lnext serve --tailscale-serve` or `lnext pair --tailscale` (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`).
+- **CLI**: Run `libraos serve --tailscale-serve` or `libraos pair --tailscale` (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`).
 
 ### Balance new threads across machines
 
@@ -90,15 +90,15 @@ On a computer without the desktop app, or over SSH, run the same from a
 terminal:
 
 ```bash
-lnext remote-control          # turn it on; same as `on`
-lnext remote-control off
-lnext remote-control status
+libraos remote-control          # turn it on; same as `on`
+libraos remote-control off
+libraos remote-control status
 ```
 
-When the computer is not signed in, `lnext remote-control` prints a code and a
+When the computer is not signed in, `libraos remote-control` prints a code and a
 link: open the link in a browser on any device, check that the page shows the
 code, and approve. A running LibraOS Next server connects within a few seconds.
-Neither replaces a relay connected with `lnext relay connect`; they show it.
+Neither replaces a relay connected with `libraos relay connect`; they show it.
 Signed out, **Settings → Phone** still shows remote access, says it needs a
 LibraOS account and offers **Sign in to LibraOS**.
 
@@ -133,7 +133,7 @@ The **Remote access through LibraOS** switch in **Settings → Phone** turns it
 off on this computer. It stays off when you sign in again, and turning it back
 on needs no sign-in. Signing out of LibraOS on the computer removes it, with the
 phones that got in through your account; phones paired with a code stay paired.
-A computer already connected to another relay with `lnext relay connect` keeps
+A computer already connected to another relay with `libraos relay connect` keeps
 it: disconnect that relay first.
 
 ### Connect the computer
@@ -142,7 +142,7 @@ it: disconnect that relay first.
 2. On the computer, run:
 
    ```bash
-   lnext relay connect https://relay.example.com --token <token>
+   libraos relay connect https://relay.example.com --token <token>
    ```
 
    The command checks the token with the relay and saves it. A running LibraOS
@@ -167,7 +167,7 @@ computer and its phones connect again on their own within a minute.
 ### Pair a phone through the relay
 
 While the computer is connected, the code in **Settings → Phone** and pairing
-links from `lnext pair` and **Settings → Sharing & access** also carry the relay's address and what the
+links from `libraos pair` and **Settings → Sharing & access** also carry the relay's address and what the
 phone needs to check that it is talking to this computer. A link works for one
 device, once, until it expires; through the relay, that is at most 10 minutes,
 even when the link itself lasts longer.
@@ -197,13 +197,13 @@ them, and the browser has to pair again.
 
 **Settings → Phone** shows the relay this computer uses, whether the server is
 connected to it, and each phone paired through it with when it last connected.
-**Revoke** there does what `lnext relay revoke` does. From the terminal:
+**Revoke** there does what `libraos relay revoke` does. From the terminal:
 
 ```bash
-lnext relay devices        # list phones paired through the relay
-lnext relay revoke <id>    # delete its key here and revoke it at the relay
-lnext relay status
-lnext relay disconnect     # stop connecting to the relay
+libraos relay devices        # list phones paired through the relay
+libraos relay revoke <id>    # delete its key here and revoke it at the relay
+libraos relay status
+libraos relay disconnect     # stop connecting to the relay
 ```
 
 Revoking ends a connected phone's session within a few seconds, and the phone
@@ -224,7 +224,7 @@ In the desktop app, open **Settings → Environments → Add environment → SSH
 
 - Provider CLIs must be on a non-interactive login shell's `PATH` (check with `ssh user@example.com 'sh -lc "command -v claude codex"'`).
 - For 2FA/Duo hosts on macOS/Linux, enable SSH `ControlMaster` in `~/.ssh/config` and open a terminal SSH session first.
-- Revoke unused SSH sessions in **Settings → Sharing & access** or `lnext auth session revoke <id>`.
+- Revoke unused SSH sessions in **Settings → Sharing & access** or `libraos auth session revoke <id>`.
 - If you open the LibraOS Next app on the host itself while a server started over SSH uses the host's default LibraOS Next home, the app stops that server and uses the home, and the SSH environment reconnects to the app's server. This interrupts work running on that server. A server from a newer LibraOS Next version is left running, and the app explains how to stop it.
 
 ## Browser on a remote environment
@@ -243,7 +243,7 @@ Browser tabs belong to the host environment so you and your agents share them fr
 The first server browser tab downloads ~120 MB headless Chromium (shared with [HTML renders](./html-renders.md)). On Ubuntu 23.10+ or minimal Linux containers, run the one-time setup command on the host:
 
 ```sh
-sudo lnext browser setup
+sudo libraos browser setup
 ```
 
 This installs an AppArmor profile for Chrome's sandbox plus missing libraries and fonts. Never run the server as root (Chrome's sandbox rejects root); if sandboxing is impossible on your host, set `LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX=0` in the server environment and restart.
@@ -253,7 +253,7 @@ This installs an AppArmor profile for Chrome's sandbox plus missing libraries an
 Link two LibraOS Next machines (beta) so agents on one can launch, message, and manage threads on the other. Agents are offered these thread tools only on a machine with `"enableAgentOrchestrationTools": true` in its `userdata/settings.json`; it is off by default.
 
 1. Enable **Settings → Labs → Linked environments** on **both** machines (or `"linkedEnvironmentsEnabled": true` in `userdata/settings.json`).
-2. On the source machine, open **Settings → Environments → Linked environments → Link** (or drag from one machine's `+` to another on the Environments map, or run `lnext environment link <address> --pairing-code <code> --access <mode>`). Use **Link several…** or `--from <file>` for batch linking.
+2. On the source machine, open **Settings → Environments → Linked environments → Link** (or drag from one machine's `+` to another on the Environments map, or run `libraos environment link <address> --pairing-code <code> --access <mode>`). Use **Link several…** or `--from <file>` for batch linking.
 3. Links are one-way (tick **Also link … back** for two-way) and do not chain. Links expire after 30 days of inactivity and can be revoked in **Settings → Sharing & access** or **Forget**.
 
 - **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
@@ -293,7 +293,7 @@ Over a link with less than full access, the thread arrives limited the way that 
 
 ## Manage or revoke access
 
-Manage pairing links and active client sessions in **Settings → Sharing & access** or via `lnext auth --help`.
+Manage pairing links and active client sessions in **Settings → Sharing & access** or via `libraos auth --help`.
 
 The page covers every environment at once. It lists each client once, with when it last connected to each environment, followed by the pairing links still open. Pick one environment at the top on web and desktop, or in the filter on mobile, to see only that one; on web and desktop this also shows what belongs to that computer, such as network access and its MCP address.
 
@@ -301,7 +301,7 @@ The switches below change every environment shown that allows it. A switch is of
 
 Open a device to revoke it on every environment shown that lists it and that you can manage. **Sign out all other clients** signs out every client except this one, ends unused pairing links, and breaks the links other machines have to these environments. The app names any environment where a client may still have access, so you can try again there. Clients that only look alike stay separate sessions, because LibraOS Next can't tell whether they are the same device. If a device you revoke is also listed as a separate client, revoke that one too.
 
-- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `lnext pair`, `lnext auth pairing create`, or `lnext auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Re-pair with a fresh link to change an existing client's scopes.
+- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `libraos pair`, `libraos auth pairing create`, or `libraos auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Re-pair with a fresh link to change an existing client's scopes.
 - Treat pairing URLs and codes as passwords—never paste them into logs or screenshots.
 
 ## Desktop app as a remote only
