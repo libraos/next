@@ -7,7 +7,7 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 On web and desktop, choose **Code** and select **New project** to add a folder. Use the plus beside a project to start a thread there.
 
 - **Inbox** lists project threads that need your input first, followed by blocked threads. **Working** and **Active** start closed; choose a heading to open it. Open a row to review the request or error in context.
-- In a project folder, choose **Settled** or the checkmark count on a collapsed folder to see that project's settled threads, newest first. Search covers all of them; **Load older threads** brings earlier ones into the list. Open a thread to read it, or choose **Resume** to return it to active work.
+- In a project folder, choose **Settled** or the checkmark count on a collapsed folder to see that project's settled threads, newest first. Search covers all of them; **Load older threads** brings earlier ones into the list. Open a thread to read it, or choose **Resume** to return it to active work. With [project folders](#group-sessions-by-project) off, choose **Settled** below **Inbox** and pick the project.
 
 Conversations without a project stay in **Chat**.
 

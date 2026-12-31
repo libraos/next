@@ -122,6 +122,8 @@ export function useThreadSearch(
 ): {
   readonly matches: ReadonlyArray<EnvironmentThreadSearchMatch>;
   readonly query: string;
+  /** Older settled rows the server found for the current query, some by a name only it knows. */
+  readonly rows: ThreadSearchResultsState["rows"];
   readonly isPending: boolean;
   /** False until the final response (or settle window) has rendered once, so all timely environments rank fairly. */
   readonly isSettled: boolean;
@@ -223,6 +225,7 @@ export function useThreadSearch(
   return {
     matches: visible.matches,
     query: visible.query,
+    rows: result.rows,
     isPending,
     isSettled,
     failed,

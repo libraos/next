@@ -25,6 +25,7 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -48,6 +49,7 @@ import {
   readProjects,
   readThreadShell,
   subscribeProjects,
+  useDelegatedUnderParent,
   useProjects,
   useQuietThreadShells,
   useServerConfigEnvironmentIds,
@@ -56,9 +58,11 @@ import {
 import { projectFaviconUrlAtom } from "../state/assets";
 import { useEnvironmentIdentities } from "../state/environments";
 import { threadEnvironment } from "../state/threads";
+import { useThreadSearch } from "../state/queries";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
+import { rememberSidebarTabThread } from "../sidebarTabStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
@@ -69,7 +73,7 @@ import { askAddedProjectTrust } from "./agentd/projectTrust";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
-import { SidebarProvider } from "./ui/sidebar";
+import { Sidebar as SidebarFrame, SidebarProvider } from "./ui/sidebar";
 import { toastManager } from "./ui/toast";
 
 vi.mock(import("../state/olderSettledShelf"), async (original) => {
@@ -79,6 +83,7 @@ vi.mock(import("../state/olderSettledShelf"), async (original) => {
 vi.mock("../state/assets", { spy: true });
 vi.mock("../i18n/runtime", { spy: true });
 vi.mock("@t3tools/client-runtime/state/thread-sort", { spy: true });
+vi.mock("../state/queries", { spy: true });
 vi.mock("../state/entities", { spy: true });
 vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
@@ -915,6 +920,221 @@ it("keeps each sidebar tab's own search text and scroll position", async () => {
   await expect.element(search).toHaveValue("ninety");
   await userEvent.click(tab("Code"));
   await expect.element(search).toHaveValue("sixty");
+});
+
+const settledShell = (projectId: ProjectId, index: number) => ({
+  ...threadShell(projectId, index),
+  settledOverride: "settled" as const,
+  settledAt: "2026-12-26T14:30:00Z",
+});
+
+/** The real sidebar and /sessions route, with a stand-in for the thread page. */
+function sessionsApp(initial: string) {
+  const root = createRootRoute({
+    component: () => (
+      <SidebarProvider>
+        <SidebarFrame side="left" collapsible="offcanvas">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarFrame>
+        <Outlet />
+      </SidebarProvider>
+    ),
+  });
+  const chat = createRoute({ getParentRoute: () => root, id: "_chat" });
+  const sessions = SessionsRoute.update({
+    id: "/sessions",
+    path: "/sessions",
+    getParentRoute: () => chat,
+  } as never);
+  const thread = createRoute({
+    getParentRoute: () => chat,
+    path: "/$environmentId/$threadId",
+    component: () => <main>Conversation</main>,
+  });
+  return createRouter({
+    routeTree: root.addChildren([chat.addChildren([sessions, thread])]),
+    history: createMemoryHistory({ initialEntries: [initial] }),
+  });
+}
+
+function mockCodeThreads(projects: Project[], threads: EnvironmentThreadShell[]) {
+  const stack = new DisposableStack();
+  const settings = getClientSettings();
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  // Earlier tests leave their route mocked; these follow the real router.
+  vi.mocked(useThreadRouteTarget).mockReset();
+  vi.mocked(usePrimaryEnvironmentId).mockReturnValue(EnvironmentId.make("local"));
+  vi.mocked(useProjects).mockReturnValue(projects);
+  vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+  stack.defer(() => {
+    __setClientSettingsForTests(settings);
+    vi.mocked(usePrimaryEnvironmentId).mockReset();
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  return stack;
+}
+
+it("keeps a settled thread the server found by a name the page does not show", async () => {
+  const web = project("web");
+  const found = settledShell(web.id, 77);
+  using stack = mockCodeThreads([web], [settledShell(web.id, 1), found]);
+  vi.mocked(useThreadSearch).mockImplementation((_environments, query) => ({
+    matches: [],
+    query,
+    rows:
+      query === "backend"
+        ? [
+            {
+              environmentId: found.environmentId,
+              read: { snapshotSequence: 0, threads: [found.source] },
+            },
+          ]
+        : [],
+    isPending: false,
+    isSettled: true,
+    failed: false,
+  }));
+  stack.defer(() => vi.mocked(useThreadSearch).mockReset());
+  await using screen = await render(
+    <SidebarProvider>
+      <CodeSessions project={`local:${web.workspaceRoot}`} />
+    </SidebarProvider>,
+  );
+  await screen.getByRole("searchbox", { name: "Search threads" }).fill("backend");
+  await expect.element(screen.getByText("Thread 77", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Thread 1", { exact: true })).not.toBeInTheDocument();
+});
+
+it("isolates a mixed-direction project name in the Settled label", async () => {
+  const mixed = { ...project("mixed"), title: "API שלום" };
+  using _mocks = mockCodeThreads([mixed], [settledShell(mixed.id, 1)]);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const label = screen.getByRole("button", { name: /^Settled threads in/ });
+  await expect
+    .poll(() => label.element().getAttribute("aria-label"))
+    .toMatch(/^Settled threads in [\u2066-\u2068]API שלום\u2069 \(1\)$/u);
+});
+
+it("counts the threads once while nothing in the list changes", async () => {
+  const web = project("web");
+  using stack = mockCodeThreads([web], [threadShell(web.id, 1), settledShell(web.id, 2)]);
+  // Only the count walks the environments' entries, so each walk is one count.
+  let counts = 0;
+  const environments = new Map<EnvironmentId, never>();
+  environments[Symbol.iterator] = () => {
+    counts++;
+    return new Map<EnvironmentId, never>().entries();
+  };
+  const shelf = vi.mocked(shelfHooks.useOlderSettledShelf);
+  const real = shelf.getMockImplementation()!;
+  shelf.mockImplementation((input) => ({ ...real(input), environments }));
+  stack.defer(() => shelf.mockImplementation(real));
+  const ui = () => (
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>
+  );
+  await using screen = await render(ui());
+  await expect
+    .element(screen.getByRole("button", { name: "Settled threads in web (1)" }))
+    .toBeInTheDocument();
+  expect(counts).toBeGreaterThan(0);
+  counts = 0;
+  for (let index = 0; index < 3; index++) await screen.rerender(ui());
+  expect(counts).toBe(0);
+});
+
+it("lists a delegated task whose parent is in the other tab", async () => {
+  const code = project("web");
+  const scratch = { ...project("scratch"), isScratch: true as const };
+  const parent = threadShell(scratch.id, 1);
+  const child = {
+    ...threadShell(code.id, 2),
+    hasPendingApprovals: true,
+    delegatedFrom: { environmentId: parent.environmentId, threadId: parent.id, title: "Parent" },
+  };
+  using stack = mockCodeThreads([code, scratch], [parent, child]);
+  vi.mocked(useDelegatedUnderParent).mockReturnValue(
+    new Set([threadKey(scopeThreadRef(child.environmentId, child.id))]),
+  );
+  stack.defer(() => vi.mocked(useDelegatedUnderParent).mockReset());
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      <CodeSessions project={undefined} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByRole("button", { name: "Inbox 1", exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Needs you 1" })).toBeVisible();
+  await expect
+    .element(screen.getByTestId("sidebar-row-folder").getByText("Thread 2").first())
+    .toBeVisible();
+  await expect.element(screen.getByRole("main").getByText("Thread 2")).toBeVisible();
+});
+
+it("returns to the Settled page Code was left on, until a Code thread opens", async () => {
+  await using _viewport = await useDesktopViewport();
+  const web = project("web");
+  const scratch = { ...project("scratch"), isScratch: true as const };
+  const chat = threadShell(scratch.id, 90);
+  const open = threadShell(web.id, 1);
+  using _mocks = mockCodeThreads([web, scratch], [open, settledShell(web.id, 2), chat]);
+  rememberSidebarTabThread("chat", scopeThreadRef(chat.environmentId, chat.id));
+  const search = new URLSearchParams({ view: "history", project: `local:${web.workspaceRoot}` });
+  const router = sessionsApp(`/sessions?${search}`);
+  await using screen = await render(<RouterProvider router={router as never} />, { router: false });
+  const tab = (name: string) => screen.getByRole("button", { name, exact: true });
+  const settled = screen.getByRole("main").getByText("Thread 2", { exact: true });
+  await expect.element(settled).toBeVisible();
+  await userEvent.click(tab("Chat"));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/local/${chat.id}`));
+  await userEvent.click(tab("Code"));
+  await expect.element(settled).toBeVisible();
+
+  await act(() => router.history.push(`/local/${open.id}`));
+  await expect.element(screen.getByText("Conversation")).toBeVisible();
+  await userEvent.click(tab("Chat"));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/local/${chat.id}`));
+  await userEvent.click(tab("Code"));
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/local/${open.id}`));
+});
+
+it("opens a project's settled threads from a menu when project folders are off", async () => {
+  await using _viewport = await useDesktopViewport();
+  const [web, api] = [project("web"), project("api")];
+  using _mocks = mockCodeThreads([web, api], [settledShell(web.id, 1), settledShell(api.id, 2)]);
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
+  const router = sessionsApp("/sessions?view=inbox");
+  await using screen = await render(<RouterProvider router={router as never} />, { router: false });
+  await userEvent.click(screen.getByRole("button", { name: "Settled", exact: true }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Settled threads in api (1)" }));
+  const main = screen.getByRole("main");
+  await expect.element(main.getByText("Thread 2", { exact: true })).toBeVisible();
+  await expect.element(main.getByText("Thread 1", { exact: true })).not.toBeInTheDocument();
+});
+
+it("goes Back from a Settled page to the project list in the narrow layout", async () => {
+  const prev = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(390, 844);
+  await using _viewport = { [Symbol.asyncDispose]: () => page.viewport(prev.width, prev.height) };
+  const web = project("web");
+  using _mocks = mockCodeThreads([web], [settledShell(web.id, 1)]);
+  const router = sessionsApp("/sessions?view=inbox");
+  await using screen = await render(<RouterProvider router={router as never} />, { router: false });
+  const back = screen.getByRole("button", { name: "Back", exact: true });
+  const entry = page.getByRole("button", { name: "Settled threads in web (1)" });
+  await expect.element(entry).not.toBeInTheDocument();
+  await userEvent.click(back);
+  await userEvent.click(entry);
+  await expect.element(screen.getByRole("main").getByText("Thread 1")).toBeVisible();
+  await expect.element(entry).not.toBeInTheDocument();
+  await userEvent.click(back);
+  await expect.element(entry).toHaveAttribute("aria-current", "page");
 });
 
 it("keeps the Inbox and a project's Settled page to their own Code threads", async () => {

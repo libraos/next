@@ -2,13 +2,15 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
+  delegatedUnderShownParent,
   filterVisibleThreadListThreads,
-  inboxSections,
+  inboxThreads,
   resolveOlderSettledScopes,
   searchThreadList,
   sessionProjectKey,
   sessionSection,
   sessionTime,
+  sortByNewestSession,
   type SessionSection,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
@@ -133,20 +135,29 @@ export function CodeSessions({ project }: { project: string | undefined }) {
   const providers = useAtomValue(sidebarProviderEntriesAtom);
   const excluded = new Set(useUiStateStore((s) => s.sidebarExcludedEnvironmentIds));
   const groups = useSidebarProjectGroups(excluded);
-  const codeProjectKeys = new Set(
+  // Each Code project's own title; its group may go by another name.
+  const codeProjectTitles = new Map(
     useProjects().flatMap((candidate) =>
       sidebarTabForProject(
         candidate,
         configs.get(candidate.environmentId)?.scratchWorkspaceRoot,
       ) === "code"
-        ? [sessionProjectKey({ environmentId: candidate.environmentId, projectId: candidate.id })]
+        ? [
+            [
+              sessionProjectKey({
+                environmentId: candidate.environmentId,
+                projectId: candidate.id,
+              }),
+              candidate.title,
+            ] as const,
+          ]
         : [],
     ),
   );
   // memberProjects holds one project per folder; an older duplicate's threads count in the sidebar.
   const codeMembers = groups.flatMap((group) =>
     group.memberProjectRefs
-      .filter((ref) => codeProjectKeys.has(sessionProjectKey(ref)))
+      .filter((ref) => codeProjectTitles.has(sessionProjectKey(ref)))
       .map((ref) => ({
         ...ref,
         projectKey: group.projectKey,
@@ -173,13 +184,18 @@ export function CodeSessions({ project }: { project: string | undefined }) {
     visibleCount: limit,
   });
   const searching = query.trim().length > 0;
-  const threads = filterVisibleThreadListThreads(useQuietThreadShells(searching), {
-    delegatedUnderParent: useDelegatedUnderParent(),
+  const allThreads = useQuietThreadShells(searching);
+  const threads = filterVisibleThreadListThreads(allThreads, {
+    delegatedUnderParent: delegatedUnderShownParent(
+      allThreads,
+      useDelegatedUnderParent(),
+      (parent) => scopedProjectKeys.has(sessionProjectKey(parent)),
+    ),
     scopedProjectKeys,
   });
   // The badge's clock: a snooze ends here the moment it ends in the sidebar.
   const now = new Date(useSnoozeWakeClock(threads)).toISOString();
-  const settled = threads.filter((t) => sessionSection(t, now) === "settled");
+  const settled = inbox ? [] : threads.filter((t) => sessionSection(t, now) === "settled");
   const listed = settled.filter(shelf.isListed);
   const failed = useOlderSettledShelfGrowth(shelf, listed);
   const more = shelf.unloadedCount(threads) > 0 || listed.length < settled.length;
@@ -194,32 +210,40 @@ export function CodeSessions({ project }: { project: string | undefined }) {
     providers.get(t.environmentId)?.get(t.providerInstanceId)?.displayName ?? t.providerInstanceId;
   // The paging cutoff keeps an unsearched list free of gaps. Search covers every settled thread,
   // so rows the server returned from below the cutoff show too.
-  const rows = (
-    inbox
-      ? threads
-      : searching
-        ? searchThreadList(
-            settled,
-            query,
-            new Map(search.matches.map((match) => [threadSearchMatchKey(match), {}])),
-            undefined,
-            { projectTitleOf: (t) => byProject.get(sessionProjectKey(t))?.name },
-          ).results
-        : listed
-  ).toSorted((a, b) => Date.parse(sessionTime(b)) - Date.parse(sessionTime(a)));
+  // They are kept as they came: the server may have matched a name this page does not score.
+  const serverHits = [
+    ...search.matches,
+    ...search.rows.flatMap(({ environmentId, read }) =>
+      read.threads.map((thread) => ({ environmentId, threadId: thread.id })),
+    ),
+  ];
+  const settledRows = searching
+    ? searchThreadList(
+        settled,
+        query,
+        new Map(serverHits.map((hit) => [threadSearchMatchKey(hit), {}])),
+        undefined,
+        {
+          projectTitleOf: (t) => {
+            const key = sessionProjectKey(t);
+            return [...new Set([byProject.get(key)?.name, codeProjectTitles.get(key)])].join(" ");
+          },
+        },
+      ).results
+    : listed;
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   const sections: Array<{
     key: PageSection;
     label: string;
     threads: EnvironmentThreadShell[];
   }> = inbox
-    ? inboxSections.map((key) => ({
-        key,
-        label: labels[key],
-        threads: rows.filter((t) => sessionSection(t, now) === key),
+    ? inboxThreads(threads, now).map(({ section, threads }) => ({
+        key: section,
+        label: labels[section],
+        threads,
       }))
     : Array.from(
-        Map.groupBy(rows, (t) => day.format(new Date(sessionTime(t)))),
+        Map.groupBy(sortByNewestSession(settledRows), (t) => day.format(new Date(sessionTime(t)))),
         ([label, threads]) => ({ key: "settled", label, threads }),
       );
   const isEmpty = sections.every((group) => group.threads.length === 0);

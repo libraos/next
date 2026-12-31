@@ -3,7 +3,15 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchem
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentThreadShell } from "./models.ts";
-import { partitionThreadList, sessionSection, sessionSummary } from "./threadList.ts";
+import { threadKey } from "./entities.ts";
+import {
+  delegatedUnderShownParent,
+  inboxThreads,
+  partitionThreadList,
+  sessionProjectKey,
+  sessionSection,
+  sessionSummary,
+} from "./threadList.ts";
 
 function shell(id: string, snoozedUntil: string | null): EnvironmentThreadShell {
   const thread: Partial<EnvironmentThreadShell> = {
@@ -126,4 +134,60 @@ it("counts and lists a settled thread under a snooze as settled", () => {
   };
   expect(sessionSection(thread, now)).toBe("settled");
   expect(sessionSummary([thread], new Map(), now).settledCount([thread])).toBe(1);
+});
+
+it("chooses the Inbox's rows before it sorts them, so settled threads cost no sort", () => {
+  const now = "2026-04-10T00:00:00.000Z";
+  let settledReads = 0;
+  const settled = Array.from({ length: 3 }, (_, index) => ({
+    ...shell(`settled-${index}`, null),
+    runtime: null,
+    settledOverride: "settled" as const,
+    get settledAt() {
+      settledReads++;
+      return "2026-04-01T00:00:00.000Z";
+    },
+  }));
+  const older = { ...shell("older", null), runtime: null, updatedAt: "2026-04-02T00:00:00.000Z" };
+  const newer = { ...shell("newer", null), runtime: null, updatedAt: "2026-04-03T00:00:00.000Z" };
+  const active = inboxThreads([...settled, older, newer], now).find((s) => s.section === "active");
+  expect(active?.threads.map((thread) => thread.id)).toEqual(["newer", "older"]);
+  expect(settledReads).toBe(0);
+});
+
+it("lists and counts a delegated task on its own when the view leaves out its parent", () => {
+  const now = "2026-04-10T00:00:00.000Z";
+  const parent = {
+    ...shell("parent", null),
+    runtime: null,
+    projectId: ProjectId.make("parent-project"),
+  };
+  const child = {
+    ...shell("child", null),
+    runtime: null,
+    projectId: ProjectId.make("child-project"),
+    delegatedFrom: { environmentId: parent.environmentId, threadId: parent.id, title: "Parent" },
+    settledOverride: "settled" as const,
+    settledAt: "2026-04-01T00:00:00.000Z",
+  };
+  const key = threadKey({ environmentId: child.environmentId, threadId: child.id });
+  const under = new Set([key]);
+  const threads = [parent, child];
+  expect(delegatedUnderShownParent(threads, under, () => true)).toEqual(under);
+  expect(delegatedUnderShownParent(threads, under, () => false).size).toBe(0);
+
+  const summary = (
+    delegated: EnvironmentThreadShell,
+    projects: EnvironmentThreadShell[] = [parent, child],
+  ) =>
+    sessionSummary([parent, delegated], new Map(), now, {
+      projectKeys: new Set(projects.map(sessionProjectKey)),
+      delegatedUnderParent: under,
+    });
+  // Its own project's Settled page lists it; a page that also holds the parent does not.
+  expect(summary(child).settledCount([child])).toBe(1);
+  expect(summary(child).settledCount([child, parent])).toBe(0);
+  const asking = { ...child, settledOverride: null, hasPendingApprovals: true };
+  expect(summary(asking).attention).toBe(0);
+  expect(summary(asking, [child]).attention).toBe(1);
 });
