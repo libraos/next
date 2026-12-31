@@ -269,6 +269,30 @@ export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand
   return { command: withArgs(`${call} ${subcommand}`), launcher: true };
 });
 
+/**
+ * The command this process was started with, for a report: never a suggested name. A launcher that
+ * execs the runtime hides the alias typed, so the launcher's own path stands for it.
+ */
+export const resolveLaunchedCommand = Effect.fn("invocation.resolveLaunchedCommand")(function* (
+  subcommand: string,
+) {
+  const entryPath = yield* resolveEntryPath;
+  if (detectCliRunner(entryPath) !== null) return yield* resolveCliCommand(subcommand);
+  const platform = yield* HostProcess.Platform;
+  const fs = yield* FileSystem.FileSystem;
+  const shim = (yield* HostProcess.Environment).T3CODE_CLI_PATH?.trim();
+  if (shim && (yield* fs.exists(shim).pipe(Effect.orElseSucceed(() => false)))) {
+    return `${hostShellWord(platform, shim)} ${subcommand}`;
+  }
+  if (!(yield* HostProcess.IsExecutable)) {
+    return `node ${hostShellWord(platform, entryPath)} ${subcommand}`;
+  }
+  const installation = yield* resolveServerInstallation;
+  const launcher =
+    installation?.kind === "t3-launcher" ? installation.launcher : yield* resolveLauncherPath;
+  return `${hostShellWord(platform, launcher ?? entryPath)} ${subcommand}`;
+});
+
 /** A hint's command, run against the caller's `--base-dir` when one was given. */
 export const resolveHostCliHint = (
   subcommand: string,

@@ -265,7 +265,14 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
 };
 
 // The command's earlier names; a subject naming one is stored under `libraos`.
-const EARLIER_COMMAND_NAME = /^(?:lnext|t3|agentd-next|libraos-next)(?= |$)/u;
+const EARLIER_COMMAND_NAMES = ["lnext", "t3", "agentd-next", "libraos-next"] as const;
+const EARLIER_COMMAND_NAME = new RegExp(`^(?:${EARLIER_COMMAND_NAMES.join("|")})(?= |$)`, "u");
+
+/** Every spelling a stored report of this problem may have: builds before `libraos` kept their own. */
+export const storedSubjectSpellings = (subject: string): ReadonlyArray<string> =>
+  CLI_COMMAND_SUBJECTS.includes(subject)
+    ? [subject, ...EARLIER_COMMAND_NAMES.map((name) => subject.replace(/^libraos/u, name))]
+    : [subject];
 
 /**
  * The stored subject: a LibraOS Next tool, a `libraos` command, or `general` for anything else. An

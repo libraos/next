@@ -2,16 +2,22 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CLI_COMMAND_ALIASES, CLI_COMMAND_NAME } from "@t3tools/shared/desktopIdentity";
 import * as NetService from "@t3tools/shared/Net";
 import * as Cause from "effect/Cause";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as References from "effect/References";
 import * as Runtime from "effect/Runtime";
 import * as Argument from "effect/cli/Argument";
+import * as CliConfig from "effect/cli/CliConfig";
 import * as Command from "effect/cli/Command";
 import * as CliError from "effect/cli/CliError";
+import * as Completions from "effect/cli/Completions";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import type { remoteControlCommand } from "./agentd/relay/remoteControlCli.ts";
@@ -411,6 +417,58 @@ async function buildCli({
   );
 }
 
+/** Every name the desktop app or the install script puts the command under, besides the root's. */
+const OTHER_COMMAND_NAMES = [
+  CLI_COMMAND_NAME,
+  ...CLI_COMMAND_ALIASES.filter((name) => name !== "libraos"),
+];
+
+/** Effect registers completion for the root command's name only. */
+function registerOtherNames(shell: Completions.Shell, script: string): string {
+  const names = OTHER_COMMAND_NAMES.join(" ");
+  switch (shell) {
+    case "bash":
+      return `${script}\ncomplete -F _libraos ${names}`;
+    case "zsh":
+      return script
+        .replace(/^#compdef libraos$/m, `#compdef libraos ${names}`)
+        .replace(/^( *compdef _libraos libraos)$/m, `$1 ${names}`);
+    case "fish":
+      return [
+        // Fish loads `completions/<name>.fish` for that one name; `conf.d` covers them all.
+        script.replace(
+          "~/.config/fish/completions/libraos.fish",
+          "~/.config/fish/conf.d/libraos.fish",
+        ),
+        ...OTHER_COMMAND_NAMES.map((name) => `complete -c ${name} -w libraos`),
+      ].join("\n");
+    case "powershell":
+      return script.replace(
+        "-CommandName 'libraos'",
+        `-CommandName ${["libraos", ...OTHER_COMMAND_NAMES].map((name) => `'${name}'`).join(", ")}`,
+      );
+  }
+}
+
+const completionsFlag = GlobalFlag.Action({
+  flag: GlobalFlag.Completions.flag,
+  run: Effect.fnUntraced(function* (shell, { builtIns, command }) {
+    if (Option.isNone(shell)) return;
+    const script = Completions.generate(
+      command.name,
+      shell.value,
+      Completions.fromCommand(command, { builtIns }),
+    );
+    yield* Console.log(registerOtherNames(shell.value, script));
+  }),
+});
+
+const layerCliConfig = CliConfig.layer({
+  builtIns: GlobalFlag.BuiltIns.map((flag) =>
+    flag === GlobalFlag.Completions ? completionsFlag : flag,
+  ),
+});
+
 export const makeCli = (options?: {
   readonly cloudEnabled?: boolean;
   readonly args?: ReadonlyArray<string>;
@@ -427,6 +485,7 @@ export const runCliWith = (
     Effect.flatMap((command) =>
       Command.runWith(command, { version: options?.version ?? packageJson.version })(args),
     ),
+    Effect.provide(layerCliConfig),
   );
 
 export function runCli() {
@@ -474,7 +533,7 @@ export function runCli() {
           }),
     ),
     Effect.scoped,
-    Effect.provide(layerCliRuntime),
+    Effect.provide(Layer.merge(layerCliRuntime, layerCliConfig)),
     // runMain reports a fatal error with console.log, which corrupts `--json` output on stdout.
     Effect.tapCause((cause) =>
       Cause.hasInterruptsOnly(cause) || !Runtime.getErrorReported(Cause.squash(cause))

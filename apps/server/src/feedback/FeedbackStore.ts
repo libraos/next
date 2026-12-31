@@ -39,6 +39,7 @@ import {
   FeedbackStorageError,
   FeedbackTrace,
   type FeedbackSource,
+  storedSubjectSpellings,
 } from "./FeedbackReport.ts";
 
 const CARD_PREFIX = "turn-item:feedback-request:";
@@ -159,7 +160,7 @@ const make = Effect.gen(function* () {
     );
     const [row] = yield* sql<{ readonly found: number }>`
       SELECT 1 AS found FROM agent_feedback
-      WHERE subject = ${subject} AND error_code IS ${errorCode}
+      WHERE ${sql.in("subject", storedSubjectSpellings(subject))} AND error_code IS ${errorCode}
         AND user_requested = 0 AND sent = 1 AND created_at > ${since}
       LIMIT 1`;
     return row !== undefined;

@@ -290,6 +290,7 @@ describe("server ownership", () => {
           assert.include(result.failure.message, t3Home);
           assert.include(result.failure.message, "libraos update");
           assert.include(result.failure.message, "libraos service restart");
+          assert.notInclude(result.failure.message, "npx");
           assert.include(result.failure.message, "No server was stopped");
         }
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),

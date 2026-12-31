@@ -98,3 +98,31 @@ it.effect("--version through Effect's CLI prints the same line", () =>
     assert.equal(output, "libraos v9.8.7");
   }).pipe(Effect.provide(Layer.merge(CliTestLayer, Layer.fresh(TestConsole.layer)))),
 );
+
+it.effect.each([
+  { shell: "bash", registered: /^complete -F _libraos (.+)$/m },
+  { shell: "zsh", registered: /^ *compdef _libraos (.+)$/m },
+  { shell: "zsh", registered: /^#compdef (.+)$/m },
+  { shell: "powershell", registered: /-CommandName (.+?) -ScriptBlock/ },
+])("--completions $shell registers every installed name: $registered", ({ shell, registered }) =>
+  Effect.gen(function* () {
+    yield* runCliWith(["--completions", shell], { version: "9.8.7" });
+    const script = (yield* TestConsole.logLines).join("\n");
+    const names = [...script.matchAll(new RegExp(registered, "gm"))].flatMap((match) =>
+      (match[1] ?? "").split(/[\s,']+/).filter(Boolean),
+    );
+    for (const name of ["libraos", "lnext", "libraos-next", "t3"]) assert.include(names, name);
+  }).pipe(Effect.provide(Layer.merge(CliTestLayer, Layer.fresh(TestConsole.layer)))),
+);
+
+it.effect("--completions fish covers every installed name from a file fish always loads", () =>
+  Effect.gen(function* () {
+    yield* runCliWith(["--completions", "fish"], { version: "9.8.7" });
+    const script = (yield* TestConsole.logLines).join("\n");
+    assert.include(script, "complete -c libraos ");
+    for (const name of ["lnext", "libraos-next", "t3"]) {
+      assert.include(script, `complete -c ${name} -w libraos`);
+    }
+    assert.notInclude(script, "completions/libraos.fish");
+  }).pipe(Effect.provide(Layer.merge(CliTestLayer, Layer.fresh(TestConsole.layer)))),
+);
