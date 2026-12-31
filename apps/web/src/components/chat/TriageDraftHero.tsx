@@ -1,6 +1,5 @@
 import { msg, T, Var } from "gt-react";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
-import { TRIAGE_CLI_COMMAND } from "~/hooks/useStartTriage";
 
 import { InlineButton } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -12,6 +11,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 export function TriageDraftHero(props: {
   readonly machineLabel: string | null;
   readonly serverVersion: string | null;
+  readonly cliCommand: string;
 }) {
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     timeout: 1500,
@@ -52,7 +52,7 @@ export function TriageDraftHero(props: {
             <InlineButton
               tone="muted"
               className="pointer-events-auto"
-              onClick={() => copyToClipboard(TRIAGE_CLI_COMMAND, undefined)}
+              onClick={() => copyToClipboard(props.cliCommand, undefined)}
             />
           }
           label={
@@ -68,7 +68,7 @@ export function TriageDraftHero(props: {
             <T>
               or run
               <code className="ml-1 font-mono text-xs">
-                <Var>{TRIAGE_CLI_COMMAND}</Var>
+                <Var>{props.cliCommand}</Var>
               </code>
             </T>
           )}
