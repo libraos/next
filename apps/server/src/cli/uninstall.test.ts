@@ -101,7 +101,7 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
   );
 
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "removes a pre-recording install's command when run through npx",
+    "removes a pre-recording install's commands when run through npx, and no other",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -118,9 +118,16 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
         const launcher = path.join(binDir, "t3");
         yield* fs.makeDirectory(binDir, { recursive: true });
         yield* fs.symlink(installed, launcher);
+        const names = ["lnext", "libraos-next"].map((name) => path.join(binDir, name));
+        for (const name of names) {
+          yield* fs.writeFileString(name, posixLauncherScript(installed), { mode: 0o755 });
+        }
+        // Another program under one of our names, elsewhere on PATH, is not ours to remove.
+        const foreign = path.join(home, "alias-bin/lnext");
         const alias = path.join(home, "alias-bin/t3");
         yield* fs.makeDirectory(path.dirname(alias), { recursive: true });
         yield* fs.symlink(launcher, alias);
+        yield* fs.writeFileString(foreign, "#!/bin/sh\necho mine\n", { mode: 0o755 });
         const bootServiceLayer = BootService.layer({
           baseDir,
           logsDir: path.join(baseDir, "userdata", "logs"),
@@ -156,6 +163,8 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
         for (const link of [launcher, alias]) {
           assert.isFalse(yield* fs.readLink(link).pipe(Effect.isSuccess), link);
         }
+        for (const name of names) assert.isFalse(yield* fs.exists(name), name);
+        assert.equal(yield* fs.readFileString(foreign), "#!/bin/sh\necho mine\n");
       }),
   );
 });

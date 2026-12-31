@@ -8,7 +8,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-/** The launcher install.sh, `t3 install`, and `t3 update` write; exec by absolute path. */
+/** The launcher install.sh, `lnext install`, and `lnext update` write; exec by absolute path. */
 const launcherScript = (executable: string) =>
   `#!/bin/sh\nexec '${executable.replaceAll("'", "'\\''")}' "$@"\n`;
 
@@ -33,7 +33,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer rele
   });
 });
 
-/** Runs an installer for a version that is already unpacked, so only the t3 command step runs. */
+/** Runs an installer for a version that is already unpacked, so only the command step runs. */
 async function installOver(input: {
   readonly script: "install.sh" | "install.ps1";
   readonly home: string;
@@ -45,7 +45,11 @@ async function installOver(input: {
   await NodeFSP.mkdir(target, { recursive: true });
   await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), "1.2.3\n");
   const binary = input.script === "install.sh" ? "t3" : "t3.exe";
-  await NodeFSP.writeFile(NodePath.join(target, binary), "", { mode: 0o755 });
+  await NodeFSP.writeFile(
+    NodePath.join(target, binary),
+    input.script === "install.sh" ? '#!/bin/sh\necho "runtime 1.2.3 $*"\n' : "",
+    { mode: 0o755 },
+  );
   const installer = NodePath.resolve(import.meta.dirname, input.script);
   const [command, args] =
     input.script === "install.sh"
@@ -67,7 +71,110 @@ async function installOver(input: {
   return { code: result.status, output: `${result.stdout}${result.stderr}`, target };
 }
 
-describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 command", () => {
+describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh commands", () => {
+  const names = ["lnext", "libraos-next", "t3"];
+  const withRoot = async (run: (root: string, home: string, binDir: string) => Promise<void>) => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "lnext-install-"));
+    try {
+      const binDir = NodePath.join(root, "bin");
+      await NodeFSP.mkdir(binDir);
+      await run(root, NodePath.join(root, "home"), binDir);
+    } finally {
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  };
+  const expectRuns = async (binDir: string, name: string, target: string) => {
+    const command = NodePath.join(binDir, name);
+    expect(await NodeFSP.readFile(command, "utf8")).toBe(
+      launcherScript(NodePath.join(target, "t3")),
+    );
+    expect(NodeChildProcess.execFileSync(command, ["two words"], { encoding: "utf8" }).trim()).toBe(
+      "runtime 1.2.3 two words",
+    );
+  };
+
+  it.each(["fresh install", "upgrade from only t3"])(
+    "%s leaves three names for one executable",
+    (kind) =>
+      withRoot(async (root, home, binDir) => {
+        if (kind !== "fresh install") {
+          await NodeFSP.writeFile(
+            NodePath.join(binDir, "t3"),
+            launcherScript(NodePath.join(home, "runtime/versions/1.0.0/t3")),
+            { mode: 0o755 },
+          );
+        }
+        const env = { HOME: root, PATH: `${binDir}:/usr/bin:/bin` };
+        const result = await installOver({ script: "install.sh", home, binDir, env });
+        expect(result.code, result.output).toBe(0);
+        expect((await NodeFSP.readdir(binDir)).toSorted()).toEqual(names.toSorted());
+        for (const name of names) await expectRuns(binDir, name, result.target);
+        const recorded = await NodeFSP.readFile(NodePath.join(home, "runtime/launchers"), "utf8");
+        expect(recorded.trim().split("\n")).toEqual(
+          names.map((name) => NodePath.join(binDir, name)),
+        );
+        expect(result.output).toContain("Installed LibraOS Next 1.2.3");
+        expect(result.output).toContain("Run lnext to use LibraOS Next here, or lnext up");
+        expect(result.output).not.toContain("T3 Code");
+        expect(result.output).not.toContain("Skipped");
+      }),
+  );
+
+  it("leaves names it did not write, names them, and suggests one that works", () =>
+    withRoot(async (root, home, binDir) => {
+      const env = { HOME: root, PATH: `${binDir}:/usr/bin:/bin` };
+      const lnext = NodePath.join(binDir, "lnext");
+      const longName = NodePath.join(binDir, "libraos-next");
+      await NodeFSP.writeFile(lnext, "#!/bin/sh\necho mine\n", { mode: 0o755 });
+      await NodeFSP.symlink("/opt/elsewhere/t3", longName);
+      const partial = await installOver({ script: "install.sh", home, binDir, env });
+      expect(partial.code, partial.output).toBe(0);
+      expect(partial.output).toContain(`another lnext is already at ${lnext}`);
+      expect(partial.output).toContain(`another libraos-next is already at ${longName}`);
+      expect(partial.output).toContain("Run t3 to use LibraOS Next here");
+      expect(await NodeFSP.readFile(lnext, "utf8")).toBe("#!/bin/sh\necho mine\n");
+      expect(await NodeFSP.readlink(longName)).toBe("/opt/elsewhere/t3");
+      await expectRuns(binDir, "t3", partial.target);
+
+      // With no name left to set up, the install fails.
+      await NodeFSP.writeFile(NodePath.join(binDir, "t3"), "mine\n");
+      const none = await installOver({ script: "install.sh", home, binDir, env });
+      expect(none.code).not.toBe(0);
+      expect(none.output).toContain(`no command was set up in ${binDir}`);
+      expect(none.output).not.toContain("Installed");
+    }));
+
+  it("says LibraOS Next, never T3 Code, in a terminal", () =>
+    withRoot(async (root, home, binDir) => {
+      const { target } = await installOver({ script: "install.sh", home, binDir });
+      expect(target).toContain(home);
+      const installer = NodePath.resolve(import.meta.dirname, "install.sh");
+      const { stdout, status } = NodeChildProcess.spawnSync(
+        "script",
+        ["-qec", `sh '${installer}'`, "/dev/null"],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            TERM: "xterm",
+            NO_COLOR: "1",
+            HOME: root,
+            PATH: "/usr/bin:/bin",
+            SHELL: "/bin/bash",
+            T3CODE_VERSION: "1.2.3",
+            T3CODE_HOME: home,
+            T3CODE_INSTALL_BIN_DIR: binDir,
+            T3CODE_RELEASE_BASE_URL: "http://127.0.0.1:9",
+          },
+        },
+      );
+      expect(status, stdout).toBe(0);
+      expect(stdout).toContain("CLI installer");
+      expect(stdout).toContain("Installed LibraOS Next 1.2.3");
+      expect(stdout).toContain("open a new terminal and run lnext");
+      expect(stdout).not.toContain("T3 Code");
+    }));
+
   it("replaces only this home's own launchers and prints a PATH command", async () => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-link-"));
     try {
@@ -78,7 +185,6 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
 
       await NodeFSP.writeFile(link, "#!/bin/sh\necho mine\n");
       const foreign = await installOver({ script: "install.sh", home, binDir });
-      expect(foreign.code).not.toBe(0);
       expect(foreign.output).toContain(`another t3 is already at ${link}`);
       expect(await NodeFSP.readFile(link, "utf8")).toBe("#!/bin/sh\necho mine\n");
       // Not even from inside the versions folder, where `.` would resolve into it.
@@ -88,7 +194,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
         binDir,
         cwd: foreign.target,
       });
-      expect(fromVersions.code).not.toBe(0);
+      expect(fromVersions.output).toContain("Skipped t3");
       expect(await NodeFSP.readFile(link, "utf8")).toBe("#!/bin/sh\necho mine\n");
 
       // A link that only looks like it points into versions (join() would normalize the ..).
@@ -97,14 +203,14 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
       await NodeFSP.writeFile(NodePath.join(home, "other/t3"), "#!/bin/sh\n");
       await NodeFSP.symlink(`${home}/runtime/versions/../../other/t3`, link);
       const climbing = await installOver({ script: "install.sh", home, binDir });
-      expect(climbing.code).not.toBe(0);
+      expect(climbing.output).toContain("Skipped t3");
       expect(await NodeFSP.readlink(link)).toBe(`${home}/runtime/versions/../../other/t3`);
 
       // Only `<version>/t3` counts, not another program inside a version.
       await NodeFSP.rm(link);
       await NodeFSP.symlink(NodePath.join(home, "runtime/versions/1.0.0/helper"), link);
       const sibling = await installOver({ script: "install.sh", home, binDir });
-      expect(sibling.code).not.toBe(0);
+      expect(sibling.output).toContain("Skipped t3");
       expect(await NodeFSP.readlink(link)).toBe(
         NodePath.join(home, "runtime/versions/1.0.0/helper"),
       );
@@ -137,7 +243,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
       expect(noShell.code, noShell.output).toBe(0);
       expect(noShell.output).toContain(`Add ${binDir} to your PATH`);
 
-      // Its folder on PATH with a trailing slash is still this t3, not another one.
+      // Its folder on PATH with a trailing slash is still this install, not another one.
       const slashed = await installOver({
         script: "install.sh",
         home,
@@ -145,7 +251,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
         env: { HOME: root, PATH: `${binDir}/:/usr/bin:/bin` },
       });
       expect(slashed.code, slashed.output).toBe(0);
-      expect(slashed.output).toContain("Run t3 to use T3 Code here");
+      expect(slashed.output).toContain("Run lnext to use LibraOS Next here");
 
       // A relative folder is made absolute, so the PATH command never follows the working directory.
       const relative = await installOver({
@@ -162,7 +268,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
       const edited = `${launcherScript(NodePath.join(home, "runtime/versions/1.2.3/t3"))}# mine\n`;
       await NodeFSP.writeFile(link, edited);
       const overEdited = await installOver({ script: "install.sh", home, binDir });
-      expect(overEdited.code).not.toBe(0);
+      expect(overEdited.output).toContain("Skipped t3");
       expect(await NodeFSP.readFile(link, "utf8")).toBe(edited);
 
       await NodeFSP.rm(link);
@@ -182,7 +288,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
   });
 });
 
-describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3 command", () => {
+describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 commands", () => {
   it("replaces only its own t3.cmd, also in non-ASCII and bracketed paths", async () => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-ps1-"));
     try {
@@ -195,21 +301,25 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
       const desktopShim = '@echo off\r\n"C:\\Program Files\\T3 Code\\T3 Code.exe" "x" %*\r\n';
       await NodeFSP.writeFile(shim, desktopShim);
       const foreign = await installOver({ script: "install.ps1", home, binDir });
-      expect(foreign.code).not.toBe(0);
-      expect(foreign.output).toContain("another t3 is already at");
+      expect(foreign.output).toContain("Skipped t3");
+      for (const name of ["lnext.cmd", "libraos-next.cmd"]) {
+        expect(await NodeFSP.readFile(NodePath.join(binDir, name), "utf8")).toBe(
+          `@echo off\r\n"${NodePath.join(foreign.target, "t3.exe")}" %*`,
+        );
+      }
       expect(await NodeFSP.readFile(shim, "utf8")).toBe(desktopShim);
 
       // A hand-edited wrapper may set its own environment; replacing it would drop that.
       const edited = `@echo off\r\nset "T3CODE_HOME=D:\\other"\r\n"${NodePath.join(home, "runtime", "versions", "1.0.0", "t3.exe")}" %*`;
       await NodeFSP.writeFile(shim, edited, "utf8");
       const wrapper = await installOver({ script: "install.ps1", home, binDir });
-      expect(wrapper.code).not.toBe(0);
+      expect(wrapper.output).toContain("Skipped t3");
       expect(await NodeFSP.readFile(shim, "utf8")).toBe(edited);
 
       const climbing = `@echo off\r\n"${NodePath.join(home, "runtime", "versions")}\\..\\other\\t3.exe" %*`;
       await NodeFSP.writeFile(shim, climbing, "utf8");
       const outside = await installOver({ script: "install.ps1", home, binDir });
-      expect(outside.code).not.toBe(0);
+      expect(outside.output).toContain("Skipped t3");
       expect(await NodeFSP.readFile(shim, "utf8")).toBe(climbing);
 
       const older = NodePath.join(home, "runtime", "versions", "1.0.0", "t3.exe");
@@ -223,10 +333,10 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
       const again = await installOver({ script: "install.ps1", home, binDir });
       expect(again.code, again.output).toBe(0);
 
-      // Another t3 first on PATH still runs, so the installer names this one in full.
+      // Another lnext first on PATH still runs, so the installer names this one in full.
       const otherBin = NodePath.join(root, "other");
       await NodeFSP.mkdir(otherBin);
-      await NodeFSP.writeFile(NodePath.join(otherBin, "t3.cmd"), "@echo off\r\n");
+      await NodeFSP.writeFile(NodePath.join(otherBin, "lnext.cmd"), "@echo off\r\n");
       // Windows spells it Path; a second PATH key would be ambiguous.
       const pathKey =
         Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
@@ -238,7 +348,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
       });
       expect(shadowed.code, shadowed.output).toBe(0);
       expect(shadowed.output).toContain(
-        `Another t3 at ${NodePath.join(otherBin, "t3.cmd")} runs first`,
+        `Another lnext at ${NodePath.join(otherBin, "lnext.cmd")} runs first`,
       );
 
       // Its own folder on PATH with a trailing separator is already on PATH.
@@ -249,7 +359,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
         env: { [pathKey]: `${binDir}\\;${process.env[pathKey] ?? ""}` },
       });
       expect(slashed.code, slashed.output).toBe(0);
-      expect(slashed.output).toContain("to use T3 Code here");
+      expect(slashed.output).toContain("to use LibraOS Next here");
       // The same when the install folder itself is given with a trailing separator.
       const bothSlashed = await installOver({
         script: "install.ps1",
@@ -258,7 +368,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
         env: { [pathKey]: `${binDir}\\;${process.env[pathKey] ?? ""}` },
       });
       expect(bothSlashed.code, bothSlashed.output).toBe(0);
-      expect(bothSlashed.output).toContain("to use T3 Code here");
+      expect(bothSlashed.output).toContain("to use LibraOS Next here");
     } finally {
       await NodeFSP.rm(root, { recursive: true, force: true });
     }
@@ -374,15 +484,19 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer arch
             expect(
               await NodeFSP.readFile(NodePath.join(versions, version, ".install-complete"), "utf8"),
             ).toBe("1.2.3\n");
-            expect(
-              NodeChildProcess.execFileSync(NodePath.join(root, "bin/t3"), ["--version"], {
-                encoding: "utf8",
-              }).trim(),
-            ).toBe("t3 v1.2.3");
+            for (const name of ["lnext", "libraos-next", "t3"]) {
+              expect(
+                NodeChildProcess.execFileSync(NodePath.join(root, "bin", name), ["--version"], {
+                  encoding: "utf8",
+                }).trim(),
+              ).toBe("t3 v1.2.3");
+            }
+            expect(output).toContain("Installing LibraOS Next 1.2.3");
+            expect(output).not.toContain("T3 Code");
           } else {
             expect(code).not.toBe(0);
             expect(output).toContain("checksum mismatch");
-            expect(output).not.toContain("Installed T3 Code");
+            expect(output).not.toContain("Installed LibraOS Next");
             expect(await NodeFSP.readdir(versions)).toEqual([]);
           }
         } finally {

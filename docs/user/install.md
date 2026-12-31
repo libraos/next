@@ -135,9 +135,16 @@ server, run the `pair` command it names and open the pairing URL to connect to t
 server. Stop it before starting a replacement, or use a different `--base-dir` for
 an independent server.
 
-There is no install script and no npm package for LibraOS Next. To run a server
-without the desktop app, build it from source as described in the repository's
-README.
+There is no npm package for LibraOS Next. To run a server without the desktop
+app, build it from source as described in the repository's README, or run the
+repository's `scripts/install.sh` (`scripts/install.ps1` on Windows) with
+`T3CODE_VERSION` set to a release and `T3CODE_RELEASE_BASE_URL` to where releases
+are downloaded from. The script puts `lnext`, `libraos-next` and `t3` in
+`~/.local/bin`. If another program already has one of those names, the script
+leaves it alone and tells you which name it skipped.
+Also set `T3CODE_HOME` to `~/.agentd-desktop`, the folder `lnext` uses by default;
+the script's own default is `~/.t3`, where `lnext update` and `lnext uninstall`
+find the install only with `--base-dir ~/.t3`.
 
 ### Windows Subsystem for Linux
 

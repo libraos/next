@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the T3 Code CLI from a release archive on a mirror. Needs only sh, tar,
+# Installs the LibraOS Next CLI from a release archive on a mirror. Needs only sh, tar,
 # sha256sum or shasum, and curl or wget; no Node, npm, or compiler. This build has
 # no default release source, so T3CODE_RELEASE_BASE_URL and T3CODE_VERSION are required.
 #
@@ -8,11 +8,11 @@
 # Environment:
 #   T3CODE_VERSION           exact version to install (required)
 #   T3CODE_HOME              T3 home directory (default: ~/.t3)
-#   T3CODE_INSTALL_BIN_DIR   where the `t3` command goes (default: ~/.local/bin)
+#   T3CODE_INSTALL_BIN_DIR   where `lnext`, `libraos-next` and `t3` go (default: ~/.local/bin)
 #   T3CODE_RELEASE_BASE_URL  mirror laid out as releases/download (required)
 #
 # The archive is unpacked into $T3CODE_HOME/runtime/versions/<version>, the
-# same layout `t3 service install` uses, so the service reuses this download
+# same layout `lnext service install` uses, so the service reuses this download
 # instead of fetching the release again.
 set -eu
 
@@ -27,14 +27,14 @@ case "$t3_home" in
     ;;
 esac
 bin_dir="${T3CODE_INSTALL_BIN_DIR:-$HOME/.local/bin}"
-# Trailing slashes would put `//` in the paths the t3 command guard compares.
+# Trailing slashes would put `//` in the paths the launcher guard compares.
 while [ "${t3_home%/}" != "$t3_home" ] && [ "$t3_home" != / ]; do t3_home="${t3_home%/}"; done
 while [ "${bin_dir%/}" != "$bin_dir" ] && [ "$bin_dir" != / ]; do bin_dir="${bin_dir%/}"; done
 # Absolute, so the PATH hint never adds a folder that changes with the working directory.
 case "$bin_dir" in /*) ;; *) bin_dir="$PWD/$bin_dir" ;; esac
 
 fail() {
-  printf '\nt3 install: %s\n' "$1" >&2
+  printf '\nlnext install: %s\n' "$1" >&2
   exit 1
 }
 
@@ -51,13 +51,7 @@ step() {
   else printf '  %s\n' "$1" >&2; fi
 }
 if "$interactive"; then
-  printf '\n%s' "$bold" >&2
-  printf '  %s\n' '██████████ ████████ ' >&2
-  printf '  %s\n' '    ███       ▄██▀       T3 Code' >&2
-  printf '  %s%s     %sCLI installer%s\n' '    ███       ████▄ ' "$reset" "$muted" "$reset$bold" >&2
-  printf '  %s\n' '    ███    ▄     ███' >&2
-  printf '  %s\n' '    ███    ███████▀ ' >&2
-  printf '%s\n' "$reset" >&2
+  printf '\n  %sLibraOS Next%s\n  %sCLI installer%s\n\n' "$bold" "$reset" "$muted" "$reset" >&2
 fi
 step "Finding your release..."
 
@@ -161,7 +155,7 @@ download() {
 case "$(uname -s)" in
   Darwin) platform="darwin" ;;
   Linux) platform="linux" ;;
-  *) fail "unsupported operating system $(uname -s); use the desktop app or npm" ;;
+  *) fail "unsupported operating system $(uname -s); use the desktop app" ;;
 esac
 case "$(uname -m)" in
   arm64 | aarch64) arch="arm64" ;;
@@ -169,7 +163,7 @@ case "$(uname -m)" in
   *) fail "unsupported architecture $(uname -m)" ;;
 esac
 if [ "${platform}-${arch}" = darwin-x64 ]; then
-  fail "there is no t3 CLI for Intel Macs. Use the desktop app, or run a server from source."
+  fail "there is no lnext CLI for Intel Macs. Use the desktop app, or run a server from source."
 fi
 command -v tar >/dev/null 2>&1 || fail "tar is required"
 if command -v sha256sum >/dev/null 2>&1; then
@@ -187,7 +181,7 @@ version="${T3CODE_VERSION:-}"
 case "$version" in
   *-preview.*)
     printf '%s\n' \
-      "t3 ${version} is a preview build." \
+      "LibraOS Next ${version} is a preview build." \
       "  Preview builds are cut by maintainers from unreleased branches to exercise the release" \
       "  pipeline. They can be broken, receive no fixes, and are never offered as updates." \
       "  Set T3CODE_CHANNEL=stable (the default) for a supported build." >&2
@@ -214,24 +208,24 @@ else
   trap 'printf "\n" >&2; exit 143' TERM
 
   if "$interactive"; then printf '\r\033[2K' >&2; fi
-  printf '  %sInstalling%s T3 Code %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
+  printf '  %sInstalling%s LibraOS Next %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
   step "Downloading..."
   fetch_status=0
   fetch "${base_url}/v${version}/SHA256SUMS" "${staging}/SHA256SUMS" || fetch_status=$?
   if [ "$fetch_status" -eq 44 ]; then
-    fail "t3 ${version} has no release archive for ${platform}-${arch}; releases before the self-contained CLI can only be installed with \`npm install -g t3@${version}\`"
+    fail "LibraOS Next ${version} has no release archive for ${platform}-${arch}"
   elif [ "$fetch_status" -ne 0 ]; then
     fail "could not download the release checksums"
   fi
   expected="$(grep " \*\{0,1\}${archive}\$" "${staging}/SHA256SUMS" | cut -d' ' -f1)"
-  [ -n "$expected" ] || fail "t3 ${version} has no release archive for ${platform}-${arch}"
+  [ -n "$expected" ] || fail "LibraOS Next ${version} has no release archive for ${platform}-${arch}"
   download "${base_url}/v${version}/${archive}" "${staging}/${archive}" || fail "could not download ${archive}"
 
   step "Verifying the download..."
   actual="$(checksum "${staging}/${archive}")"
   [ "$actual" = "$expected" ] || fail "checksum mismatch for ${archive}"
 
-  step "Extracting T3 Code..."
+  step "Extracting LibraOS Next..."
   tar -xzf "${staging}/${archive}" -C "$staging" --strip-components=1
   rm -f "${staging}/${archive}" "${staging}/SHA256SUMS"
   "${staging}/t3" --version >/dev/null || fail "the downloaded executable does not run"
@@ -244,10 +238,10 @@ else
   trap - EXIT
 fi
 
-step "Setting up the t3 command..."
+step "Setting up the lnext command..."
 mkdir -p "$bin_dir"
 # Exec by absolute path: through a symlink, argv0 is the link, and the Cursor SDK looks for its
-# helpers beside it. t3 update and t3 install write the same script.
+# helpers beside it. lnext update and lnext install write the same script.
 nl='
 '
 launcher_head="#!/bin/sh${nl}exec '"
@@ -276,56 +270,68 @@ version_t3() {
   case "$1" in "$2"/*) ;; *) return 1 ;; esac
   case "${1#"$2"/}" in */*/*) return 1 ;; */t3) return 0 ;; *) return 1 ;; esac
 }
-slot_empty=true
-if [ -e "${bin_dir}/t3" ] || [ -L "${bin_dir}/t3" ]; then
-  slot_empty=false
-  owned=false
-  real_versions_dir="$(CDPATH='' cd -P -- "$versions_dir" && pwd)"
-  if [ -L "${bin_dir}/t3" ]; then
-    existing="$(readlink "${bin_dir}/t3" 2>/dev/null || true)"
+real_versions_dir="$(CDPATH='' cd -P -- "$versions_dir" && pwd)"
+owns_launcher() {
+  if [ -L "$1" ]; then
+    existing="$(readlink "$1" 2>/dev/null || true)"
     case "$existing" in /*) ;; *) existing="${bin_dir}/${existing}" ;; esac
   else
-    existing="$(script_t3 "${bin_dir}/t3")"
+    existing="$(script_t3 "$1")"
   fi
-  if [ -n "$existing" ]; then
-    # Through a symlinked T3 home the path names the alias; resolve its folder to compare.
-    existing_dir="$(CDPATH='' cd -P -- "$(dirname -- "$existing")" 2>/dev/null && pwd || true)"
-    # The text alone counts only without . or .. segments (a pruned version leaves a dangling path).
-    case "$existing" in
-      */./* | */../* | */. | */..) ;;
-      *)
-        if version_t3 "$existing" "$versions_dir" || version_t3 "$existing" "$real_versions_dir" ||
-          [ "$existing" = "${t3_home}/bin/t3" ]; then owned=true; fi
-        ;;
-    esac
-    if [ -n "$existing_dir" ] && version_t3 "${existing_dir}/${existing##*/}" "$real_versions_dir"; then
-      owned=true
+  [ -n "$existing" ] || return 1
+  # Through a symlinked T3 home the path names the alias; resolve its folder to compare.
+  existing_dir="$(CDPATH='' cd -P -- "$(dirname -- "$existing")" 2>/dev/null && pwd || true)"
+  # The text alone counts only without . or .. segments (a pruned version leaves a dangling path).
+  case "$existing" in
+    */./* | */../* | */. | */..) ;;
+    *)
+      if version_t3 "$existing" "$versions_dir" || version_t3 "$existing" "$real_versions_dir" ||
+        [ "$existing" = "${t3_home}/bin/t3" ]; then return 0; fi
+      ;;
+  esac
+  [ -n "$existing_dir" ] && version_t3 "${existing_dir}/${existing##*/}" "$real_versions_dir"
+}
+launchers="${t3_home}/runtime/launchers"
+# The first name set up is the one to suggest; a name someone else holds is skipped.
+command_name=
+skipped=
+for name in lnext libraos-next t3; do
+  launcher="${bin_dir}/${name}"
+  slot_empty=true
+  if [ -e "$launcher" ] || [ -L "$launcher" ]; then
+    slot_empty=false
+    if ! owns_launcher "$launcher"; then
+      skipped="${skipped} ${name}"
+      continue
     fi
   fi
-  "$owned" || fail "another t3 is already at ${bin_dir}/t3. Remove it and run this again, or run ${target_dir}/t3 directly."
-fi
-launcher_tmp="$(mktemp "${bin_dir}/.t3.XXXXXX")"
-trap 'rm -f "$launcher_tmp"' EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-launcher_script "${target_dir}/t3" > "$launcher_tmp"
-chmod 755 "$launcher_tmp"
-# An empty spot is hard-linked without -f, so a file that appears after the check above is kept.
-if "$slot_empty"; then
-  ln "$launcher_tmp" "${bin_dir}/t3" || fail "could not write ${bin_dir}/t3; something else was created there."
-else
-  # Known race, accepted: a file written here after the ownership check above is overwritten.
-  # mv replaces a legacy symlink rather than writing through it.
-  mv -f "$launcher_tmp" "${bin_dir}/t3"
-fi
-rm -f "$launcher_tmp"
-trap - EXIT
-# Pruning keeps what this launcher points at; a background service cannot see bin_dir otherwise.
-launcher="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/t3"
-launchers="${t3_home}/runtime/launchers"
-grep -qxF "$launcher" "$launchers" 2>/dev/null || printf '%s\n' "$launcher" >> "$launchers"
+  launcher_tmp="$(mktemp "${bin_dir}/.t3.XXXXXX")"
+  trap 'rm -f "$launcher_tmp"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  launcher_script "${target_dir}/t3" > "$launcher_tmp"
+  chmod 755 "$launcher_tmp"
+  # An empty spot is hard-linked without -f, so a file that appears after the check above is kept.
+  if "$slot_empty"; then
+    ln "$launcher_tmp" "$launcher" || fail "could not write ${launcher}; something else was created there."
+  else
+    # Known race, accepted: a file written here after the ownership check above is overwritten.
+    # mv replaces a legacy symlink rather than writing through it.
+    mv -f "$launcher_tmp" "$launcher"
+  fi
+  rm -f "$launcher_tmp"
+  trap - EXIT
+  [ -n "$command_name" ] || command_name="$name"
+  # Pruning keeps what this launcher points at; a background service cannot see bin_dir otherwise.
+  recorded="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/${name}"
+  grep -qxF "$recorded" "$launchers" 2>/dev/null || printf '%s\n' "$recorded" >> "$launchers"
+done
 if "$interactive"; then printf '\r\033[2K' >&2; fi
-printf '  %sInstalled T3 Code %s%s\n\n' "$green" "$version" "$reset" >&2
+for name in $skipped; do
+  printf '  Skipped %s: another %s is already at %s, so it was left as it is.\n' "$name" "$name" "${bin_dir}/${name}" >&2
+done
+[ -n "$command_name" ] || fail "no command was set up in ${bin_dir}. Remove one of the files named above and run this again, or run ${target_dir}/t3 directly."
+printf '  %sInstalled LibraOS Next %s%s\n\n' "$green" "$version" "$reset" >&2
 # The folder a shell reads its startup file from: $1 when set and safe to paste, else $2 when
 # unset. A set but unsafe folder prints nothing, since the default would never be read.
 read_from() {
@@ -334,7 +340,7 @@ read_from() {
     /*) case "$1" in *[!A-Za-z0-9_./-]*) ;; *) printf '%s' "$1" ;; esac ;;
   esac
 }
-# A command to paste for zsh, Linux bash, or fish, like `t3 install` prints. macOS bash reads only
+# A command to paste for zsh, Linux bash, or fish, like `lnext install` prints. macOS bash reads only
 # one of several startup files, so no single file is safe to change there.
 path_command=
 path_rest="$bin_dir"
@@ -342,7 +348,7 @@ path_prefix=
 case "$bin_dir" in "$HOME"/*) path_rest="${bin_dir#"$HOME"}" path_prefix='$HOME' ;; esac
 case "$path_rest" in *[!A-Za-z0-9_./-]*) path_rest= ;; esac
 if [ -n "$path_rest" ]; then
-  # Last on PATH, so it never shadows another t3.
+  # Last on PATH, so it never shadows another lnext.
   path_line="export PATH=\"\$PATH:${path_prefix}${path_rest}\""
   shell_name="${SHELL:-}"
   case "${shell_name##*/}" in
@@ -358,21 +364,21 @@ if [ -n "$path_rest" ]; then
       [ -z "$config_dir" ] || path_command="mkdir -p ${fish_dir} && printf '\\n%s\\n' 'fish_add_path --append --path ${path_prefix}${path_rest}' >> ${fish_dir}/config.fish" ;;
   esac
 fi
-# A t3 earlier on PATH runs instead; the PATH command adds this folder last.
-# A PATH entry with a trailing slash gives `dir//t3`.
-first_t3="$(command -v t3 2>/dev/null | tr -s / || true)"
-case "$first_t3" in "" | "${bin_dir}/t3") first_t3= ;; esac
-if [ -n "$first_t3" ]; then
-  shown="$(printf '%sx' "${bin_dir}/t3" | sed "s/'/'\\\\''/g")"
-  printf "  Another t3 at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_t3" "$bold" "${shown%x}" "$reset"
+# An lnext earlier on PATH runs instead; the PATH command adds this folder last.
+# A PATH entry with a trailing slash gives `dir//lnext`.
+first_command="$(command -v "$command_name" 2>/dev/null | tr -s / || true)"
+case "$first_command" in "" | "${bin_dir}/${command_name}") first_command= ;; esac
+if [ -n "$first_command" ]; then
+  shown="$(printf '%sx' "${bin_dir}/${command_name}" | sed "s/'/'\\\\''/g")"
+  printf "  Another %s at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$command_name" "$first_command" "$bold" "${shown%x}" "$reset"
 else
   case ":${PATH}:" in
-    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %st3%s to use T3 Code here, or %st3 up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;
+    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %s%s%s to use LibraOS Next here, or %s%s up%s to use it from your other devices.\n\n' "$bold" "$command_name" "$reset" "$bold" "$command_name" "$reset" ;;
     *)
       if [ -n "$path_command" ]; then
-        printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %st3%s.\n\n' "$bin_dir" "$path_command" "$bold" "$reset"
+        printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %s%s%s.\n\n' "$bin_dir" "$path_command" "$bold" "$command_name" "$reset"
       else
-        printf '  Add %s to your PATH, then run %st3%s.\n\n' "$bin_dir" "$bold" "$reset"
+        printf '  Add %s to your PATH, then run %s%s%s.\n\n' "$bin_dir" "$bold" "$command_name" "$reset"
       fi
       ;;
   esac

@@ -348,6 +348,43 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
     }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "win32")),
   );
 
+  it.effect.each([{ platform: "linux" as const }, { platform: "win32" as const }])(
+    "moves every standalone command name on $platform",
+    ({ platform }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-" });
+        const windows = platform === "win32";
+        const exe = (version: string) =>
+          path.join(root, ".t3/runtime/versions", version, windows ? "t3.exe" : "t3");
+        const script = (version: string) =>
+          windows ? `@echo off\r\n"${exe(version)}" %*` : posixLauncherScript(exe(version));
+        for (const version of ["1.0.0", "2.0.0"]) {
+          yield* fs.makeDirectory(path.dirname(exe(version)), { recursive: true });
+          yield* fs.writeFileString(exe(version), "", { mode: 0o755 });
+        }
+        const launchers = ["lnext", "libraos-next", "t3"].map((name) =>
+          path.join(root, "bin", windows ? `${name}.cmd` : name),
+        );
+        yield* fs.makeDirectory(path.join(root, "bin"));
+        for (const launcher of launchers) {
+          yield* fs.writeFileString(launcher, script("1.0.0"), { mode: 0o755 });
+        }
+        yield* fs.writeFileString(
+          path.join(root, ".t3/runtime/launchers"),
+          `${launchers.join("\n")}\n`,
+        );
+        yield* ServiceLauncherClient.repointLaunchers({
+          baseDir: path.join(root, ".t3"),
+          targetVersion: "2.0.0",
+        }).pipe(Effect.provideService(HostProcess.Environment, {}));
+        for (const launcher of launchers) {
+          assert.equal(yield* fs.readFileString(launcher), script("2.0.0"));
+        }
+      }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, platform)),
+  );
+
   // regression: #45698 an update from the app left the Windows t3.cmd shim on the old runtime
   it.effect("moves the Windows t3.cmd shim the installer wrote to the new runtime", () =>
     Effect.gen(function* () {

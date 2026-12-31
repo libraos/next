@@ -27,7 +27,7 @@ import {
 } from "../cloud/pinnedRuntime.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { repointLauncher, resolveMirrorVersion, runUpdate } from "./update.ts";
+import { repointLauncher, resolveMirrorVersion, runUpdate, updateLaunchers } from "./update.ts";
 
 // lsof listing one process, so prune sees a process list in which no runtime is running.
 const unrelatedLsof = ProcessRunner.ProcessRunner.of({
@@ -277,6 +277,58 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
       // Replaced, not written through.
       assert.equal(yield* fs.readFileString(oldExe), "");
     }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
+  );
+
+  it.effect.each([{ platform: "linux" as const }, { platform: "win32" as const }])(
+    "adds the missing names beside a t3 launcher on $platform, never over another command",
+    ({ platform }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const windows = platform === "win32";
+        const baseDir = path.join(root, "home");
+        const entry = (version: string) =>
+          path.join(baseDir, "runtime/versions", version, windows ? "t3.exe" : "t3");
+        const script = (version: string) =>
+          windows ? `@echo off\r\n"${entry(version)}" %*` : posixLauncherScript(entry(version));
+        const file = (name: string) => path.join(root, "bin", windows ? `${name}.cmd` : name);
+        for (const version of ["1.0.0", "2.0.0", "3.0.0"]) {
+          yield* fs.makeDirectory(path.dirname(entry(version)), { recursive: true });
+          yield* fs.writeFileString(entry(version), "", { mode: 0o755 });
+        }
+        yield* fs.makeDirectory(path.join(root, "bin"));
+        yield* fs.writeFileString(file("t3"), script("1.0.0"), { mode: 0o755 });
+        const update = (from: string, to: string) =>
+          updateLaunchers({
+            launchedAs: entry(from),
+            baseDir,
+            targetEntryPath: entry(to),
+          }).pipe(
+            Effect.provideService(HostProcess.Environment, { PATH: path.join(root, "bin") }),
+            Effect.map(Option.getOrUndefined),
+          );
+
+        assert.equal(yield* update("1.0.0", "2.0.0"), "lnext");
+        for (const name of ["lnext", "libraos-next", "t3"]) {
+          assert.equal(yield* fs.readFileString(file(name)), script("2.0.0"));
+        }
+
+        yield* fs.writeFileString(file("lnext"), "mine\n", { mode: 0o755 });
+        assert.equal(yield* update("2.0.0", "3.0.0"), "libraos-next");
+        assert.equal(yield* fs.readFileString(file("lnext")), "mine\n");
+        for (const name of ["libraos-next", "t3"]) {
+          assert.equal(yield* fs.readFileString(file(name)), script("3.0.0"));
+        }
+        assert.include(
+          (yield* TestConsole.logLines).join("\n"),
+          `another lnext is already at ${file("lnext")}`,
+        );
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(Layer.fresh(TestConsole.layer)),
+        Effect.provideService(HostProcess.Platform, platform),
+      ),
   );
 
   it.effect("repoints a recorded Windows launcher outside PATH", () =>
@@ -633,7 +685,7 @@ it.layer(NodeServices.layer)("lnext update checks the database before switching"
       launcherProtocol: 3,
       preflight: preflightOutput("", 1),
       failure:
-        "t3@0.1.8 could not confirm it supports this database (its check exited with code 1), so lnext did not switch to it.",
+        "LibraOS Next 0.1.8 could not confirm it supports this database (its check exited with code 1), so lnext did not switch to it.",
     },
     {
       // Newer builds keep accepting the current launcher protocol, which may drop 3.
