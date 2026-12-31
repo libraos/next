@@ -67,10 +67,11 @@ export function threadTaskPhase(
   row: Row | null,
   details: Details | null,
   nowMs: number = Number.NaN,
+  approvalPending = false,
 ): ThreadTaskPhase {
   if (row === null) return "starting";
   if (isFinishedAgentdTask(row.state) || threadTaskEnded(row)) return "ended";
-  if (threadTaskWait(row, details) !== null) return "waiting";
+  if (threadTaskWait(row, details, approvalPending) !== null) return "waiting";
   if (row.runsOn !== "cloud" && row.state === "offered" && !row.workerRunning) {
     if (details?.workedOn === true || isFailedCheck(details?.verdict?.check)) return "stopped";
     const waited = nowMs - Date.parse(details?.created ?? "");

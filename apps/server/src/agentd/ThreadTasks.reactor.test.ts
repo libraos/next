@@ -21,6 +21,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -117,6 +118,9 @@ interface Asked {
   current: ReadonlyArray<string> | null;
   reads: number;
   taskReads: number;
+  /** Runs before Engine answers. */
+  beforeApprovals?: Effect.Effect<void>;
+  beforeTask?: (id: string) => Effect.Effect<void>;
 }
 
 const approvalFor = (handoff: string): AgentdApproval => ({
@@ -158,9 +162,14 @@ const layerFor = (
         recentHandoffs: Effect.sync(() => engineRecord.rows),
         approvals: Effect.suspend(() => {
           asked.reads++;
-          return asked.current === null
-            ? Effect.fail(new AgentdCommandError({ message: "busy", notSetUp: false }))
-            : Effect.succeed(asked.current.map(approvalFor));
+          return Effect.andThen(
+            asked.beforeApprovals ?? Effect.void,
+            Effect.suspend(() =>
+              asked.current === null
+                ? Effect.fail(new AgentdCommandError({ message: "busy", notSetUp: false }))
+                : Effect.succeed(asked.current.map(approvalFor)),
+            ),
+          );
         }),
         task: ({ id }) =>
           Effect.sync(() => {
@@ -171,7 +180,7 @@ const layerFor = (
               id,
               created: engineRecord.created[id] ?? null,
             };
-          }),
+          }).pipe(Effect.tap(() => asked.beforeTask?.(id) ?? Effect.void)),
       }),
     ),
     Layer.provide(Layer.mock(ProcessRunner.ProcessRunner)({})),
@@ -506,6 +515,131 @@ it.effect("marks the thread while a started task waits for the person, and start
     yield* tasks.check;
     assert.equal(asked.reads, reads);
   }).pipe(Effect.provide(layerFor(listed, undefined, details, undefined, asked)));
+});
+
+// Engine can take a minute to list approvals; its note of the end wakes the provider meanwhile.
+it.effect("gives one turn for an end while Engine is slow to list approvals", () => {
+  const listed = { current: [claimedHere()] as ReadonlyArray<AgentdTaskRow> };
+  const asked: Asked = { current: [], reads: 0, taskReads: 0 };
+  return Effect.gen(function* () {
+    yield* setup;
+    const reading = yield* Deferred.make<void>();
+    asked.beforeApprovals = Deferred.succeed(reading, undefined).pipe(Effect.andThen(Effect.never));
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const wakes = yield* ThreadTaskWakes.ThreadTaskWakes;
+    yield* tasks.handle(yield* offered);
+    yield* Effect.forkScoped(tasks.check);
+    yield* Deferred.await(reading);
+
+    listed.current = [row("done", { runsOn: "local" })];
+    // The test clock stands still, so a wake held up by that read would never return.
+    assert.isTrue(yield* wakes.absorbs(threadId), "the wake adds no turn of its own");
+    assert.equal((yield* endMessages).length, 1);
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 1);
+  }).pipe(Effect.scoped, Effect.provide(layerFor(listed, undefined, undefined, undefined, asked)));
+});
+
+it.effect("keeps a worker's question once newer tasks push its task off Engine's list", () => {
+  const listed = {
+    current: [claimedHere({ a2aState: "input-required" })] as ReadonlyArray<AgentdTaskRow>,
+  };
+  const details: { current: Partial<AgentdTask> } = { current: {} };
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.check;
+    assert.deepEqual(yield* reasonsNoted, [[TASK, "worker"]]);
+    listed.current = [];
+    const unlisted = { state: "claimed", runsOn: "local" } as const;
+    details.current = { ...unlisted, a2aState: "input-required" };
+    yield* tasks.check;
+    assert.deepEqual(yield* reasonsNoted, [[TASK, "worker"]]);
+    details.current = { ...unlisted, a2aState: "working" };
+    yield* tasks.check;
+    assert.deepEqual(yield* reasonsNoted, []);
+    assert.equal((yield* endMessages).length, 0);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("says approval only while Engine lists one", () => {
+  const listed = {
+    current: [claimedHere({ a2aState: "auth-required" })] as ReadonlyArray<AgentdTaskRow>,
+  };
+  const details: { current: Partial<AgentdTask> } = { current: { a2aState: "auth-required" } };
+  const asked: Asked = { current: null, reads: 0, taskReads: 0 };
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    const passes = Effect.fnUntraced(function* (
+      pending: ReadonlyArray<string> | null,
+      noted: Array<Array<string>>,
+    ) {
+      asked.current = pending;
+      yield* tasks.check;
+      assert.deepEqual(yield* reasonsNoted, noted);
+    });
+    // A failed read is not an empty one, and no approval is made up from it.
+    yield* passes(null, []);
+    yield* passes([], [[TASK, "person"]]);
+    yield* passes([TASK], [[TASK, "approval"]]);
+    yield* passes(null, [[TASK, "approval"]]);
+    yield* passes([], [[TASK, "person"]]);
+    // Answered between the two reads: the row is behind the task's own record.
+    yield* passes([TASK], [[TASK, "approval"]]);
+    details.current = { a2aState: "working" };
+    yield* passes([], []);
+    assert.equal((yield* endMessages).length, 0);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details, undefined, asked)));
+});
+
+it.effect("stores a first wait although a new link passes the cap while it is read", () => {
+  const paused = claimedHere({ a2aState: "auth-required", workerRunning: false });
+  const listed = { current: [paused] as ReadonlyArray<AgentdTaskRow> };
+  const details = { current: { budgetState: "budget_exceeded" } as Partial<AgentdTask> };
+  const asked: Asked = { current: [], reads: 0, taskReads: 0 };
+  const at = "2026-12-28T01:00:00.000Z";
+  const links = Array.from({ length: 500 }, (_, index) => ({
+    threadId,
+    id: index === 0 ? TASK : `hof-${String(index).padStart(10, "0")}`,
+    source: "dialog",
+    at,
+  }));
+  listed.current = [paused, ...links.slice(1).map(({ id }) => ({ ...claimedHere(), id }))];
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    let added = false;
+    asked.beforeTask = (id) =>
+      Effect.suspend(() => {
+        if (id !== TASK || added) return Effect.void;
+        added = true;
+        return tasks.link({ id: "hof-ffffffffff", threadId });
+      });
+    yield* tasks.check;
+    assert.isTrue(added);
+    assert.deepEqual(yield* reasonsNoted, [[TASK, "budget"]]);
+  }).pipe(
+    Effect.provide(
+      layerFor(
+        listed,
+        undefined,
+        details,
+        (stateDir) =>
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem;
+            yield* fs.makeDirectory(stateDir, { recursive: true });
+            yield* fs.writeFileString(
+              `${stateDir}/agentd-thread-tasks.json`,
+              JSON.stringify({ links }),
+            );
+          }).pipe(Effect.orDie),
+        asked,
+      ),
+    ),
+  );
 });
 
 it.effect(
@@ -868,6 +1002,11 @@ it.effect("links a Code Mode turn's offer by Engine's record when no tool call s
     const run = (yield* records).runs[0]!;
     assert.deepEqual(yield* cardsOf(threadId), [{ id: TASK, runId: run.id }]);
     assert.deepEqual(yield* outcomeNotices, [], "its card is its outcome");
+
+    // Time and folder also fit a hand-off from a terminal there: no proof for a mark.
+    listed.current = [claimedHere({ workerState: "blocked" })];
+    yield* tasks.check;
+    assert.deepEqual(yield* reasonsNoted, []);
 
     listed.current = [row("done")];
     yield* tasks.check;

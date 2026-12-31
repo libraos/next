@@ -36,4 +36,10 @@ A task refused at start already marked its thread (`726-untrusted-project-start.
 
 Only a refused start gets a turn in the thread. The other waits are the person's to end, and a turn costs model use.
 
-The card and the server read one predicate, `threadTaskWait` in `packages/shared/src/agentdThreadTask.ts`. Engine's list has no budget state: it says `auth-required` for a spent budget and for a pending approval alike. A task in that state with no listed approval is therefore read on its own, once until the list shows it changed. Approvals are read once per poll, and only while a thread waits on a task; when that read fails, the last answer stands.
+The card and the server read one predicate, `threadTaskWait` in `packages/shared/src/agentdThreadTask.ts`. "Approval" is said only for an approval Engine lists. Engine's list has no budget state: it says `auth-required` for a spent budget and for a pending approval alike. A task in that state with no listed approval is therefore read on its own, once until the list shows it changed, and is said to wait for a person when that names no spent budget either. When the approvals can't be read, the last answer stands.
+
+Approvals are read once per poll, only while a thread waits on a task, and apart from the ends of tasks: that read can take a minute, and a provider's wake waits ten seconds to learn whether a task ended.
+
+Only a task its offer's answer or Hand to a worker ties to the thread marks it. A task linked by time and folder alone can be another session's; its end still continues the thread, as before.
+
+The new waits have an id prefix of their own. A client from before them words every id with the refused start's prefix as "A task did not start", and shows any other id by its description.

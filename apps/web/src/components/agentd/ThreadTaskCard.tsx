@@ -6,11 +6,12 @@ import type {
   AgentdTask,
   AgentdTaskRow,
 } from "@t3tools/contracts/agentd";
+import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import { isUntrustedProblem } from "@t3tools/shared/agentdThreadTask";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { BotIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { use, useEffect, useRef, useState } from "react";
 
@@ -19,12 +20,14 @@ import { requestConfirmDialog } from "../../confirmDialog";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import {
   agentdEnvironment,
+  useAgentdApprovals,
   useAgentdCommands,
   useAgentdLiveTask,
   useAgentdTask,
   useAgentdTaskProgress,
   useAgentdTasks,
 } from "../../lib/agentdState";
+import { useThreadStructureValue } from "../../state/entities";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { LiveDuration } from "../chat/ThreadDetailsBackgroundTasks";
 import { DiffStatLabel } from "../chat/DiffStatLabel";
@@ -34,6 +37,7 @@ import { useAmountsHidden, useReasonText } from "./amounts";
 import { RecheckTaskButton, StopTaskButton } from "./AgentdBackgroundTaskRow";
 import { useOpenBackgroundTask } from "./backgroundTaskReveal";
 import {
+  agentdTaskApprovals,
   finishedAgentdTaskLabel,
   isFinishedAgentdTask,
   queuedAgentdTaskWait,
@@ -87,7 +91,7 @@ function statusFromTask(task: AgentdTask): AgentdTaskRow {
     title: task.title,
     state: task.state,
     workerState: task.workerState,
-    workerRunning: false,
+    workerRunning: task.workerRunning ?? false,
     workerTool: task.workerTool,
     workerName: null,
     workerCwd: task.startFolder ?? null,
@@ -98,12 +102,15 @@ function statusFromTask(task: AgentdTask): AgentdTaskRow {
     branch: task.branch,
     updated: task.updated,
     cloudState: task.cloud?.state ?? null,
-    a2aState: null,
+    a2aState: task.a2aState ?? null,
     cloudUsd: task.cloud?.totalUsd ?? null,
     ...(task.placement === undefined ? {} : { placement: task.placement }),
     ...(task.routeReason === undefined ? {} : { routeReason: task.routeReason }),
   };
 }
+
+const selectWaitingTasks = (structure: ThreadStructure | null) =>
+  structure?.thread.agentdRefusedTasks;
 
 function money(amount: number) {
   return `US$${amount.toFixed(2)}`;
@@ -145,7 +152,13 @@ export function ThreadTaskCard({
   const routing = useCloudRouting(environmentId);
   // Engine stamps `created` on the host; the tick is UTC without its zone.
   const now = toServerClock(environmentId, Date.parse(`${useNowMinute()}Z`));
-  const phase = threadTaskPhase(status, task, now);
+  const approvals = useAgentdApprovals(environmentId).data ?? [];
+  // The thread's own mark too: approvals are read again only when Engine's task list changes.
+  const marks = useThreadStructureValue(threadRef, selectWaitingTasks);
+  const approvalPending =
+    agentdTaskApprovals(approvals, id).length > 0 ||
+    marks?.some((mark) => mark.id === id && mark.reason === "approval") === true;
+  const phase = threadTaskPhase(status, task, now, approvalPending);
   const placement = threadTaskPlacement(offer, status, routing.route);
   const reason = placement?.reason ?? null;
   const member = offer.member === true || routing.route?.member === true;
@@ -252,7 +265,9 @@ export function ThreadTaskCard({
                       : gt`Not started`
                     : ended && status.runsOn === "cloud"
                       ? gt`Cloud job ended: ${{ state: status.cloudState ?? "" }}`
-                      : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
+                      : phase === "waiting"
+                        ? resolve(msg("Waiting for a person"))
+                        : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
           </span>
           {wait === null ? null : <span>{wait}</span>}
           {!ended && !stopped && phase !== "not-started" && Number.isFinite(startedAt) ? (

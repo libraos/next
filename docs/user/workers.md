@@ -111,8 +111,10 @@ what it needs, and **Retry** tries again where that can help. The task's row in 
 says and offers the same, and **Details** on the chat's **Waiting on you** line takes you to the card
 or that row.
 
-The chat also waits for you while a task it handed off needs your approval, an answer for its worker
-or a higher budget, and says which. It stops waiting once the task goes on or ends.
+The chat also waits for you while a task it handed off waits for an approval, an answer for its worker
+or a higher budget, and says which. It stops waiting once the task goes on or ends. A Cloud Worker
+that reaches its budget ends its task instead, so the chat continues with the result as for any other
+finished task.
 
 When two sessions work in the same folder at once, a handed-off task can miss its
 card; it still shows with your background tasks. If LibraOS Engine refuses a hand-off, the session

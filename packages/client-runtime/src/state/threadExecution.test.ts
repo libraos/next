@@ -18,6 +18,7 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import { userActionWaitId } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   usageLimitBlockedRun,
   usageLimitNoticeResetAt,
@@ -574,7 +575,8 @@ describe("deriveThreadPendingBackgroundTasks", () => {
     [{ untrusted: false }, "A task did not start"],
     [{ untrusted: false, reason: "worker" }, "A worker needs your answer"],
     [{ untrusted: false, reason: "budget" }, "A task needs a higher budget"],
-    [{ untrusted: false, reason: "approval" }, "A task needs your approval"],
+    [{ untrusted: false, reason: "approval" }, "A task is waiting for approval"],
+    [{ untrusted: false, reason: "person" }, "A task is waiting for a person"],
   ])("waits on the person for a handed-off task stored as %o", (stored, label) => {
     const task = decodeRefusedTask({
       id: "hof-c357b80b83",
@@ -588,6 +590,11 @@ describe("deriveThreadPendingBackgroundTasks", () => {
     expect(presentPendingBackgroundWork(tasks)?.items).toMatchObject([
       { label, needsUserAction: true },
     ]);
+    // An older client words this prefix as a refused start, and any other id by its description.
+    expect(tasks[0]?.taskId.startsWith("agentd-refused:")).toBe(!("reason" in stored));
+    expect(tasks[0]?.description).toBe(label);
+    // Alerts know every such wait by one name.
+    expect(userActionWaitId(tasks)).toMatch(/^background:agentd-refused:[a-z]+@2026-12-28T01/);
   });
 
   it("uses the shell's full roster when older subagent rows are outside loaded history", () => {

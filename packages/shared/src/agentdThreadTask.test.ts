@@ -55,7 +55,7 @@ describe("threadTaskWait", () => {
     ["a blocked worker", { ...claimed, workerState: "blocked" }, null, "worker"],
     ["a worker's question", { ...claimed, workerState: "waiting_answer" }, null, "worker"],
     ["input-required", { ...claimed, a2aState: "input-required" }, null, "worker"],
-    ["auth-required", { ...claimed, a2aState: "auth-required" }, null, "approval"],
+    ["auth-required", { ...claimed, a2aState: "auth-required" }, null, "person"],
     [
       "a spent budget",
       { ...claimed, a2aState: "auth-required" },
@@ -76,7 +76,14 @@ describe("threadTaskWait", () => {
       null,
     ],
   ] as const)("%s", (_, task, details, wait) => {
-    expect(threadTaskWait(task, details)).toBe(wait);
+    expect(threadTaskWait(task, details, false)).toBe(wait);
+  });
+
+  it("says approval only for one Engine lists, also while the worker still runs", () => {
+    expect(threadTaskWait({ ...claimed, a2aState: "working" }, null, true)).toBe("approval");
+    expect(threadTaskWait({ ...claimed, state: "done" }, null, true)).toBeNull();
+    const refused = { startProblemCode: "folder_not_trusted" };
+    expect(threadTaskWait(offered, refused, true)).toBeNull();
   });
 });
 

@@ -645,8 +645,8 @@ export const OrchestrationV2RefusedTask = Schema.Struct({
   /** Claude Code's missing trust kept it from starting; each card starts its own task. */
   untrusted: Schema.Boolean,
   at: IsoDateTime,
-  /** Its worker's question, its spent budget or a pending approval. Absent: refused at start. */
-  reason: Schema.optional(Schema.Literals(["worker", "budget", "approval"])),
+  /** What a started task waits for; `person` when Engine says no more. Absent: refused at start. */
+  reason: Schema.optional(Schema.Literals(["worker", "budget", "approval", "person"])),
 });
 export type OrchestrationV2RefusedTask = typeof OrchestrationV2RefusedTask.Type;
 

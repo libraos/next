@@ -999,9 +999,10 @@ export function deriveThreadPendingBackgroundTasks(
 const TASK_WAIT_LABELS: Record<RefusedTaskWaitKind, string | Msg> = {
   trust: msg("Let Claude Code work in this project"),
   start: msg("A task did not start"),
-  approval: msg("A task needs your approval"),
+  approval: msg("A task is waiting for approval"),
   worker: msg("A worker needs your answer"),
   budget: msg("A task needs a higher budget"),
+  person: msg("A task is waiting for a person"),
 };
 
 export function presentPendingBackgroundWork(

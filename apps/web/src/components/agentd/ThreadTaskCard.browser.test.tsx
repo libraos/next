@@ -33,6 +33,7 @@ const state = vi.hoisted(() => ({
   progressReads: [] as Array<string | null>,
   retryStart: vi.fn(),
   recheck: vi.fn(),
+  approvals: [] as Array<{ readonly handoff: string }>,
 }));
 
 vi.mock("../../lib/agentdState", async () => {
@@ -56,6 +57,7 @@ vi.mock("../../lib/agentdState", async () => {
       state.progressReads.push(id);
       return { data: id === null ? null : state.progress, error: null };
     },
+    useAgentdApprovals: () => ({ data: state.approvals }),
     useAgentdStatus: () => ({ data: { defaultWorker: "claude" } }),
     useThreadPlaceholders: () => null,
     useAgentdCommands: () => ({
@@ -172,6 +174,22 @@ const step = (seq: number, phase: string, text: string) => ({
   at: "2026-12-04T10:00:00Z",
   phase,
   text,
+});
+
+it("says a working task waits for a person while Engine lists its approval", async () => {
+  state.row = row({ runsOn: "local", cloudState: null, a2aState: "working" });
+  state.task = task({ runsOn: "local" });
+  state.route = route();
+  state.approvals = [{ handoff: ID }];
+  try {
+    await using screen = await show({ id: ID, placement: "local" });
+    await expect.element(screen.getByText("Waiting for a person")).toBeVisible();
+    expect(document.querySelector("[data-agentd-task]")?.getAttribute("data-phase")).toBe(
+      "waiting",
+    );
+  } finally {
+    state.approvals = [];
+  }
 });
 
 it("shows a cloud task at once with where, the cap and Stop, then its state and cost", async () => {

@@ -60,8 +60,8 @@ export function threadTaskRefusedStart(
   );
 }
 
-/** What a started task waits on a person for. */
-export type ThreadTaskWait = "budget" | "approval" | "worker";
+/** What a started task waits on a person for; `person` when Engine says no more than that. */
+export type ThreadTaskWait = "budget" | "approval" | "worker" | "person";
 
 /**
  * What a task that hasn't ended waits on a person for: more budget, an approval, or an answer to
@@ -71,12 +71,15 @@ export type ThreadTaskWait = "budget" | "approval" | "worker";
 export function threadTaskWait(
   task: ThreadTaskStatus & { readonly a2aState?: string | null | undefined },
   details: ThreadTaskWaitDetails | null,
+  /** Engine lists a pending approval for it; its "auth-required" alone is no proof of one. */
+  approvalPending: boolean,
 ): ThreadTaskWait | null {
   if (threadTaskEnded(task)) return null;
+  const refusedStart = threadTaskRefusedStart(task, details);
+  if (approvalPending && !refusedStart) return "approval";
   if (details?.budgetState === "budget_exceeded") return "budget";
-  if (threadTaskRefusedStart(task, details)) return null;
-  // Engine's word for a wait that only a person's approval ends.
-  if (task.a2aState === "auth-required") return "approval";
+  if (refusedStart) return null;
+  if (task.a2aState === "auth-required") return "person";
   return task.workerState === "blocked" ||
     task.workerState === "waiting_answer" ||
     task.a2aState === "input-required"

@@ -649,6 +649,9 @@ export const AgentdTask = Schema.Struct({
   goal: Schema.String,
   state: Schema.String,
   workerState: Schema.NullOr(Schema.String),
+  /** Absent when Engine did not say; its `handoff show` so far names only the A2A state. */
+  workerRunning: Schema.optionalKey(Schema.Boolean),
+  a2aState: Schema.optionalKey(Schema.String),
   workerTool: Schema.NullOr(Schema.String),
   runsOn: AgentdRunsOn,
   accept: Schema.Array(Schema.String),
