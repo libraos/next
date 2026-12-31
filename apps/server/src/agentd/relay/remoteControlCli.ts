@@ -45,11 +45,11 @@ const formatOutcome = (outcome: RemoteControlOutcome) => {
     case "signedIn":
       return `Signed in${outcome.email ? ` as ${outcome.email}` : ""}. Remote access through LibraOS is on; a running server connects within a few seconds.`;
     case "otherRelay":
-      return `This computer uses the relay at ${outcome.relayUrl}, set up with \`lnext relay connect\`. Disconnect it with \`lnext relay disconnect\` to use LibraOS instead.`;
+      return `This computer uses the relay at ${outcome.relayUrl}, set up with \`libraos relay connect\`. Disconnect it with \`libraos relay disconnect\` to use LibraOS instead.`;
     case "alreadyOff":
       return "Remote access through LibraOS is already off.";
     case "turnedOff":
-      return "Remote access through LibraOS is off. Phones reach this computer only on its network. Turn it on again with `lnext remote-control on`; no sign-in is needed.";
+      return "Remote access through LibraOS is off. Phones reach this computer only on its network. Turn it on again with `libraos remote-control on`; no sign-in is needed.";
   }
 };
 
@@ -61,7 +61,7 @@ const connectionText = (relay: NonNullable<RelayHostStatus["relay"]>) =>
       : relay.notAllowed
         ? "not allowed: remote access isn't included in your LibraOS plan"
         : relay.removed
-          ? "LibraOS no longer has this computer; run `lnext remote-control on` to sign it in again"
+          ? "LibraOS no longer has this computer; run `libraos remote-control on` to sign it in again"
           : "not connected (is the server running?)";
 
 export const formatStatus = (input: {
@@ -69,7 +69,7 @@ export const formatStatus = (input: {
   readonly account: { readonly email: string } | null;
 }) => {
   const { relay, devices } = input.status;
-  // A sign-in from `lnext remote-control on` registers the computer but keeps no account here.
+  // A sign-in from `libraos remote-control on` registers the computer but keeps no account here.
   const account = input.account?.email
     ? input.account.email
     : relay?.libraos && !relay.removed
@@ -79,7 +79,7 @@ export const formatStatus = (input: {
     return [
       "Remote access: off",
       `LibraOS account: ${account}`,
-      "Turn it on with `lnext remote-control on`.",
+      "Turn it on with `libraos remote-control on`.",
       "",
     ].join("\n");
   }
@@ -88,7 +88,7 @@ export const formatStatus = (input: {
     `Connection: ${connectionText(relay)}`,
     `LibraOS account: ${account}`,
     `Phones that reach it through the relay: ${String(devices.length)}`,
-    "On a phone, sign in to the same LibraOS account in the LibraOS app, or pair one with `lnext pair`.",
+    "On a phone, sign in to the same LibraOS account in the LibraOS app, or pair one with `libraos pair`.",
     "",
   ].join("\n");
 };
@@ -99,7 +99,7 @@ const actionArgument = Argument.Literals("action", ["on", "off", "status"] as co
 );
 
 /**
- * `lnext remote-control [on|off|status]`: the composer's /remote-control for a terminal. Works
+ * `libraos remote-control [on|off|status]`: the composer's /remote-control for a terminal. Works
  * from the data directory, so a computer without the desktop app, or with its server stopped,
  * can turn it on.
  */

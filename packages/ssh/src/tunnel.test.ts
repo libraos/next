@@ -236,9 +236,10 @@ describe("ssh tunnel scripts", () => {
   });
 
   it.each([
+    { name: "libraos", installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
     { name: "lnext", installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
     { name: "t3", installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
-    { name: "lnext", installed: "9.9.9", status: 0, reuses: false },
+    { name: "libraos", installed: "9.9.9", status: 0, reuses: false },
     { name: "other", installed: ARCHIVE.archiveVersion, status: 0, reuses: false },
   ])(
     "reuses a host t3 only at exactly the requested version: $name v$installed, status $status",

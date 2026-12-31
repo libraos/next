@@ -47,8 +47,8 @@ export const trialUnderLauncher = Effect.fn("cli.service_preflight.trial")(funct
   const baseDir = path.dirname(path.dirname(databasePath));
   const home = `--base-dir ${hostShellWord(platform, baseDir)}`;
   return {
-    updateCommand: `lnext update ${packageJson.version} --yes ${home}`,
-    restartCommand: `lnext service restart ${home}`,
+    updateCommand: `libraos update ${packageJson.version} --yes ${home}`,
+    restartCommand: `libraos service restart ${home}`,
     runningLauncherVersion: running,
     // A server whose launcher cannot be told may not run under the service at all.
     nextLauncherVersion: running

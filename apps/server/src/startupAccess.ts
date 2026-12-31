@@ -343,7 +343,7 @@ const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(f
 });
 
 /**
- * What `lnext serve` prints once it is ready. A terminal gets pairing details. The background
+ * What `libraos serve` prints once it is ready. A terminal gets pairing details. The background
  * service's output is its log file, so it gets the address and the command that pairs a device.
  */
 export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (options: {
@@ -361,8 +361,8 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const pairCommand =
     baseDir === (yield* resolveBaseDir(undefined))
-      ? "lnext pair"
-      : `lnext pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
+      ? "libraos pair"
+      : `libraos pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
   return [
     "LibraOS Next server is ready.",
     `Connection string: ${yield* resolveServeConnectionString}`,

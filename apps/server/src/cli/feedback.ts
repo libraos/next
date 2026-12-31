@@ -143,7 +143,7 @@ export const feedbackCommand = Command.make("feedback", {
   ),
   subject: Flag.String("subject").pipe(
     Flag.withDescription(
-      "The LibraOS Next tool name, `lnext` command such as `lnext thread send`, or `general`.",
+      "The LibraOS Next tool name, `libraos` command such as `libraos thread send`, or `general`.",
     ),
   ),
   expected: Flag.String("expected").pipe(Flag.withDescription("What you expected.")),

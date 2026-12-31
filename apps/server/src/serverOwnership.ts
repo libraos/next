@@ -62,7 +62,7 @@ export class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceEr
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `A LibraOS Next background service set up for ${this.baseDir} may still run a release without the ownership lock. On that machine, try \`lnext update\` and let it restart (or run \`lnext service restart\` if the update is already installed). If the older launcher cannot update, run \`lnext service uninstall\`, then reinstall with \`lnext service install\` from a current CLI. You can also leave the service uninstalled. Pass \`--base-dir ${this.baseDir}\` to each command, and use \`npx t3@latest\` if \`t3\` is not installed or is outdated. Then retry. No server was stopped.`;
+    return `A LibraOS Next background service set up for ${this.baseDir} may still run a release without the ownership lock. On that machine, try \`libraos update\` and let it restart (or run \`libraos service restart\` if the update is already installed). If the older launcher cannot update, run \`libraos service uninstall\`, then reinstall with \`libraos service install\` from a current CLI. You can also leave the service uninstalled. Pass \`--base-dir ${this.baseDir}\` to each command, and use \`npx t3@latest\` if \`t3\` is not installed or is outdated. Then retry. No server was stopped.`;
   }
 }
 

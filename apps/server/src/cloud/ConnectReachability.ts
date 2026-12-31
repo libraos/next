@@ -109,14 +109,14 @@ export function classifyReachability(
     fix: string,
     hint: string | null = null,
   ): Unreachable => ({ status: "unreachable", checkedAt, cause, reason, hint, fix });
-  const restart = "Restart LibraOS Next. If it stays, run `lnext connect` again.";
+  const restart = "Restart LibraOS Next. If it stays, run `libraos connect` again.";
 
   if (!facts.managedTunnelConfigured) {
     // A running server reads the link `t3 connect` stores only at startup.
     return fail(
       "not_linked",
       "The server has not set up a hosted relay tunnel.",
-      "Run `lnext connect`, then restart LibraOS Next so it applies the link.",
+      "Run `libraos connect`, then restart LibraOS Next so it applies the link.",
     );
   }
   if (connector === null) {
@@ -195,7 +195,7 @@ export function classifyReachability(
     return fail(
       "dns_failed",
       "The hosted relay address no longer points to this machine's tunnel (Cloudflare error 1016). The hosted relay may have removed this environment.",
-      "Link this environment again. Turn the hosted relay off and on in Settings > Sharing & access, or run `lnext connect link` and then restart LibraOS Next.",
+      "Link this environment again. Turn the hosted relay off and on in Settings > Sharing & access, or run `libraos connect link` and then restart LibraOS Next.",
     );
   }
   if (status !== null) {

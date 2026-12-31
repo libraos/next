@@ -76,7 +76,7 @@ const connectUnavailableCommand = Command.make("connect", {
   Command.withHandler(() =>
     Effect.fail(
       new CliError.ShowHelp({
-        commandPath: ["lnext", "connect"],
+        commandPath: ["libraos", "connect"],
         errors: [new ConnectPublicConfigMissingError({ cause: connectPublicConfigMissingMessage })],
       }),
     ),
@@ -86,7 +86,7 @@ const connectUnavailableCommand = Command.make("connect", {
 const helpCommand = Command.make("help").pipe(
   Command.withDescription("Show command help."),
   Command.withHandler(() =>
-    Effect.fail(new CliError.ShowHelp({ commandPath: ["lnext"], errors: [] })),
+    Effect.fail(new CliError.ShowHelp({ commandPath: ["libraos"], errors: [] })),
   ),
 );
 
@@ -186,7 +186,7 @@ function makeSubcommandEntries(
     },
     {
       name: "start",
-      description: "Same as `lnext`.",
+      description: "Same as `libraos`.",
       unlisted: true,
       load: () => import("./cli/serverCommand.ts").then((m) => m.startCommand),
     },
@@ -194,7 +194,7 @@ function makeSubcommandEntries(
       name: "serve",
       shortDescription: "Run LibraOS Next in this terminal, with no browser.",
       description:
-        "Run LibraOS Next in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `lnext pair`. To set up access from your other devices, run `lnext up`.",
+        "Run LibraOS Next in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `libraos pair`. To set up access from your other devices, run `libraos up`.",
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
     },
     {
@@ -286,7 +286,7 @@ function makeSubcommandEntries(
     {
       name: "update",
       description:
-        "Download a newer lnext and switch this machine to it, including the background service when one is installed.",
+        "Download a newer LibraOS Next and switch this machine to it, including the background service when one is installed.",
       load: () => import("./cli/update.ts").then((m) => m.updateCommand),
     },
     {
@@ -352,7 +352,7 @@ function makeSubcommandEntries(
       ? {
           name: "connect",
           description:
-            "Set up the hosted relay for this machine. Same as `lnext up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+            "Set up the hosted relay for this machine. Same as `libraos up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
           load: () => import("./cli/up.ts").then((m) => m.connectCommand),
         }
       : connectUnavailableCommand,
@@ -398,9 +398,9 @@ async function buildCli({
     }),
   );
 
-  return Command.make("lnext", { ...sharedServerCommandFlags }).pipe(
+  return Command.make("libraos", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run LibraOS Next in this terminal and open it in your browser. To use it from your other devices, run `lnext up`. `libraos-next` runs this same command. Environment variables are named `LIBRAOS_NEXT_*`.",
+      "Run LibraOS Next in this terminal and open it in your browser. To use it from your other devices, run `libraos up`. `libraos-next` runs this same command. Environment variables are named `LIBRAOS_NEXT_*`.",
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(

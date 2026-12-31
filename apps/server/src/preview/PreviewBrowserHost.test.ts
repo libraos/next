@@ -63,7 +63,7 @@ const diagnose = (input: {
   return PreviewBrowserHost.diagnoseLaunchFailure({
     executable: "/home/me/.t3/tools/chrome-headless-shell/linux64/154/chrome-headless-shell",
     output: input.output,
-    setupCommand: "sudo lnext browser setup",
+    setupCommand: "sudo libraos browser setup",
   }).pipe(
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     Effect.provideService(HostProcess.Platform, input.platform),
@@ -81,7 +81,7 @@ describe("diagnoseLaunchFailure", () => {
         ldd: "",
       });
       expect(error).toBeInstanceOf(PreviewBrowserHost.PreviewBrowserSandboxError);
-      expect(error?.message).toContain("Run `sudo lnext browser setup` on the host");
+      expect(error?.message).toContain("Run `sudo libraos browser setup` on the host");
     }),
   );
 
@@ -96,13 +96,13 @@ describe("diagnoseLaunchFailure", () => {
         _tag: "PreviewBrowserLibrariesError",
         libraries: ["libglib-2.0.so.0", "libnss3.so", "libX11.so.6"],
       });
-      expect(error?.message).toContain("Run `sudo lnext browser setup` on the host");
+      expect(error?.message).toContain("Run `sudo libraos browser setup` on the host");
     }),
   );
 });
 
 it("the root sandbox message names LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX (#537)", () => {
   const message = new PreviewBrowserHost.PreviewBrowserRootError().message;
-  expect(message).toContain("`LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX=0 lnext serve`");
+  expect(message).toContain("`LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX=0 libraos serve`");
   expect(message).not.toContain("T3CODE_");
 });

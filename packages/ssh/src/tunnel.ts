@@ -703,8 +703,8 @@ if [ -z "$T3_ARCHIVE_VERSION" ]; then
   exit 1
 fi
 T3_SYSTEM_EXECUTABLE="$(command -v t3 2>/dev/null || true)"
-# LibraOS Next prints "lnext v<version>"; builds before it, and upstream's, print "t3 v<version>".
-if [ -n "$T3_SYSTEM_EXECUTABLE" ] && T3_SYSTEM_VERSION="$("$T3_SYSTEM_EXECUTABLE" --version 2>/dev/null)" && { [ "$T3_SYSTEM_VERSION" = "lnext v$T3_ARCHIVE_VERSION" ] || [ "$T3_SYSTEM_VERSION" = "t3 v$T3_ARCHIVE_VERSION" ]; }; then
+# LibraOS Next prints "libraos v<version>"; earlier builds print "lnext v" or, as upstream's do, "t3 v".
+if [ -n "$T3_SYSTEM_EXECUTABLE" ] && T3_SYSTEM_VERSION="$("$T3_SYSTEM_EXECUTABLE" --version 2>/dev/null)" && { [ "$T3_SYSTEM_VERSION" = "libraos v$T3_ARCHIVE_VERSION" ] || [ "$T3_SYSTEM_VERSION" = "lnext v$T3_ARCHIVE_VERSION" ] || [ "$T3_SYSTEM_VERSION" = "t3 v$T3_ARCHIVE_VERSION" ]; }; then
   # A matching host-provided runtime supports platforms such as musl Linux,
   # where the portable release archive cannot run.
   exec "$T3_SYSTEM_EXECUTABLE" "$@"

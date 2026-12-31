@@ -188,7 +188,7 @@ const connectCommand = Command.make("connect", {
           `Connected to the relay at ${relayUrl} as host ${hostId}.`,
           `Host key: ${toBase64Url(hostKey.publicKey)}`,
           "A running LibraOS Next server picks this up within a few seconds; one started later connects on its own.",
-          "Pair a phone with `lnext pair`: its link now carries the relay.",
+          "Pair a phone with `libraos pair`: its link now carries the relay.",
           "",
         ].join("\n"),
       );
@@ -206,7 +206,7 @@ const connectionText = (relay: {
     : relay.notAllowed
       ? `refused. ${RELAY_NOT_ALLOWED_MESSAGE}`
       : relay.removed
-        ? "refused: the relay no longer knows this computer. Turn remote access on again, or run lnext relay connect."
+        ? "refused: the relay no longer knows this computer. Turn remote access on again, or run libraos relay connect."
         : "not open (is the server running?)";
 
 const statusCommand = Command.make("status", { baseDir: baseDirFlag }).pipe(
@@ -217,7 +217,7 @@ const statusCommand = Command.make("status", { baseDir: baseDirFlag }).pipe(
       const { relay, devices } = yield* attempt(() => readRelayOverview(stateDir));
       yield* Console.log(
         relay === null
-          ? "Relay: not connected. Connect with `lnext relay connect <relay-url> --token <token>`.\n"
+          ? "Relay: not connected. Connect with `libraos relay connect <relay-url> --token <token>`.\n"
           : [
               `Relay: ${relay.relayUrl}`,
               `Host id: ${relay.hostId ?? "not known yet"}`,
@@ -253,7 +253,7 @@ const devicesCommand = Command.make("devices", { baseDir: baseDirFlag }).pipe(
 const revokeCommand = Command.make("revoke", {
   baseDir: baseDirFlag,
   deviceId: Argument.String("device-id").pipe(
-    Argument.withDescription("The device id from `lnext relay devices`."),
+    Argument.withDescription("The device id from `libraos relay devices`."),
   ),
 }).pipe(
   Command.withDescription(

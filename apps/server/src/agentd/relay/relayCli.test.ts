@@ -53,7 +53,7 @@ const withRelayAndBaseDir = <A, E, R>(
       }),
   );
 
-describe("lnext relay", () => {
+describe("libraos relay", () => {
   it.effect("connect checks the token with the relay and stores it for this user only", () =>
     withRelayAndBaseDir(({ relayUrl, baseDir }) =>
       Effect.gen(function* () {

@@ -396,7 +396,7 @@ describe("headlessServeOutput", () => {
         [
           "LibraOS Next server is ready.",
           "Connection string: http://127.0.0.1:3773",
-          "Run `lnext pair` on this machine to connect a device.",
+          "Run `libraos pair` on this machine to connect a device.",
           "",
         ].join("\n"),
       );
@@ -409,7 +409,7 @@ describe("headlessServeOutput", () => {
   it.effect("names the service's T3 home in the pair command when it is not the default", () =>
     Effect.gen(function* () {
       const { text } = yield* output(true, { baseDir: "/srv/t3 home" });
-      expect(text).toContain("Run `lnext pair --base-dir '/srv/t3 home'` on this machine");
+      expect(text).toContain("Run `libraos pair --base-dir '/srv/t3 home'` on this machine");
     }).pipe(Effect.provideService(HostProcess.HomeDirectory, "/home/tester")),
   );
 });

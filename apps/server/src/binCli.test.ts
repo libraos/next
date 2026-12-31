@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
+import { assert, it, vi } from "@effect/vitest";
 import * as NetService from "@t3tools/shared/Net";
 import * as Effect from "effect/Effect";
 import type * as Command from "effect/cli/Command";
@@ -8,7 +8,9 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as TestConsole from "effect/testing/TestConsole";
 
+import packageJson from "../package.json" with { type: "json" };
 import { makeCli, runCliWith } from "./binCli.ts";
+import { printCliVersion } from "./cliVersion.ts";
 
 const CliTestLayer = Layer.mergeAll(
   NodeServices.layer,
@@ -36,7 +38,7 @@ it.effect("root help stubs describe each subcommand like the subcommand itself",
 it.effect("root help uses the LibraOS CLI names and hides the hosted relay", () =>
   Effect.gen(function* () {
     const cli = yield* makeCli({ args: ["--help"] });
-    assert.include(cli.description ?? "", "`lnext up`");
+    assert.include(cli.description ?? "", "`libraos up`");
     assert.notInclude(cli.description ?? "", "`t3`");
     assert.notInclude(cli.description ?? "", "T3CODE_");
     const commands = cli.subcommands.flatMap((group) => group.commands);
@@ -60,13 +62,39 @@ it.effect("makeCli eagerly loads real subcommands for --wizard=true", () =>
   }),
 );
 
-it.effect("runCliWith renders full subcommand help for `lnext --help true service`", () =>
+it.effect("runCliWith renders full subcommand help for `libraos --help true service`", () =>
   Effect.gen(function* () {
     yield* runCliWith(["--help", "true", "service"], { version: "0.0.0" });
     const output = (yield* TestConsole.logLines).map(String).join("\n");
 
-    assert.include(output, "lnext service");
+    assert.include(output, "libraos service");
     assert.include(output, "install");
     assert.include(output, "status");
+  }).pipe(Effect.provide(Layer.merge(CliTestLayer, Layer.fresh(TestConsole.layer)))),
+);
+
+it("the fast --version names the command libraos, with and without color", () => {
+  const write = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  try {
+    vi.stubEnv("TERM", "xterm");
+    vi.stubEnv("NO_COLOR", "1");
+    printCliVersion();
+    vi.stubEnv("NO_COLOR", "");
+    vi.stubEnv("FORCE_COLOR", "1");
+    printCliVersion();
+    const [plain, colored] = write.mock.calls.map(([text]) => String(text));
+    assert.equal(plain, `libraos v${packageJson.version}\n`);
+    assert.equal(colored?.replaceAll(/\x1b\[\d+m/g, ""), plain);
+  } finally {
+    write.mockRestore();
+    vi.unstubAllEnvs();
+  }
+});
+
+it.effect("--version through Effect's CLI prints the same line", () =>
+  Effect.gen(function* () {
+    yield* runCliWith(["--version"], { version: "9.8.7" });
+    const output = (yield* TestConsole.logLines).join("").replaceAll(/\x1b\[\d+m/g, "");
+    assert.equal(output, "libraos v9.8.7");
   }).pipe(Effect.provide(Layer.merge(CliTestLayer, Layer.fresh(TestConsole.layer)))),
 );
