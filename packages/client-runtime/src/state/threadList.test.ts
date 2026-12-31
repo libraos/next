@@ -3,7 +3,7 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchem
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentThreadShell } from "./models.ts";
-import { partitionThreadList, sessionSummary } from "./threadList.ts";
+import { partitionThreadList, sessionSection, sessionSummary } from "./threadList.ts";
 
 function shell(id: string, snoozedUntil: string | null): EnvironmentThreadShell {
   const thread: Partial<EnvironmentThreadShell> = {
@@ -84,4 +84,18 @@ it("does not double count an older settled thread mounted by search or mix ident
   expect(summary.settledCount([remote])).toBe(1);
   expect(summary.settledCount([base, remote])).toBe(16);
   expect(summary.attention).toBe(1);
+});
+
+it("lists an idle thread as active and a running thread that waits on another thread as working", () => {
+  const now = "2026-04-10T00:00:00.000Z";
+  const runtime = (status: "idle" | "running") =>
+    ({ status }) as NonNullable<EnvironmentThreadShell["runtime"]>;
+  const idle = { ...shell("idle", null), runtime: runtime("idle") };
+  const blocked = {
+    ...shell("blocked", null),
+    runtime: runtime("running"),
+    blockedOnThreadWait: true,
+  };
+  expect(sessionSection(idle, now)).toBe("active");
+  expect(sessionSection(blocked, now)).toBe("working");
 });

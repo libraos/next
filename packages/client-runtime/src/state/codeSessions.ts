@@ -29,8 +29,10 @@ export function sessionSection(thread: EnvironmentThreadShell, now: string): Ses
       return "blocked";
     case "working":
     case "preparing":
-    case "waiting":
       return "working";
+    case "waiting":
+      // Also covers an idle runtime, whose turn is over.
+      return thread.runtime?.status === "idle" ? "active" : "working";
     default:
       return "active";
   }
