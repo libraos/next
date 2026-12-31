@@ -493,6 +493,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     costEstimate: total?.estimate === true,
     budget: nonEmpty(show.budget),
     budgetState: nonEmpty(show.budget_state),
+    ...(nonEmpty(show.takeover) === null ? {} : { takenOver: true }),
     branch: nonEmpty(show.worker_branch) ?? nonEmpty(show.lease_branch),
     note: cloudNote ?? nonEmpty(show.worker_note) ?? nonEmpty(show.close_reason),
     ...optionalReport(show.report_note),

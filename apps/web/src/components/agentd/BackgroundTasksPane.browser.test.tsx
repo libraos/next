@@ -846,6 +846,32 @@ it.each([false, true])(
   },
 );
 
+it("leads Details to the real task once newer ones push it off Engine's list", async () => {
+  setupRefused();
+  bridge.useAgentdTasks.mockReturnValue(answer([running]));
+  const held = { ...running, id: REFUSED.id, title: "Held widget", workerRunning: false };
+  bridge.useAgentdTask.mockImplementation((id) =>
+    answer(
+      id === held.id
+        ? taskDetails(held, { budgetState: "stopped", a2aState: "working" })
+        : taskDetails(running, {}),
+    ),
+  );
+  const waits = { ...REFUSED, reason: "budget" as const };
+  useThreadSummary.setState({ refused: [waits] });
+  useThreadDetail.setState({ refused: [waits] });
+  await using screen = await render(<DetailsAndPane />);
+  await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+  const row = screen.getByRole("button", { name: /Held widget/ });
+  await expect.element(row).toHaveAttribute("aria-expanded", "true");
+  await expect.element(row).toHaveFocus();
+  await expect.element(screen.getByRole("heading", { name: "Waiting 1" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("heading", { name: "Running 1", exact: true }))
+    .toBeVisible();
+  expect(screen.getByText("This session").query()).toBeNull();
+});
+
 const LATER = { id: running.id, untrusted: false, at: "2026-12-28T02:00:00.000Z" };
 
 it.each([

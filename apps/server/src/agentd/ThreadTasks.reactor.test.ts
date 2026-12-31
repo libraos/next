@@ -480,7 +480,7 @@ it.effect("marks the thread while a started task waits for the person, and start
     });
 
     for (const extra of [
-      { workerState: "blocked", workerRunning: false },
+      { workerState: "blocked", workerRunning: false, a2aState: "input-required" },
       { workerState: "waiting_answer", workerRunning: false },
       { a2aState: "input-required" },
     ]) {
@@ -502,6 +502,19 @@ it.effect("marks the thread while a started task waits for the person, and start
     yield* passes(paused, [[TASK, "budget"]]);
     assert.equal(asked.taskReads, 1, "a spent budget is read once, not at each poll");
     yield* passes({}, []);
+
+    // Engine's list says no more of a worker stopped at its minutes than that none runs, and first
+    // ends the worker, then records why.
+    details.current = { a2aState: "working" };
+    const stopped = { workerRunning: false };
+    yield* passes(stopped, []);
+    details.current = { a2aState: "working", budgetState: "stopped" };
+    yield* passes(stopped, [[TASK, "budget"]]);
+    const { taskReads } = asked;
+    yield* passes(stopped, [[TASK, "budget"]]);
+    assert.equal(asked.taskReads, taskReads, "nor is this budget read at each poll");
+    details.current = { ...details.current, takenOver: true };
+    yield* passes({ ...stopped, updated: "2026-12-28T02:00:00.000Z" }, []);
 
     yield* passes({ workerState: "blocked" }, [[TASK, "worker"]]);
     assert.equal((yield* records).runs.length, turns);
@@ -540,6 +553,39 @@ it.effect("gives one turn for an end while Engine is slow to list approvals", ()
   }).pipe(Effect.scoped, Effect.provide(layerFor(listed, undefined, undefined, undefined, asked)));
 });
 
+it.effect.each([{ listedEnd: true }, { listedEnd: false }])(
+  "gives one turn for an end while Engine is slow to show another task ($listedEnd)",
+  ({ listedEnd }) => {
+    const OTHER = "hof-0000000002";
+    const listed = { current: [claimedHere()] as ReadonlyArray<AgentdTaskRow> };
+    const asked: Asked = { current: [], reads: 0, taskReads: 0 };
+    return Effect.gen(function* () {
+      yield* setup;
+      const reading = yield* Deferred.make<void>();
+      asked.beforeTask = (id) =>
+        id === OTHER
+          ? Deferred.succeed(reading, undefined).pipe(Effect.andThen(Effect.never))
+          : Effect.void;
+      const tasks = yield* ThreadTasks.ThreadTasks;
+      const wakes = yield* ThreadTaskWakes.ThreadTaskWakes;
+      yield* tasks.handle(yield* offered);
+      yield* tasks.link({ id: OTHER, threadId });
+      yield* Effect.forkScoped(tasks.check);
+      yield* Deferred.await(reading);
+
+      listed.current = listedEnd ? [row("done", { runsOn: "local" })] : [];
+      // The test clock stands still, so a wake held up by that read would never return.
+      assert.isTrue(yield* wakes.absorbs(threadId), "the wake adds no turn of its own");
+      assert.equal((yield* endMessages).length, 1);
+      assert.isTrue(yield* wakes.absorbs(threadId));
+      assert.equal((yield* endMessages).length, 1);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(layerFor(listed, undefined, undefined, undefined, asked)),
+    );
+  },
+);
+
 it.effect("keeps a worker's question once newer tasks push its task off Engine's list", () => {
   const listed = {
     current: [claimedHere({ a2aState: "input-required" })] as ReadonlyArray<AgentdTaskRow>,
@@ -559,6 +605,9 @@ it.effect("keeps a worker's question once newer tasks push its task off Engine's
     details.current = { ...unlisted, a2aState: "working" };
     yield* tasks.check;
     assert.deepEqual(yield* reasonsNoted, []);
+    details.current = { ...unlisted, a2aState: "working", budgetState: "stopped" };
+    yield* tasks.check;
+    assert.deepEqual(yield* reasonsNoted, [[TASK, "budget"]]);
     assert.equal((yield* endMessages).length, 0);
   }).pipe(Effect.provide(layerFor(listed, undefined, details)));
 });

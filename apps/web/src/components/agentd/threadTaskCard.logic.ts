@@ -55,6 +55,31 @@ type Details = Pick<
   | "workedOn"
 >;
 
+/** The row of a task Engine no longer lists, from its own record. */
+export function statusFromTask(task: AgentdTask): AgentdTaskRow {
+  return {
+    id: task.id,
+    title: task.title,
+    state: task.state,
+    workerState: task.workerState,
+    workerRunning: task.workerRunning ?? false,
+    workerTool: task.workerTool,
+    workerName: null,
+    workerCwd: task.startFolder ?? null,
+    runsOn: task.runsOn,
+    project: task.project,
+    issue: null,
+    started: task.started,
+    branch: task.branch,
+    updated: task.updated,
+    cloudState: task.cloud?.state ?? null,
+    a2aState: task.a2aState ?? null,
+    cloudUsd: task.cloud?.totalUsd ?? null,
+    ...(task.placement === undefined ? {} : { placement: task.placement }),
+    ...(task.routeReason === undefined ? {} : { routeReason: task.routeReason }),
+  };
+}
+
 /** How long an offered task may wait for its worker before the card says it didn't start. */
 const START_GRACE_MS = 2 * 60 * 1000;
 

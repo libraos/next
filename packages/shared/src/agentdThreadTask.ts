@@ -41,6 +41,19 @@ export interface ThreadTaskWaitDetails {
   readonly startProblem?: string | undefined;
   readonly startProblemCode?: string | undefined;
   readonly budgetState?: string | null | undefined;
+  readonly takenOver?: boolean | undefined;
+}
+
+/**
+ * Engine stopped its worker at the budget and starts it again once that is raised: "stopped" at a
+ * minutes budget, "budget_exceeded" at a dollar cap. A stopped one a session took over has no worker
+ * to resume.
+ */
+export function threadTaskBudgetSpent(details: ThreadTaskWaitDetails | null): boolean {
+  return (
+    details?.budgetState === "budget_exceeded" ||
+    (details?.budgetState === "stopped" && details.takenOver !== true)
+  );
 }
 
 /**
@@ -77,7 +90,9 @@ export function threadTaskWait(
   if (threadTaskEnded(task)) return null;
   const refusedStart = threadTaskRefusedStart(task, details);
   if (approvalPending && !refusedStart) return "approval";
-  if (details?.budgetState === "budget_exceeded") return "budget";
+  // Details read before the budget was raised can still say "stopped" while the worker runs again.
+  if (threadTaskBudgetSpent(details) && !(details?.budgetState === "stopped" && task.workerRunning))
+    return "budget";
   if (refusedStart) return null;
   if (task.a2aState === "auth-required") return "person";
   return task.workerState === "blocked" ||

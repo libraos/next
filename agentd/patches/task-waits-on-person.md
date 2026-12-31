@@ -42,7 +42,13 @@ Only a refused start gets a turn in the thread. The other waits are the person's
 
 The card and the server read one predicate, `threadTaskWait` in `packages/shared/src/agentdThreadTask.ts`. "Approval" is said only for an approval Engine lists. Engine's list has no budget state: it says `auth-required` for a spent budget and for a pending approval alike. A task in that state with no listed approval is therefore read on its own, once until the list shows it changed, and is said to wait for a person when that names no spent budget either. When the approvals can't be read, the last answer stands.
 
-Approvals are read once per poll, only while a thread waits on a task, and apart from the ends of tasks: that read can take a minute, and a provider's wake waits ten seconds to learn whether a task ended.
+A local worker stopped at its minutes is not in that state: the list says `working` with no worker running, as it also does for a moment when a worker ends. Such a task is read on its own too, a few times until its record names the stop, because the list never shows that record. It waits for a higher budget unless a session took it over, which leaves no worker to start again.
+
+The card follows the thread's mark. Its own copy of the approvals is read again only when Engine's list changes, so once the mark is cleared the approvals in that copy count as answered, and only another one makes the card wait again.
+
+Background tasks reads a waiting or linked task that Engine's list leaves out by its id and shows its real row. The wait itself is no row there.
+
+Approvals are read once per poll, only while a thread waits on a task, and apart from the ends of tasks: that read can take a minute, and a provider's wake waits ten seconds to learn whether a task ended. For the same reason a wake does not wait for the poll: it reads the list and its own thread's tasks itself, and each end is reported when it is read. Marking an end is what makes it one turn, as only the pass that marked it starts the turn.
 
 Only a task its offer's answer or Hand to a worker ties to the thread marks it. A task linked by time and folder alone can be another session's; its end still continues the thread, as before.
 

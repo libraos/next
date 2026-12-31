@@ -258,6 +258,8 @@ it("carries the A2A state and the worker's liveness of a task read on its own", 
     agentdTask({ ...claimed, a2a_state: "input-required", worker_running: true }, null),
   ).toMatchObject({ a2aState: "input-required", workerRunning: true });
   expect(agentdTask(claimed, null)).not.toHaveProperty("workerRunning");
+  expect(agentdTask({ ...claimed, takeover: "ses-1" }, null).takenOver).toBe(true);
+  expect(agentdTask({ ...claimed, takeover: "" }, null)).not.toHaveProperty("takenOver");
 });
 
 describe("why an offered task's worker didn't start", () => {

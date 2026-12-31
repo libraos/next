@@ -251,6 +251,7 @@ export const AgentdHandoffShowJson = Schema.Struct({
   origin: Schema.optionalKey(Schema.NullOr(Schema.Struct({ dir: NullableString }))),
   budget: NullableString,
   budget_state: NullableString,
+  takeover: NullableString,
   worker_state: NullableString,
   worker_tool: NullableString,
   worker: NullableString,
@@ -661,6 +662,8 @@ export const AgentdTask = Schema.Struct({
   costEstimate: Schema.Boolean,
   budget: Schema.NullOr(Schema.String),
   budgetState: Schema.NullOr(Schema.String),
+  /** A session took the task over from its stopped worker, so a higher budget starts none. */
+  takenOver: Schema.optionalKey(Schema.Boolean),
   branch: Schema.NullOr(Schema.String),
   note: Schema.NullOr(Schema.String),
   /** The worker's latest progress report, while it runs. */

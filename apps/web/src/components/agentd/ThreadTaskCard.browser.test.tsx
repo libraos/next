@@ -11,8 +11,9 @@ import type { LegendListRef } from "@legendapp/list/react";
 import { type ComponentProps, useRef } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page } from "vite-plus/test/browser";
+import { create } from "zustand";
 
-import { fakeTimers, render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { MessagesTimeline } from "../chat/MessagesTimeline";
 import { backgroundWorkNowItems } from "../chat/ThreadActivityBanners";
@@ -33,8 +34,27 @@ const state = vi.hoisted(() => ({
   progressReads: [] as Array<string | null>,
   retryStart: vi.fn(),
   recheck: vi.fn(),
-  approvals: [] as Array<{ readonly handoff: string }>,
+  approvals: [] as Array<{ readonly id: string; readonly handoff: string }>,
+  refreshTask: vi.fn(),
+  refreshApprovals: vi.fn(),
 }));
+
+/** The waits the server marks on the thread; undefined until its detail loads. */
+const useMarks = create<{
+  readonly waits: ReadonlyArray<OrchestrationV2RefusedTask> | undefined;
+}>(() => ({ waits: undefined }));
+
+vi.mock("../../state/entities", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../state/entities")>();
+  const useThreadStructureValue: typeof original.useThreadStructureValue = (ref, select) => {
+    const waits = useMarks((marks) => marks.waits);
+    const value = original.useThreadStructureValue(ref, select);
+    return waits === undefined
+      ? value
+      : select({ thread: { agentdTaskWaits: waits } } as unknown as Parameters<typeof select>[0]);
+  };
+  return { ...original, useThreadStructureValue };
+});
 
 vi.mock("../../lib/agentdState", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -48,7 +68,7 @@ vi.mock("../../lib/agentdState", async () => {
     },
     useAgentdTasks: () => ({ data: state.row === null ? [] : [state.row] }),
     useAgentdWorkspaces: () => ({ data: null, refresh: () => {} }),
-    useAgentdTask: () => ({ data: state.task, refresh: () => {} }),
+    useAgentdTask: () => ({ data: state.task, refresh: state.refreshTask }),
     useAgentdLiveTask: (id: string | null) => {
       state.liveReads.push(id);
       return { data: id === null ? null : state.live };
@@ -57,7 +77,7 @@ vi.mock("../../lib/agentdState", async () => {
       state.progressReads.push(id);
       return { data: id === null ? null : state.progress, error: null };
     },
-    useAgentdApprovals: () => ({ data: state.approvals }),
+    useAgentdApprovals: () => ({ data: state.approvals, refresh: state.refreshApprovals }),
     useAgentdStatus: () => ({ data: { defaultWorker: "claude" } }),
     useThreadPlaceholders: () => null,
     useAgentdCommands: () => ({
@@ -180,7 +200,7 @@ it("says a working task waits for a person while Engine lists its approval", asy
   state.row = row({ runsOn: "local", cloudState: null, a2aState: "working" });
   state.task = task({ runsOn: "local" });
   state.route = route();
-  state.approvals = [{ handoff: ID }];
+  state.approvals = [{ id: "ap-1", handoff: ID }];
   try {
     await using screen = await show({ id: ID, placement: "local" });
     await expect.element(screen.getByText("Waiting for a person")).toBeVisible();
@@ -189,6 +209,35 @@ it("says a working task waits for a person while Engine lists its approval", asy
     );
   } finally {
     state.approvals = [];
+  }
+});
+
+it("stops waiting once the thread's mark is cleared, until Engine lists another approval", async () => {
+  state.row = null;
+  state.task = task({ runsOn: "local", workerRunning: true, a2aState: "working" });
+  state.route = route();
+  state.approvals = [{ id: "ap-1", handoff: ID }];
+  const mark = { id: ID, untrusted: false, at: "2026-12-28T01:00:00.000Z" };
+  useMarks.setState({ waits: [{ ...mark, reason: "approval" }] });
+  try {
+    await using screen = await show({ id: ID, placement: "local" });
+    const waiting = screen.getByText("Waiting for a person");
+    await expect.element(waiting).toBeVisible();
+    state.refreshTask.mockClear();
+    state.refreshApprovals.mockClear();
+
+    // Approved in another session: this client's list of approvals still has it.
+    await act(() => useMarks.setState({ waits: [] }));
+    await expect.element(waiting).not.toBeInTheDocument();
+    expect(state.refreshTask).toHaveBeenCalled();
+    expect(state.refreshApprovals).toHaveBeenCalled();
+
+    state.approvals = [...state.approvals, { id: "ap-2", handoff: ID }];
+    await act(() => useMarks.setState({ waits: [] }));
+    await expect.element(waiting).toBeVisible();
+  } finally {
+    state.approvals = [];
+    useMarks.setState({ waits: undefined });
   }
 });
 

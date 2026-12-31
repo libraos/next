@@ -62,6 +62,19 @@ describe("threadTaskWait", () => {
       { budgetState: "budget_exceeded" },
       "budget",
     ],
+    [
+      "a worker stopped at its minutes",
+      { ...claimed, workerRunning: false },
+      { budgetState: "stopped" },
+      "budget",
+    ],
+    ["a worker running again after a raise", claimed, { budgetState: "stopped" }, null],
+    [
+      "a stopped worker's task someone took over",
+      { ...claimed, workerRunning: false },
+      { budgetState: "stopped", takenOver: true },
+      null,
+    ],
     ["a budget warning", claimed, { budgetState: "warned" }, null],
     [
       "a refused start",

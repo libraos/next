@@ -15,6 +15,7 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import {
   isUntrustedProblem,
+  threadTaskBudgetSpent,
   threadTaskEnded,
   threadTaskEndPrompt,
   threadTaskRefusedPrompt,
@@ -105,6 +106,8 @@ const MAX_LINKS = 500;
 const KEEP_ENDED_MS = 14 * 24 * 60 * 60 * 1000;
 const POLL_INTERVAL = Duration.seconds(15);
 const MAX_UNLISTED_READS = 5;
+/** Reads of a task with no worker running, while Engine may still be recording why it stopped it. */
+const MAX_STOP_READS = 8;
 // Tasks that hold a thread waiting on the person are read sooner than the rest.
 const MAX_UNLISTED_WAITING_READS = 20;
 const UNKNOWN_TASK = /\b(?:unknown|no such|no) handoff\b|\bhandoff \S+ not found\b/i;
@@ -211,8 +214,21 @@ const waitsHere = (row: AgentdTaskRow) =>
 
 type WaitDetails = Pick<
   AgentdTask,
-  "startProblem" | "startProblemCode" | "budgetState" | "a2aState"
+  "startProblem" | "startProblemCode" | "budgetState" | "takenOver" | "a2aState"
 >;
+
+/**
+ * Engine's list does not say what stopped it: "auth-required" is a spent dollar cap or an approval,
+ * and a worker stopped at its minutes reads as "working" with none running.
+ */
+const waitUnexplained = (row: AgentdTaskRow) =>
+  row.a2aState === "auth-required" ||
+  (row.state === "claimed" &&
+    row.runsOn === "local" &&
+    !row.workerRunning &&
+    row.a2aState !== "input-required" &&
+    // Engine clears the question of a worker it stops.
+    row.workerState !== "waiting_answer");
 
 const linkKey = (entry: Link) => `${entry.threadId}\n${entry.id}`;
 
@@ -911,7 +927,8 @@ const make = Effect.gen(function* () {
         task.state === "offered" &&
         task.startProblem !== undefined &&
         task.startRetries !== true &&
-        task.workedOn !== true;
+        task.workedOn !== true &&
+        !threadTaskBudgetSpent(task);
       if (!refused) {
         if (entry.refusal !== undefined) changes.set(linkKey(entry), undefined);
         continue;
@@ -970,11 +987,16 @@ const make = Effect.gen(function* () {
   }
   let latest: Reading | null = null;
 
-  // Engine's list says "auth-required" for a spent budget too, so a task with no pending approval is
-  // read once for which it is, and again only after the list showed it changed.
+  // A task whose wait the list leaves open, with no pending approval, is read once for which it is,
+  // and again only after the list showed it changed.
   const authRead = new Map<
     string,
-    { readonly seen: string; readonly agrees: boolean; readonly details: WaitDetails }
+    {
+      readonly seen: string;
+      readonly reads: number;
+      readonly agrees: boolean;
+      readonly details: WaitDetails;
+    }
   >();
   const mayWait = (entry: Link) => !entry.ended && (isBacked(entry) || entry.wait !== undefined);
 
@@ -1000,7 +1022,8 @@ const make = Effect.gen(function* () {
         const { id, refusal } = entry;
         const row = reading.rows.get(id);
         if (
-          row?.a2aState === "auth-required" &&
+          row !== undefined &&
+          waitUnexplained(row) &&
           refusal === undefined &&
           !asks(entry) &&
           !reading.details.has(id) &&
@@ -1022,8 +1045,15 @@ const make = Effect.gen(function* () {
             Effect.map((task) => {
               if (Option.isNone(task)) return;
               const { a2aState } = task.value;
-              const agrees = a2aState === undefined || a2aState === "auth-required";
-              authRead.set(id, { seen, agrees, details: task.value });
+              const before = authRead.get(id);
+              const reads = before?.seen === seen ? before.reads + 1 : 1;
+              // Engine ends a worker before it records why, and the list never shows that record.
+              const agrees =
+                threadTaskBudgetSpent(task.value) ||
+                (reading.rows.get(id)?.a2aState === "auth-required"
+                  ? a2aState === undefined || a2aState === "auth-required"
+                  : reads >= MAX_STOP_READS);
+              authRead.set(id, { seen, reads, agrees, details: task.value });
             }),
           ),
         { concurrency: 2, discard: true },
@@ -1040,10 +1070,7 @@ const make = Effect.gen(function* () {
         const before = asked !== null && wait?.reason === "approval" ? undefined : wait?.reason;
         // Not read this time: without its details a refused start looks like a waiting worker, and a
         // spent budget like any other wait.
-        if (
-          row === undefined ||
-          (known === null && (waitsHere(row) || row.a2aState === "auth-required"))
-        )
+        if (row === undefined || (known === null && (waitsHere(row) || waitUnexplained(row))))
           return before;
         // The task's own record is newer than the list's row.
         const a2aState =
@@ -1134,7 +1161,10 @@ const make = Effect.gen(function* () {
     if (lost.length === 0) return;
     yield* lock.withPermits(1)(
       Effect.suspend(() => {
-        links = prunedLinks([...lost, ...links], now, underReview);
+        // A wake's pass can have linked them meanwhile.
+        const linked = new Set(links.map(linkKey));
+        const added = lost.filter((entry) => !linked.has(linkKey(entry)));
+        links = prunedLinks([...added, ...links], now, underReview);
         return save;
       }),
     );
@@ -1223,50 +1253,25 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const markEnded = (ended: ReadonlyArray<Link>) =>
+  /** Marks these ended and answers the ones no other pass had marked: each end is reported once. */
+  const markEnded = (
+    ended: ReadonlyArray<Link>,
+    onMarked: (marked: ReadonlySet<string>) => void = () => {},
+  ) =>
     lock.withPermits(1)(
       Effect.suspend(() => {
-        const keys = new Set(ended.map((entry) => `${entry.threadId}\n${entry.id}`));
-        links = links.map((entry) =>
-          keys.has(`${entry.threadId}\n${entry.id}`) ? { ...entry, ended: true } : entry,
+        const keys = new Set(ended.map(linkKey));
+        const marked = new Set(
+          links.filter((entry) => !entry.ended && keys.has(linkKey(entry))).map(linkKey),
         );
-        return save;
+        if (marked.size === 0) return Effect.succeed(marked);
+        links = links.map((entry) =>
+          marked.has(linkKey(entry)) ? { ...entry, ended: true } : entry,
+        );
+        onMarked(marked);
+        return save.pipe(Effect.as(marked));
       }),
     );
-
-  // A task Engine no longer lists is read on its own, a few per pass, the longest unread first.
-  const unlistedReads = new Map<string, number>();
-  let unlistedPass = 0;
-  const unlisted = Effect.fn("ThreadTasks.unlisted")(function* (ids: ReadonlyArray<string>) {
-    const pass = ++unlistedPass;
-    const waiting = new Set(links.filter(waitsForPerson).map((entry) => entry.id));
-    const missing = new Set(ids);
-    for (const id of unlistedReads.keys()) if (!missing.has(id)) unlistedReads.delete(id);
-    const longestUnread = ids.toSorted(
-      (a, b) => (unlistedReads.get(a) ?? 0) - (unlistedReads.get(b) ?? 0),
-    );
-    const due = [
-      ...longestUnread.filter((id) => waiting.has(id)).slice(0, MAX_UNLISTED_WAITING_READS),
-      ...longestUnread.filter((id) => !waiting.has(id)).slice(0, MAX_UNLISTED_READS),
-    ];
-    for (const id of due) unlistedReads.set(id, pass);
-    const read = yield* Effect.forEach(
-      due,
-      (id) =>
-        bridge.task({ id }).pipe(
-          Effect.map((task) => ({ task, row: unlistedRow(id, task) })),
-          // Engine has no such task any more: nothing is left to wait for or to report.
-          Effect.tapError((error) =>
-            error._tag === "AgentdCommandError" && UNKNOWN_TASK.test(error.message)
-              ? markEnded(links.filter((entry) => entry.id === id))
-              : Effect.void,
-          ),
-          Effect.option,
-        ),
-      { concurrency: 2 },
-    );
-    return read.flatMap((row) => Option.toArray(row));
-  });
 
   // When each thread last had a task end reported, for the provider wake Engine's note starts.
   const endedAt = new Map<string, number>();
@@ -1293,52 +1298,114 @@ const make = Effect.gen(function* () {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     // Marked first: a failed turn start is not retried into a second report. Once marked, a turn is
     // owed: a wake that stops waiting for this pass must not take the turn along.
-    const report = yield* markEnded(ended.map(({ entry }) => entry)).pipe(
-      Effect.andThen(
-        Effect.sync(() => {
-          for (const { entry } of ended) endedAt.set(entry.threadId, now);
-        }),
+    const report = yield* markEnded(
+      ended.map(({ entry }) => entry),
+      // With the mark: a wake that finds the end taken by another pass reads the time next.
+      () => {
+        for (const { entry } of ended) endedAt.set(entry.threadId, now);
+      },
+    ).pipe(
+      Effect.flatMap((marked) =>
+        Effect.forkIn(reportEnds(ended.filter(({ entry }) => marked.has(linkKey(entry)))), scope),
       ),
-      Effect.andThen(Effect.forkIn(reportEnds(ended), scope)),
       Effect.uninterruptible,
     );
     yield* Fiber.join(report);
   });
 
-  const settle = Effect.fn("ThreadTasks.settle")(function* (listed: ReadonlyArray<AgentdTaskRow>) {
-    const open = links.filter((entry) => !entry.ended);
+  /** Ends the open links whose task these rows show as ended. */
+  const endFrom = (rows: ReadonlyArray<AgentdTaskRow>) => {
+    const byId = new Map(rows.filter(threadTaskEnded).map((row) => [row.id, row]));
+    const ended = links.flatMap((entry) => {
+      const row = entry.ended ? undefined : byId.get(entry.id);
+      return row === undefined ? [] : [{ entry, row }];
+    });
+    return ended.length === 0 ? Effect.void : endTasks(ended);
+  };
+
+  /** Reads tasks Engine's list left out. Each that ended is reported at once, not after the others. */
+  const readUnlisted = (ids: ReadonlyArray<string>) =>
+    Effect.forEach(
+      ids,
+      (id) =>
+        bridge.task({ id }).pipe(
+          Effect.map((task) => ({ task, row: unlistedRow(id, task) })),
+          // Engine has no such task any more: nothing is left to wait for or to report.
+          Effect.tapError((error) =>
+            error._tag === "AgentdCommandError" && UNKNOWN_TASK.test(error.message)
+              ? markEnded(links.filter((entry) => entry.id === id))
+              : Effect.void,
+          ),
+          Effect.tap(({ row }) => endFrom([row])),
+          Effect.option,
+        ),
+      { concurrency: 2 },
+    ).pipe(Effect.map((read) => read.flatMap((row) => Option.toArray(row))));
+
+  // A task Engine no longer lists is read on its own, a few per pass, the longest unread first.
+  const unlistedReads = new Map<string, number>();
+  let unlistedPass = 0;
+  const unlisted = Effect.fn("ThreadTasks.unlisted")(function* (ids: ReadonlyArray<string>) {
+    const pass = ++unlistedPass;
+    const waiting = new Set(links.filter(waitsForPerson).map((entry) => entry.id));
+    const missing = new Set(ids);
+    for (const id of unlistedReads.keys()) if (!missing.has(id)) unlistedReads.delete(id);
+    const longestUnread = ids.toSorted(
+      (a, b) => (unlistedReads.get(a) ?? 0) - (unlistedReads.get(b) ?? 0),
+    );
+    const due = [
+      ...longestUnread.filter((id) => waiting.has(id)).slice(0, MAX_UNLISTED_WAITING_READS),
+      ...longestUnread.filter((id) => !waiting.has(id)).slice(0, MAX_UNLISTED_READS),
+    ];
+    for (const id of due) unlistedReads.set(id, pass);
+    return yield* readUnlisted(due);
+  });
+
+  const missingFrom = (listed: ReadonlyArray<AgentdTaskRow>, open: ReadonlyArray<Link>) => {
     const listedIds = new Set(listed.map((row) => row.id));
-    const missing = [...new Set(open.map((entry) => entry.id))].filter((id) => !listedIds.has(id));
+    return [...new Set(open.map((entry) => entry.id))].filter((id) => !listedIds.has(id));
+  };
+
+  const settle = Effect.fn("ThreadTasks.settle")(function* (listed: ReadonlyArray<AgentdTaskRow>) {
+    const missing = missingFrom(
+      listed,
+      links.filter((entry) => !entry.ended),
+    );
     const read = missing.length === 0 ? [] : yield* unlisted(missing);
     const byId = new Map([...listed, ...read.map(({ row }) => row)].map((row) => [row.id, row]));
     const details = new Map<string, WaitDetails>(read.map(({ row, task }) => [row.id, task]));
     latest = { rows: byId, details };
-    const ended = open.flatMap((entry) => {
-      const row = byId.get(entry.id);
-      return row !== undefined && threadTaskEnded(row) ? [{ entry, row }] : [];
-    });
-    // Ends first: what is read of Engine after them must not hold up their turns.
-    if (ended.length > 0) yield* endTasks(ended);
     yield* tellRefused(byId, details);
     // After a refusal's turn is queued, so the wait shows once it has said what to do.
     yield* noteRefusals();
   });
 
-  // Engine's list is read only while a thread waits on a task, and also with no client open: the
-  // thread is to go on by itself. Engine's watchdog keeps cloud jobs' states current.
-  // One pass at a time: the poll and a wake's read never report one end twice.
-  const checking = yield* Semaphore.make(1);
-  const checkEnds = Effect.gen(function* () {
+  // Engine's list alone, and the ends it shows. The poll and a wake can both be here, as each end is
+  // marked once: neither waits for what the other reads of single tasks.
+  const readListed = Effect.gen(function* () {
     yield* relinkMarked().pipe(
       Effect.catchCause((cause) => Effect.logDebug("waiting threads not linked", { cause })),
     );
+    if (!hasOpen()) return null;
+    const listed = Option.getOrElse(
+      yield* bridge.subscribeTasks.pipe(Stream.take(1), Stream.runHead),
+      () => [],
+    );
+    yield* endFrom(listed);
+    return listed;
+  });
+
+  // Engine's list is read only while a thread waits on a task, and also with no client open: the
+  // thread is to go on by itself. Engine's watchdog keeps cloud jobs' states current.
+  const checking = yield* Semaphore.make(1);
+  const checkEnds = Effect.gen(function* () {
+    const listed = yield* readListed;
     // A wait written before a restart is cleared also when no task is open any more.
-    if (!hasOpen()) {
+    if (listed === null) {
       latest = null;
       return yield* noteRefusals();
     }
-    const listed = yield* bridge.subscribeTasks.pipe(Stream.take(1), Stream.runHead);
-    yield* settle(Option.getOrElse(listed, () => []));
+    yield* settle(listed);
   }).pipe(
     checking.withPermits(1),
     Effect.catchCause((cause) => Effect.logDebug("thread task check failed", { cause })),
@@ -1369,6 +1436,23 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  /** Reads whether a task of this thread ended, and of single tasks only its own, the newest first. */
+  const readThreadEnds = Effect.fn("ThreadTasks.readThreadEnds")(function* (threadId: ThreadId) {
+    const listed = yield* readListed;
+    if (listed === null || (yield* endedLately(threadId))) return;
+    const open = links.filter((entry) => entry.threadId === threadId && !entry.ended);
+    yield* Effect.forEach(
+      missingFrom(listed, open).toReversed().slice(0, MAX_UNLISTED_WAITING_READS),
+      (id) =>
+        readUnlisted([id]).pipe(
+          Effect.andThen(endedLately(threadId)),
+          // The first end answers the wake: failing stops the other reads.
+          Effect.flatMap((ended) => (ended ? Effect.fail("ended" as const) : Effect.void)),
+        ),
+      { concurrency: 2, discard: true },
+    ).pipe(Effect.ignore);
+  });
+
   // A wake with no background work of its own, in a thread whose task just ended, is Engine's note
   // of that end: the thread's turn with the result is the one it gets. The note can come before
   // the poll reads the end, so a thread still waiting on a task reads Engine now.
@@ -1376,7 +1460,10 @@ const make = Effect.gen(function* () {
     if (yield* endedLately(threadId)) return true;
     if (!links.some((link) => link.threadId === threadId && !link.ended)) return false;
     // Also when the time is up: another pass can have found the end and be starting its turn.
-    yield* checkEnds.pipe(Effect.timeoutOption(ABSORB_READ_TIMEOUT));
+    yield* readThreadEnds(threadId).pipe(
+      Effect.timeoutOption(ABSORB_READ_TIMEOUT),
+      Effect.catchCause((cause) => Effect.logDebug("thread task ends not read", { cause })),
+    );
     return yield* endedLately(threadId);
   });
   const wakes = yield* Effect.serviceOption(ThreadTaskWakes);
