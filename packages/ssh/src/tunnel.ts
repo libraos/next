@@ -702,13 +702,18 @@ if [ -z "$T3_ARCHIVE_VERSION" ]; then
   printf 'No LibraOS Next release version was provided for the remote runtime.\\n' >&2
   exit 1
 fi
-T3_SYSTEM_EXECUTABLE="$(command -v t3 2>/dev/null || true)"
-# LibraOS Next prints "libraos v<version>"; earlier builds print "lnext v" or, as upstream's do, "t3 v".
-if [ -n "$T3_SYSTEM_EXECUTABLE" ] && T3_SYSTEM_VERSION="$("$T3_SYSTEM_EXECUTABLE" --version 2>/dev/null)" && { [ "$T3_SYSTEM_VERSION" = "libraos v$T3_ARCHIVE_VERSION" ] || [ "$T3_SYSTEM_VERSION" = "lnext v$T3_ARCHIVE_VERSION" ] || [ "$T3_SYSTEM_VERSION" = "t3 v$T3_ARCHIVE_VERSION" ]; }; then
-  # A matching host-provided runtime supports platforms such as musl Linux,
-  # where the portable release archive cannot run.
-  exec "$T3_SYSTEM_EXECUTABLE" "$@"
-fi
+# A matching host-provided runtime supports platforms such as musl Linux, where the portable release
+# archive cannot run. LibraOS Next installs it as "libraos"; earlier installs have "lnext" or only
+# "t3", and each build prints one of those names before its version.
+for T3_SYSTEM_NAME in libraos lnext t3; do
+  T3_SYSTEM_EXECUTABLE="$(command -v "$T3_SYSTEM_NAME" 2>/dev/null)" || continue
+  T3_SYSTEM_VERSION="$("$T3_SYSTEM_EXECUTABLE" --version 2>/dev/null </dev/null)" || continue
+  case "$T3_SYSTEM_VERSION" in
+    "libraos v$T3_ARCHIVE_VERSION" | "lnext v$T3_ARCHIVE_VERSION" | "t3 v$T3_ARCHIVE_VERSION")
+      exec "$T3_SYSTEM_EXECUTABLE" "$@"
+      ;;
+  esac
+done
 # Self-contained release archive: no Node, npm, or compiler on the remote.
 # Unpacked into the pinned-runtime layout so \`t3 service install\` reuses it.
 T3_RELEASE_BASE_URL=@@T3_RELEASE_BASE_URL@@

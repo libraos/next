@@ -236,14 +236,22 @@ describe("ssh tunnel scripts", () => {
   });
 
   it.each([
-    { name: "libraos", installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
-    { name: "lnext", installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
-    { name: "t3", installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
-    { name: "libraos", installed: "9.9.9", status: 0, reuses: false },
-    { name: "other", installed: ARCHIVE.archiveVersion, status: 0, reuses: false },
+    { file: "t3", name: "libraos", installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
+    { file: "t3", name: "lnext", installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
+    { file: "t3", name: "t3", installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
+    {
+      file: "libraos",
+      name: "libraos",
+      installed: ARCHIVE.archiveVersion,
+      status: 0,
+      reuses: true,
+    },
+    { file: "lnext", name: "lnext", installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
+    { file: "t3", name: "libraos", installed: "9.9.9", status: 0, reuses: false },
+    { file: "t3", name: "other", installed: ARCHIVE.archiveVersion, status: 0, reuses: false },
   ])(
-    "reuses a host t3 only at exactly the requested version: $name v$installed, status $status",
-    ({ name, installed, status, reuses }) => {
+    "reuses a host t3 only at exactly the requested version: $file prints $name v$installed, status $status",
+    ({ file, name, installed, status, reuses }) => {
       const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
       try {
         const bin = NodePath.join(root, "bin");
@@ -256,7 +264,7 @@ describe("ssh tunnel scripts", () => {
           { mode: 0o755 },
         );
         NodeFS.writeFileSync(
-          NodePath.join(bin, "t3"),
+          NodePath.join(bin, file),
           `#!/bin/sh\ncase "$1" in --version) echo "${name} v${installed}"; exit ${status} ;; *) echo "host t3 $*" ;; esac\n`,
           { mode: 0o755 },
         );
@@ -278,6 +286,33 @@ describe("ssh tunnel scripts", () => {
       }
     },
   );
+
+  it("an outdated libraos does not hide a matching lnext on the host", () => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
+    try {
+      const bin = NodePath.join(root, "bin");
+      NodeFS.mkdirSync(bin);
+      for (const [name, version] of [
+        ["libraos", "9.9.9"],
+        ["lnext", ARCHIVE.archiveVersion],
+      ] as const) {
+        NodeFS.writeFileSync(
+          NodePath.join(bin, name),
+          `#!/bin/sh\ncase "$1" in --version) echo "${name} v${version}" ;; *) echo "${name} $*" ;; esac\n`,
+          { mode: 0o755 },
+        );
+      }
+      const runner = NodePath.join(root, "run-t3.sh");
+      NodeFS.writeFileSync(runner, SshTunnel.buildRemoteT3RunnerScript(ARCHIVE));
+      const result = NodeChildProcess.spawnSync("sh", [runner, "serve"], {
+        encoding: "utf8",
+        env: { HOME: NodePath.join(root, "home"), PATH: `${bin}:${process.env.PATH ?? ""}` },
+      });
+      assert.equal(result.stdout, "lnext serve\n");
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  });
 
   it("retries when a readiness reply is cut off mid-body", async () => {
     const launch = SshTunnel.buildRemoteLaunchScript({ nodeScriptPath: "/fake/server.ts" });
