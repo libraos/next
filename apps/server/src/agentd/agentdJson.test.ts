@@ -494,6 +494,9 @@ describe("What a plan's task cost", () => {
       { inference: { items: [line, { usd: 0.1 }] } },
       { worker: { items: [{ job: "hof-a1", usd: "0.05" }] } },
       { worker: [line] },
+      { workspace: null },
+      { workspace: { items: null } },
+      { worker: { items: null } },
     ])
       expect(child({ cost: { ...cost, inference: { items: [line] }, ...odd } }).costUsd).toBeNull();
     // Another task's unpriced line says nothing of this one.

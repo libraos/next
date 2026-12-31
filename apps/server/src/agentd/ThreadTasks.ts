@@ -50,6 +50,7 @@ import { forkParked } from "../serverActivation.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
 import * as AgentdPlugins from "./AgentdPlugins.ts";
 import * as BeforeSendGate from "./beforeSendGate.ts";
+import { makeThreadPlans, type PlanInThread, type ThreadPlans } from "./threadPlans.ts";
 import { ThreadTaskWakes } from "./threadTaskWakes.ts";
 import {
   answeredMessage,
@@ -220,15 +221,6 @@ interface TaskEnd {
   readonly entry: Link;
   readonly row: AgentdTaskRow;
   readonly details: AgentdTask | null;
-}
-
-/** What a thread knows of a plan once Engine named its tasks. */
-interface PlanInThread {
-  readonly tasks: ReadonlySet<string>;
-  /** Ends that wait for the plan's report. */
-  readonly held: ReadonlyArray<TaskEnd>;
-  /** Tasks whose end the thread was told of. */
-  readonly told: ReadonlySet<string>;
 }
 
 /** Engine refused to start it here and does not try again by itself. */
@@ -683,6 +675,7 @@ const make = Effect.gen(function* () {
     if (event.type === "thread.deleted") {
       for (const entry of attempts.values())
         if (entry.threadId === event.threadId) attempts.delete(entry.itemId);
+      threadPlans.forget(event.threadId);
       return;
     }
     if (event.type !== "turn-item.updated") return;
@@ -818,18 +811,12 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  // Per thread, then by the plan's root.
-  const plans = new Map<string, Map<string, PlanInThread>>();
-  // A thread's ends are told one at a time, as the poll and a wake can both find ends of one plan.
-  // Per thread, as this waits for Engine's answers.
-  const telling = new Map<string, Semaphore.Semaphore>();
-  const tellingIn = (threadId: string) => {
-    const known = telling.get(threadId);
-    if (known !== undefined) return known;
-    const made = Semaphore.makeUnsafe(1);
-    telling.set(threadId, made);
-    return made;
-  };
+  const threadPlans = makeThreadPlans<TaskEnd>(
+    (threadId) =>
+      new Set(
+        links.flatMap((link) => (link.threadId === threadId && !link.ended ? [link.id] : [])),
+      ),
+  );
 
   const readPlan = Effect.fn("ThreadTasks.readPlan")(function* (threadId: string, planId: string) {
     const root = yield* readTask(planId);
@@ -846,13 +833,16 @@ const make = Effect.gen(function* () {
     const tasks = read.flatMap(({ id, task, link }) =>
       task?.planId === planId && link !== undefined ? [{ id, task, link }] : [],
     );
+    // Its link stays ended when a task whose worker stopped is started again.
+    const over = ({ id, task, link }: (typeof tasks)[number]) =>
+      link.ended === true && threadTaskEnded(unlistedRow(id, task));
     return {
       ids: new Set(tasks.map(({ id }) => id)),
       // A task that is missing must not read as an ended plan.
       complete: mine.has(planId) && tasks.length > 0 && tasks.length === root?.planTaskCount,
       costUsd: root?.planCostUsd ?? null,
-      ended: tasks.filter(({ link }) => link.ended === true),
-      open: tasks.filter(({ link }) => link.ended !== true),
+      ended: tasks.filter(over),
+      open: tasks.filter((entry) => !over(entry)),
     };
   });
 
@@ -863,26 +853,35 @@ const make = Effect.gen(function* () {
    * one, each end is told as any other task's and nothing asks the agent to close the plan.
    */
   const tellPlan = Effect.fn("ThreadTasks.tellPlan")(function* (
+    { plans }: ThreadPlans<TaskEnd>,
     threadId: string,
     planId: string,
     latest: TaskEnd | null,
   ) {
     const plan = yield* readPlan(threadId, planId);
-    const inThread = plans.get(threadId) ?? new Map<string, PlanInThread>();
-    plans.set(threadId, inThread);
-    const before = inThread.get(planId);
+    const before = plans.get(planId);
     const told = before?.told ?? new Set<string>();
+    const reported = before?.reported ?? new Set<string>();
     const ends = [...(before?.held ?? []), ...(latest === null ? [] : [latest])].filter(
       ({ entry }) => !told.has(entry.id),
     );
     const last = ends.at(-1);
     if (last === undefined) return;
     const keep = (held: ReadonlyArray<TaskEnd>, tellNow: ReadonlyArray<string>) =>
-      inThread.set(planId, {
+      plans.set(planId, {
         tasks: new Set([...(before?.tasks ?? []), ...plan.ids]),
+        whole: plan.complete || before?.whole === true,
         held,
         told: new Set([...told, ...tellNow]),
+        reported,
       });
+    const noteReported =
+      (ids: ReadonlyArray<string>) => (outcome: "queued" | "held" | "unfollowed") =>
+        Effect.sync(() => {
+          const now = plans.get(planId);
+          if (outcome === "queued" && now !== undefined)
+            plans.set(planId, { ...now, reported: new Set([...now.reported, ...ids]) });
+        });
     if (!plan.complete || ends.some(({ entry }) => !plan.ids.has(entry.id))) {
       keep(
         [],
@@ -890,7 +889,8 @@ const make = Effect.gen(function* () {
       );
       yield* Effect.forEach(
         ends,
-        ({ entry, row, details }) => continueThread(entry, row, details),
+        ({ entry, row, details }) =>
+          continueThread(entry, row, details).pipe(Effect.tap(noteReported([entry.id]))),
         { discard: true },
       );
       return;
@@ -924,17 +924,21 @@ const make = Effect.gen(function* () {
           id: planId,
           open: plan.open.length,
           costUsd: plan.costUsd,
-          ended: plan.ended.map(({ id, task }) => endOf(id, task, undefined)),
+          ended: plan.ended.map(({ id, task }) => ({
+            ...endOf(id, task, undefined),
+            reported: reported.has(id),
+          })),
         }),
         summary:
           plan.open.length === 0
             ? "The tasks you handed off have ended"
             : endedSummary(last.details?.title || last.row.title, last.entry.id),
       }),
-    );
+    ).pipe(Effect.tap(noteReported(plan.ended.map(({ id }) => id))));
   });
 
   const tellEnd = Effect.fn("ThreadTasks.tellEnd")(function* (
+    thread: ThreadPlans<TaskEnd>,
     entry: Link,
     row: AgentdTaskRow,
     details: AgentdTask | null,
@@ -944,11 +948,10 @@ const make = Effect.gen(function* () {
     if (links.some((link) => link.threadId === entry.threadId && tasks.has(link.id))) return;
     // An answer can lack the plan; another task's end may have shown it.
     const planId =
-      details?.planId ??
-      [...(plans.get(entry.threadId) ?? [])].find(([, plan]) => plan.tasks.has(entry.id))?.[0];
+      details?.planId ?? [...thread.plans].find(([, plan]) => plan.tasks.has(entry.id))?.[0];
     yield* planId === undefined
       ? continueThread(entry, row, details)
-      : tellPlan(entry.threadId, planId, { entry, row, details });
+      : tellPlan(thread, entry.threadId, planId, { entry, row, details });
   });
 
   /** Looks at held ends again: the task they wait for can stop without an end, or lose its link. */
@@ -956,26 +959,33 @@ const make = Effect.gen(function* () {
     rows: ReadonlyMap<string, AgentdTaskRow>,
   ) {
     // Engine's list shows a running worker: no need to read the plan while there is one.
-    const runs = ({ threadId, id, ended }: Link, plan: PlanInThread, thread: string) => {
+    const runs = ({ threadId, id }: Link, plan: PlanInThread<TaskEnd>, thread: string) => {
       const row = rows.get(id);
       return (
         threadId === thread &&
         plan.tasks.has(id) &&
-        !ended &&
         row?.workerRunning === true &&
+        !threadTaskEnded(row) &&
         threadTaskWait(row, null, false) === null
       );
     };
-    for (const [threadId, inThread] of plans)
-      for (const [planId, plan] of inThread) {
-        if (plan.held.length === 0 || links.some((link) => runs(link, plan, threadId))) continue;
-        yield* tellPlan(threadId, planId, null).pipe(
-          tellingIn(threadId).withPermits(1),
-          Effect.catchCause((cause) =>
-            Effect.logWarning("held task ends not told", { planId, cause }),
-          ),
-        );
-      }
+    for (const threadId of threadPlans.ids()) {
+      const thread = threadPlans.use(threadId);
+      yield* Effect.forEach(
+        thread.plans,
+        ([planId, plan]) =>
+          plan.held.length === 0 || links.some((link) => runs(link, plan, threadId))
+            ? Effect.void
+            : tellPlan(thread, threadId, planId, null).pipe(
+                thread.telling.withPermits(1),
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("held task ends not told", { planId, cause }),
+                ),
+              ),
+        { discard: true },
+        // Also lets go of a plan whose links are gone since.
+      ).pipe(Effect.ensuring(Effect.sync(() => threadPlans.letGo(threadId))));
+    }
   });
 
   const setRefusals = (changes: ReadonlyMap<string, Refusal | undefined>) =>
@@ -1461,15 +1471,19 @@ const make = Effect.gen(function* () {
   const endedAt = new Map<string, number>();
 
   const reportEnds = Effect.fn("ThreadTasks.reportEnds")(function* (
-    ended: ReadonlyArray<{ readonly entry: Link; readonly row: AgentdTaskRow }>,
+    ended: ReadonlyArray<{
+      readonly entry: Link;
+      readonly row: AgentdTaskRow;
+      readonly thread: ThreadPlans<TaskEnd>;
+    }>,
   ) {
     yield* noteRefusals();
     yield* Effect.forEach(
       ended,
-      ({ entry, row }) =>
+      ({ entry, row, thread }) =>
         readTask(entry.id).pipe(
-          Effect.flatMap((details) => tellEnd(entry, row, details)),
-          tellingIn(entry.threadId).withPermits(1),
+          Effect.flatMap((details) => tellEnd(thread, entry, row, details)),
+          thread.telling.withPermits(1),
           Effect.catchCause((cause) =>
             Effect.logWarning("thread task continuation failed", { id: entry.id, cause }),
           ),
@@ -1484,15 +1498,27 @@ const make = Effect.gen(function* () {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     // Marked first: a failed turn start is not retried into a second report. Once marked, a turn is
     // owed: a wake that stops waiting for this pass must not take the turn along.
+    let owed: Parameters<typeof reportEnds>[0] = [];
     const report = yield* markEnded(
       ended.map(({ entry }) => entry),
       // With the mark: a wake that finds the end taken by another pass reads the time next.
-      () => {
+      // The plan's state too: its report can already list an end that is only told later.
+      (marked) => {
         for (const { entry } of ended) endedAt.set(entry.threadId, now);
+        owed = ended
+          .filter(({ entry }) => marked.has(linkKey(entry)))
+          .map((end) => ({ ...end, thread: threadPlans.use(end.entry.threadId) }));
       },
     ).pipe(
-      Effect.flatMap((marked) =>
-        Effect.forkIn(reportEnds(ended.filter(({ entry }) => marked.has(linkKey(entry)))), scope),
+      Effect.flatMap(() =>
+        reportEnds(owed).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              for (const { entry } of owed) threadPlans.letGo(entry.threadId);
+            }),
+          ),
+          Effect.forkIn(scope),
+        ),
       ),
       Effect.uninterruptible,
     );

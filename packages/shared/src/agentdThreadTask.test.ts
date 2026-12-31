@@ -238,6 +238,26 @@ describe("threadPlanEndPrompt", () => {
     expect(text).not.toContain("handoff_done");
   });
 
+  it("marks what an earlier turn reported, so that only the rest is news", () => {
+    const [first, second] = ended;
+    const text = threadPlanEndPrompt({
+      id: "hof-root",
+      ended: [
+        { ...first!, reported: true },
+        { ...second!, reported: false },
+      ],
+      open: 0,
+      costUsd: 0.25,
+    });
+    expect(text).toContain("branch agentd/hof-a1, already reported, cost US$0.15)");
+    expect(text).toContain("branch agentd/hof-b2, cost US$0.10)");
+    expect(text).toContain("tasks marked already reported");
+    expect(withoutThreadTaskCost(text)).toContain("agentd/hof-a1, already reported)");
+    expect(threadPlanEndPrompt({ id: "hof-root", ended, open: 0, costUsd: 0.25 })).not.toContain(
+      "already reported",
+    );
+  });
+
   it("carries no amount for a team member", () => {
     expect(
       withoutThreadTaskCost(threadPlanEndPrompt({ id: "hof-root", ended, open: 0, costUsd: 0.25 })),

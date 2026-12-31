@@ -396,15 +396,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /**
  * What a plan's task cost by itself. Engine's table covers the whole plan, with a line for each
  * attempt of each task. As in Engine's own total, one unpriced line makes the amount unknown, and so
- * does a line or section in a shape not known here: it could be this task's. Only a worker line can
+ * does a line or section in a shape not known here, null too: it could be this task's. Only a worker line can
  * lack `usd` or `job`: worker time has no price here, and the foreman's line is of no one task.
  */
 function planTaskCost(show: AgentdHandoffShowJson): number | null {
   let sum: number | null = null;
   for (const kind of ["inference", "worker", "workspace"] as const) {
-    const section = show.cost?.[kind] ?? {};
+    const section = show.cost?.[kind];
+    if (section === undefined) continue;
     if (!isRecord(section)) return null;
-    const items = section.items ?? [];
+    const { items } = section;
+    if (items === undefined) continue;
     if (!Array.isArray(items)) return null;
     for (const line of items) {
       if (!isRecord(line)) return null;

@@ -1549,8 +1549,11 @@ const planTest = (
     readonly asked: Asked;
   }) => Effect.Effect<
     void,
-    Effect.Error<typeof agentMessages>,
-    ProjectionStore.ProjectionStoreV2 | ThreadTaskWakes.ThreadTaskWakes
+    | Effect.Error<typeof agentMessages>
+    | Effect.Error<ReturnType<Orchestrator.OrchestratorV2["Service"]["dispatch"]>>,
+    | Orchestrator.OrchestratorV2
+    | ProjectionStore.ProjectionStoreV2
+    | ThreadTaskWakes.ThreadTaskWakes
   >,
   linked: ReadonlyArray<string> = [PLAN, ...PLAN_TASKS],
 ) => {
@@ -1831,6 +1834,69 @@ planTest("tells of both ends when the last is found while the first is decided",
     assert.equal(texts.length, 2);
     for (const id of PLAN_TASKS)
       assert.equal(texts.filter((text) => text.includes(`task ${id} `)).length, 1);
+  }),
+);
+
+planTest("marks what it told alone after one failed read in the plan's report", (world) =>
+  Effect.gen(function* () {
+    const next = planned(["done", "done"]);
+    world.set({ ...next, byId: { ...next.byId, [PLAN]: null } });
+    // Read after the first task was told: only the first read of the plan fails.
+    world.asked.beforeTask = (id) =>
+      Effect.sync(() => {
+        if (id === PLAN_TASKS[1]) world.set(next);
+      });
+    yield* world.tasks.check;
+    yield* world.tasks.check;
+    const texts = yield* toldTexts;
+    assert.equal(texts.length, 2);
+    assert.isTrue(texts.some((text) => text.includes(`task ${PLAN_TASKS[0]} `)));
+    const report = texts.find((text) => text.includes(`\`handoff_done\` id=${PLAN}`))!;
+    assert.include(report, `agentd/${PLAN_TASKS[0]}, already reported, cost US$0.10)`);
+    assert.include(report, `agentd/${PLAN_TASKS[1]}, cost US$0.21)`);
+  }),
+);
+
+planTest("marks no task as reported whose turn was held back", ({ tasks, set }) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* orchestrator.dispatch({
+      type: "thread.archive",
+      commandId: CommandId.make("archive"),
+      threadId,
+    });
+    set(planned(["cancelled", "claimed"]));
+    yield* tasks.check;
+    yield* orchestrator.dispatch({
+      type: "thread.unarchive",
+      commandId: CommandId.make("unarchive"),
+      threadId,
+    });
+    assert.equal((yield* toldTexts).length, 0);
+    set(planned(["cancelled", "done"]));
+    yield* tasks.check;
+    const [text, ...more] = yield* toldTexts;
+    assert.equal(more.length, 0);
+    assert.include(text!, `${PLAN_TASKS[0]} (state cancelled`);
+    assert.notInclude(text!, "already reported");
+  }),
+);
+
+planTest("closes no plan while a task that had stopped runs again", ({ tasks, set }) =>
+  Effect.gen(function* () {
+    set(planned(["cancelled", "claimed"]));
+    yield* tasks.check;
+    assert.equal((yield* toldTexts).length, 1);
+    set(planned(["claimed", "done"]));
+    yield* tasks.check;
+    yield* tasks.check;
+    assert.equal((yield* toldTexts).length, 1);
+    set(planned(["done", "done"]));
+    yield* tasks.check;
+    yield* tasks.check;
+    const texts = yield* toldTexts;
+    assert.equal(texts.length, 2);
+    assert.equal(texts.filter((text) => text.includes(`\`handoff_done\` id=${PLAN}`)).length, 1);
   }),
 );
 
