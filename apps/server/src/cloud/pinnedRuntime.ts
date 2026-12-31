@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
@@ -332,7 +333,7 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
   const platformKey = cliArchivePlatformKey(input.platform, input.arch);
   if (platformKey === undefined) {
     return yield* new PinnedRuntimeInstallError({
-      step: `selecting a t3 release archive for ${input.platform}-${input.arch}`,
+      step: `selecting a LibraOS Next release archive for ${input.platform}-${input.arch}`,
     });
   }
   const httpClient = input.httpClient;
@@ -341,7 +342,7 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
   const archive = yield* fetchReleaseAsset(
     httpClient,
     cliReleaseAssetUrl(input.version, fileName, releaseBaseUrl),
-    "downloading the t3 release archive",
+    "downloading the LibraOS Next release archive",
     true,
     input.onProgress,
   );
@@ -349,11 +350,11 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
   const digest = yield* Effect.tryPromise({
     try: () => crypto.subtle.digest("SHA-256", archive),
     catch: (cause) =>
-      new PinnedRuntimeInstallError({ step: "verifying the t3 release archive", cause }),
+      new PinnedRuntimeInstallError({ step: "verifying the LibraOS Next release archive", cause }),
   });
   if (Hex.encode(new Uint8Array(digest)) !== expected) {
     return yield* new PinnedRuntimeInstallError({
-      step: "verifying the t3 release archive checksum",
+      step: "verifying the LibraOS Next release archive checksum",
     });
   }
   return archive;
@@ -366,15 +367,17 @@ const installFromArchive = Effect.fn("cloud.pinned_runtime.install_archive")(fun
 ) {
   const { fs, path } = input;
   const archivePath = path.join(stagingDir, PINNED_RUNTIME_ARCHIVE_FILE);
-  yield* fs
-    .writeFile(archivePath, archive)
-    .pipe(
-      Effect.mapError(
-        (cause) => new PinnedRuntimeInstallError({ step: "writing the t3 release archive", cause }),
-      ),
-    );
+  yield* fs.writeFile(archivePath, archive).pipe(
+    Effect.mapError(
+      (cause) =>
+        new PinnedRuntimeInstallError({
+          step: "writing the LibraOS Next release archive",
+          cause,
+        }),
+    ),
+  );
   input.onProgress?.({ stage: "extract" });
-  const extractStep = "extracting the t3 release archive";
+  const extractStep = "extracting the LibraOS Next release archive";
   // Strip the archive's stem directory so the executable lands at <versionDir>/t3.
   yield* input.runner
     .run({
@@ -416,7 +419,7 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
       yield* fetchReleaseAsset(
         input.httpClient,
         cliReleaseAssetUrl(input.version, CLI_RELEASE_CHECKSUMS_FILE, releaseBaseUrl),
-        "downloading the t3 release checksums",
+        "downloading the LibraOS Next release checksums",
         false,
       ),
     ),
@@ -427,7 +430,7 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
   const expected = found === undefined ? undefined : checksums.get(found);
   if (found === undefined || expected === undefined) {
     return yield* new PinnedRuntimeInstallError({
-      step: `finding ${fileName} in the t3 release checksums`,
+      step: `finding ${fileName} in the LibraOS Next release checksums`,
     });
   }
   return { fileName: found, expected, releaseBaseUrl };
@@ -439,7 +442,7 @@ const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
 export const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInstallError =>
   isPinnedRuntimeInstallError(error) &&
   (error.step.startsWith("finding ") ||
-    (error.step.startsWith("downloading the t3 release") &&
+    (error.step.startsWith("downloading the LibraOS Next release") &&
       HttpClientError.isHttpClientError(error.cause) &&
       error.cause.response?.status === 404));
 
@@ -464,7 +467,7 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
       const platformKey = cliArchivePlatformKey(input.platform, input.arch);
       if (platformKey === undefined) {
         return yield* new PinnedRuntimeInstallError({
-          step: `selecting a t3 release archive for ${input.platform}-${input.arch}`,
+          step: `selecting a LibraOS Next release archive for ${input.platform}-${input.arch}`,
         });
       }
       yield* publishedArchive(input, platformKey);
@@ -595,12 +598,20 @@ const PINNED_RUNTIME_PRUNE_GRACE = Duration.hours(1);
  */
 const PINNED_RUNTIME_LAUNCHERS_FILE = "launchers";
 
-/**
- * Starts on a fresh line whatever the file ends with when the append lands: another process's
- * append may have been cut short since this one read the file. Readers skip the blank lines.
- */
-const launcherRecords = (launchers: ReadonlyArray<string>) =>
-  `\n${launchers.map((launcher) => `${launcher}\n`).join("")}`;
+/** Starts on a fresh line when an append that was cut short left the last one without its end. */
+const appendLauncherRecords = Effect.fn("cloud.pinned_runtime.append_launcher_records")(function* (
+  launchersFile: string,
+  launchers: ReadonlyArray<string>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const recorded = yield* fs.readFileString(launchersFile).pipe(Effect.orElseSucceed(() => ""));
+  const lineEnd = recorded === "" || recorded.endsWith("\n") ? "" : "\n";
+  yield* fs.writeFileString(
+    launchersFile,
+    lineEnd + launchers.map((launcher) => `${launcher}\n`).join(""),
+    { flag: "a" },
+  );
+});
 
 export function launcherOwnsVersionsDir(
   path: Path.Path,
@@ -684,7 +695,7 @@ export const recordPinnedRuntimeLauncher = Effect.fn("cloud.pinned_runtime.recor
     const launcher = path.resolve(input.launcher);
     const recorded = yield* fs.readFileString(launchersFile).pipe(Effect.orElseSucceed(() => ""));
     if (recorded.split(/\r?\n/).includes(launcher)) return;
-    yield* fs.writeFileString(launchersFile, launcherRecords([launcher]), { flag: "a" });
+    yield* appendLauncherRecords(launchersFile, [launcher]);
   },
 );
 
@@ -708,6 +719,23 @@ export function isVersionExecutable(
     /^t3(?:\.exe)?$/i.test(executable)
   );
 }
+
+/** The one launcher a standalone install writes and an update rewrites. */
+export const MANAGED_COMMAND = "libraos";
+/** Its other names, each only a link to {@link MANAGED_COMMAND} beside it. */
+export const COMMAND_LINK_NAMES = ["lnext", "libraos-next", "t3"] as const;
+/** Names a managed launcher may have: before {@link MANAGED_COMMAND}, `t3` was the managed one. */
+const LAUNCHER_NAMES = [MANAGED_COMMAND, "t3"] as const;
+
+const commandFile = (platform: NodeJS.Platform, command: string) =>
+  platform === "win32" ? `${command}.cmd` : command;
+
+/** The files of {@link LAUNCHER_NAMES}. */
+export const launcherFiles = (platform: NodeJS.Platform) =>
+  LAUNCHER_NAMES.map((name) => commandFile(platform, name));
+
+const isLauncherFile = (platform: NodeJS.Platform, file: string) =>
+  launcherFiles(platform).includes(platform === "win32" ? file.toLowerCase() : file);
 
 /** The executable a `t3.cmd` shim written by the install script or `t3 update` runs. */
 export const windowsShimTarget = (contents: string) => /^"([^"]+)"/m.exec(contents)?.[1];
@@ -739,99 +767,360 @@ export const readPosixLauncherTarget = Effect.fn("cloud.pinned_runtime.read_posi
   },
 );
 
+const readLinkText = (fs: FileSystem.FileSystem, file: string) =>
+  fs.readLink(file).pipe(Effect.orElseSucceed(() => undefined));
+
+/** `file` with its folder's links resolved, so one entry has one spelling. The entry itself may be a link. */
+export const canonicalLauncherPath = Effect.fn("cloud.pinned_runtime.canonical_launcher_path")(
+  function* (file: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = path.dirname(path.resolve(file));
+    const real = yield* fs.realPath(directory).pipe(Effect.orElseSucceed(() => directory));
+    return path.join(real, path.basename(file));
+  },
+);
+
 /**
- * The `t3` launchers that may have started this executable on macOS or Linux: the legacy symlink
- * into this home's runtime/versions it was run through, if any, then, since a script execs the
- * executable and argv0 names it, every unedited {@link posixLauncherScript} that runs it, PATH first.
+ * `target` with its folder's links resolved, walked a segment at a time from a real directory as the
+ * kernel does, so `..` after a symlinked directory leaves that symlink's target. Past the first
+ * missing segment nothing can be resolved (a pruned version), so a `..` there is refused rather than
+ * guessed. A last segment that is itself a link is refused too: that link is someone else's.
  */
-export const findPosixLaunchers = Effect.fn("cloud.pinned_runtime.find_posix_launchers")(
-  function* (input: { readonly launchedAs: string; readonly versionsDir: string }) {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const environment = yield* HostProcess.Environment;
-    const launchers: Array<string> = [];
-    const realPath = (file: string) =>
-      fs.realPath(file).pipe(Effect.orElseSucceed(() => undefined));
-    const realVersionsDir = yield* realPath(input.versionsDir);
-    const linkTarget = yield* fs.readLink(input.launchedAs).pipe(Effect.option);
-    if (Option.isSome(linkTarget)) {
-      const resolved = path.resolve(path.dirname(input.launchedAs), linkTarget.value);
-      // The link and the T3 home may name the same directory through different symlinks.
-      const realDir = yield* realPath(path.dirname(resolved));
-      const intoVersionsDir =
-        isVersionExecutable(path, input.versionsDir, resolved) ||
-        (realDir !== undefined &&
-          realVersionsDir !== undefined &&
-          isVersionExecutable(path, realVersionsDir, path.join(realDir, path.basename(resolved))));
-      if (!intoVersionsDir) return launchers;
-      launchers.push(input.launchedAs);
+const resolveLauncherTarget = Effect.fn("cloud.pinned_runtime.resolve_launcher_target")(function* (
+  target: string,
+  from: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const windows = (yield* HostProcess.Platform) === "win32";
+  const root = path.parse(target).root;
+  const start = yield* fs.realPath(root === "" ? from : root).pipe(Effect.option);
+  if (Option.isNone(start)) return undefined;
+  let resolved = start.value;
+  let missing = false;
+  // A backslash is an ordinary filename character on POSIX.
+  const segments = target.slice(root.length).split(windows ? /[\\/]/ : "/");
+  for (const [index, segment] of segments.entries()) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      if (missing) return undefined;
+      resolved = path.dirname(resolved);
+      continue;
     }
-    const executable = yield* realPath(input.launchedAs);
-    if (
-      executable === undefined ||
-      realVersionsDir === undefined ||
-      !isVersionExecutable(path, realVersionsDir, executable)
-    ) {
-      return launchers;
+    const next = path.join(resolved, segment);
+    if (!missing) {
+      const link = yield* readLinkText(fs, next);
+      const real = yield* fs.realPath(next).pipe(Effect.option);
+      if (link !== undefined && (index === segments.length - 1 || Option.isNone(real))) {
+        return undefined;
+      }
+      if (Option.isSome(real)) {
+        resolved = real.value;
+        continue;
+      }
+      missing = true;
     }
-    const recorded = yield* fs
-      .readFileString(path.join(path.dirname(input.versionsDir), "launchers"))
-      .pipe(Effect.orElseSucceed(() => ""));
-    const cwd = yield* HostProcess.WorkingDirectory;
-    const searchPath = environment["PATH"] ?? "";
-    const candidates = [
-      // PATH first, resolved like the shell does: it decides which t3 the user runs. An empty
-      // entry of a nonempty PATH is the working directory; an empty PATH searches nothing.
-      ...(searchPath.length === 0 ? [] : searchPath.split(":")).map((directory) =>
-        path.resolve(cwd, directory || ".", "t3"),
-      ),
-      path.join(
-        environment["T3CODE_INSTALL_BIN_DIR"] ||
-          path.join(yield* HostProcess.HomeDirectory, ".local", "bin"),
-        "t3",
-      ),
-      ...recorded.split(/\r?\n/),
-    ].filter((candidate) => path.isAbsolute(candidate));
-    for (const candidate of candidates) {
-      // The script itself, so an alias that links to it keeps working.
-      const script = yield* realPath(candidate);
-      if (script === undefined || launchers.includes(script)) continue;
+    resolved = next;
+  }
+  return resolved;
+});
+
+/**
+ * What a launcher this install may have written runs: the unedited script or shim, or on macOS and
+ * Linux the `t3` link of an old install. Any other link is a person's own.
+ */
+const launcherTarget = Effect.fn("cloud.pinned_runtime.launcher_target")(function* (
+  launcher: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  const windows = platform === "win32";
+  if (!isLauncherFile(platform, path.basename(launcher))) return undefined;
+  const link = yield* readLinkText(fs, launcher);
+  if (link !== undefined && (windows || path.basename(launcher) === MANAGED_COMMAND)) {
+    return undefined;
+  }
+  const target =
+    link ??
+    (windows
+      ? yield* fs.readFileString(launcher).pipe(
+          Effect.map(generatedWindowsShimTarget),
+          Effect.orElseSucceed(() => undefined),
+        )
+      : yield* readPosixLauncherTarget(launcher));
+  if (target === undefined) return undefined;
+  return yield* resolveLauncherTarget(target, link === undefined ? "." : path.dirname(launcher));
+});
+
+/** Whether `launcher` is one this home's install wrote, running one of its versions. */
+export const ownsLauncher = Effect.fn("cloud.pinned_runtime.owns_launcher")(function* (input: {
+  readonly launcher: string;
+  readonly baseDir: string;
+  /** Also count this home's desktop launcher, which an install replaces. */
+  readonly desktop?: boolean;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  const target = yield* launcherTarget(input.launcher);
+  if (target === undefined) return false;
+  const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
+  const real = (directory: string) =>
+    fs.realPath(directory).pipe(Effect.orElseSucceed(() => directory));
+  if (
+    isVersionExecutable(path, versionsDir, target) ||
+    isVersionExecutable(path, yield* real(versionsDir), target)
+  ) {
+    return true;
+  }
+  if (input.desktop !== true) return false;
+  const desktop = path.join("bin", commandFile(platform, "t3"));
+  return (
+    target === path.join(input.baseDir, desktop) ||
+    target === path.join(yield* real(input.baseDir), desktop)
+  );
+});
+
+/** The same bytes for every install and version, so an entry is ours exactly when it equals this. */
+const WINDOWS_COMMAND_LINK = `@echo off\r\n"%~dp0${MANAGED_COMMAND}.cmd" %*`;
+
+const isCommandLink = Effect.fn("cloud.pinned_runtime.is_command_link")(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const link = yield* readLinkText(fs, file);
+  if ((yield* HostProcess.Platform) !== "win32") return link === MANAGED_COMMAND;
+  return (
+    link === undefined &&
+    (yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => ""))) === WINDOWS_COMMAND_LINK
+  );
+});
+
+/** The links to the managed `launcher` beside it. */
+export const commandLinksBeside = Effect.fn("cloud.pinned_runtime.command_links_beside")(function* (
+  launcher: string,
+) {
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  if (path.parse(launcher).name.toLowerCase() !== MANAGED_COMMAND) return [];
+  return yield* Effect.filter(
+    COMMAND_LINK_NAMES.map((name) =>
+      path.join(path.dirname(launcher), commandFile(platform, name)),
+    ),
+    isCommandLink,
+  );
+});
+
+/**
+ * This home's launchers, PATH first, which decides the one the user runs. With `runBy`, only those
+ * that run that executable: a launcher execs it by absolute path, so argv0 does not name the launcher.
+ */
+export const findLaunchers = Effect.fn("cloud.pinned_runtime.find_launchers")(function* (input: {
+  readonly baseDir: string;
+  readonly launchedAs?: string | undefined;
+  readonly runBy?: string;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  const windows = platform === "win32";
+  const environment = yield* HostProcess.Environment;
+  const cwd = yield* Effect.catchDefect(HostProcess.WorkingDirectory, () => Effect.undefined);
+  const running =
+    input.runBy === undefined
+      ? undefined
+      : yield* fs
+          .realPath(input.runBy)
+          .pipe(Effect.catch(() => resolveLauncherTarget(input.runBy!, ".")));
+  if (input.runBy !== undefined && running === undefined) return [];
+  const same = (left: string, right: string) =>
+    windows ? left.toLowerCase() === right.toLowerCase() : left === right;
+  const recorded = yield* fs
+    .readFileString(path.join(input.baseDir, PINNED_RUNTIME_DIR, PINNED_RUNTIME_LAUNCHERS_FILE))
+    .pipe(Effect.orElseSucceed(() => ""));
+  const searchPath = environment["PATH"] ?? environment["Path"] ?? "";
+  const directories = [
+    // An empty entry of a nonempty PATH is the working directory in a POSIX shell.
+    ...(searchPath === "" ? [] : searchPath.split(windows ? ";" : ":"))
+      .filter((directory) => !windows || directory.trim() !== "")
+      .map((directory) => (cwd === undefined ? directory : path.resolve(cwd, directory || "."))),
+    environment["T3CODE_INSTALL_BIN_DIR"]?.trim() ||
+      path.join(yield* HostProcess.HomeDirectory, ".local", "bin"),
+  ];
+  const candidates = [
+    ...(input.launchedAs === undefined ? [] : [input.launchedAs]),
+    ...directories.flatMap((directory) =>
+      launcherFiles(platform).map((name) => path.join(directory, name)),
+    ),
+    ...recorded.split(/\r?\n/),
+  ].filter((candidate) => path.isAbsolute(candidate));
+  const launchers: Array<string> = [];
+  for (const candidate of candidates) {
+    const launcher = yield* canonicalLauncherPath(candidate);
+    if (launchers.some((found) => same(found, launcher))) continue;
+    if (!(yield* ownsLauncher({ launcher, baseDir: input.baseDir }))) continue;
+    if (running !== undefined) {
+      const target = yield* launcherTarget(launcher);
+      if (target === undefined || !same(target, running)) continue;
       // Like the shell, pass over a script nobody can execute.
-      const info = yield* fs.stat(script).pipe(Effect.option);
-      if (Option.isNone(info) || (info.value.mode & 0o111) === 0) continue;
-      const target = yield* readPosixLauncherTarget(script);
-      if (target !== undefined && (yield* realPath(target)) === executable) launchers.push(script);
+      const info = yield* fs.stat(launcher).pipe(Effect.option);
+      const runnable = Option.isSome(info) && (info.value.mode & 0o111) !== 0;
+      if (!windows && !runnable && (yield* readLinkText(fs, launcher)) === undefined) continue;
     }
-    return launchers;
-  },
-);
+    launchers.push(launcher);
+  }
+  return launchers;
+});
 
-/** The first of {@link findPosixLaunchers}: the launcher a user most likely ran. */
-export const findPosixLauncher = (input: {
-  readonly launchedAs: string;
-  readonly versionsDir: string;
-}) => findPosixLaunchers(input).pipe(Effect.map((launchers) => launchers[0]));
-
-/** Writes {@link posixLauncherScript} at `launcher` in one rename, replacing a legacy symlink rather than writing through it. */
-export const writePosixLauncher = Effect.fn("cloud.pinned_runtime.write_posix_launcher")(
-  function* (input: {
-    readonly launcher: string;
-    readonly executable: string;
-    /** Fail instead of replacing a file that is there, even one created after the caller looked. */
-    readonly exclusive: boolean;
-  }) {
-    const fs = yield* FileSystem.FileSystem;
+/** The launcher a user most likely ran to start `launchedAs`. */
+export const findPosixLauncher = Effect.fn("cloud.pinned_runtime.find_posix_launcher")(
+  function* (input: { readonly launchedAs: string; readonly versionsDir: string }) {
     const path = yield* Path.Path;
-    const staging = yield* fs.makeTempFileScoped({
-      directory: path.dirname(input.launcher),
-      prefix: ".t3-",
+    const [launcher] = yield* findLaunchers({
+      baseDir: path.dirname(path.dirname(input.versionsDir)),
+      launchedAs: input.launchedAs,
+      runBy: input.launchedAs,
     });
-    yield* fs.writeFileString(staging, posixLauncherScript(input.executable));
-    yield* fs.chmod(staging, 0o755);
-    yield* input.exclusive ? fs.link(staging, input.launcher) : fs.rename(staging, input.launcher);
+    return launcher;
   },
-  Effect.scoped,
 );
+
+/** A dangling link takes the spot too. */
+const isFree = Effect.fn("cloud.pinned_runtime.is_free")(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return !(yield* fs.exists(file)) && (yield* readLinkText(fs, file)) === undefined;
+});
+
+/** Puts a whole file or link at `file` in one step, so a failure never leaves part of one there. */
+const publishEntry = Effect.fn("cloud.pinned_runtime.publish_entry")(function* (input: {
+  readonly file: string;
+  readonly write: (staging: string) => Effect.Effect<void, PlatformError.PlatformError>;
+  /** Fail instead of replacing a file that is there, even one created after the caller looked. */
+  readonly exclusive: boolean;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fs.makeTempDirectoryScoped({
+    directory: path.dirname(input.file),
+    prefix: ".t3-",
+  });
+  const staging = path.join(directory, path.basename(input.file));
+  yield* input.write(staging);
+  yield* input.exclusive ? fs.link(staging, input.file) : fs.rename(staging, input.file);
+}, Effect.scoped);
+
+export class LauncherSetupError extends Schema.TaggedError<LauncherSetupError>()(
+  "LauncherSetupError",
+  { reason: Schema.String, cause: Schema.optional(Schema.Defect()) },
+) {
+  override get message(): string {
+    return this.reason;
+  }
+}
+
+export interface CommandSetup {
+  /** The managed launcher. */
+  readonly launcher: string;
+  /** Its name. `t3` only while something else holds {@link MANAGED_COMMAND}. */
+  readonly command: (typeof LAUNCHER_NAMES)[number];
+  /** For the person, when the command stays `t3`. */
+  readonly notice: string | undefined;
+  /** Whether it was not there before; a shell may still remember another command by its name. */
+  readonly created: boolean;
+  /** Links not made: another command has the name, or the link could not be written. */
+  readonly skipped: ReadonlyArray<{
+    readonly command: string;
+    readonly file: string;
+    readonly taken: boolean;
+  }>;
+}
+
+/**
+ * Points this home's {@link MANAGED_COMMAND} in `binDir` at `executable` and links the other names
+ * to it. A `t3` that an older install managed becomes a link; anything else already there stays.
+ * While something else holds {@link MANAGED_COMMAND}, such a `t3` stays the launcher and is the only
+ * entry changed, so that install keeps updating.
+ */
+export const setUpCommands = Effect.fn("cloud.pinned_runtime.set_up_commands")(function* (input: {
+  readonly baseDir: string;
+  readonly binDir: string;
+  readonly executable: string;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  const windows = platform === "win32";
+  const failed = (reason: string) => (cause: unknown) => new LauncherSetupError({ reason, cause });
+  const inBin = (command: string) => path.join(input.binDir, commandFile(platform, command));
+  const owned = (launcher: string) =>
+    ownsLauncher({ launcher, baseDir: input.baseDir, desktop: true });
+
+  const managed = inBin(MANAGED_COMMAND);
+  const created = yield* isFree(managed).pipe(
+    Effect.mapError(failed(`Could not check ${managed}.`)),
+  );
+  const taken = !created && !(yield* owned(managed));
+  const command = taken ? "t3" : MANAGED_COMMAND;
+  const launcher = inBin(command);
+  // The desktop app's own t3 is no earlier install, so it does not count here.
+  if (taken && !(yield* ownsLauncher({ launcher, baseDir: input.baseDir }))) {
+    return yield* new LauncherSetupError({
+      reason: `Another ${MANAGED_COMMAND} is already at ${managed}, so no command was changed. Set T3CODE_INSTALL_BIN_DIR to another folder and run this again, or run ${input.executable} directly.`,
+    });
+  }
+  // Recorded first: pruning keeps what a recorded launcher points at, and a background service
+  // cannot see binDir otherwise.
+  yield* recordPinnedRuntimeLauncher({
+    baseDir: input.baseDir,
+    launcher: yield* canonicalLauncherPath(launcher),
+  }).pipe(
+    Effect.mapError(
+      failed(
+        `Could not write ${path.join(input.baseDir, PINNED_RUNTIME_DIR, PINNED_RUNTIME_LAUNCHERS_FILE)}, so no command was changed.`,
+      ),
+    ),
+  );
+  yield* publishEntry({
+    file: launcher,
+    exclusive: created,
+    write: (staging) =>
+      fs
+        .writeFileString(
+          staging,
+          windows ? `@echo off\r\n"${input.executable}" %*` : posixLauncherScript(input.executable),
+        )
+        .pipe(Effect.andThen(windows ? Effect.void : fs.chmod(staging, 0o755))),
+  }).pipe(Effect.mapError(failed(`Could not write ${launcher}.`)));
+
+  const skipped: Array<CommandSetup["skipped"][number]> = [];
+  if (taken) {
+    const notice = `The ${MANAGED_COMMAND} at ${managed} belongs to something else, so this install's command stays ${command}, at ${launcher}.`;
+    return { launcher, command, notice, created, skipped } satisfies CommandSetup;
+  }
+  for (const command of COMMAND_LINK_NAMES) {
+    const file = inBin(command);
+    if (yield* isCommandLink(file)) continue;
+    const free = yield* isFree(file).pipe(Effect.orElseSucceed(() => false));
+    if (!free && !(command === "t3" && (yield* owned(file)))) {
+      skipped.push({ command, file, taken: true });
+      continue;
+    }
+    const write = (target: string) =>
+      windows
+        ? fs.writeFileString(target, WINDOWS_COMMAND_LINK)
+        : fs.symlink(MANAGED_COMMAND, target);
+    // symlink() itself fails when something is there; hard-linking a symlink is not portable.
+    yield* (free && !windows ? write(file) : publishEntry({ file, exclusive: free, write })).pipe(
+      Effect.catch((cause) =>
+        Effect.logDebug("Could not link a command name", { file, cause }).pipe(
+          Effect.andThen(isFree(file).pipe(Effect.orElseSucceed(() => true))),
+          Effect.map((stillFree) => skipped.push({ command, file, taken: free && !stillFree })),
+        ),
+      ),
+    );
+  }
+  return { launcher, command, notice: undefined, created, skipped } satisfies CommandSetup;
+});
 
 /** Where the `t3` launchers written by the install scripts and `t3 update` point. */
 const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targets")(function* (
@@ -842,7 +1131,6 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
   const home = yield* HostProcess.HomeDirectory;
-  const launcherName = platform === "win32" ? "t3.cmd" : "t3";
   const launchersFile = path.join(baseDir, PINNED_RUNTIME_DIR, PINNED_RUNTIME_LAUNCHERS_FILE);
   const recorded = (yield* fs.readFileString(launchersFile).pipe(Effect.orElseSucceed(() => "")))
     .split(/\r?\n/)
@@ -852,7 +1140,7 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
     ...(environment["PATH"] ?? environment["Path"] ?? "").split(platform === "win32" ? ";" : ":"),
   ]
     .filter((directory) => path.isAbsolute(directory))
-    .map((directory) => path.join(directory, launcherName));
+    .flatMap((directory) => launcherFiles(platform).map((name) => path.join(directory, name)));
   const versionsDir = pinnedRuntimeVersionsDir(path, baseDir);
   const realVersionsDir = yield* fs
     .realPath(versionsDir)
@@ -897,14 +1185,14 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
       continue;
     }
     targets.push(target);
+    // The managed launcher beside it is the one to record.
+    if (yield* isCommandLink(launcher)) continue;
     if (inVersionsDir(target) && !recorded.includes(launcher) && !unrecorded.includes(launcher)) {
       unrecorded.push(launcher);
     }
   }
   if (unrecorded.length > 0) {
-    yield* fs
-      .writeFileString(launchersFile, launcherRecords(unrecorded), { flag: "a" })
-      .pipe(Effect.ignore);
+    yield* appendLauncherRecords(launchersFile, unrecorded).pipe(Effect.ignore);
   }
   return targets;
 });
@@ -1069,7 +1357,7 @@ const selectUnusedRuntimes = Effect.fn("cloud.pinned_runtime.select_unused")(fun
       Effect.andThen(fs.rename(versionDir, target)),
       Effect.andThen(Effect.sync(() => pruned.add(target))),
       Effect.catch((cause) =>
-        Effect.logWarning("Could not remove an unused t3 runtime.", { version, cause }),
+        Effect.logWarning("Could not remove an unused LibraOS Next runtime.", { version, cause }),
       ),
     );
   }
@@ -1105,7 +1393,7 @@ export const prunePinnedRuntimes = Effect.fn("cloud.pinned_runtime.prune")(funct
         }),
       ),
       Effect.catch((cause) =>
-        Effect.logWarning("Could not remove an unused t3 runtime.", { target, cause }),
+        Effect.logWarning("Could not remove an unused LibraOS Next runtime.", { target, cause }),
       ),
     );
   }

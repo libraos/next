@@ -37,7 +37,7 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   const reason = result.status === "blocked" ? result.reason : "";
   expect(reason).toMatch(new RegExp(`\\b${launcherProtocol}\\b`));
   expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
-  expect(reason).toContain("install t3@9.8.7 exactly");
+  expect(reason).toContain("install LibraOS Next 9.8.7 exactly");
   expect(reason).toContain("~/.local/bin/t3 service install");
   expect(reason).toContain("lnext --version");
   expect(reason).toContain("which -a t3");
@@ -126,7 +126,7 @@ it.each([
       nextLauncherVersion: "0.1.17-nightly.20261217.6347",
       restartCommand: "t3 service restart --base-dir /home/me/.t3",
     },
-    "The running t3@0.1.17-nightly.20261217.6347 service launcher cannot update safely.",
+    "The running LibraOS Next 0.1.17-nightly.20261217.6347 service launcher cannot update safely.",
     true,
   ],
   [

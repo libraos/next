@@ -5,14 +5,20 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Command from "effect/cli/Command";
 import * as TestClock from "effect/testing/TestClock";
+import * as TestConsole from "effect/testing/TestConsole";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
-import { installCli, offerCliInstall } from "./install.ts";
+import { installCli, installCommand, offerCliInstall } from "./install.ts";
 
 const VERSION = packageJson.version;
+
+const skippedNames = (result: Effect.Success<ReturnType<typeof installCli>>) =>
+  result.skipped.map(({ command }) => command);
 
 /** A standalone runtime in a temp T3 home, started by the npm launcher from an npx cache. */
 const setup = Effect.gen(function* () {
@@ -47,7 +53,177 @@ const setup = Effect.gen(function* () {
   return { root, npmPackage, runtimeDir, executable, link: path.join(binDir, "t3"), provide };
 });
 
-it.layer(NodeServices.layer)("t3 install", (it) => {
+const LINK_NAMES = ["lnext", "libraos-next", "t3"];
+const WINDOWS_LINK = '@echo off\r\n"%~dp0libraos.cmd" %*';
+
+/** What the install writes on `platform`, as a test expects it. */
+const expected = (platform: "linux" | "win32", runtimeDir: string, binDir: string) => {
+  const windows = platform === "win32";
+  return {
+    older: `${runtimeDir}/versions/0.0.1/${windows ? "t3.exe" : "t3"}`,
+    script: (target: string) =>
+      windows ? `@echo off\r\n"${target}" %*` : posixLauncherScript(target),
+    file: (name: string) => `${binDir}/${name}${windows ? ".cmd" : ""}`,
+    /** The text of the entry itself, never of what it leads to. */
+    linkText: Effect.fn(function* (file: string) {
+      const fs = yield* FileSystem.FileSystem;
+      return yield* windows ? fs.readFileString(file) : fs.readLink(file);
+    }),
+    link: windows ? WINDOWS_LINK : "libraos",
+  };
+};
+const platforms = [{ platform: "linux" as const }, { platform: "win32" as const }];
+
+it.layer(NodeServices.layer)("libraos install", (it) => {
+  it.effect.each(
+    platforms.flatMap(({ platform }) =>
+      ["nothing", "a managed t3"].map((before) => ({ platform, before })),
+    ),
+  )("leaves one launcher and three links to it after $before on $platform", (input) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { runtimeDir, executable, link, provide } = yield* setup;
+      const binDir = path.dirname(link);
+      const on = expected(input.platform, runtimeDir, binDir);
+      yield* fs.makeDirectory(binDir, { recursive: true });
+      if (input.before === "a managed t3") {
+        yield* fs.writeFileString(on.file("t3"), on.script(on.older));
+      }
+      const report = provide(
+        Command.runWith(installCommand, { version: VERSION })([]).pipe(
+          Effect.andThen(TestConsole.logLines),
+          Effect.map((lines) => lines.join("\n")),
+          Effect.provide(Layer.fresh(TestConsole.layer)),
+          Effect.provideService(HostProcess.Platform, input.platform),
+        ),
+        { PATH: binDir },
+      );
+      const output = yield* report;
+      assert.deepStrictEqual(
+        (yield* fs.readDirectory(binDir)).toSorted(),
+        ["libraos", ...LINK_NAMES].map((name) => path.basename(on.file(name))).toSorted(),
+      );
+      assert.equal(yield* fs.readFileString(on.file("libraos")), on.script(executable));
+      for (const name of LINK_NAMES) assert.equal(yield* on.linkText(on.file(name)), on.link);
+      // The calling shell may remember another libraos, so a new one is named in full.
+      assert.include(output, `Run ${on.file("libraos")} to get started`);
+      assert.notInclude(output, "Skipped");
+      assert.notInclude(output, "T3 Code");
+      assert.include(yield* report, "Run `libraos` to get started.");
+    }),
+  );
+
+  it.effect.each(platforms)(
+    "leaves a person's own names alone on $platform, whatever they run",
+    ({ platform }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { root, runtimeDir, executable, link, provide } = yield* setup;
+        const on = expected(platform, runtimeDir, path.dirname(link));
+        yield* fs.makeDirectory(path.dirname(link), { recursive: true });
+        const wrapper = path.join(root, "wrapper");
+        yield* fs.writeFileString(wrapper, on.script(on.older));
+        yield* fs.symlink(on.older, on.file("lnext"));
+        yield* fs.writeFileString(on.file("libraos-next"), on.script(on.older));
+        yield* fs.symlink(wrapper, on.file("t3"));
+
+        const result = yield* provide(
+          installCli().pipe(Effect.provideService(HostProcess.Platform, platform)),
+        );
+        assert.deepStrictEqual(skippedNames(result), LINK_NAMES);
+        assert.equal(yield* fs.readLink(on.file("lnext")), on.older);
+        assert.equal(yield* fs.readFileString(on.file("libraos-next")), on.script(on.older));
+        assert.equal(yield* fs.readLink(on.file("t3")), wrapper);
+        assert.equal(yield* fs.readFileString(wrapper), on.script(on.older));
+        assert.isFalse(yield* fs.exists(on.older));
+        assert.equal(yield* fs.readFileString(on.file("libraos")), on.script(executable));
+      }),
+  );
+
+  it.effect.each(platforms)(
+    "changes nothing on $platform when libraos is taken or cannot be recorded",
+    ({ platform }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { root, runtimeDir, executable, link, provide } = yield* setup;
+        const binDir = path.dirname(link);
+        const on = expected(platform, runtimeDir, binDir);
+        const libraos = on.file("libraos");
+        yield* fs.makeDirectory(binDir, { recursive: true });
+        // The desktop app's own t3 is no earlier standalone install.
+        const desktop = on.script(path.join(root, ".t3", "bin", path.basename(on.file("t3"))));
+        yield* fs.writeFileString(on.file("t3"), desktop);
+        const refused = provide(
+          installCli().pipe(Effect.provideService(HostProcess.Platform, platform)),
+        ).pipe(
+          Effect.flip,
+          Effect.map((error) => error.message),
+        );
+        for (const contents of ["mine\n", `${on.script(on.older)}\nrem mine\n`]) {
+          yield* fs.writeFileString(libraos, contents);
+          const message = yield* refused;
+          assert.include(message, `Another libraos is already at ${libraos}`);
+          assert.include(message, "T3CODE_INSTALL_BIN_DIR");
+          assert.include(message, executable);
+          assert.notMatch(message, /remove/i);
+          assert.equal(yield* fs.readFileString(libraos), contents);
+        }
+        // The install never writes libraos as a link, so even one into this home is a person's own.
+        yield* fs.remove(libraos);
+        yield* fs.symlink(on.older, libraos);
+        assert.include(yield* refused, `Another libraos is already at ${libraos}`);
+        assert.equal(yield* fs.readLink(libraos), on.older);
+
+        yield* fs.remove(libraos);
+        yield* fs.makeDirectory(path.join(runtimeDir, "launchers"));
+        assert.include(yield* refused, "no command was changed");
+        assert.deepStrictEqual(yield* fs.readDirectory(binDir), [path.basename(on.file("t3"))]);
+        assert.equal(yield* fs.readFileString(on.file("t3")), desktop);
+      }),
+  );
+
+  it.effect.each(platforms)(
+    "keeps a managed t3 on $platform while libraos is taken, then moves to libraos",
+    ({ platform }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { runtimeDir, executable, link, provide } = yield* setup;
+        const binDir = path.dirname(link);
+        const on = expected(platform, runtimeDir, binDir);
+        const [libraos, t3] = [on.file("libraos"), on.file("t3")];
+        yield* fs.makeDirectory(binDir, { recursive: true });
+        yield* fs.writeFileString(t3, on.script(on.older));
+        yield* fs.writeFileString(libraos, "mine\n", { mode: 0o755 });
+        const report = provide(
+          Command.runWith(installCommand, { version: VERSION })([]).pipe(
+            Effect.andThen(TestConsole.logLines),
+            Effect.map((lines) => lines.join("\n")),
+            Effect.provide(Layer.fresh(TestConsole.layer)),
+            Effect.provideService(HostProcess.Platform, platform),
+          ),
+          { PATH: binDir },
+        );
+        const output = yield* report;
+        assert.include(
+          output,
+          `The libraos at ${libraos} belongs to something else, so this install's command stays t3, at ${t3}.`,
+        );
+        assert.include(output, "Run `t3` to get started.");
+        assert.equal(yield* fs.readFileString(libraos), "mine\n");
+        assert.equal(yield* fs.readFileString(t3), on.script(executable));
+        assert.lengthOf(yield* fs.readDirectory(binDir), 2);
+
+        yield* fs.remove(libraos);
+        assert.notInclude(yield* report, "belongs to something else");
+        assert.equal(yield* fs.readFileString(libraos), on.script(executable));
+        for (const name of LINK_NAMES) assert.equal(yield* on.linkText(on.file(name)), on.link);
+      }),
+  );
+
   it.effect("installs the running runtime, records it, and never replaces another t3", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -69,18 +245,18 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       yield* fs.symlink(path.join(alias, "runtime/versions", VERSION, "t3"), link);
       const onPath = yield* provide(installCli(), { PATH: `/usr/bin:${path.join(root, "bin")}/` });
       assert.isTrue(onPath.onPath);
-      // Another t3 earlier on PATH still runs first, so `t3` would not run this one.
+      // Another libraos earlier on PATH still runs first, so `libraos` would not run this one.
       const binDir = path.join(root, "bin");
       const otherBin = path.join(root, "other-bin");
       yield* fs.makeDirectory(otherBin);
-      yield* fs.writeFileString(path.join(otherBin, "t3"), "", { mode: 0o755 });
+      yield* fs.writeFileString(path.join(otherBin, "libraos"), "", { mode: 0o755 });
       const installIn = (cwd: string, PATH: string) =>
         provide(installCli().pipe(Effect.provideService(HostProcess.WorkingDirectory, cwd)), {
           PATH,
         });
       const assertShadowed = (result: Effect.Success<ReturnType<typeof installCli>>) => {
         assert.isFalse(result.onPath);
-        assert.equal(result.shadowedBy, path.join(otherBin, "t3"));
+        assert.equal(result.shadowedBy, path.join(otherBin, "libraos"));
         assert.isUndefined(result.pathCommand);
       };
       assertShadowed(yield* provide(installCli(), { PATH: `${otherBin}:${binDir}` }));
@@ -100,27 +276,26 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
         assert.isUndefined(installedOnPath.shadowedBy);
       }
       yield* fs.remove(alias);
-      yield* fs.remove(path.join(otherBin, "t3"));
-      yield* fs.makeDirectory(path.join(otherBin, "t3"));
+      yield* fs.remove(path.join(otherBin, "libraos"));
+      yield* fs.makeDirectory(path.join(otherBin, "libraos"));
       const directory = yield* provide(installCli(), {
         PATH: `${otherBin}:${path.join(root, "bin")}`,
       });
       assert.isTrue(directory.onPath);
       assert.isUndefined(directory.shadowedBy);
       const recorded = yield* fs.readFileString(path.join(runtimeDir, "launchers"));
-      assert.equal(recorded, `\n${yield* fs.realPath(path.join(root, "bin"))}/t3\n`);
+      const realBin = yield* fs.realPath(path.join(root, "bin"));
+      assert.equal(recorded, `${realBin}/libraos\n`);
 
       yield* fs.remove(link);
       yield* fs.writeFileString(link, "#!/bin/sh\n");
-      const error = yield* provide(installCli()).pipe(Effect.flip);
-      assert.include(error.message, "Another t3 is already at");
+      assert.deepStrictEqual(skippedNames(yield* provide(installCli())), ["t3"]);
       assert.equal(yield* fs.readFileString(link), "#!/bin/sh\n");
 
       // Only `<version>/t3` is ours, not another program inside a version.
       yield* fs.remove(link);
       yield* fs.symlink(path.join(runtimeDir, "versions/0.0.1/node"), link);
-      const sibling = yield* provide(installCli()).pipe(Effect.flip);
-      assert.include(sibling.message, "Another t3 is already at");
+      assert.deepStrictEqual(skippedNames(yield* provide(installCli())), ["t3"]);
       // This home's desktop launcher is replaced, as install.sh does.
       yield* fs.remove(link);
       yield* fs.symlink(path.join(root, ".t3/bin/t3"), link);
@@ -144,40 +319,46 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       assert.equal(yield* fs.readFileString(link), posixLauncherScript(executable));
 
       // An empty spot is created exclusively: a file that appears first is kept.
-      yield* fs.remove(link);
+      const launcher = path.join(binDir, "libraos");
+      const raced = "#!/bin/sh\necho raced\n";
+      const race = (to: string) => fs.writeFileString(to, raced);
       const racing = installCli().pipe(
         Effect.provideService(FileSystem.FileSystem, {
           ...fs,
-          link: (from, to) =>
-            fs
-              .writeFileString(to, "#!/bin/sh\necho raced\n")
-              .pipe(Effect.andThen(fs.link(from, to))),
+          link: (from, to) => race(to).pipe(Effect.andThen(fs.link(from, to))),
+          symlink: (from, to) => race(to).pipe(Effect.andThen(fs.symlink(from, to))),
         }),
       );
+      yield* fs.remove(link);
+      assert.deepStrictEqual(skippedNames(yield* provide(racing)), ["t3"]);
+      assert.equal(yield* fs.readFileString(link), raced);
+      yield* fs.remove(launcher);
       assert.include((yield* provide(racing).pipe(Effect.flip)).message, "Could not write");
-      assert.equal(yield* fs.readFileString(link), "#!/bin/sh\necho raced\n");
+      assert.equal(yield* fs.readFileString(launcher), raced);
+      yield* fs.remove(launcher);
       yield* fs.remove(link);
 
-      // Windows writes a t3.cmd: only over its own, and only for paths cmd can run.
+      // Windows writes a libraos.cmd: only over its own, and only for paths cmd can run.
       const shim = path.join(root, "bin", "t3.cmd");
       const windows = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         provide(effect.pipe(Effect.provideService(HostProcess.Platform, "win32")));
       const desktopShim =
         '@echo off\r\nrem Written by T3 Code\r\n"C:\\T3 Code\\T3 Code.exe" "x" %*\r\n';
       yield* fs.writeFileString(shim, desktopShim);
-      const foreignShim = yield* windows(installCli()).pipe(Effect.flip);
-      assert.include(foreignShim.message, "Another t3 is already at");
+      assert.deepStrictEqual(skippedNames(yield* windows(installCli())), ["t3"]);
+      const managed = path.join(root, "bin", "libraos.cmd");
+      assert.equal(yield* fs.readFileString(managed), `@echo off\r\n"${executable}" %*`);
       assert.equal(yield* fs.readFileString(shim), desktopShim);
       // A user's wrapper that also runs a managed t3.exe is still theirs.
       const wrapper = `@echo off\r\nset FOO=1\r\n"${path.join(runtimeDir, "versions/0.0.1/t3.exe")}" %*`;
       yield* fs.writeFileString(shim, wrapper);
-      yield* windows(installCli()).pipe(Effect.flip);
+      assert.deepStrictEqual(skippedNames(yield* windows(installCli())), ["t3"]);
       assert.equal(yield* fs.readFileString(shim), wrapper);
       // A dangling symlink is not free; writing through it would land outside the bin folder.
       const elsewhere = path.join(root, "elsewhere.cmd");
       yield* fs.remove(shim);
       yield* fs.symlink(elsewhere, shim);
-      yield* windows(installCli()).pipe(Effect.flip);
+      assert.deepStrictEqual(skippedNames(yield* windows(installCli())), ["t3"]);
       assert.isFalse(yield* fs.exists(elsewhere));
       yield* fs.remove(shim);
       yield* fs.writeFileString(
@@ -185,7 +366,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
         `@echo off\r\n"${path.join(runtimeDir, "versions/0.0.1/t3.exe")}" %*`,
       );
       const windowsInstalled = yield* windows(installCli());
-      assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${executable}" %*`);
+      assert.equal(yield* fs.readFileString(shim), WINDOWS_LINK);
       // A PowerShell command for this window; the saved PATH is left to the user.
       assert.equal(windowsInstalled.pathCommand, `$env:Path += ';${path.join(root, "bin")}'`);
       // A shim written through a junctioned T3 home is still ours.
@@ -198,13 +379,13 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
         `@echo off\r\n"${path.join(junction, "runtime/versions/0.0.1/t3.exe")}" %*`,
       );
       yield* windows(installCli());
-      assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${executable}" %*`);
+      assert.equal(yield* fs.readFileString(shim), WINDOWS_LINK);
       // A junction to binDir on PATH is still this install; another t3 still shadows it.
       const binJunction = path.join(root, "bin-junction");
       yield* fs.symlink(path.join(root, "bin"), binJunction);
       const otherWinBin = path.join(root, "other-win-bin");
       yield* fs.makeDirectory(otherWinBin);
-      yield* fs.writeFileString(path.join(otherWinBin, "t3.exe"), "");
+      yield* fs.writeFileString(path.join(otherWinBin, "libraos.exe"), "");
       const windowsOnPath = (PATH: string) =>
         provide(installCli().pipe(Effect.provideService(HostProcess.Platform, "win32")), { PATH });
       const viaJunction = yield* windowsOnPath(`${binJunction};${otherWinBin}`);
@@ -216,7 +397,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
           Effect.provideService(FileSystem.FileSystem, {
             ...fs,
             realPath: (target) =>
-              target === path.join(binJunction, "t3.cmd")
+              target === path.join(binJunction, "libraos.cmd")
                 ? fs.realPath(target).pipe(Effect.map((real) => real.toUpperCase()))
                 : fs.realPath(target),
           }),
@@ -227,15 +408,15 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       assert.isUndefined(viaJunctionCased.shadowedBy);
       const shadowedWin = yield* windowsOnPath(`${otherWinBin};${binJunction}`);
       assert.isFalse(shadowedWin.onPath);
-      assert.equal(shadowedWin.shadowedBy, path.join(otherWinBin, "t3.exe"));
-      // A higher-precedence t3.exe in binDir (direct or junctioned) still shadows t3.cmd.
+      assert.equal(shadowedWin.shadowedBy, path.join(otherWinBin, "libraos.exe"));
+      // A higher-precedence libraos.exe in binDir (direct or junctioned) still shadows libraos.cmd.
       const directBinDir = path.join(root, "bin");
-      const sameDirExe = path.join(directBinDir, "t3.exe");
+      const sameDirExe = path.join(directBinDir, "libraos.exe");
       yield* fs.writeFileString(sameDirExe, "");
       for (const candidateDir of [binJunction, directBinDir]) {
         const shadowedSameDir = yield* windowsOnPath(`${candidateDir};${otherWinBin}`);
         assert.isFalse(shadowedSameDir.onPath);
-        assert.equal(shadowedSameDir.shadowedBy, path.join(candidateDir, "t3.exe"));
+        assert.equal(shadowedSameDir.shadowedBy, path.join(candidateDir, "libraos.exe"));
         const cmdFirst = yield* provide(
           installCli().pipe(Effect.provideService(HostProcess.Platform, "win32")),
           { PATH: `${candidateDir};${otherWinBin}`, PATHEXT: ".CMD;.EXE" },
@@ -324,8 +505,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
         for (const bad of rejected) {
           yield* fs.remove(link, { force: true });
           yield* fs.symlink(bad, link);
-          const error = yield* provide(installCli()).pipe(Effect.flip);
-          assert.include(error.message, "Another t3 is already at", bad);
+          assert.deepStrictEqual(skippedNames(yield* provide(installCli())), ["t3"], bad);
         }
 
         // A desktop launcher that is itself a link to a foreign binary is not ours.
@@ -333,8 +513,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
         yield* fs.symlink(path.join(outside, "t3"), path.join(root, ".t3/bin/t3"));
         yield* fs.remove(link);
         yield* fs.symlink(desktop, link);
-        const hijacked = yield* provide(installCli()).pipe(Effect.flip);
-        assert.include(hijacked.message, "Another t3 is already at");
+        assert.deepStrictEqual(skippedNames(yield* provide(installCli())), ["t3"]);
       }),
   );
 
@@ -434,7 +613,8 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       const declined = path.join(runtimeDir, "install-prompt-declined");
       yield* fs.remove(link);
       yield* fs.remove(path.join(runtimeDir, "launchers"));
-      yield* fs.writeFileString(link, "#!/bin/sh\necho mine\n");
+      const all = ["libraos", ...LINK_NAMES].map((name) => path.join(path.dirname(link), name));
+      for (const launcher of all) yield* fs.writeFileString(launcher, "#!/bin/sh\necho mine\n");
       asked = 0;
       assert.isTrue(yield* offer(true));
       assert.equal(yield* fs.readFileString(link), "#!/bin/sh\necho mine\n");
@@ -446,7 +626,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       assert.equal(asked, 1);
 
       yield* fs.remove(declined);
-      yield* fs.remove(link);
+      for (const launcher of all) yield* fs.remove(launcher);
       const waiting = yield* Deferred.make<void>();
       const unanswered = yield* offer(
         Effect.andThen(Deferred.succeed(waiting, undefined), Effect.never),
