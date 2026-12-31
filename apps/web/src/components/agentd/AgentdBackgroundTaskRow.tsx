@@ -140,14 +140,25 @@ function useUsdFormat() {
 function FinishedLocalTaskDetails({ task }: { readonly task: AgentdTask }) {
   const usd = useUsdFormat();
   const amountsHidden = useAmountsHidden();
+  const costUsd = task.costUsd ?? task.planCostUsd ?? null;
   return (
     <>
       <TaskDetail label={<T>Branch</T>}>
         {task.branch ? <TaskBranch branch={task.branch} /> : <T>Unavailable</T>}
       </TaskDetail>
       {amountsHidden ? null : (
-        <TaskDetail label={task.costEstimate ? <T>Estimated cost</T> : <T>Cost</T>}>
-          {task.costUsd === null ? <T>Unavailable</T> : usd.format(task.costUsd)}
+        <TaskDetail
+          label={
+            task.planCostUsd !== undefined ? (
+              <T>Plan total</T>
+            ) : task.costEstimate ? (
+              <T>Estimated cost</T>
+            ) : (
+              <T>Cost</T>
+            )
+          }
+        >
+          {costUsd === null ? <T>Unavailable</T> : usd.format(costUsd)}
         </TaskDetail>
       )}
     </>
@@ -183,7 +194,7 @@ function TaskBudgetBar(props: {
   const use = agentdTaskBudgetUse({
     budget: task.budget,
     elapsedMs,
-    costUsd: task.costUsd,
+    costUsd: task.costUsd ?? task.planCostUsd ?? null,
     finished,
     state: task.state,
     verdict: task.verdict,
@@ -277,7 +288,10 @@ function TaskBudgetDetails(props: {
 
 function FinishedTaskDetails({ task }: { readonly task: AgentdTask }) {
   const resolve = useMessages();
-  const check = finishedAgentdTaskCheck(task.state, task.verdict, resolve);
+  const check =
+    task.planTasks === undefined
+      ? finishedAgentdTaskCheck(task.state, task.verdict, resolve)
+      : null;
   return (
     <div className="space-y-2 wrap-anywhere select-text">
       {check ? (
@@ -735,7 +749,12 @@ export function AgentdBackgroundTaskRow(props: {
           ) : (
             <span className="font-medium text-foreground">
               {finished
-                ? finishedAgentdTaskLabel(row.state, task?.verdict ?? null, resolve)
+                ? finishedAgentdTaskLabel(
+                    row.state,
+                    task?.verdict ?? null,
+                    resolve,
+                    task?.planTasks !== undefined,
+                  )
                 : parked || approvals.length > 0
                   ? resolve(msg("Waiting for a person"))
                   : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}

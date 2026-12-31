@@ -342,11 +342,14 @@ export function finishedAgentdTaskLabel(
   state: string,
   verdict: Pick<AgentdTaskVerdict, "verdict" | "check"> | null,
   resolve: MessageResolver = m,
+  /** A plan's root: its tasks have the checks, it runs none. */
+  plan = false,
 ): string {
   if (state === "cancelled") return resolve(msg({ context: "result of background work" })`Stopped`);
   if (isFailedAgentdTask(state, verdict)) {
     return resolve(msg({ context: "result of background work" })`Failed`);
   }
+  if (plan) return resolve(msg({ context: "result of background work" })`Finished`);
   if (verdict?.verdict === "verified") {
     return resolve(msg({ context: "result of background work" })`Verified`);
   }

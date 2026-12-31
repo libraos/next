@@ -391,6 +391,37 @@ function requiredParkAction(reason: string): AgentdTask["parkAction"] {
   return undefined;
 }
 
+/**
+ * What this handoff itself cost. Engine's table covers its whole group (a plan's root and every
+ * task), so with more than one job only the lines of its own attempts count.
+ */
+function ownCost(show: AgentdHandoffShowJson): number | null {
+  const cost = show.cost;
+  const total = cost?.total?.usd ?? null;
+  const sections = [cost?.inference?.items, cost?.worker?.items, cost?.workspace?.items];
+  if ((cost?.jobs ?? 1) <= 1 || sections.every((items) => items == null)) return total;
+  const priced = sections
+    .flatMap((items) => items ?? [])
+    .flatMap(({ job, usd }) => (job === show.id && usd != null ? [usd] : []));
+  return priced.length === 0 ? null : priced.reduce((sum, usd) => sum + usd, 0);
+}
+
+/** A plan's root does no work of its own: it holds the plan's tasks and what they cost together. */
+function planFields(
+  show: AgentdHandoffShowJson,
+  costUsd: number | null,
+): Pick<AgentdTask, "planId" | "planTasks" | "planCostUsd"> {
+  const planId = nonEmpty(show.plan_root);
+  if (planId !== null) return { planId };
+  const tasks = show.children ?? [];
+  if (tasks.length === 0 || costUsd !== null || nonEmpty(show.worker_tool) !== null) return {};
+  const total = show.cost?.total?.usd ?? null;
+  return {
+    planTasks: tasks,
+    ...(total === null || tasks.length < 2 ? {} : { planCostUsd: total }),
+  };
+}
+
 export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): AgentdTask {
   const goal = show.body?.goal ?? "";
   const verdict = show.verdict ?? null;
@@ -402,8 +433,8 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   );
   // Results are oldest first: an earlier failure past a later "not run" is a superseded attempt.
   const lastCheck = nonEmpty(show.results?.at(-1)?.check_result);
-  const total = show.cost?.total ?? null;
   const a2aState = nonEmpty(show.a2a_state);
+  const costUsd = ownCost(show);
   const cloudState = nonEmpty(show.cloud?.state) ?? nonEmpty(show.cloud_state);
   const modelAccess = nonEmpty(show.body?.model_access);
   const cloudMessages = [show.cloud?.reason, show.cloud?.result, show.cloud?.note, show.parked];
@@ -489,8 +520,9 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
             delivery: verdict.delivery ?? null,
             next: verdict.next ?? null,
           },
-    costUsd: total?.usd ?? null,
-    costEstimate: total?.estimate === true,
+    costUsd,
+    costEstimate: show.cost?.total?.estimate === true,
+    ...planFields(show, costUsd),
     budget: nonEmpty(show.budget),
     budgetState: nonEmpty(show.budget_state),
     ...(nonEmpty(show.takeover) === null ? {} : { takenOver: true }),

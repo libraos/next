@@ -25,6 +25,7 @@ import { useShowRefusedTask } from "./useShowRefusedTask";
 
 const state = vi.hoisted(() => ({
   row: null as AgentdTaskRow | null,
+  siblings: [] as AgentdTaskRow[],
   task: null as AgentdTask | null,
   live: null as AgentdTask | null,
   progress: null as AgentdTaskProgress | null,
@@ -66,7 +67,7 @@ vi.mock("../../lib/agentdState", async () => {
       pullTaskBranch: { permissionAtom: () => allowed },
       recheckTask: { permissionAtom: () => allowed },
     },
-    useAgentdTasks: () => ({ data: state.row === null ? [] : [state.row] }),
+    useAgentdTasks: () => ({ data: state.row === null ? [] : [state.row, ...state.siblings] }),
     useAgentdWorkspaces: () => ({ data: null, refresh: () => {} }),
     useAgentdTask: () => ({ data: state.task, refresh: state.refreshTask }),
     useAgentdLiveTask: (id: string | null) => {
@@ -917,4 +918,65 @@ it.each([
     await expect.poll(() => document.activeElement?.getAttribute("data-agentd-task")).toBe(card);
   else
     await vi.waitFor(() => expect(screen.router?.state.location.hash).toBe(`agentd-task-${row}`));
+});
+
+it("shows a plan's task with its own cost, and the plan's total on its root only", async () => {
+  state.route = null;
+  state.row = row({ runsOn: "local", cloudState: null, cloudUsd: null });
+  state.task = task({ runsOn: "local", costUsd: 0.12, planId: "hof-0000000001" });
+  {
+    await using screen = await show({ id: ID, placement: "local" });
+    await expect.element(screen.getByText("US$0.12")).toBeVisible();
+    await expect.element(screen.getByText(/Plan total/)).not.toBeInTheDocument();
+  }
+
+  state.row = row({ state: "done", runsOn: "local", cloudState: null, workerRunning: false });
+  state.task = task({
+    state: "done",
+    runsOn: "local",
+    costUsd: null,
+    planTasks: ["hof-0000000002", "hof-0000000003"],
+    planCostUsd: 0.37,
+    verdict: { verdict: "needs work", check: "no check ran", delivery: null, next: null },
+  });
+  state.row = { ...state.row, cloudUsd: null };
+  await using screen = await show({ id: ID, placement: "local" });
+  await expect.element(screen.getByText("Plan total US$0.37")).toBeVisible();
+  await expect.element(screen.getByText("Finished")).toBeVisible();
+  await expect.element(screen.getByText(/no check ran/)).not.toBeInTheDocument();
+});
+
+it("reads a plan's total again when one of its tasks moves", async () => {
+  state.route = null;
+  const child = { ...row({ runsOn: "local" }), id: "hof-0000000002" as AgentdTaskRow["id"] };
+  state.row = row({ runsOn: "local", cloudState: null, cloudUsd: null });
+  state.siblings = [child];
+  state.task = task({ runsOn: "local", costUsd: null, planTasks: [child.id], planCostUsd: 0.1 });
+  state.refreshTask.mockClear();
+  await using screen = await show({ id: ID, placement: "local" });
+  expect(state.refreshTask).not.toHaveBeenCalled();
+  state.siblings = [{ ...child, state: "done" }];
+  await screen.rerender(
+    <RegistryProvider>
+      <ThreadTaskCard threadRef={threadRef} offer={{ id: ID, placement: "local" }} canOperate />
+      <ConfirmDialogHost />
+    </RegistryProvider>,
+  );
+  await expect.poll(() => state.refreshTask.mock.calls.length).toBe(1);
+  state.siblings = [];
+});
+
+it("reads an ended task's cost again until Engine has priced its last request", async () => {
+  using _timers = fakeTimers();
+  state.route = null;
+  state.row = row({ state: "done", runsOn: "local", cloudState: null, workerRunning: false });
+  state.task = task({ state: "done", runsOn: "local" });
+  state.refreshTask.mockClear();
+  await using _screen = await show({ id: ID, placement: "local" });
+  await vi.advanceTimersByTimeAsync(9_000);
+  expect(state.refreshTask).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(state.refreshTask).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(80_000);
+  expect(state.refreshTask).toHaveBeenCalledTimes(2);
 });

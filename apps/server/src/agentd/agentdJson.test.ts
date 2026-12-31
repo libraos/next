@@ -422,3 +422,47 @@ describe("a task's check without Core's verdict", () => {
     expect(show([{ check_result: "failed: exit 1" }], "offered")).toBeNull();
   });
 });
+
+describe("What a plan's task cost", () => {
+  // Engine answers a plan's root and each of its tasks with one table for the whole plan.
+  const cost = {
+    jobs: 5,
+    inference: {
+      items: [
+        { job: "hof-a1", usd: 0.1, kind: "execution" },
+        { job: "hof-b2", usd: 0.2, kind: "execution" },
+        { job: "hof-a1", usd: 0.05, kind: "execution" },
+      ],
+    },
+    worker: { items: [{ job: "hof-a1", usd: null, kind: "verification" }] },
+    total: { usd: 0.35, estimate: true },
+  };
+  const read = (show: Record<string, unknown>) =>
+    agentdTask(
+      decodeShow(JSON.stringify({ state: "done", title: "Add tags", cost, ...show })),
+      null,
+    );
+
+  it("is the sum of its own attempts, not the plan's total", () => {
+    const task = read({ id: "hof-a1", plan_root: "hof-root", worker_tool: "claude" });
+    expect(task.costUsd).toBeCloseTo(0.15);
+    expect(task.planId).toBe("hof-root");
+    expect(task.planCostUsd).toBeUndefined();
+  });
+
+  it("is unknown for a task with no priced attempt yet", () => {
+    expect(read({ id: "hof-c3", plan_root: "hof-root" }).costUsd).toBeNull();
+  });
+
+  it("is the plan's total on its root only, under its own name", () => {
+    const root = read({ id: "hof-root", children: ["hof-a1", "hof-b2", "hof-c3"] });
+    expect(root.costUsd).toBeNull();
+    expect(root.planCostUsd).toBe(0.35);
+    expect(root.planTasks).toEqual(["hof-a1", "hof-b2", "hof-c3"]);
+  });
+
+  it("stays the total for a task on its own, or from an Engine without the lines", () => {
+    expect(read({ id: "hof-a1", cost: { ...cost, jobs: 1 } }).costUsd).toBe(0.35);
+    expect(read({ id: "hof-a1", cost: { total: { usd: 0.35 } } }).costUsd).toBe(0.35);
+  });
+});

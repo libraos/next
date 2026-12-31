@@ -85,6 +85,8 @@ const NO_WAITS: NonNullable<ThreadStructure["thread"]["agentdTaskWaits"]> = [];
 const selectWaitingTasks = (structure: ThreadStructure | null) =>
   structure === null ? null : (structure.thread.agentdTaskWaits ?? NO_WAITS);
 
+const FINAL_COST_READS_MS = [10_000, 90_000];
+
 function money(amount: number) {
   return `US$${amount.toFixed(2)}`;
 }
@@ -103,7 +105,8 @@ export function ThreadTaskCard({
   const openBackgroundTask = useOpenBackgroundTask();
   const { environmentId } = threadRef;
   const id = offer.id as AgentdHandoffId;
-  const listed = useAgentdTasks(environmentId).data?.find((row) => row.id === id) ?? null;
+  const rows = useAgentdTasks(environmentId).data;
+  const listed = rows?.find((row) => row.id === id) ?? null;
   const { data: task, refresh } = useAgentdTask(id, environmentId);
   const status = listed ?? (task === null ? null : statusFromTask(task));
   const snapshot = JSON.stringify([
@@ -113,6 +116,8 @@ export function ThreadTaskCard({
     listed?.workerRunning,
     listed?.cloudState,
     listed?.cloudUsd,
+    // A plan's total moves with its tasks, not with its own row.
+    rows?.flatMap((row) => (task?.planTasks?.includes(row.id) ? [row.state, row.updated] : [])),
   ]);
   const lastSnapshot = useRef(snapshot);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- verdict, cost and branch are read from Engine again when its list says the task moved
@@ -121,6 +126,13 @@ export function ThreadTaskCard({
     lastSnapshot.current = snapshot;
     refresh();
   }, [lastSnapshot, refresh, snapshot]);
+  const closed = listed !== null && isFinishedAgentdTask(listed.state);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Engine prices a run's last request on a pass up to a minute after the task ends, and the list doesn't move for it
+  useEffect(() => {
+    if (!closed) return;
+    const timers = FINAL_COST_READS_MS.map((delay) => setTimeout(refresh, delay));
+    return () => timers.forEach(clearTimeout);
+  }, [refresh, closed]);
 
   const routing = useCloudRouting(environmentId);
   // Engine stamps `created` on the host; the tick is UTC without its zone.
@@ -190,6 +202,7 @@ export function ThreadTaskCard({
   const costUsd = amountsHidden
     ? null
     : (task?.cloud?.totalUsd ?? task?.costUsd ?? status?.cloudUsd ?? null);
+  const planCostUsd = amountsHidden ? null : (task?.planCostUsd ?? null);
   const cap = amountsHidden ? budgetWithoutDollars(task?.budget) : task?.budget;
   const startedAt = Date.parse(task?.started ?? status?.started ?? "");
   const title = task?.title || task?.goal || status?.title || gt`Task handed to a worker`;
@@ -244,7 +257,12 @@ export function ThreadTaskCard({
             {status === null || phase === "starting"
               ? gt`Starting…`
               : finished
-                ? finishedAgentdTaskLabel(status.state, task?.verdict ?? null, resolve)
+                ? finishedAgentdTaskLabel(
+                    status.state,
+                    task?.verdict ?? null,
+                    resolve,
+                    task?.planTasks !== undefined,
+                  )
                 : stopped
                   ? failedCheck === null
                     ? gt`Worker stopped`
@@ -264,7 +282,14 @@ export function ThreadTaskCard({
             <LiveDuration startedAt={startedAt} />
           ) : null}
           {costUsd !== null ? <span>{money(costUsd)}</span> : null}
-          {ended && task?.verdict?.check ? (
+          {planCostUsd !== null ? (
+            <span>
+              <T>
+                Plan total <Var>{money(planCostUsd)}</Var>
+              </T>
+            </span>
+          ) : null}
+          {ended && task?.verdict?.check && task.planTasks === undefined ? (
             <span>
               <T>
                 check <Var>{task.verdict.check}</Var>
