@@ -7,7 +7,7 @@ import type {
   AgentdTask,
   AgentdTaskRow,
 } from "@t3tools/contracts/agentd";
-import { AgentdCommandError } from "@t3tools/contracts/agentd";
+import { AgentdCommandError, AgentdHandoffShowJson } from "@t3tools/contracts/agentd";
 import {
   CommandId,
   EventId,
@@ -27,6 +27,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -140,7 +141,7 @@ const layerFor = (
   engineRecord: EngineRecord = { rows: [], created: {} },
   details: {
     current: Partial<AgentdTask>;
-    byId?: Readonly<Record<string, Partial<AgentdTask>>>;
+    byId?: Readonly<Record<string, Partial<AgentdTask> | null>>;
   } = { current: {} },
   onState: (stateDir: string) => Effect.Effect<void, never, FileSystem.FileSystem> = () =>
     Effect.void,
@@ -175,15 +176,17 @@ const layerFor = (
           );
         }),
         task: ({ id }) =>
-          Effect.sync(() => {
+          Effect.suspend(() => {
             asked.taskReads++;
-            return {
+            if (details.byId?.[id] === null)
+              return Effect.fail(new AgentdCommandError({ message: "busy", notSetUp: false }));
+            return Effect.succeed({
               ...task(listed.current.find((entry) => entry.id === TASK)?.state ?? "done"),
               ...details.current,
               ...details.byId?.[id],
               id,
               created: engineRecord.created[id] ?? null,
-            };
+            });
           }).pipe(Effect.tap(() => asked.beforeTask?.(id) ?? Effect.void)),
       }),
     ),
@@ -1483,8 +1486,40 @@ it.effect("links each task of a command that ran two offers, and says when one w
 
 const PLAN = "hof-90000000f0";
 const PLAN_TASKS = ["hof-90000000a1", "hof-90000000b2"] as const;
-const planned = (states: readonly [string, string], rootState = "claimed") => {
+const decodeShow = Schema.decodeUnknownSync(Schema.fromJsonString(AgentdHandoffShowJson));
+type PlanShows = Record<string, Record<string, unknown>>;
+/** Engine's list and its `handoff show` for a plan of two tasks, read as the bridge reads them. */
+const planned = (
+  states: readonly [string, string],
+  rootState = "claimed",
+  change: (shows: PlanShows) => void = () => {},
+) => {
   const local = { runsOn: "local", cloudState: null, cloudUsd: null } as const;
+  const cost = {
+    inference: { items: PLAN_TASKS.map((job, index) => ({ job, usd: 0.104 * (index + 1) })) },
+    total: { usd: 0.312, estimate: true },
+  };
+  const shows: PlanShows = {
+    [PLAN]: {
+      state: rootState,
+      body: { goal: "Two features", state: "plan of 2 tasks, offered at once" },
+      children: PLAN_TASKS,
+    },
+    ...Object.fromEntries(
+      PLAN_TASKS.map((id, index) => [
+        id,
+        {
+          state: states[index]!,
+          plan_root: PLAN,
+          worker_tool: "claude",
+          worker_running: states[index] === "claimed",
+          worker_branch: `agentd/${id}`,
+          verdict: { verdict: "verified", check: "passed: npm test" },
+        },
+      ]),
+    ),
+  };
+  change(shows);
   return {
     listed: [
       row(rootState, { ...local, id: PLAN, workerRunning: false }),
@@ -1492,115 +1527,203 @@ const planned = (states: readonly [string, string], rootState = "claimed") => {
         row(states[index]!, { ...local, id, branch: `agentd/${id}` }),
       ),
     ] as ReadonlyArray<AgentdTaskRow>,
-    byId: {
-      [PLAN]: { state: rootState, planTasks: [...PLAN_TASKS], costUsd: null, planCostUsd: 0.3 },
-      ...Object.fromEntries(
-        PLAN_TASKS.map((id, index) => [
-          id,
-          {
-            state: states[index]!,
-            planId: PLAN,
-            branch: `agentd/${id}`,
-            costUsd: 0.1 * (index + 1),
-          },
-        ]),
-      ),
-    } as Record<string, Partial<AgentdTask>>,
+    byId: Object.fromEntries(
+      Object.entries(shows).map(([id, show]) => [
+        id,
+        agentdTask(decodeShow(JSON.stringify({ id, title: "", cost, ...show })), null),
+      ]),
+    ) as Record<string, Partial<AgentdTask> | null>,
   };
 };
 const agentMessages = Effect.map(records, ({ messages }) =>
   messages.filter((message) => message.createdBy === "agent"),
 );
-const linkPlan = Effect.gen(function* () {
-  yield* setup;
-  const tasks = yield* ThreadTasks.ThreadTasks;
-  for (const id of [PLAN, ...PLAN_TASKS]) yield* tasks.link({ id, threadId });
-  yield* tasks.check;
-  assert.equal((yield* agentMessages).length, 0);
-  return tasks;
-});
-
-it.effect("reports a plan's tasks in one turn when the last has ended, and its root never", () => {
+const planTest = (
+  name: string,
+  run: (world: {
+    readonly tasks: ThreadTasks.ThreadTasks["Service"];
+    readonly set: (next: ReturnType<typeof planned>) => void;
+  }) => Effect.Effect<
+    void,
+    Effect.Error<typeof agentMessages>,
+    ProjectionStore.ProjectionStoreV2 | ThreadTaskWakes.ThreadTaskWakes
+  >,
+  linked: ReadonlyArray<string> = [PLAN, ...PLAN_TASKS],
+) => {
   const start = planned(["claimed", "claimed"]);
   const listed = { current: start.listed };
   const details = { current: {}, byId: start.byId };
-  const set = (next: ReturnType<typeof planned>) => {
-    listed.current = next.listed;
-    details.byId = next.byId;
-  };
-  return Effect.gen(function* () {
-    const tasks = yield* linkPlan;
+  it.effect(name, () =>
+    Effect.gen(function* () {
+      yield* setup;
+      const tasks = yield* ThreadTasks.ThreadTasks;
+      for (const id of linked) yield* tasks.link({ id, threadId });
+      yield* tasks.check;
+      assert.equal((yield* agentMessages).length, 0);
+      yield* run({
+        tasks,
+        set: (next) => {
+          listed.current = next.listed;
+          details.byId = next.byId;
+        },
+      });
+    }).pipe(Effect.provide(layerFor(listed, undefined, details))),
+  );
+};
 
-    set(planned(["done", "claimed"]));
-    yield* tasks.check;
-    assert.equal((yield* agentMessages).length, 0, "the other task still works");
+for (const [name, first] of [
+  ["first", ["done", "claimed"]],
+  ["second", ["claimed", "done"]],
+] as const)
+  planTest(
+    `reports a plan in one turn when the last has ended, with its ${name} task done first`,
+    ({ tasks, set }) =>
+      Effect.gen(function* () {
+        set(planned(first));
+        yield* tasks.check;
+        assert.equal((yield* agentMessages).length, 0, "the other task still works");
 
-    set(planned(["done", "done"]));
-    yield* tasks.check;
-    const [message, ...more] = yield* agentMessages;
-    assert.equal(more.length, 0);
-    assert.include(message!.text, `${PLAN_TASKS[0]} (state done`);
-    assert.include(message!.text, "cost US$0.10");
-    assert.include(message!.text, "cost US$0.20");
-    assert.include(message!.text, `\`handoff_done\` id=${PLAN}`);
+        set(planned(["done", "done"]));
+        yield* tasks.check;
+        const [message, ...more] = yield* agentMessages;
+        assert.equal(more.length, 0);
+        assert.include(message!.text, `${PLAN_TASKS[0]} (state done`);
+        assert.include(message!.text, "cost US$0.10");
+        assert.include(message!.text, "cost US$0.21");
+        // Engine's total: the rounded rows add up to less.
+        assert.include(message!.text, "(2 tasks, cost US$0.31)");
+        assert.include(message!.text, `\`handoff_done\` id=${PLAN}`);
 
-    set(planned(["done", "done"], "done"));
-    yield* tasks.check;
-    assert.equal((yield* agentMessages).length, 1);
-  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
-});
+        set(planned(["done", "done"], "done"));
+        yield* tasks.check;
+        assert.equal((yield* agentMessages).length, 1, "the root's own end is no news");
+      }),
+  );
 
-it.effect("reports a plan's task that did not finish at once", () => {
-  const start = planned(["claimed", "claimed"]);
-  const listed = { current: start.listed };
-  const details = { current: {}, byId: start.byId };
-  return Effect.gen(function* () {
-    const tasks = yield* linkPlan;
-    const next = planned(["cancelled", "claimed"]);
-    listed.current = next.listed;
-    details.byId = next.byId;
-    yield* tasks.check;
+planTest("reports a task that did not finish at once, and the plan when the rest has", (world) =>
+  Effect.gen(function* () {
+    world.set(planned(["cancelled", "claimed"]));
+    yield* world.tasks.check;
     const [message, ...more] = yield* agentMessages;
     assert.equal(more.length, 0);
     assert.include(message!.text, "state cancelled");
     assert.include(message!.text, "One task has not ended");
-  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
-});
+    assert.notInclude(message!.text, "handoff_done");
 
-it.effect("reports a plan once when separate reads each find one of its tasks ended", () => {
-  const start = planned(["claimed", "claimed"]);
-  const listed = { current: start.listed };
-  const details = { current: {}, byId: start.byId };
-  return Effect.gen(function* () {
-    const tasks = yield* linkPlan;
+    world.set(planned(["cancelled", "done"]));
+    yield* world.tasks.check;
+    yield* world.tasks.check;
+    const all = yield* agentMessages;
+    assert.equal(all.length, 2);
+    for (const id of PLAN_TASKS) assert.include(all[1]!.text, id);
+    assert.include(all[1]!.text, `\`handoff_done\` id=${PLAN}`);
+  }),
+);
+
+planTest("reports a done task whose check failed at once", ({ tasks, set }) =>
+  Effect.gen(function* () {
+    set(
+      planned(["done", "claimed"], "claimed", (shows) => {
+        shows[PLAN_TASKS[0]]!.verdict = { verdict: "act", check: "failed: npm test: exit 1" };
+      }),
+    );
+    yield* tasks.check;
+    const [message, ...more] = yield* agentMessages;
+    assert.equal(more.length, 0);
+    assert.include(message!.text, "check failed");
+    assert.include(message!.text, "One task has not ended");
+  }),
+);
+
+planTest("reports a plan once when separate reads each find a task ended", ({ tasks, set }) =>
+  Effect.gen(function* () {
     const wakes = yield* ThreadTaskWakes.ThreadTaskWakes;
     // Engine's list left the tasks out, so each is read, and ended, on its own.
     const next = planned(["done", "done"]);
-    listed.current = next.listed.slice(0, 1);
-    details.byId = next.byId;
+    set({ ...next, listed: next.listed.slice(0, 1) });
     yield* Effect.all([tasks.check, wakes.absorbs(threadId)], { concurrency: 2 });
     yield* tasks.check;
     const [message, ...more] = yield* agentMessages;
     assert.equal(more.length, 0);
     for (const id of PLAN_TASKS) assert.include(message!.text, `${id} (state done`);
-  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
-});
+  }),
+);
 
-it.effect("reports a plan's ended task when the only other one waits for the person", () => {
-  const start = planned(["claimed", "claimed"]);
-  const listed = { current: start.listed };
-  const details = { current: {}, byId: start.byId };
-  return Effect.gen(function* () {
-    const tasks = yield* linkPlan;
-    const next = planned(["done", "claimed"]);
-    listed.current = next.listed;
-    details.byId = {
-      ...next.byId,
-      [PLAN_TASKS[1]]: { ...next.byId[PLAN_TASKS[1]], budgetState: "budget_exceeded" },
-    };
+planTest("reports an ended task when the only other one waits for the person", ({ tasks, set }) =>
+  Effect.gen(function* () {
+    set(
+      planned(["done", "claimed"], "claimed", (shows) => {
+        shows[PLAN_TASKS[1]]!.budget_state = "budget_exceeded";
+      }),
+    );
     yield* tasks.check;
     const [message, ...more] = yield* agentMessages;
     assert.equal(more.length, 0);
     assert.include(message!.text, "One task has not ended");
-  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
-});
+  }),
+);
+
+// Then each end is told as any other task's, and nothing asks the agent to close the plan.
+const eachOnItsOwn = (first: ReturnType<typeof planned>, last: ReturnType<typeof planned>) =>
+  Effect.fnUntraced(function* ({ tasks, set }: Parameters<Parameters<typeof planTest>[1]>[0]) {
+    set(first);
+    yield* tasks.check;
+    set(last);
+    yield* tasks.check;
+    const messages = yield* agentMessages;
+    assert.isAtLeast(messages.length, 1);
+    for (const { text } of messages) {
+      assert.include(text, "has ended (state done");
+      assert.notInclude(text, "handoff_done");
+    }
+  });
+
+planTest(
+  "closes no plan whose tasks Engine's answer does not name",
+  eachOnItsOwn(
+    planned(["done", "claimed"], "claimed", (shows) => delete shows[PLAN]!.children),
+    planned(["done", "done"], "claimed", (shows) => delete shows[PLAN]!.children),
+  ),
+);
+
+planTest(
+  "closes no plan with a task this thread does not have",
+  eachOnItsOwn(planned(["done", "claimed"]), planned(["done", "done"])),
+  [PLAN, PLAN_TASKS[0]],
+);
+
+planTest("counts a handoff offered after the plan's root as no task of it", ({ tasks, set }) =>
+  Effect.gen(function* () {
+    const fix = "hof-90000000c3";
+    set(
+      planned(["done", "done"], "claimed", (shows) => {
+        shows[PLAN]!.children = [...PLAN_TASKS, fix];
+        shows[fix] = { state: "claimed", worker_running: true };
+      }),
+    );
+    yield* tasks.check;
+    const [message, ...more] = yield* agentMessages;
+    assert.equal(more.length, 0);
+    assert.include(message!.text, `\`handoff_done\` id=${PLAN}`);
+    assert.notInclude(message!.text, fix);
+  }),
+);
+
+for (const [name, lost] of [
+  ["the plan", PLAN],
+  ["the last task", PLAN_TASKS[1]],
+] as const)
+  planTest(`tells of an end held for the plan's report when ${name} can't be read`, (world) =>
+    Effect.gen(function* () {
+      world.set(planned(["done", "claimed"]));
+      yield* world.tasks.check;
+      assert.equal((yield* agentMessages).length, 0);
+      const next = planned(["done", "done"]);
+      world.set({ ...next, byId: { ...next.byId, [lost]: null } });
+      yield* world.tasks.check;
+      const messages = yield* agentMessages;
+      assert.equal(messages.length, 2);
+      for (const id of PLAN_TASKS) assert.isTrue(messages.some(({ text }) => text.includes(id)));
+      for (const { text } of messages) assert.notInclude(text, "handoff_done");
+    }),
+  );

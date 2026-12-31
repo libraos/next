@@ -21,6 +21,7 @@ import type {
   AgentdWorkerTool,
 } from "@t3tools/contracts/agentd";
 
+import { isFailedCheck } from "@t3tools/shared/agentdThreadTask";
 import { cloudJobNote } from "./agentdCloud.ts";
 import { cloudPullRequest } from "./agentdCloudReview.ts";
 import { CLOUD_REASONS, cloudGitHubRefusal } from "./cloudFailure.ts";
@@ -382,8 +383,6 @@ export function startedSince(show: AgentdHandoffShowJson): boolean {
 
 // Core's lease and command parks clear through unpark and command approval, respectively.
 const DISPATCH_PROBLEM = /^(?:error: )?dispatch (?:failed|readiness)\b/i;
-// Engine's wording of a failed run, as the web's isFailedCheck reads it.
-const FAILED_CHECK = /^(?:failed|timed[_ ]out)(?=:|\s|$)/;
 
 function requiredParkAction(reason: string): AgentdTask["parkAction"] {
   if (/^(?:breaker|budget|undelivered|diverged): /.test(reason)) return "unpark";
@@ -391,34 +390,45 @@ function requiredParkAction(reason: string): AgentdTask["parkAction"] {
   return undefined;
 }
 
+const records = (value: unknown): ReadonlyArray<Record<string, unknown>> =>
+  Array.isArray(value)
+    ? value.filter((entry) => typeof entry === "object" && entry !== null && !Array.isArray(entry))
+    : [];
+
 /**
- * What this handoff itself cost. Engine's table covers its whole group (a plan's root and every
- * task), so with more than one job only the lines of its own attempts count.
+ * What a plan's task cost by itself. Engine's table covers the whole plan, with a line for each
+ * attempt of each task. As in Engine's own total, one unpriced line makes the amount unknown; a
+ * worker line without `usd` only means that worker time has no price here.
  */
-function ownCost(show: AgentdHandoffShowJson): number | null {
-  const cost = show.cost;
-  const total = cost?.total?.usd ?? null;
-  const sections = [cost?.inference?.items, cost?.worker?.items, cost?.workspace?.items];
-  if ((cost?.jobs ?? 1) <= 1 || sections.every((items) => items == null)) return total;
-  const priced = sections
-    .flatMap((items) => items ?? [])
-    .flatMap(({ job, usd }) => (job === show.id && usd != null ? [usd] : []));
-  return priced.length === 0 ? null : priced.reduce((sum, usd) => sum + usd, 0);
+function planTaskCost(show: AgentdHandoffShowJson): number | null {
+  const lines = [show.cost?.inference, show.cost?.worker, show.cost?.workspace]
+    .flatMap((section) => records(records([section])[0]?.items))
+    .filter((line) => line.job === show.id && line.usd !== undefined);
+  if (lines.length === 0) return null;
+  let sum = 0;
+  for (const { usd } of lines) {
+    if (typeof usd !== "number") return null;
+    sum += usd;
+  }
+  return sum;
 }
 
-/** A plan's root does no work of its own: it holds the plan's tasks and what they cost together. */
-function planFields(
+/** Engine writes this on the root it makes for `handoff_plan`; other handoffs can have children too. */
+const PLAN_ROOT_STATE = /^plan of \d+ tasks?\b/;
+
+/** A plan's task has its own cost. Its root does no work: it holds the tasks and what they cost together. */
+function costFields(
   show: AgentdHandoffShowJson,
-  costUsd: number | null,
-): Pick<AgentdTask, "planId" | "planTasks" | "planCostUsd"> {
-  const planId = nonEmpty(show.plan_root);
-  if (planId !== null) return { planId };
-  const tasks = show.children ?? [];
-  if (tasks.length === 0 || costUsd !== null || nonEmpty(show.worker_tool) !== null) return {};
+): Pick<AgentdTask, "costUsd" | "planId" | "planTasks" | "planCostUsd"> {
   const total = show.cost?.total?.usd ?? null;
+  const planId = nonEmpty(show.plan_root);
+  if (planId !== null) return { costUsd: planTaskCost(show), planId };
+  if (!PLAN_ROOT_STATE.test(show.body?.state ?? "")) return { costUsd: total };
+  const children = Array.isArray(show.children) ? show.children : [];
   return {
-    planTasks: tasks,
-    ...(total === null || tasks.length < 2 ? {} : { planCostUsd: total }),
+    costUsd: null,
+    planTasks: children.filter((id) => typeof id === "string"),
+    ...(total === null ? {} : { planCostUsd: total }),
   };
 }
 
@@ -434,7 +444,6 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   // Results are oldest first: an earlier failure past a later "not run" is a superseded attempt.
   const lastCheck = nonEmpty(show.results?.at(-1)?.check_result);
   const a2aState = nonEmpty(show.a2a_state);
-  const costUsd = ownCost(show);
   const cloudState = nonEmpty(show.cloud?.state) ?? nonEmpty(show.cloud_state);
   const modelAccess = nonEmpty(show.body?.model_access);
   const cloudMessages = [show.cloud?.reason, show.cloud?.result, show.cloud?.note, show.parked];
@@ -511,7 +520,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
         ? // A finished task without Core's verdict still shows its last worker's failed check.
           (show.state === "done" || show.state === "delivered") &&
           lastCheck !== null &&
-          FAILED_CHECK.test(lastCheck)
+          isFailedCheck(lastCheck)
           ? { verdict: "act", check: lastCheck, delivery: null, next: null }
           : null
         : {
@@ -520,9 +529,8 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
             delivery: verdict.delivery ?? null,
             next: verdict.next ?? null,
           },
-    costUsd,
+    ...costFields(show),
     costEstimate: show.cost?.total?.estimate === true,
-    ...planFields(show, costUsd),
     budget: nonEmpty(show.budget),
     budgetState: nonEmpty(show.budget_state),
     ...(nonEmpty(show.takeover) === null ? {} : { takenOver: true }),

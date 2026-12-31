@@ -126,7 +126,13 @@ export function ThreadTaskCard({
     lastSnapshot.current = snapshot;
     refresh();
   }, [lastSnapshot, refresh, snapshot]);
-  const closed = listed !== null && isFinishedAgentdTask(listed.state);
+  // A plan's last cost comes with its last task, whether or not its root was closed.
+  const closed =
+    (listed !== null && isFinishedAgentdTask(listed.state)) ||
+    (task?.planTasks?.every((planTask) =>
+      rows?.some((row) => row.id === planTask && isFinishedAgentdTask(row.state)),
+    ) ??
+      false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Engine prices a run's last request on a pass up to a minute after the task ends, and the list doesn't move for it
   useEffect(() => {
     if (!closed) return;

@@ -223,22 +223,24 @@ describe("threadPlanEndPrompt", () => {
   }));
 
   it("lists each task with its own cost, asks for one table and closes the plan", () => {
-    const text = threadPlanEndPrompt({ id: "hof-root", ended, open: 0 });
+    const text = threadPlanEndPrompt({ id: "hof-root", ended, open: 0, costUsd: 0.2549 });
     expect(text).toContain("branch agentd/hof-a1, cost US$0.15");
     expect(text).toContain("branch agentd/hof-b2, cost US$0.10");
     expect(text).toContain("`handoff_done` id=hof-root");
-    expect(text).toContain("with a total row");
+    expect(text).toContain("the plan hof-root (2 tasks, cost US$0.25) you");
+    expect(text).toContain("so call none final");
   });
 
   it("leaves a plan open while tasks have not ended", () => {
-    const text = threadPlanEndPrompt({ id: "hof-root", ended, open: 1 });
+    const text = threadPlanEndPrompt({ id: "hof-root", ended, open: 1, costUsd: null });
     expect(text).toContain("One task has not ended");
+    expect(text).toContain("(3 tasks) you");
     expect(text).not.toContain("handoff_done");
   });
 
   it("carries no amount for a team member", () => {
     expect(
-      withoutThreadTaskCost(threadPlanEndPrompt({ id: "hof-root", ended, open: 0 })),
+      withoutThreadTaskCost(threadPlanEndPrompt({ id: "hof-root", ended, open: 0, costUsd: 0.25 })),
     ).not.toMatch(/US\$/);
   });
 });

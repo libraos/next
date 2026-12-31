@@ -10,6 +10,7 @@ import type {
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2RefusedTask,
 } from "@t3tools/contracts/orchestrationV2";
+import { isFailedCheck } from "@t3tools/shared/agentdThreadTask";
 import {
   refusedTaskWaitKind,
   refusedTaskWaitKindOf,
@@ -313,11 +314,6 @@ export function runningAgentdTaskLabel(
   if (state === "held" || state === "checkpoint")
     return resolve(msg({ context: "status of background work" })`On hold`);
   return resolve(msg({ context: "status of background work" })`Assigned`);
-}
-
-/** A check result Engine words as failed or timed out. */
-export function isFailedCheck(check: string | null | undefined): boolean {
-  return /^(?:failed|timed[_ ]out)(?=:|\s|$)/.test(check ?? "");
 }
 
 function isFailedAgentdTask(

@@ -7,6 +7,7 @@ import type {
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
+import { isFailedCheck } from "@t3tools/shared/agentdThreadTask";
 import { useEffect, useId, useState } from "react";
 
 import { useAgentdWorkspaceTask, useAgentdWorkspaceTasks } from "../../lib/agentdState";
@@ -16,7 +17,6 @@ import { TaskBranch } from "./BackgroundTaskCard";
 import { WorkspaceError } from "./AgentdWorkspaceAccess";
 import {
   finishedAgentdTaskLabel,
-  isFailedCheck,
   isFinishedAgentdTask,
   runningAgentdTaskLabel,
 } from "./backgroundTasks.logic";

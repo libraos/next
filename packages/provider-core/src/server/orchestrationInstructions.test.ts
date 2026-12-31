@@ -325,7 +325,8 @@ describe("Requests for workers or parallel work", () => {
         "Start nothing until the user has seen the plan and said yes",
         `budget (${DEFAULT_AGENTD_BUDGET} unless`,
         "one agentd `handoff_plan` call",
-        "Report in one table: task, branch, check, own estimated cost, and a total row",
+        "A change the user asks for gets a new plan",
+        "Report in one table: task, branch, check, own estimated cost, and the plan's total",
         "Work the user wants done here stays here. No agentd tools: do it here and say so in one line",
       ]) {
         assert.include(text, part);
@@ -336,11 +337,13 @@ describe("Requests for workers or parallel work", () => {
   it("ride on a message as a plan-only note with the person's budget", () => {
     const note = parallelWorkNote("45m,$3");
     for (const part of [
-      "Only when the user's message asks for",
+      "the user asks for workers, background work or several pieces",
+      "or for a change to such a plan you showed",
+      'the user agrees to the plan you last showed ("go")',
       "edit nothing and start no subagent",
       "budget 45m,$3",
       "one agentd `handoff_plan` call",
-      "For any other message, ignore this note",
+      "For any other message, and for work the user wants done here, ignore this note",
     ]) {
       assert.include(note, part);
     }

@@ -150,7 +150,11 @@ function FinishedLocalTaskDetails({ task }: { readonly task: AgentdTask }) {
         <TaskDetail
           label={
             task.planCostUsd !== undefined ? (
-              <T>Plan total</T>
+              task.costEstimate ? (
+                <T>Estimated plan total</T>
+              ) : (
+                <T>Plan total</T>
+              )
             ) : task.costEstimate ? (
               <T>Estimated cost</T>
             ) : (

@@ -188,17 +188,24 @@ Engine.
 Ask in your own words, for example "add tags, search and export, plan it, then run all three in
 parallel". You don't need to name LibraOS Engine or workers. Nothing starts yet: the agent reads the
 code and answers with a short plan, one task per piece, each with its goal, what counts as done, its
-check and its budget (**Settings → Workers → Default budget**). Tasks that edit the same file run one
-after another, and the plan says which one waits.
+check and its budget (**Settings → Workers → Default budget**). The plan says which tasks wait because
+they edit the same file. The agent writes the plan, so read it before you agree.
 
-Reply "go" to start them, or say what to change. Each task runs as its own worker on your machine
-unless **Run tasks on** says otherwise, and gets its own card with its own cost. The plan's own card
-shows the total. How many run at once also depends on LibraOS Engine's worker limit. When all have
-ended, the agent answers with one table: task, branch, check and estimated cost. If a task fails, it
-tells you at once. The branches are separate; bring in each one from its card.
+Reply "go" to start the tasks, or say what to change and get a new plan. With **Run tasks on** set to
+**This machine**, they start as one LibraOS Engine plan:
 
-An ordinary single request stays in the chat. Say "do it here" to keep parallel work in the chat too.
-Without LibraOS Engine, the agent says so and does the work in the chat.
+- Each task runs as its own worker on your machine and gets its own card with its own cost. A plan's
+  card shows the total. How many run at once depends on LibraOS Engine's worker limit, and tasks whose
+  files overlap run one after another.
+- When all have ended, the agent answers with one table: task, branch, check and estimated cost. If a
+  task ends without finishing or its check fails, it tells you then, before the others end.
+- The branches are separate; bring in each one from its card.
+
+With **Cloud Workers first**, the agreed tasks are handed off one by one instead: there is no plan card
+or plan total, and the chat continues as each one ends.
+
+With **This machine**, an ordinary single request stays in the chat. Say "do it here" to keep parallel
+work in the chat too. Without LibraOS Engine, the agent says so and does the work in the chat.
 
 ## Get a task card from the conversation
 

@@ -174,17 +174,6 @@ export const AgentdHandoffProgressJson = Schema.Struct({
 });
 export type AgentdHandoffProgressJson = typeof AgentdHandoffProgressJson.Type;
 
-/** One section of Engine's cost table: a line per attempt of every job in it, `job` its handoff. */
-const CostLinesJson = Schema.optionalKey(
-  Schema.NullOr(
-    Schema.Struct({
-      items: Schema.optionalKey(
-        Schema.NullOr(Schema.Array(Schema.Struct({ job: NullableString, usd: NullableNumber }))),
-      ),
-    }),
-  ),
-);
-
 export const AgentdHandoffShowJson = Schema.Struct({
   id: Schema.String,
   state: Schema.String,
@@ -218,15 +207,15 @@ export const AgentdHandoffShowJson = Schema.Struct({
   ),
   /** The plan (`handoff_plan`) the task is part of: its root handoff. */
   plan_root: NullableString,
-  children: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))),
-  /** Of the whole group of `jobs` handoffs, such as a plan's tasks, not of this one alone. */
+  // Read leniently, as are the cost table's lines: detail in a shape not known here must not lose the task.
+  children: Schema.optionalKey(Schema.Unknown),
+  /** Of the whole group of handoffs, such as a plan's tasks, not of this one alone. */
   cost: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
-        jobs: NullableNumber,
-        inference: CostLinesJson,
-        worker: CostLinesJson,
-        workspace: CostLinesJson,
+        inference: Schema.optionalKey(Schema.Unknown),
+        worker: Schema.optionalKey(Schema.Unknown),
+        workspace: Schema.optionalKey(Schema.Unknown),
         total: Schema.optionalKey(
           Schema.NullOr(
             Schema.Struct({
@@ -677,7 +666,7 @@ export const AgentdTask = Schema.Struct({
   accept: Schema.Array(Schema.String),
   check: Schema.NullOr(Schema.String),
   verdict: Schema.NullOr(AgentdTaskVerdict),
-  /** This task's own cost, never its plan's. */
+  /** This task's own cost, never its plan's; null while any of it has no price. */
   costUsd: Schema.NullOr(Schema.Number),
   costEstimate: Schema.Boolean,
   /** The plan the task is part of, by its root handoff's id. */

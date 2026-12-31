@@ -980,3 +980,26 @@ it("reads an ended task's cost again until Engine has priced its last request", 
   await vi.advanceTimersByTimeAsync(80_000);
   expect(state.refreshTask).toHaveBeenCalledTimes(2);
 });
+
+it("reads a plan's total again after its last task ended, before its root is closed", async () => {
+  using _timers = fakeTimers();
+  state.route = null;
+  const tasks = ["hof-0000000002", "hof-0000000003"].map((id) => ({
+    ...row({ state: "done", runsOn: "local", workerRunning: false }),
+    id: id as AgentdTaskRow["id"],
+  }));
+  const plan = { runsOn: "local", costUsd: null, planTasks: tasks.map(({ id }) => id) } as const;
+  state.row = row({ runsOn: "local", cloudState: null, cloudUsd: null });
+  state.task = task({ ...plan, planCostUsd: 0.36 });
+  for (const [last, reads] of [
+    ["claimed", 0],
+    ["done", 1],
+  ] as const) {
+    state.siblings = [tasks[0]!, { ...tasks[1]!, state: last }];
+    state.refreshTask.mockClear();
+    await using _screen = await show({ id: ID, placement: "local" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(state.refreshTask).toHaveBeenCalledTimes(reads);
+  }
+  state.siblings = [];
+});
