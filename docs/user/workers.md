@@ -84,7 +84,8 @@ session whose outcome is a change to the repository (tiny edits included) is han
 instead of being made in your checkout. The agent doesn't ask first: it says where the task runs
 and its cap, using **Settings → Workers → Default budget**, and the session shows the task's card.
 Questions, reviews, planning and work that needs your machine stay in the chat; say "do it here"
-to keep any request local. With **This machine**, the agent edits your checkout as before.
+to keep any request local. With **This machine**, the agent edits your checkout as before, unless you
+ask for workers or for several pieces of work at once (see below).
 
 The card shows where the task runs and why, its cap and **Cancel**; then its state, time and cost;
 and at the end its result, **Open PR**, **Pull to local** and **Continue**. **Pull to local** brings
@@ -182,17 +183,32 @@ not configure. Engine supplies each Pi worker’s MCP configuration for that run
 of your interactive Pi registration. Use `libraos-engine connect pi` to connect interactive Pi to
 Engine.
 
+## Ask for several tasks at once
+
+Ask in your own words, for example "add tags, search and export, plan it, then run all three in
+parallel". You don't need to name LibraOS Engine or workers. Nothing starts yet: the agent reads the
+code and answers with a short plan, one task per piece, each with its goal, what counts as done, its
+check and its budget (**Settings → Workers → Default budget**). Tasks that edit the same file run one
+after another, and the plan says which one waits.
+
+Reply "go" to start them, or say what to change. Each task runs as its own worker on your machine
+unless **Run tasks on** says otherwise, and gets its own card with its own cost. The plan's own card
+shows the total. How many run at once also depends on LibraOS Engine's worker limit. When all have
+ended, the agent answers with one table: task, branch, check and estimated cost. If a task fails, it
+tells you at once. The branches are separate; bring in each one from its card.
+
+An ordinary single request stays in the chat. Say "do it here" to keep parallel work in the chat too.
+Without LibraOS Engine, the agent says so and does the work in the chat.
+
 ## Get a task card from the conversation
 
 In **Hand to a worker**, choose **Draft from this conversation**. The session's agent
 is asked to write the task, and its reply shows in the chat as a task card with **Start** and
 **Edit**. **Edit** opens the dialog with the card's fields.
 
-Only that button produces this card. If you ask the agent in your own words, for example
-"hand this to a worker", its answer is an ordinary reply: the app does not read it as a task. An
-agent connected to LibraOS Engine may try to create the task itself, and LibraOS Engine refuses it while the
-checkout is on the default branch. In either case, open **Hand to a worker** and choose
-**Draft from this conversation** to get the card.
+Only that button produces this draft card. If you ask in your own words, for example
+"hand this to a worker", the agent shows a plan in its reply and creates the task itself once you
+agree; the task's card then appears in the session.
 
 ## Budgets
 

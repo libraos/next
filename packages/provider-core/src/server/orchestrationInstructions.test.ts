@@ -1,12 +1,16 @@
 import { assert, describe, it } from "@effect/vitest";
 
+import { DEFAULT_AGENTD_BUDGET } from "@t3tools/contracts/settings";
+
 import {
+  parallelWorkNote,
   stripT3PromptInstructions,
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
   runTasksOnInstructions,
   t3AcpPromptWithInstructions,
+  t3InstructionSections,
   t3OrchestrationPrompt,
   t3OrchestrationSystemPrompt,
 } from "./orchestrationInstructions.ts";
@@ -245,7 +249,7 @@ describe("Run tasks on instructions", () => {
       "no_check",
       "Never set publish=none",
       "tiny edits included",
-      "Don't ask for confirmation",
+      "Otherwise don't ask for confirmation",
       "handoff_wait",
       "Ordinary coding tasks need no AgentD tools",
     ]) {
@@ -309,5 +313,36 @@ describe("Run tasks on instructions", () => {
     const text = runTasksOnInstructions({ mode: "local-again" });
     assert.include(text, "This machine");
     assert.notInclude(text, "handoff_offer");
+  });
+});
+
+describe("Requests for workers or parallel work", () => {
+  it("reach Engine after a plan and a yes, with or without orchestration tools", () => {
+    for (const orchestration of [true, false]) {
+      const text = t3InstructionSections(orchestration).join("\n\n");
+      for (const part of [
+        "they mean LibraOS Engine tasks, never native subagents",
+        "Start nothing until the user has seen the plan and said yes",
+        `budget (${DEFAULT_AGENTD_BUDGET} unless`,
+        "one agentd `handoff_plan` call",
+        "Report in one table: task, branch, check, own estimated cost, and a total row",
+        "Work the user wants done here stays here. No agentd tools: do it here and say so in one line",
+      ]) {
+        assert.include(text, part);
+      }
+    }
+  });
+
+  it("ride on a message as a plan-only note with the person's budget", () => {
+    const note = parallelWorkNote("45m,$3");
+    for (const part of [
+      "Only when the user's message asks for",
+      "edit nothing and start no subagent",
+      "budget 45m,$3",
+      "one agentd `handoff_plan` call",
+      "For any other message, ignore this note",
+    ]) {
+      assert.include(note, part);
+    }
   });
 });

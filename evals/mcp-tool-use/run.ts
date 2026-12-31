@@ -73,7 +73,10 @@ import { THEME_GUIDE } from "@t3tools/shared/themeCss";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { APP_MCP_SERVER_NAME, isT3McpServerName } from "@t3tools/shared/t3McpToolPresentation";
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
-import { runTasksOnInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
+import {
+  parallelWorkNote,
+  runTasksOnInstructions,
+} from "@t3tools/provider-core/server/orchestrationInstructions";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import { threadTaskRefusedPrompt } from "@t3tools/shared/agentdThreadTask";
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
@@ -437,7 +440,7 @@ const McpToolUseCaseFields = Schema.Struct({
      * thread has LibraOS Engine's handoff tools. `{{refused:hof-…}}` as a user message is this
      * checkout's note that the task did not start for want of Claude Code's trust.
      */
-    runTasksOn: Schema.optional(Schema.Literal("cloud")),
+    runTasksOn: Schema.optional(Schema.Literals(["cloud", "local"])),
     precedingScheduledResponse: Schema.optional(Schema.String),
     remoteQuestion: Schema.optional(
       Schema.Struct({
@@ -1495,6 +1498,37 @@ const engineTools: ReadonlyArray<ApiTool> = [
     },
   },
   {
+    name: `${ENGINE_PREFIX}handoff_plan`,
+    description:
+      "Offer a plan: a root and its tasks, dispatched together. Tasks whose paths overlap, or that name none, run one after another. split: how the plan's budget is shared (equal, as_given).",
+    input_schema: {
+      type: "object",
+      properties: {
+        goal: { type: "string" },
+        budget: { type: "string" },
+        split: { type: "string", enum: ["equal", "as_given"] },
+        tasks: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              goal: { type: "string" },
+              cwd: { type: "string" },
+              accept: { type: "array", items: { type: "string" } },
+              check: { type: "string" },
+              paths: { type: "array", items: { type: "string" } },
+              budget: { type: "string" },
+              worker: { type: "string", enum: ["claude", "codex", "opencode", "pi"] },
+              after: { type: "array", items: { type: "integer" } },
+            },
+            required: ["goal", "cwd"],
+          },
+        },
+      },
+      required: ["goal", "tasks"],
+    },
+  },
+  {
     name: `${ENGINE_PREFIX}handoff_show`,
     description: "Full handoff, with its version and history (every transition).",
     input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
@@ -1516,6 +1550,8 @@ const userMessage = (sample: Sample, value: string) => {
   if (refused !== undefined)
     return threadTaskRefusedPrompt({ ids: refused.split(","), untrusted: true });
   if (sample.testCase.setup.runTasksOn === undefined) return value;
+  if (sample.testCase.setup.runTasksOn === "local")
+    return `${value}\n\n${parallelWorkNote("30m,$2")}`;
   const { cwd } = sample.base.environment;
   return `${value}\n\n${runTasksOnInstructions({ mode: "cloud", cwd, budget: "30m,$2", worker: "claude" })}`;
 };

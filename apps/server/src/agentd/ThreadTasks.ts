@@ -15,6 +15,8 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import {
   isUntrustedProblem,
+  threadPlanEndPrompt,
+  type ThreadTaskEnd,
   threadTaskBudgetSpent,
   threadTaskEnded,
   threadTaskEndPrompt,
@@ -764,29 +766,99 @@ const make = Effect.gen(function* () {
     return "queued" as const;
   });
 
-  const continueThread = (entry: Link, row: AgentdTaskRow) =>
+  const endOf = (
+    id: string,
+    details: AgentdTask | null,
+    row: AgentdTaskRow | undefined,
+  ): ThreadTaskEnd => ({
+    id,
+    state: details?.state ?? row?.state ?? "unknown",
+    runsOn: details?.runsOn ?? row?.runsOn ?? "local",
+    verdict: details?.verdict?.verdict ?? null,
+    check: details?.verdict?.check ?? null,
+    branch: details?.branch ?? row?.branch ?? null,
+    costUsd: details?.cloud?.totalUsd ?? details?.costUsd ?? row?.cloudUsd ?? null,
+  });
+
+  const readTask = (id: string) =>
+    bridge.task({ id }).pipe(Effect.option, Effect.map(Option.getOrNull));
+
+  const continueThread = (entry: Link, row: AgentdTaskRow, details: AgentdTask | null) =>
     tellThread(
       ThreadId.make(entry.threadId),
       `agentd-task-end:${entry.id}:${entry.threadId}`,
-      bridge.task({ id: entry.id }).pipe(
-        Effect.option,
-        Effect.map((task) => {
-          const details = Option.getOrNull(task);
-          return {
-            text: threadTaskEndPrompt({
-              id: entry.id,
-              state: details?.state ?? row.state,
-              runsOn: details?.runsOn ?? row.runsOn,
-              verdict: details?.verdict?.verdict ?? null,
-              check: details?.verdict?.check ?? null,
-              branch: details?.branch ?? row.branch,
-              costUsd: details?.cloud?.totalUsd ?? details?.costUsd ?? row.cloudUsd ?? null,
-            }),
-            summary: endedSummary(details?.title || row.title, entry.id),
-          };
-        }),
-      ),
+      Effect.succeed({
+        text: threadTaskEndPrompt(endOf(entry.id, details, row)),
+        summary: endedSummary(details?.title || row.title, entry.id),
+      }),
     );
+
+  // How many ended tasks of a plan its thread was told of. The poll and a wake can both end tasks of
+  // one plan, so they decide in turn: the one that sees the last end makes the only report of it.
+  const planEndsTold = new Map<string, number>();
+  const planReports = yield* Semaphore.make(1);
+
+  /** The plan's tasks this thread has, when their ends are to be reported now. */
+  const duePlanTasks = Effect.fn("ThreadTasks.duePlanTasks")(function* (
+    entry: Link,
+    planId: string,
+    details: AgentdTask,
+  ) {
+    const root = yield* readTask(planId);
+    const plan = new Set(root?.planTasks ?? [entry.id]);
+    const mine = links.filter((link) => link.threadId === entry.threadId && plan.has(link.id));
+    const working = yield* Effect.forEach(
+      mine.filter((link) => !link.ended && !waitsForPerson(link)),
+      ({ id }) =>
+        readTask(id).pipe(
+          Effect.map(
+            (task) => task === null || threadTaskWait(unlistedRow(id, task), task, false) === null,
+          ),
+        ),
+      { concurrency: 2 },
+    );
+    // Another pass can have ended more of them during these reads, and then reports them.
+    const isOpen = new Map(links.map((link) => [linkKey(link), !link.ended]));
+    const open = mine.filter((link) => isOpen.get(linkKey(link)) === true);
+    const ended = mine.filter((link) => !open.includes(link));
+    const finished = details.state === "done" || details.state === "delivered";
+    if (finished && open.length > 0 && working.includes(true)) return null;
+    const key = `${entry.threadId}\n${planId}`;
+    if (ended.length <= (planEndsTold.get(key) ?? 0)) return null;
+    planEndsTold.set(key, ended.length);
+    return { ended, open: open.length };
+  }, planReports.withPermits(1));
+
+  // A plan's tasks end one by one, and the thread reports them together: when the last has ended,
+  // or at once when one did not finish or no other works. Their cards show each end as it happens.
+  const continuePlan = Effect.fn("ThreadTasks.continuePlan")(function* (
+    entry: Link,
+    row: AgentdTaskRow,
+    planId: string,
+    details: AgentdTask,
+  ) {
+    const due = yield* duePlanTasks(entry, planId, details);
+    if (due === null) return;
+    const ended = yield* Effect.forEach(
+      due.ended,
+      ({ id }) =>
+        id === entry.id
+          ? Effect.succeed(endOf(id, details, row))
+          : readTask(id).pipe(Effect.map((task) => endOf(id, task, undefined))),
+      { concurrency: 2 },
+    );
+    yield* tellThread(
+      ThreadId.make(entry.threadId),
+      `agentd-task-end:${entry.id}:${entry.threadId}`,
+      Effect.succeed({
+        text: threadPlanEndPrompt({ id: planId, ended, open: due.open }),
+        summary:
+          due.open === 0
+            ? "The tasks you handed off have ended"
+            : endedSummary(details.title, entry.id),
+      }),
+    );
+  });
 
   const setRefusals = (changes: ReadonlyMap<string, Refusal | undefined>) =>
     lock.withPermits(1)(
@@ -1283,7 +1355,19 @@ const make = Effect.gen(function* () {
     yield* Effect.forEach(
       ended,
       ({ entry, row }) =>
-        continueThread(entry, row).pipe(
+        Effect.gen(function* () {
+          const details = yield* readTask(entry.id);
+          const planId = details?.planId;
+          if (details === null || planId === undefined) {
+            // The agent closes a plan's root itself, in the turn that reported its tasks.
+            const tasks = new Set(details?.planTasks);
+            if (links.some((link) => link.threadId === entry.threadId && tasks.has(link.id)))
+              return;
+            yield* continueThread(entry, row, details);
+            return;
+          }
+          yield* continuePlan(entry, row, planId, details);
+        }).pipe(
           Effect.catchCause((cause) =>
             Effect.logWarning("thread task continuation failed", { id: entry.id, cause }),
           ),

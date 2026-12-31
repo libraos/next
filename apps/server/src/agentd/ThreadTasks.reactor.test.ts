@@ -138,7 +138,10 @@ const approvalFor = (handoff: string): AgentdApproval => ({
 const layerFor = (
   listed: { current: ReadonlyArray<AgentdTaskRow> },
   engineRecord: EngineRecord = { rows: [], created: {} },
-  details: { current: Partial<AgentdTask> } = { current: {} },
+  details: {
+    current: Partial<AgentdTask>;
+    byId?: Readonly<Record<string, Partial<AgentdTask>>>;
+  } = { current: {} },
   onState: (stateDir: string) => Effect.Effect<void, never, FileSystem.FileSystem> = () =>
     Effect.void,
   asked: Asked = { current: [], reads: 0, taskReads: 0 },
@@ -177,6 +180,7 @@ const layerFor = (
             return {
               ...task(listed.current.find((entry) => entry.id === TASK)?.state ?? "done"),
               ...details.current,
+              ...details.byId?.[id],
               id,
               created: engineRecord.created[id] ?? null,
             };
@@ -1475,4 +1479,128 @@ it.effect("links each task of a command that ran two offers, and says when one w
     assert.equal(notices.length, 1, "the second command's other offer was refused");
     assert.include(notices[0]!, "refused the hand-off: budget: over the account's cap");
   }).pipe(Effect.provide(layerFor(listed)));
+});
+
+const PLAN = "hof-90000000f0";
+const PLAN_TASKS = ["hof-90000000a1", "hof-90000000b2"] as const;
+const planned = (states: readonly [string, string], rootState = "claimed") => {
+  const local = { runsOn: "local", cloudState: null, cloudUsd: null } as const;
+  return {
+    listed: [
+      row(rootState, { ...local, id: PLAN, workerRunning: false }),
+      ...PLAN_TASKS.map((id, index) =>
+        row(states[index]!, { ...local, id, branch: `agentd/${id}` }),
+      ),
+    ] as ReadonlyArray<AgentdTaskRow>,
+    byId: {
+      [PLAN]: { state: rootState, planTasks: [...PLAN_TASKS], costUsd: null, planCostUsd: 0.3 },
+      ...Object.fromEntries(
+        PLAN_TASKS.map((id, index) => [
+          id,
+          {
+            state: states[index]!,
+            planId: PLAN,
+            branch: `agentd/${id}`,
+            costUsd: 0.1 * (index + 1),
+          },
+        ]),
+      ),
+    } as Record<string, Partial<AgentdTask>>,
+  };
+};
+const agentMessages = Effect.map(records, ({ messages }) =>
+  messages.filter((message) => message.createdBy === "agent"),
+);
+const linkPlan = Effect.gen(function* () {
+  yield* setup;
+  const tasks = yield* ThreadTasks.ThreadTasks;
+  for (const id of [PLAN, ...PLAN_TASKS]) yield* tasks.link({ id, threadId });
+  yield* tasks.check;
+  assert.equal((yield* agentMessages).length, 0);
+  return tasks;
+});
+
+it.effect("reports a plan's tasks in one turn when the last has ended, and its root never", () => {
+  const start = planned(["claimed", "claimed"]);
+  const listed = { current: start.listed };
+  const details = { current: {}, byId: start.byId };
+  const set = (next: ReturnType<typeof planned>) => {
+    listed.current = next.listed;
+    details.byId = next.byId;
+  };
+  return Effect.gen(function* () {
+    const tasks = yield* linkPlan;
+
+    set(planned(["done", "claimed"]));
+    yield* tasks.check;
+    assert.equal((yield* agentMessages).length, 0, "the other task still works");
+
+    set(planned(["done", "done"]));
+    yield* tasks.check;
+    const [message, ...more] = yield* agentMessages;
+    assert.equal(more.length, 0);
+    assert.include(message!.text, `${PLAN_TASKS[0]} (state done`);
+    assert.include(message!.text, "cost US$0.10");
+    assert.include(message!.text, "cost US$0.20");
+    assert.include(message!.text, `\`handoff_done\` id=${PLAN}`);
+
+    set(planned(["done", "done"], "done"));
+    yield* tasks.check;
+    assert.equal((yield* agentMessages).length, 1);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("reports a plan's task that did not finish at once", () => {
+  const start = planned(["claimed", "claimed"]);
+  const listed = { current: start.listed };
+  const details = { current: {}, byId: start.byId };
+  return Effect.gen(function* () {
+    const tasks = yield* linkPlan;
+    const next = planned(["cancelled", "claimed"]);
+    listed.current = next.listed;
+    details.byId = next.byId;
+    yield* tasks.check;
+    const [message, ...more] = yield* agentMessages;
+    assert.equal(more.length, 0);
+    assert.include(message!.text, "state cancelled");
+    assert.include(message!.text, "One task has not ended");
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("reports a plan once when separate reads each find one of its tasks ended", () => {
+  const start = planned(["claimed", "claimed"]);
+  const listed = { current: start.listed };
+  const details = { current: {}, byId: start.byId };
+  return Effect.gen(function* () {
+    const tasks = yield* linkPlan;
+    const wakes = yield* ThreadTaskWakes.ThreadTaskWakes;
+    // Engine's list left the tasks out, so each is read, and ended, on its own.
+    const next = planned(["done", "done"]);
+    listed.current = next.listed.slice(0, 1);
+    details.byId = next.byId;
+    yield* Effect.all([tasks.check, wakes.absorbs(threadId)], { concurrency: 2 });
+    yield* tasks.check;
+    const [message, ...more] = yield* agentMessages;
+    assert.equal(more.length, 0);
+    for (const id of PLAN_TASKS) assert.include(message!.text, `${id} (state done`);
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
+});
+
+it.effect("reports a plan's ended task when the only other one waits for the person", () => {
+  const start = planned(["claimed", "claimed"]);
+  const listed = { current: start.listed };
+  const details = { current: {}, byId: start.byId };
+  return Effect.gen(function* () {
+    const tasks = yield* linkPlan;
+    const next = planned(["done", "claimed"]);
+    listed.current = next.listed;
+    details.byId = {
+      ...next.byId,
+      [PLAN_TASKS[1]]: { ...next.byId[PLAN_TASKS[1]], budgetState: "budget_exceeded" },
+    };
+    yield* tasks.check;
+    const [message, ...more] = yield* agentMessages;
+    assert.equal(more.length, 0);
+    assert.include(message!.text, "One task has not ended");
+  }).pipe(Effect.provide(layerFor(listed, undefined, details)));
 });

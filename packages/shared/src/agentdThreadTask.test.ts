@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import {
   isUntrustedProblem,
+  threadPlanEndPrompt,
   threadTaskEnded,
   threadTaskEndPrompt,
   threadTaskWait,
@@ -206,5 +207,38 @@ describe("threadTaskRefusedPrompt", () => {
       expect(note).toContain("for `folder_not_trusted`, choose Trust and start");
       expect(note).toContain("what its `message` says, not Trust and start");
     }
+  });
+});
+
+describe("threadPlanEndPrompt", () => {
+  const ended = [
+    { id: "hof-a1", branch: "agentd/hof-a1", costUsd: 0.146 },
+    { id: "hof-b2", branch: "agentd/hof-b2", costUsd: 0.103 },
+  ].map((task) => ({
+    ...task,
+    state: "done",
+    runsOn: "local" as const,
+    verdict: "verified",
+    check: "passed",
+  }));
+
+  it("lists each task with its own cost, asks for one table and closes the plan", () => {
+    const text = threadPlanEndPrompt({ id: "hof-root", ended, open: 0 });
+    expect(text).toContain("branch agentd/hof-a1, cost US$0.15");
+    expect(text).toContain("branch agentd/hof-b2, cost US$0.10");
+    expect(text).toContain("`handoff_done` id=hof-root");
+    expect(text).toContain("with a total row");
+  });
+
+  it("leaves a plan open while tasks have not ended", () => {
+    const text = threadPlanEndPrompt({ id: "hof-root", ended, open: 1 });
+    expect(text).toContain("One task has not ended");
+    expect(text).not.toContain("handoff_done");
+  });
+
+  it("carries no amount for a team member", () => {
+    expect(
+      withoutThreadTaskCost(threadPlanEndPrompt({ id: "hof-root", ended, open: 0 })),
+    ).not.toMatch(/US\$/);
   });
 });

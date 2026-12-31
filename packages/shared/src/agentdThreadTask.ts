@@ -120,17 +120,12 @@ const word = (value: string | null) => (value === null ? null : (WORD.exec(value
 
 /** The message below without what the task cost, for a team member, who sees no amounts. */
 export const withoutThreadTaskCost = (prompt: string): string =>
-  prompt.replace(/, cost US\$\d+\.\d{2}(?=\))/, "");
+  prompt.replaceAll(/, cost US\$\d+\.\d{2}(?=\))/g, "");
 
-/**
- * The turn's message. Only Engine's fixed words, the branch name and numbers go in: free text a
- * worker wrote could carry names from files and would reach the before-send hooks, so the agent
- * reads the rest itself with `handoff_show`.
- */
-export function threadTaskEndPrompt(task: ThreadTaskEnd): string {
+function endFacts(task: ThreadTaskEnd): string {
   const verdict = word(task.verdict);
   const check = word(task.check);
-  const facts = [
+  return [
     `state ${word(task.state) ?? "unknown"}`,
     task.runsOn === "cloud" ? "ran on a Cloud Worker" : "ran on this machine",
     ...(verdict === null ? [] : [`verdict ${verdict}`]),
@@ -139,8 +134,33 @@ export function threadTaskEndPrompt(task: ThreadTaskEnd): string {
     ...(task.costUsd === null || !Number.isFinite(task.costUsd)
       ? []
       : [`cost US$${task.costUsd.toFixed(2)}`]),
-  ];
-  return `The LibraOS Engine task ${task.id} you handed off from this thread has ended (${facts.join(", ")}). Read it with \`handoff_show\`, then tell the user in a few plain lines what changed, whether its check passed, and what they can do next: Pull to local, Continue or Open pull request on the task's card, or ask you to fix what its check found. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, branch names, commits or git commands, and give no git or push advice, unless the user asks for them. Start no new task unless the user asks for one.`;
+  ].join(", ");
+}
+
+/**
+ * The turn's message. Only Engine's fixed words, the branch name and numbers go in: free text a
+ * worker wrote could carry names from files and would reach the before-send hooks, so the agent
+ * reads the rest itself with `handoff_show`.
+ */
+export function threadTaskEndPrompt(task: ThreadTaskEnd): string {
+  return `The LibraOS Engine task ${task.id} you handed off from this thread has ended (${endFacts(task)}). Read it with \`handoff_show\`, then tell the user in a few plain lines what changed, whether its check passed, and what they can do next: Pull to local, Continue or Open pull request on the task's card, or ask you to fix what its check found. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, branch names, commits or git commands, and give no git or push advice, unless the user asks for them. If it is the last of several tasks you handed off together, end with one table of them all: task, branch, check and own estimated cost, with a total row. Start no new task unless the user asks for one.`;
+}
+
+/** The turn's message for a plan's tasks: one report with a table, not one turn for each task. */
+export function threadPlanEndPrompt(plan: {
+  readonly id: string;
+  readonly ended: ReadonlyArray<ThreadTaskEnd>;
+  /** Tasks of the plan that have not ended. */
+  readonly open: number;
+}): string {
+  const { id, ended, open } = plan;
+  const next =
+    open === 0
+      ? `Close the plan with \`handoff_done\` id=${id}; start no validator and deliver nothing.`
+      : `${open === 1 ? "One task has" : `${open} tasks have`} not ended: say so, and leave the plan open.`;
+  return `LibraOS Engine tasks of the plan ${id} you handed off from this thread have ended:
+${ended.map((task) => `- ${task.id} (${endFacts(task)})`).join("\n")}
+${next} Read a task with \`handoff_show\` only when its check did not pass. Then answer the user with one table: each task by the name your plan gave it, its branch, its check's result and its cost above, estimated, with a total row; "not known" where no cost is given. Below it, one or two plain lines on what needs fixing, if anything, and what they can do next: Pull to local, Continue or Open pull request on each task's card. Reply in the language of the user's messages in this thread, not this note's. Show no task ids outside branch names, and give no git or push advice, unless the user asks for them. Start no new task unless the user asks for one.`;
 }
 
 const UNTRUSTED_CODE = "folder_not_trusted";
