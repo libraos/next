@@ -183,7 +183,7 @@ function steps(
   resolve: M,
 ): string[] {
   const checkHost = resolve(
-    msg`On ${{ host }}, check Settings > Sharing & access or run \`lnext connect status\`.`,
+    msg`On ${{ host }}, check Settings > Sharing & access or run \`libraos connect status\`.`,
   );
   switch (located.cause) {
     case "offline":
@@ -212,7 +212,7 @@ function steps(
               msg`On a device already connected to ${{ host }}, open Settings > Sharing & access and approve this device.`,
             ),
         resolve(
-          msg`Or run \`lnext auth connect-device approve ${{ code: code ?? "<code>" }}\` on ${{ host }}.`,
+          msg`Or run \`libraos auth connect-device approve ${{ code: code ?? "<code>" }}\` on ${{ host }}.`,
         ),
       ];
     }

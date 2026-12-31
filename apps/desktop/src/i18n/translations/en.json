@@ -31,16 +31,16 @@
   "cdfdc0abb6b43c99": "LibraOS Next will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "998520433c51fde6": "Falling back to the Windows backend so LibraOS Next can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "e3458e39a747d85b": "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Install the current LibraOS Next CLI if `lnext` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.",
-  "99ac07ba754105a5": [
-    "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Install the current LibraOS Next CLI if `lnext` is missing or outdated, and pass `",
+  "cfc1b64322df0ca8": "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `libraos update`. If the older launcher cannot update, run `libraos service uninstall` and optionally reinstall with `libraos service install` from a current CLI. Install the current LibraOS Next CLI if `libraos` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.",
+  "963f1e507ea1c3aa": [
+    "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `libraos update`. If the older launcher cannot update, run `libraos service uninstall` and optionally reinstall with `libraos service install` from a current CLI. Install the current LibraOS Next CLI if `libraos` is missing or outdated, and pass `",
     ["flag"],
     "` to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
   "7c38c0cb58f98e27": ["The LibraOS Next background service is using this LibraOS Next home (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stop it with `", ["command"], "` and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."],
   "3ac67674e397a0b4": ["The LibraOS Next background service is using this LibraOS Next home (PID ", ["pid"], ", port ", ["port"], "). Stop it with `", ["command"], "` and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."],
-  "9e4a62634a559587": [
-    "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
+  "1e10156642bc50b4": [
+    "Another LibraOS Next server (for example `libraos serve`, or one started over SSH) is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -48,8 +48,8 @@
     ["version"],
     "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
-  "7183f7e00f378fdc": [
-    "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
+  "a0ea64d9fc5afde0": [
+    "Another LibraOS Next server (for example `libraos serve`, or one started over SSH) is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],

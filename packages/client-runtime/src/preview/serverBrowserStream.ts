@@ -590,7 +590,7 @@ const decodeHostSetup = (reason: string): PreviewStreamHostSetup => {
       return { need: value.need, command: value.command };
     }
   } catch {}
-  return { need: "sandbox", command: "sudo lnext browser setup" };
+  return { need: "sandbox", command: "sudo libraos browser setup" };
 };
 
 export const previewStreamHostSetupMessage = (

@@ -418,7 +418,7 @@ export function collectChannelSwitchTargets(
     ) {
       skip(
         resolve(
-          msg`run \`${{ command: `lnext update --channel ${release.channel === "nightly" ? "nightly" : "stable"} --allow-downgrade` }}\` there`,
+          msg`run \`${{ command: `libraos update --channel ${release.channel === "nightly" ? "nightly" : "stable"} --allow-downgrade` }}\` there`,
         ),
       );
       continue;

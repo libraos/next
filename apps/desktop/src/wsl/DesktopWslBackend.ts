@@ -128,7 +128,7 @@ export const layer = Layer.effect(
             failure.kind === "incompatible-database" ? recordRefusal(failure.reason) : Effect.void,
           onStateDirOwned: () =>
             recordRefusal(
-              "Another LibraOS Next server is using this distro's LibraOS Next home, or an older background service is set up for it. Stop that server or pair with it, or try `lnext update` in the distro. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI in the distro. Install the current LibraOS Next CLI if `lnext` is missing or outdated, and pass `--base-dir` with the service's LibraOS Next home to each command.",
+              "Another LibraOS Next server is using this distro's LibraOS Next home, or an older background service is set up for it. Stop that server or pair with it, or try `libraos update` in the distro. If the older launcher cannot update, run `libraos service uninstall` and optionally reinstall with `libraos service install` from a current CLI in the distro. Install the current LibraOS Next CLI if `libraos` is missing or outdated, and pass `--base-dir` with the service's LibraOS Next home to each command.",
             ),
           onReady: () =>
             Ref.set(refusedInstanceRef, Option.none()).pipe(

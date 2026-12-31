@@ -82,6 +82,6 @@ describe("home empty state", () => {
       loading: false,
       showsAddEnvironment: true,
     });
-    expect(empty.detail).toContain("lnext pair");
+    expect(empty.detail).toContain("libraos pair");
   });
 });

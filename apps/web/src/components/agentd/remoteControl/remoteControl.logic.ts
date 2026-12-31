@@ -84,7 +84,7 @@ export function remoteControlStep(input: {
 }): RemoteControlStep {
   const { action, relay } = input;
   if (action === "status") return { kind: "show" };
-  // A relay set up with `lnext relay connect` has no switch here, as on the Phone page.
+  // A relay set up with `libraos relay connect` has no switch here, as on the Phone page.
   if (relay !== null && !relay.libraos) return { kind: "show" };
   if (action === "off") {
     return relay !== null && !relay.off ? { kind: "switch", off: true } : { kind: "show" };

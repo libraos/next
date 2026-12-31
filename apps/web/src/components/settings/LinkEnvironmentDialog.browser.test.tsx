@@ -104,7 +104,7 @@ describe("LinkEnvironmentDialog", () => {
     await using _screen = await renderDialog();
 
     await userEvent.fill(
-      page.getByPlaceholder("From Sharing & access there, or lnext pair"),
+      page.getByPlaceholder("From Sharing & access there, or libraos pair"),
       "CODE",
     );
     await userEvent.click(page.getByRole("button", { name: "Link", exact: true }));
@@ -125,7 +125,7 @@ describe("LinkEnvironmentDialog", () => {
       " https://vm.example.ts.net ",
     );
     await userEvent.fill(
-      page.getByPlaceholder("From Sharing & access there, or lnext pair"),
+      page.getByPlaceholder("From Sharing & access there, or libraos pair"),
       "CODE",
     );
     await userEvent.click(page.getByRole("button", { name: "Link", exact: true }));
@@ -143,7 +143,7 @@ describe("LinkEnvironmentDialog", () => {
     {
       await using _screen = await renderDialog(saved);
       await userEvent.fill(
-        page.getByPlaceholder("From Sharing & access there, or lnext pair"),
+        page.getByPlaceholder("From Sharing & access there, or libraos pair"),
         "CODE",
       );
       await userEvent.click(page.getByRole("button", { name: "Link", exact: true }));
@@ -192,7 +192,7 @@ describe("LinkEnvironmentDialog", () => {
       "https://other.example",
     );
     await userEvent.fill(
-      page.getByPlaceholder("From Sharing & access there, or lnext pair"),
+      page.getByPlaceholder("From Sharing & access there, or libraos pair"),
       "CODE",
     );
     await userEvent.click(page.getByRole("button", { name: "Link", exact: true }));

@@ -21,7 +21,7 @@ const FORBIDDEN = [
   "ARK85ZXQ4Z",
   "com.t3tools",
   "pingdotgg",
-  // Upstream's name for our command, on the pairing screen: ours is `lnext pair`.
+  // Upstream's name for our command, on the pairing screen: ours is `libraos pair`.
   "t3 pair",
 ] as const;
 

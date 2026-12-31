@@ -31,9 +31,9 @@
   "cdfdc0abb6b43c99": "今回の起動では Windows バックエンドを使用し、次回アプリの起動時に WSL を再試行します。",
   "1d2cdba7f33a334f": "WSL バックエンドを起動できませんでした",
   "998520433c51fde6": "LibraOS Next を開けるように Windows バックエンドに切り替えます。WSL ディストリビューションを修正したら、設定 > 共有とアクセスで WSL バックエンドを再度有効にしてください。",
-  "e3458e39a747d85b": "バックグラウンドサービスなど、別の LibraOS Next サーバーがこのデータディレクトリを使用しているか、古いサービスがこのディレクトリに設定されています。そのサーバーを停止するか、`lnext update` を試してください。古いランチャーを更新できない場合は `lnext service uninstall` を実行し、必要に応じて `lnext service install` で再インストールしてください。`lnext` がないか古い場合は、最新の LibraOS Next CLI をインストールしてください。各コマンドに `--base-dir` とサービスのデータディレクトリ を指定し、LibraOS Next を開き直してください。別の LIBRAOS_NEXT_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
-  "99ac07ba754105a5": [
-    "バックグラウンドサービスなど、別の LibraOS Next サーバーがこのデータディレクトリを使用しているか、古いサービスがこのディレクトリに設定されています。そのサーバーを停止するか、`lnext update` を試してください。古いランチャーを更新できない場合は `lnext service uninstall` を実行し、必要に応じて `lnext service install` で再インストールしてください。`lnext` がないか古い場合は、最新の LibraOS Next CLI をインストールしてください。各コマンドに `",
+  "cfc1b64322df0ca8": "バックグラウンドサービスなど、別の LibraOS Next サーバーがこのデータディレクトリを使用しているか、古いサービスがこのディレクトリに設定されています。そのサーバーを停止するか、`libraos update` を試してください。古いランチャーを更新できない場合は `libraos service uninstall` を実行し、必要に応じて `libraos service install` で再インストールしてください。`libraos` がないか古い場合は、最新の LibraOS Next CLI をインストールしてください。各コマンドに `--base-dir` とサービスのデータディレクトリ を指定し、LibraOS Next を開き直してください。別の LIBRAOS_NEXT_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
+  "963f1e507ea1c3aa": [
+    "バックグラウンドサービスなど、別の LibraOS Next サーバーがこのデータディレクトリを使用しているか、古いサービスがこのディレクトリに設定されています。そのサーバーを停止するか、`libraos update` を試してください。古いランチャーを更新できない場合は `libraos service uninstall` を実行し、必要に応じて `libraos service install` で再インストールしてください。`libraos` がないか古い場合は、最新の LibraOS Next CLI をインストールしてください。各コマンドに `",
     ["flag"],
     "` を指定し、LibraOS Next を開き直してください。別の LIBRAOS_NEXT_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
@@ -49,21 +49,21 @@
     "` で停止し、LibraOS Next を開き直してください。別の LIBRAOS_NEXT_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
   "3ac67674e397a0b4": ["LibraOS Next のバックグラウンドサービスがこの LibraOS Next ホームを使用しています (PID ", ["pid"], "、ポート ", ["port"], ")。`", ["command"], "` で停止し、LibraOS Next を開き直してください。別の LIBRAOS_NEXT_HOME を設定して、実行中のサーバーとペアリングすることもできます。"],
-  "9e4a62634a559587": [
-    "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
+  "1e10156642bc50b4": [
+    "別の LibraOS Next サーバー（`libraos serve` や SSH 経由で起動したものなど）がこの LibraOS Next ホームを使用しています (PID ",
     ["pid"],
-    ", port ",
+    "、ポート ",
     ["port"],
-    ", version ",
+    "、バージョン ",
     ["version"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
+    ")。別のマシンの LibraOS Next アプリが SSH 経由で起動した場合は、そのアプリがサーバーを再起動します。そのマシンで SSH 環境を削除または切断するか、アプリを終了してください。その後サーバーを停止し、LibraOS Next を開き直してください。別の LIBRAOS_NEXT_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
-  "7183f7e00f378fdc": [
-    "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
+  "a0ea64d9fc5afde0": [
+    "別の LibraOS Next サーバー（`libraos serve` や SSH 経由で起動したものなど）がこの LibraOS Next ホームを使用しています (PID ",
     ["pid"],
-    ", port ",
+    "、ポート ",
     ["port"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
+    ")。別のマシンの LibraOS Next アプリが SSH 経由で起動した場合は、そのアプリがサーバーを再起動します。そのマシンで SSH 環境を削除または切断するか、アプリを終了してください。その後サーバーを停止し、LibraOS Next を開き直してください。別の LIBRAOS_NEXT_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
   "98f22d2462790e6b": "ローカル環境をオフにしますか？",
   "792396f5bbcc731b": "バックグラウンドサービスがすでに実行中のため、LibraOS Next は独自のサーバーを起動できません。サービスは引き続き実行され、設定 → 環境 から接続できます。",

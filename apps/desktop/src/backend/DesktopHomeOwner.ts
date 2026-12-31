@@ -232,16 +232,16 @@ export const unknownHomeOwnerMessage = (baseDir: string | null): string =>
   baseDir === null
     ? m(
         msg(
-          "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Install the current LibraOS Next CLI if `lnext` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.",
+          "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `libraos update`. If the older launcher cannot update, run `libraos service uninstall` and optionally reinstall with `libraos service install` from a current CLI. Install the current LibraOS Next CLI if `libraos` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.",
         ),
       )
     : m(
-        msg`Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`lnext update\`. If the older launcher cannot update, run \`lnext service uninstall\` and optionally reinstall with \`lnext service install\` from a current CLI. Install the current LibraOS Next CLI if \`lnext\` is missing or outdated, and pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
+        msg`Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`libraos update\`. If the older launcher cannot update, run \`libraos service uninstall\` and optionally reinstall with \`libraos service install\` from a current CLI. Install the current LibraOS Next CLI if \`libraos\` is missing or outdated, and pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
       );
 
 /** `baseDir` is the LibraOS Next home itself, not its `userdata` state directory. */
 export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: string): string => {
-  const uninstallCommand = `lnext service uninstall --base-dir "${baseDir}"`;
+  const uninstallCommand = `libraos service uninstall --base-dir "${baseDir}"`;
   return Option.match(owner, {
     onNone: () => unknownHomeOwnerMessage(baseDir),
     onSome: (owner) => {
@@ -261,10 +261,10 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: strin
       }
       return owner.serverVersion
         ? m(
-            msg`Another LibraOS Next server (for example \`lnext serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
+            msg`Another LibraOS Next server (for example \`libraos serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
           )
         : m(
-            msg`Another LibraOS Next server (for example \`lnext serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
+            msg`Another LibraOS Next server (for example \`libraos serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
           );
     },
   });
