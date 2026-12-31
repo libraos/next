@@ -10,6 +10,7 @@ import type {
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2RefusedTask,
 } from "@t3tools/contracts/orchestrationV2";
+import { isFailedCheck } from "@t3tools/shared/agentdThreadTask";
 import {
   refusedTaskWaitKind,
   refusedTaskWaitKindOf,
@@ -315,11 +316,6 @@ export function runningAgentdTaskLabel(
   return resolve(msg({ context: "status of background work" })`Assigned`);
 }
 
-/** A check result Engine words as failed or timed out. */
-export function isFailedCheck(check: string | null | undefined): boolean {
-  return /^(?:failed|timed[_ ]out)(?=:|\s|$)/.test(check ?? "");
-}
-
 function isFailedAgentdTask(
   state: string,
   verdict: Pick<AgentdTaskVerdict, "check"> | null,
@@ -342,11 +338,14 @@ export function finishedAgentdTaskLabel(
   state: string,
   verdict: Pick<AgentdTaskVerdict, "verdict" | "check"> | null,
   resolve: MessageResolver = m,
+  /** A plan's root: its tasks have the checks, it runs none. */
+  plan = false,
 ): string {
   if (state === "cancelled") return resolve(msg({ context: "result of background work" })`Stopped`);
   if (isFailedAgentdTask(state, verdict)) {
     return resolve(msg({ context: "result of background work" })`Failed`);
   }
+  if (plan) return resolve(msg({ context: "result of background work" })`Finished`);
   if (verdict?.verdict === "verified") {
     return resolve(msg({ context: "result of background work" })`Verified`);
   }

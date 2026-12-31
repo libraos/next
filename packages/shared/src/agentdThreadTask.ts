@@ -102,6 +102,11 @@ export function threadTaskWait(
     : null;
 }
 
+/** Engine's words for a check that ran and did not pass. */
+export function isFailedCheck(check: string | null | undefined): boolean {
+  return /^(?:failed|timed[_ ]out)(?=:|\s|$)/.test(check ?? "");
+}
+
 export interface ThreadTaskEnd {
   readonly id: string;
   readonly state: string;
@@ -113,6 +118,11 @@ export interface ThreadTaskEnd {
   readonly costUsd: number | null;
 }
 
+export interface PlanTaskEnd extends ThreadTaskEnd {
+  /** An earlier turn in this thread reported it. */
+  readonly reported?: boolean;
+}
+
 const BRANCH = /^[\w./-]{1,200}$/;
 const WORD = /^[a-z_]{1,40}/i;
 
@@ -120,7 +130,25 @@ const word = (value: string | null) => (value === null ? null : (WORD.exec(value
 
 /** The message below without what the task cost, for a team member, who sees no amounts. */
 export const withoutThreadTaskCost = (prompt: string): string =>
-  prompt.replace(/, cost US\$\d+\.\d{2}(?=\))/, "");
+  prompt.replaceAll(/, cost US\$\d+\.\d{2}(?=\))/g, "");
+
+/** As `withoutThreadTaskCost` finds it: last in its brackets. */
+const costFact = (usd: number | null): string[] =>
+  usd === null || !Number.isFinite(usd) ? [] : [`cost US$${usd.toFixed(2)}`];
+
+function endFacts(task: PlanTaskEnd): string {
+  const verdict = word(task.verdict);
+  const check = word(task.check);
+  return [
+    `state ${word(task.state) ?? "unknown"}`,
+    task.runsOn === "cloud" ? "ran on a Cloud Worker" : "ran on this machine",
+    ...(verdict === null ? [] : [`verdict ${verdict}`]),
+    ...(check === null ? [] : [`check ${check}`]),
+    ...(task.branch !== null && BRANCH.test(task.branch) ? [`branch ${task.branch}`] : []),
+    ...(task.reported === true ? ["already reported"] : []),
+    ...costFact(task.costUsd),
+  ].join(", ");
+}
 
 /**
  * The turn's message. Only Engine's fixed words, the branch name and numbers go in: free text a
@@ -128,19 +156,31 @@ export const withoutThreadTaskCost = (prompt: string): string =>
  * reads the rest itself with `handoff_show`.
  */
 export function threadTaskEndPrompt(task: ThreadTaskEnd): string {
-  const verdict = word(task.verdict);
-  const check = word(task.check);
-  const facts = [
-    `state ${word(task.state) ?? "unknown"}`,
-    task.runsOn === "cloud" ? "ran on a Cloud Worker" : "ran on this machine",
-    ...(verdict === null ? [] : [`verdict ${verdict}`]),
-    ...(check === null ? [] : [`check ${check}`]),
-    ...(task.branch !== null && BRANCH.test(task.branch) ? [`branch ${task.branch}`] : []),
-    ...(task.costUsd === null || !Number.isFinite(task.costUsd)
-      ? []
-      : [`cost US$${task.costUsd.toFixed(2)}`]),
-  ];
-  return `The LibraOS Engine task ${task.id} you handed off from this thread has ended (${facts.join(", ")}). Read it with \`handoff_show\`, then tell the user in a few plain lines what changed, whether its check passed, and what they can do next: Pull to local, Continue or Open pull request on the task's card, or ask you to fix what its check found. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, branch names, commits or git commands, and give no git or push advice, unless the user asks for them. Start no new task unless the user asks for one.`;
+  return `The LibraOS Engine task ${task.id} you handed off from this thread has ended (${endFacts(task)}). Read it with \`handoff_show\`, then tell the user in a few plain lines what changed, whether its check passed, and what they can do next: Pull to local, Continue or Open pull request on the task's card, or ask you to fix what its check found. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, branch names, commits or git commands, and give no git or push advice, unless the user asks for them. Only if it is the last of several tasks you handed off together, end with one table of them all, which may name branches: task, branch, check and own estimated cost, with a total row. Start no new task unless the user asks for one or agreed to one that waited for this.`;
+}
+
+/** The turn's message for a plan's tasks: one report with a table, not one turn for each task. */
+export function threadPlanEndPrompt(plan: {
+  readonly id: string;
+  readonly ended: ReadonlyArray<PlanTaskEnd>;
+  /** Tasks of the plan that have not ended. */
+  readonly open: number;
+  /** Engine's total for the whole plan, null when it has none. */
+  readonly costUsd: number | null;
+}): string {
+  const { id, ended, open, costUsd } = plan;
+  const count = ended.length + open;
+  const facts = [`${count} ${count === 1 ? "task" : "tasks"}`, ...costFact(costUsd)].join(", ");
+  const next =
+    open === 0
+      ? `Close the plan with \`handoff_done\` id=${id}; start no validator and deliver nothing.`
+      : `${open === 1 ? "One task has" : `${open} tasks have`} not ended: say so, and leave the plan open.`;
+  const known = ended.some(({ reported }) => reported === true)
+    ? " You told the user of the tasks marked already reported in an earlier turn: keep them in the table, and present only the others as news."
+    : "";
+  return `LibraOS Engine tasks of the plan ${id} (${facts}) you handed off from this thread have ended:
+${ended.map((task) => `- ${task.id} (${endFacts(task)})`).join("\n")}
+${next} Read a task with \`handoff_show\` only when its check did not pass. Then answer the user with one table: each task by the name your plan gave it, its branch, its check's result and its estimated cost, then a row with the plan's total. Take the amounts from above, the total too, and add up none; "not known" where none is given.${known} The amounts are Engine's estimates so far: the last request can be priced a minute later, so call none final. Below it, one or two plain lines on what needs fixing, if anything, and what they can do next: Pull to local, Continue or Open pull request on each task's card. Reply in the language of the user's messages in this thread, not this note's. Show no task ids outside branch names, and give no git or push advice, unless the user asks for them. Start no new task unless the user asks for one.`;
 }
 
 const UNTRUSTED_CODE = "folder_not_trusted";

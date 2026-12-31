@@ -7,6 +7,7 @@ import type {
 import type { LibraosCloudRoute } from "@t3tools/contracts/libraosGateway";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import {
+  isFailedCheck,
   isUntrustedProblem,
   threadTaskEnded,
   threadTaskRefusedStart,
@@ -16,7 +17,7 @@ import {
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
-import { isFailedCheck, isFinishedAgentdTask } from "./backgroundTasks.logic";
+import { isFinishedAgentdTask } from "./backgroundTasks.logic";
 import type { Placement } from "./cloudRouting.logic";
 
 // The task card a thread shows for each task it handed to a worker: where it runs and why, what it

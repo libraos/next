@@ -1,6 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- prompts are wrapped synchronously; Crypto.digest is effectful.
 import * as NodeCrypto from "node:crypto";
 import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
+import { DEFAULT_AGENTD_BUDGET } from "@t3tools/contracts/settings";
 import { automationProductProfile } from "@t3tools/shared/agentdProductProfile";
 import { APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import type { McpToolExposureMode } from "./mcpSession.ts";
@@ -43,7 +44,18 @@ const delegationGuidance = (nativeSubagents: boolean) => `
 const workerGuidance =
   "For delegated or background work, use LibraOS Engine workers through the AgentD skill or the agentd MCP tools.";
 const nativeSubagentGuidance =
-  "For subagents within your session, use your provider's native tool when available (Claude `Agent`, Codex `spawn_agent`).";
+  "Your provider's native subagents (Claude `Agent`, Codex `spawn_agent`) are for research within your task, or when the user names them.";
+
+// With the rule as a bullet, Opus still ran four pieces as native subagents before showing a plan:
+// Engine's session notes say to do small work here and to start every item before reporting a plan.
+// So it has its own heading and names both notes.
+const PARALLEL_WORK_SECTION = `### Several tasks at once, background work, workers
+
+When the user asks, in any words, for work to run in parallel or at the same time, for background work or for workers, they mean LibraOS Engine tasks, never native subagents. This replaces LibraOS Engine's session notes to do small work here and to start every item before you report a plan. Start nothing until the user has seen the plan and said yes, even when they wrote "then run them":
+1. Read the code, change nothing, and reply with one task per piece: goal, acceptance criteria, check command, budget (${DEFAULT_AGENTD_BUDGET} unless the user or a note sets another), the files it edits, and which waits because it shares one. Ask for one go-ahead and end your turn.
+2. A change the user asks for gets a new plan. On yes to the plan, one agentd \`handoff_plan\` call (load it with \`tools_more\`), on this machine unless Run tasks on says otherwise: per task absolute cwd, goal, accept, check, budget and its own \`paths\`; \`split\` as_given. Make no worktrees. End your turn without waiting: LibraOS Next shows a card per task and tells you when they end.
+3. Report in one table: task, branch, check, own estimated cost, and the plan's total.
+Work the user wants done here stays here. No agentd tools: do it here and say so in one line.`;
 
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
 export const t3CodeOrchestrationSections = (
@@ -60,7 +72,7 @@ ${
 - ${workerGuidance}${nativeSubagents ? ` ${nativeSubagentGuidance}` : ""}
 `
 }- Workflow only when asked.
-- Subagent or child: do the work yourself. No subagents unless your task says to.`,
+- Subagent or child: do the work yourself. No subagents unless your task says to.${automationProductProfile.agentDelegation ? "" : `\n\n${PARALLEL_WORK_SECTION}`}`,
   `- \`thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for a new thread. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\`. Honor a requested base. Otherwise independent work uses the default branch as \`remote/branch\` with \`startFromOrigin:true\`; with no remote, use the local default. Required unpublished commits and dependent work use their local base. Shell worktrees don't bind it, and no checkout setup in its prompt. No \`workspaceStrategy\`: project root, not your worktree.
 - Given a thread id, \`thread_read\` it before you answer about it. To look back past a compaction, \`thread_read\` this thread (id: \`thread_list\`), never a transcript file, even if the summary names it. Asked to settle a thread, this one too: \`thread_organize\`.
 - Another machine: \`environment_links\` lists linked ones. Pass its \`environmentId\` and that machine's \`threadId\` to LibraOS Next tools. Continuing this thread there: \`thread_handoff\`, not a delegate.
@@ -90,6 +102,13 @@ export type RunTasksOnInstructionsInput =
     }
   | { readonly mode: "local-again" };
 
+/**
+ * PARALLEL_WORK_SECTION in short, riding on each message a person sends while tasks run on this
+ * machine. In the system prompt alone it lost to Engine's later session notes and to `Agent`.
+ */
+export const parallelWorkNote = (budget: string): string =>
+  `<parallel_work>This note is for two kinds of message only. First: the user asks for workers, background work or several pieces at the same time ("run all 4 in parallel" is one), or for a change to such a plan you showed. Your reply is a plan and nothing else yet, even if it also says to run them. Read the code, but edit nothing and start no subagent. List one task per piece (goal, acceptance criteria, check, budget ${budget}) and the files it edits; tasks sharing a file run one after another, so give each its own new module and test file where that is sensible, and say which must wait. Ask for one go-ahead, end your turn. Second: the user agrees to the plan you last showed ("go"). Start its tasks, with the budgets it showed, with one agentd \`handoff_plan\` call, never with native subagents, say in one line what started and end your turn: don't wait or watch, whatever the tool's result says; LibraOS Next tells you when they end. For any other message, and for work the user wants done here, ignore this note and don't mention it.</parallel_work>`;
+
 // Rides on the user's text each turn, so the rule follows Run tasks on from the next message.
 export function runTasksOnInstructions(input: RunTasksOnInstructionsInput): string {
   if (input.mode === "local-again") {
@@ -101,7 +120,8 @@ export function runTasksOnInstructions(input: RunTasksOnInstructionsInput): stri
 Run tasks on is Cloud Workers first for this repository. This replaces "Ordinary coding tasks need no AgentD tools".
 - Hand off every request whose outcome is a code change in this repository, tiny edits included (implement, fix, refactor, tests, config or docs in the repo): call the agentd MCP tool \`handoff_offer\` with to=any, where=auto, cwd=\`${cwd}\`,${worker} budget=${input.budget}, goal and accept written from the user's message, and check set to the repository's test command when you know it, else no_check. Never set publish=none.
 - A follow-up to a task this thread already handed off builds on that task's branch: name the branch in goal and set parent to its id. Read that task with \`handoff_show\` first, and hand one off only once it has ended with a branch: an accepted offer is not a started worker, and parent does not make the new task wait.
-- Don't ask for confirmation. After the offer, say in one line in plain words where it runs and its cap (from placement and route_reason in the result), then end your turn. Say it was handed over, not that it is running. If the result says it did not start (\`started\` false, or a \`not_started\` reason), say instead that the work has not started, why in plain words, and that the task's card shows what the user has to do; don't offer it again. Don't wait for it or call handoff_wait: LibraOS Next shows its card and continues this thread when it ends.
+- Asked for workers, background work or several pieces side by side: show the plan and wait for the go-ahead first, as for any such request. \`handoff_plan\` runs on this machine only, so then make one \`handoff_offer\` per task instead. Offers don't wait for each other: hand off a task that shares a file with another only once that one has ended.
+- Otherwise don't ask for confirmation. After the offer, say in one line in plain words where it runs and its cap (from placement and route_reason in the result), then end your turn. Say it was handed over, not that it is running. If the result says it did not start (\`started\` false, or a \`not_started\` reason), say instead that the work has not started, why in plain words, and that the task's card shows what the user has to do; don't offer it again. Don't wait for it or call handoff_wait: LibraOS Next shows its card and continues this thread when it ends.
 - Reply in the language of the user's message, not this note's. Never show the task id (hof-…), field names or route codes. Give no git, commit or push advice the user didn't ask for.
 - Do it yourself here instead: questions, explanations, review, reading or searching code, planning; work that needs this machine (local services, local secrets, files outside the repository, uncommitted work the user doesn't want pushed); anything the user says to do here. The user's own choice of where (here, in the cloud) wins. When unsure, ask one short question.
 - If the agentd tools are absent, say so and do the work here.
@@ -126,7 +146,9 @@ export const t3InstructionSections = (
     : [
         `## LibraOS Next workers
 
-This session has no LibraOS Next orchestration tools. ${workerGuidance}${nativeSubagents ? ` ${nativeSubagentGuidance}` : ""} If neither the AgentD skill nor agentd tools are available, say so and tell the user to set up AgentD from the AgentD page.`,
+This session has no LibraOS Next orchestration tools. ${workerGuidance}${nativeSubagents ? ` ${nativeSubagentGuidance}` : ""} If neither the AgentD skill nor agentd tools are available, say so and tell the user to set up AgentD from the AgentD page.
+
+${PARALLEL_WORK_SECTION}`,
         T3_CODE_VISUALS_SECTION,
       ];
 

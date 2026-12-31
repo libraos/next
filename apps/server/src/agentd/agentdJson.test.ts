@@ -422,3 +422,112 @@ describe("a task's check without Core's verdict", () => {
     expect(show([{ check_result: "failed: exit 1" }], "offered")).toBeNull();
   });
 });
+
+describe("What a plan's task cost", () => {
+  // As Engine answers for a plan's root and for each of its tasks: one table for the whole plan.
+  const cost = {
+    jobs: 4,
+    task: "hof-root",
+    inference: {
+      items: [
+        { attempt: "res-1", end: "failed", job: "hof-a1", kind: "execution", usd: 0.1 },
+        { attempt: "res-2", end: "done", job: "hof-b2", kind: "execution", usd: 0.2 },
+        { attempt: "res-3", end: "done", job: "hof-a1", kind: "execution", usd: 0.05 },
+      ],
+      usd: 0.35,
+    },
+    worker: {
+      items: [
+        { attempt: "res-1", job: "hof-a1", kind: "execution", minutes: 0.3 },
+        { attempt: "check", job: "hof-a1", kind: "verification", minutes: 0 },
+        { dispatches: 3, kind: "foreman" },
+      ],
+    },
+    total: { estimate: true, partial: false, usd: 0.35 },
+  };
+  const body = { goal: "Four features", state: "plan of 3 tasks, offered at once" };
+  const children = ["hof-a1", "hof-b2", "hof-c3"];
+  const read = (show: Record<string, unknown>) =>
+    agentdTask(
+      decodeShow(JSON.stringify({ state: "done", title: "Add tags", cost, ...show })),
+      null,
+    );
+  const child = (show: Record<string, unknown> = {}) =>
+    read({ id: "hof-a1", plan_root: "hof-root", worker_tool: "claude", ...show });
+
+  it("is the sum of its own attempts, not the plan's total", () => {
+    const task = child();
+    expect(task.costUsd).toBeCloseTo(0.15);
+    expect(task.planId).toBe("hof-root");
+    expect(task.planCostUsd).toBeUndefined();
+  });
+
+  it("is unknown, never the plan's total, without a price for each of its lines", () => {
+    expect(child({ id: "hof-c3" }).costUsd).toBeNull();
+    expect(child({ cost: { total: { usd: 0.35 } } }).costUsd).toBeNull();
+    const lines = (items: unknown) => ({ ...cost, inference: { items } });
+    const unpriced = [...cost.inference.items, { job: "hof-a1", usd: null }];
+    expect(child({ cost: lines(unpriced) }).costUsd).toBeNull();
+    expect(child({ cost: lines([{ job: "hof-a1", usd: 0 }]) }).costUsd).toBe(0);
+  });
+
+  it("is unknown for lines in a shape not known here, and the task still reads", () => {
+    for (const inference of [
+      { items: { "hof-a1": 0.1 } },
+      { items: ["hof-a1", null, 3] },
+      { items: [{ job: "hof-a1", usd: "0.10" }] },
+      "0.35",
+    ]) {
+      const task = child({ children: { a: 1 }, cost: { ...cost, inference } });
+      expect(task.costUsd).toBeNull();
+      expect(task.planId).toBe("hof-root");
+    }
+  });
+
+  it("is unknown when only some of its lines can be read", () => {
+    const line = { job: "hof-a1", usd: 0.1 };
+    for (const odd of [
+      { workspace: "0.05" },
+      { workspace: { items: { "hof-a1": 0.05 } } },
+      { workspace: { items: [{ usd: 0.05 }] } },
+      { inference: { items: [line, { job: "hof-a1" }] } },
+      { inference: { items: [line, { usd: 0.1 }] } },
+      { worker: { items: [{ job: "hof-a1", usd: "0.05" }] } },
+      { worker: [line] },
+      { workspace: null },
+      { workspace: { items: null } },
+      { worker: { items: null } },
+    ])
+      expect(child({ cost: { ...cost, inference: { items: [line] }, ...odd } }).costUsd).toBeNull();
+    // Another task's unpriced line says nothing of this one.
+    const other = { inference: { items: [line, { job: "hof-b2", usd: null }] } };
+    expect(child({ cost: { ...cost, ...other } }).costUsd).toBe(0.1);
+  });
+
+  it("is the plan's total on its root only, whatever the table's lines say", () => {
+    const own = { ...cost, inference: { items: [{ job: "hof-root", usd: 0.02 }] } };
+    for (const table of [cost, own, { total: cost.total }]) {
+      const root = read({ id: "hof-root", body, children, cost: table });
+      expect(root.costUsd).toBeNull();
+      expect(root.planCostUsd).toBe(0.35);
+      expect(root.planTasks).toEqual(children);
+    }
+    expect(read({ id: "hof-root", body, children: ["hof-a1"] }).planCostUsd).toBe(0.35);
+    const odd = read({ id: "hof-root", body, children: ["hof-a1", { id: "hof-b2" }, "hof-a1"] });
+    expect(odd.planTasks).toEqual(["hof-a1"]);
+    expect(odd.planTaskCount).toBe(3);
+    const unpriced = read({ id: "hof-root", body, children, cost: { total: { usd: null } } });
+    expect(unpriced.planTasks).toEqual(children);
+    expect(unpriced.planCostUsd).toBeUndefined();
+  });
+
+  it("stays the total for a task that is in no plan", () => {
+    // A task with a follow-up offered after it: one group of two jobs, and no plan.
+    for (const show of [{ children: ["hof-b2"] }, { children: ["hof-b2"], worker_tool: null }]) {
+      const task = read({ id: "hof-a1", body: { goal: "Add tags", state: "half done" }, ...show });
+      expect(task.costUsd).toBe(0.35);
+      expect(task.planTasks).toBeUndefined();
+    }
+    expect(read({ id: "hof-a1", cost: { total: { usd: 0.35 } } }).costUsd).toBe(0.35);
+  });
+});

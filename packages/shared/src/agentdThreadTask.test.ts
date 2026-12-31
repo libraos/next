@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import {
   isUntrustedProblem,
+  threadPlanEndPrompt,
   threadTaskEnded,
   threadTaskEndPrompt,
   threadTaskWait,
@@ -206,5 +207,60 @@ describe("threadTaskRefusedPrompt", () => {
       expect(note).toContain("for `folder_not_trusted`, choose Trust and start");
       expect(note).toContain("what its `message` says, not Trust and start");
     }
+  });
+});
+
+describe("threadPlanEndPrompt", () => {
+  const ended = [
+    { id: "hof-a1", branch: "agentd/hof-a1", costUsd: 0.146 },
+    { id: "hof-b2", branch: "agentd/hof-b2", costUsd: 0.103 },
+  ].map((task) => ({
+    ...task,
+    state: "done",
+    runsOn: "local" as const,
+    verdict: "verified",
+    check: "passed",
+  }));
+
+  it("lists each task with its own cost, asks for one table and closes the plan", () => {
+    const text = threadPlanEndPrompt({ id: "hof-root", ended, open: 0, costUsd: 0.2549 });
+    expect(text).toContain("branch agentd/hof-a1, cost US$0.15");
+    expect(text).toContain("branch agentd/hof-b2, cost US$0.10");
+    expect(text).toContain("`handoff_done` id=hof-root");
+    expect(text).toContain("the plan hof-root (2 tasks, cost US$0.25) you");
+    expect(text).toContain("so call none final");
+  });
+
+  it("leaves a plan open while tasks have not ended", () => {
+    const text = threadPlanEndPrompt({ id: "hof-root", ended, open: 1, costUsd: null });
+    expect(text).toContain("One task has not ended");
+    expect(text).toContain("(3 tasks) you");
+    expect(text).not.toContain("handoff_done");
+  });
+
+  it("marks what an earlier turn reported, so that only the rest is news", () => {
+    const [first, second] = ended;
+    const text = threadPlanEndPrompt({
+      id: "hof-root",
+      ended: [
+        { ...first!, reported: true },
+        { ...second!, reported: false },
+      ],
+      open: 0,
+      costUsd: 0.25,
+    });
+    expect(text).toContain("branch agentd/hof-a1, already reported, cost US$0.15)");
+    expect(text).toContain("branch agentd/hof-b2, cost US$0.10)");
+    expect(text).toContain("tasks marked already reported");
+    expect(withoutThreadTaskCost(text)).toContain("agentd/hof-a1, already reported)");
+    expect(threadPlanEndPrompt({ id: "hof-root", ended, open: 0, costUsd: 0.25 })).not.toContain(
+      "already reported",
+    );
+  });
+
+  it("carries no amount for a team member", () => {
+    expect(
+      withoutThreadTaskCost(threadPlanEndPrompt({ id: "hof-root", ended, open: 0, costUsd: 0.25 })),
+    ).not.toMatch(/US\$/);
   });
 });

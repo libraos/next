@@ -6,6 +6,7 @@ import {
 } from "@t3tools/contracts/agentd";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { LibraosGatewayError, type LibraosGatewayCredits } from "@t3tools/contracts/libraosGateway";
+import { parallelWorkNote } from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
@@ -142,22 +143,28 @@ it.effect("sends nothing to the cloud from a checkout GitHub isn't connected for
   }).pipe(Effect.provide(layerFor())),
 );
 
-it.effect("says once that This machine applies again, then keeps today's text", () =>
-  Effect.gen(function* () {
-    world.signedIn = "auto";
-    const rule = yield* CloudHandoffRule;
-    assert.isDefined(yield* rule.forTurn({ threadId, cwd: "/home/user/app" }));
-    world.setup = { ...world.setup, routeSetting: "local" };
-    // The account read is cached for a short while, so a new checkout path reads it fresh here.
-    const again = yield* rule.forTurn({ threadId, cwd: "/home/user/app/." });
-    assert.include(again, "This machine");
-    assert.notInclude(again, "handoff_offer");
-    assert.isUndefined(yield* rule.forTurn({ threadId, cwd: "/home/user/app/." }));
-    world.setup = { ...world.setup, routeSetting: "auto" };
-  }).pipe(Effect.provide(layerFor())),
+it.effect(
+  "says once that This machine applies again, then only how to answer a request for parallel work",
+  () =>
+    Effect.gen(function* () {
+      world.signedIn = "auto";
+      const rule = yield* CloudHandoffRule;
+      assert.isDefined(yield* rule.forTurn({ threadId, cwd: "/home/user/app" }));
+      world.setup = { ...world.setup, routeSetting: "local" };
+      // The account read is cached for a short while, so a new checkout path reads it fresh here.
+      const again = yield* rule.forTurn({ threadId, cwd: "/home/user/app/." });
+      assert.include(again, "This machine");
+      assert.include(again, parallelWorkNote("45m,$3"));
+      assert.notInclude(again, "handoff_offer");
+      assert.equal(
+        yield* rule.forTurn({ threadId, cwd: "/home/user/app/." }),
+        parallelWorkNote("45m,$3"),
+      );
+      world.setup = { ...world.setup, routeSetting: "auto" };
+    }).pipe(Effect.provide(layerFor())),
 );
 
-it.effect("keeps today's text for a thread with no checkout", () =>
+it.effect("adds nothing for a thread with no checkout", () =>
   Effect.gen(function* () {
     const rule = yield* CloudHandoffRule;
     assert.isUndefined(yield* rule.forTurn({ threadId: ThreadId.make("thread:chat"), cwd: null }));
@@ -189,8 +196,11 @@ it.effect("tells a thread from before a restart once that tasks run on this mach
     const rule = yield* CloudHandoffRule;
     const old = { threadId: ThreadId.make("thread:r1"), cwd: "/r", continued: true };
     assert.include(yield* rule.forTurn(old), "earlier hand-off notes no longer apply");
-    assert.isUndefined(yield* rule.forTurn(old));
-    assert.isUndefined(yield* rule.forTurn({ threadId: ThreadId.make("thread:r2"), cwd: "/r" }));
+    assert.equal(yield* rule.forTurn(old), parallelWorkNote("45m,$3"));
+    assert.equal(
+      yield* rule.forTurn({ threadId: ThreadId.make("thread:r2"), cwd: "/r" }),
+      parallelWorkNote("45m,$3"),
+    );
     world.setup = { ...world.setup, routeSetting: "auto" };
   }).pipe(Effect.provide(layerFor())),
 );
@@ -207,7 +217,7 @@ it.effect("still tells a thread from before a restart after a first read that fa
     assert.isUndefined(unread);
     yield* TestClock.adjust("30 seconds");
     assert.include(yield* rule.forTurn(old), "earlier hand-off notes no longer apply");
-    assert.isUndefined(yield* rule.forTurn(old));
+    assert.equal(yield* rule.forTurn(old), parallelWorkNote("45m,$3"));
     world.setup = { ...world.setup, routeSetting: "auto" };
   }).pipe(Effect.provide(layerFor())),
 );

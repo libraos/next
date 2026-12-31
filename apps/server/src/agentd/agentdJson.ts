@@ -21,6 +21,7 @@ import type {
   AgentdWorkerTool,
 } from "@t3tools/contracts/agentd";
 
+import { isFailedCheck } from "@t3tools/shared/agentdThreadTask";
 import { cloudJobNote } from "./agentdCloud.ts";
 import { cloudPullRequest } from "./agentdCloudReview.ts";
 import { CLOUD_REASONS, cloudGitHubRefusal } from "./cloudFailure.ts";
@@ -382,13 +383,62 @@ export function startedSince(show: AgentdHandoffShowJson): boolean {
 
 // Core's lease and command parks clear through unpark and command approval, respectively.
 const DISPATCH_PROBLEM = /^(?:error: )?dispatch (?:failed|readiness)\b/i;
-// Engine's wording of a failed run, as the web's isFailedCheck reads it.
-const FAILED_CHECK = /^(?:failed|timed[_ ]out)(?=:|\s|$)/;
 
 function requiredParkAction(reason: string): AgentdTask["parkAction"] {
   if (/^(?:breaker|budget|undelivered|diverged): /.test(reason)) return "unpark";
   if (reason.startsWith("repository command: ")) return "approval";
   return undefined;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * What a plan's task cost by itself. Engine's table covers the whole plan, with a line for each
+ * attempt of each task. As in Engine's own total, one unpriced line makes the amount unknown, and so
+ * does a line or section in a shape not known here, null too: it could be this task's. Only a worker line can
+ * lack `usd` or `job`: worker time has no price here, and the foreman's line is of no one task.
+ */
+function planTaskCost(show: AgentdHandoffShowJson): number | null {
+  let sum: number | null = null;
+  for (const kind of ["inference", "worker", "workspace"] as const) {
+    const section = show.cost?.[kind];
+    if (section === undefined) continue;
+    if (!isRecord(section)) return null;
+    const { items } = section;
+    if (items === undefined) continue;
+    if (!Array.isArray(items)) return null;
+    for (const line of items) {
+      if (!isRecord(line)) return null;
+      const { job, usd } = line;
+      if (typeof job !== "string" && (kind !== "worker" || job !== undefined)) return null;
+      if (job !== show.id || (kind === "worker" && usd === undefined)) continue;
+      if (typeof usd !== "number") return null;
+      sum = (sum ?? 0) + usd;
+    }
+  }
+  return sum;
+}
+
+/** Engine writes this on the root it makes for `handoff_plan`; other handoffs can have children too. */
+const PLAN_ROOT_STATE = /^plan of (\d+) tasks?\b/;
+
+/** A plan's task has its own cost. Its root does no work: it holds the tasks and what they cost together. */
+function costFields(
+  show: AgentdHandoffShowJson,
+): Pick<AgentdTask, "costUsd" | "planId" | "planTasks" | "planTaskCount" | "planCostUsd"> {
+  const total = show.cost?.total?.usd ?? null;
+  const planId = nonEmpty(show.plan_root);
+  if (planId !== null) return { costUsd: planTaskCost(show), planId };
+  const count = PLAN_ROOT_STATE.exec(show.body?.state ?? "")?.[1];
+  if (count === undefined) return { costUsd: total };
+  const children = Array.isArray(show.children) ? show.children : [];
+  return {
+    costUsd: null,
+    planTasks: [...new Set(children.filter((id) => typeof id === "string"))],
+    planTaskCount: Number(count),
+    ...(total === null ? {} : { planCostUsd: total }),
+  };
 }
 
 export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): AgentdTask {
@@ -402,7 +452,6 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   );
   // Results are oldest first: an earlier failure past a later "not run" is a superseded attempt.
   const lastCheck = nonEmpty(show.results?.at(-1)?.check_result);
-  const total = show.cost?.total ?? null;
   const a2aState = nonEmpty(show.a2a_state);
   const cloudState = nonEmpty(show.cloud?.state) ?? nonEmpty(show.cloud_state);
   const modelAccess = nonEmpty(show.body?.model_access);
@@ -480,7 +529,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
         ? // A finished task without Core's verdict still shows its last worker's failed check.
           (show.state === "done" || show.state === "delivered") &&
           lastCheck !== null &&
-          FAILED_CHECK.test(lastCheck)
+          isFailedCheck(lastCheck)
           ? { verdict: "act", check: lastCheck, delivery: null, next: null }
           : null
         : {
@@ -489,8 +538,8 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
             delivery: verdict.delivery ?? null,
             next: verdict.next ?? null,
           },
-    costUsd: total?.usd ?? null,
-    costEstimate: total?.estimate === true,
+    ...costFields(show),
+    costEstimate: show.cost?.total?.estimate === true,
     budget: nonEmpty(show.budget),
     budgetState: nonEmpty(show.budget_state),
     ...(nonEmpty(show.takeover) === null ? {} : { takenOver: true }),

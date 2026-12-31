@@ -205,9 +205,17 @@ export const AgentdHandoffShowJson = Schema.Struct({
       }),
     ),
   ),
+  /** The plan (`handoff_plan`) the task is part of: its root handoff. */
+  plan_root: NullableString,
+  // Read leniently, as are the cost table's lines: detail in a shape not known here must not lose the task.
+  children: Schema.optionalKey(Schema.Unknown),
+  /** Of the whole group of handoffs, such as a plan's tasks, not of this one alone. */
   cost: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
+        inference: Schema.optionalKey(Schema.Unknown),
+        worker: Schema.optionalKey(Schema.Unknown),
+        workspace: Schema.optionalKey(Schema.Unknown),
         total: Schema.optionalKey(
           Schema.NullOr(
             Schema.Struct({
@@ -658,8 +666,16 @@ export const AgentdTask = Schema.Struct({
   accept: Schema.Array(Schema.String),
   check: Schema.NullOr(Schema.String),
   verdict: Schema.NullOr(AgentdTaskVerdict),
+  /** This task's own cost, never its plan's; null while any of it has no price. */
   costUsd: Schema.NullOr(Schema.Number),
   costEstimate: Schema.Boolean,
+  /** The plan the task is part of, by its root handoff's id. */
+  planId: Schema.optionalKey(Schema.String),
+  /** On a plan's root only: the plan's tasks, and what they cost together. */
+  planTasks: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** How many tasks Engine says the plan has: `planTasks` can lack one, or hold a later handoff. */
+  planTaskCount: Schema.optionalKey(Schema.Number),
+  planCostUsd: Schema.optionalKey(Schema.Number),
   budget: Schema.NullOr(Schema.String),
   budgetState: Schema.NullOr(Schema.String),
   /** A session took the task over from its stopped worker, so a higher budget starts none. */

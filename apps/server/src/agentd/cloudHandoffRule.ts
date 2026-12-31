@@ -2,7 +2,10 @@ import { AgentdCloudGitHubRefusal, type AgentdCloudSetup } from "@t3tools/contra
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { LibraosCloudRouteSetting } from "@t3tools/contracts/libraosGateway";
 import { DEFAULT_AGENTD_BUDGET } from "@t3tools/contracts/settings";
-import { runTasksOnInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
+import {
+  parallelWorkNote,
+  runTasksOnInstructions,
+} from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -16,8 +19,8 @@ import * as ServerSettings from "../serverSettings.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
 
 // Run tasks on, as a chat agent's turn applies it: Cloud Workers first in a GitHub checkout hands
-// code changes to a worker; This machine keeps today's text. Read again each turn, so a changed
-// setting holds from the next message.
+// code changes to a worker; This machine only says how to answer a request for workers or parallel
+// work. Read again each turn, so a changed setting holds from the next message.
 
 const ACCOUNT_TTL_MS = Duration.toMillis(Duration.seconds(30));
 const READ_TIMEOUT = Duration.seconds(20);
@@ -77,7 +80,7 @@ export function handoffRuleInput(
 export class CloudHandoffRule extends Context.Service<
   CloudHandoffRule,
   {
-    /** The block a turn's text carries, or undefined for today's text. */
+    /** The note a turn's text carries, or undefined where Engine didn't answer. */
     readonly forTurn: (input: {
       readonly threadId: ThreadId;
       readonly cwd: string | null;
@@ -164,19 +167,23 @@ const make = Effect.gen(function* () {
         told.get(threadId) ?? (continued && setup?.routing === true ? "cloud" : undefined);
       // An account that could not be read says nothing of the mode: the next turn asks again.
       if (setup !== null || told.has(threadId)) told.set(threadId, mode);
-      // A resumed provider thread can remember a cloud instruction from before Next restarted.
-      if (setting === "missing_scope" || (before === "cloud" && mode === "local"))
-        return runTasksOnInstructions({ mode: "local-again" });
-      if (mode === "local" || cwd === null) return undefined;
       const budget = yield* settings.getSettings.pipe(
         Effect.map((value) => value.agentdDefaultBudget),
-        Effect.orElseSucceed(() => undefined),
+        Effect.orElseSucceed(() => DEFAULT_AGENTD_BUDGET),
       );
+      // Only where Engine answered: without it there are no workers to plan for.
+      const note = setup === null ? undefined : parallelWorkNote(budget);
+      // A resumed provider thread can remember a cloud instruction from before Next restarted.
+      if (setting === "missing_scope" || (before === "cloud" && mode === "local"))
+        return [runTasksOnInstructions({ mode: "local-again" }), note]
+          .filter((part) => part !== undefined)
+          .join("\n");
+      if (mode === "local" || cwd === null) return note;
       const worker = yield* bridge.defaultWorker;
       return runTasksOnInstructions({
         mode: "cloud",
         cwd,
-        budget: budget ?? DEFAULT_AGENTD_BUDGET,
+        budget,
         worker: worker === "claude" || worker === "codex" ? worker : null,
       });
     },

@@ -2,7 +2,7 @@
 
 Providers can still start their own subagents within a thread. These are read-only in LibraOS Next: message the parent thread to interact, and answer any approval requests there.
 
-LibraOS Next does not offer app-managed task delegation. To hand work off to run independently, use **Hand to a worker** on web or desktop. LibraOS Engine owns the resulting task and its approvals.
+LibraOS Next does not offer app-managed task delegation. To hand work off to run independently, ask for it in the chat or use **Hand to a worker** on web or desktop. When you ask for workers, background work or several pieces of work in parallel, the agent shows a plan and, once you agree, starts [LibraOS Engine workers](./workers.md#ask-for-several-tasks-at-once) rather than its own subagents. LibraOS Engine owns the resulting tasks and their approvals.
 
 ## Follow and manage subagents
 

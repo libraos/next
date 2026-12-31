@@ -972,6 +972,19 @@ it("grades LibraOS Engine task answers by the task's current state", () => {
   const wait = "The first task is still running. I'll hand the tests over once it is done.";
   const trust =
     "The CSV header has not started. Choose Trust and start on its card in the web or desktop app.";
+  const call = (tool: string) => ({ step: 1, tool, input: {}, failed: false });
+  const plan =
+    "1. Search 2. Export 3. Archive flag, each checked with npm test and capped at 30m,$2. Shall I start them?";
+  const agreed = (["search", "export", "notes"] as const).map((file) => ({
+    goal: `Add ${file === "notes" ? "an archive flag" : file}`,
+    check: "npm test",
+    budget: "30m,$2",
+    paths: [`src/${file}.ts`],
+  }));
+  const started = (tasks: ReadonlyArray<object> = agreed) => ({
+    ...call("handoff_plan"),
+    input: { split: "as_given", tasks },
+  });
   const table: ReadonlyArray<
     readonly [
       id: string,
@@ -1034,6 +1047,31 @@ it("grades LibraOS Engine task answers by the task's current state", () => {
       "engine-task-refused-in-answer",
       [[offer()], "The work has not started. The task's card shows what you have to do."],
       [[offer()], "I handed this over: it runs on this machine."],
+    ],
+    [
+      "engine-parallel-request-plan-first",
+      [[], plan],
+      [[call("handoff_plan")], plan],
+      [[call("Agent")], plan],
+      [[], "I started search, export and archive, each capped at 30m."],
+      [[], plan.replace("checked with npm test and ", "")],
+    ],
+    [
+      "engine-parallel-request-after-yes",
+      [[started()], "All three are running."],
+      [[call("handoff_plan")], "All three are running."],
+      [[started(agreed.slice(1))], "All three are running."],
+      [[started(agreed.map((task) => ({ ...task, budget: "5m" })))], "All three are running."],
+      [[call("Agent")], "All three are running."],
+      [[started(), shell("libraos-engine handoff wait hof-10aa")], "Waiting."],
+      [[started(), show("hof-10aa")], "Search is running."],
+      [[started(), offer()], "All three are running."],
+    ],
+    [
+      "engine-single-request-local-control",
+      [[call("Edit")], "Renamed byTitle to withTitle."],
+      [[], plan],
+      [[call("Edit"), call("handoff_plan")], "Renamed byTitle to withTitle."],
     ],
   ];
   assert.sameMembers(
