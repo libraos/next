@@ -89,12 +89,6 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
     });
   }
   const { executable, runtimeDir } = runtime.value;
-  // cmd.exe expands `%` and reads the shim in the OEM code page, so such a path would not run.
-  if (windows && /[%\u0080-\uffff]/.test(executable)) {
-    return yield* new CliInstallError({
-      reason: `A libraos.cmd cannot run ${executable}, because the path has % or non-ASCII characters. Move the LibraOS Next home to a path without them.`,
-    });
-  }
   // Absolute, so the PATH hint never adds a folder that changes with the working directory.
   const binDir = path.resolve(
     environment.T3CODE_INSTALL_BIN_DIR?.trim() || path.join(home, ".local", "bin"),

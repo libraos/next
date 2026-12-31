@@ -12,7 +12,11 @@ import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 
 import packageJson from "../../package.json" with { type: "json" };
-import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
+import {
+  generatedWindowsShimTarget,
+  posixLauncherScript,
+  windowsLauncherScript,
+} from "../cloud/pinnedRuntime.ts";
 import { installCli, installCommand, offerCliInstall } from "./install.ts";
 
 const VERSION = packageJson.version;
@@ -428,15 +432,30 @@ it.layer(NodeServices.layer)("libraos install", (it) => {
       const directNoExe = yield* windowsOnPath(`${directBinDir};${otherWinBin}`);
       assert.isTrue(directNoExe.onPath);
       assert.isUndefined(directNoExe.shadowedBy);
-      const unrunnable = yield* windows(
-        installCli().pipe(
-          Effect.provideService(
-            HostProcess.ExecutablePath,
-            path.join(runtimeDir, "versions/100%/t3"),
-          ),
-        ),
-      ).pipe(Effect.flip);
-      assert.include(unrunnable.message, "has % or non-ASCII characters");
+      // regression: #748 cmd.exe expands `%` and reads the file in the console's code page. Each
+      // install must also know the text of the one before it as its own.
+      yield* fs.remove(shim);
+      for (const version of ["100%", "é中 50%", "0.0.1"]) {
+        const versionExecutable = path.join(runtimeDir, "versions", version, "t3");
+        const installed = yield* windows(
+          installCli().pipe(Effect.provideService(HostProcess.ExecutablePath, versionExecutable)),
+        );
+        assert.deepStrictEqual(installed.skipped, []);
+        const written = yield* fs.readFileString(managed);
+        assert.equal(written, windowsLauncherScript(versionExecutable));
+        assert.equal(generatedWindowsShimTarget(written), versionExecutable);
+        assert.include(written, `${versionExecutable.replaceAll("%", "%%")}"`);
+        // Only a path outside ASCII pays for the code page switch.
+        assert.equal(written.includes("65001"), version.startsWith("é"));
+      }
+      // An edited one is a person's own.
+      const editedShim = `${windowsLauncherScript(path.join(runtimeDir, "versions/é/t3.exe"))} --flag`;
+      yield* fs.writeFileString(managed, editedShim);
+      assert.include(
+        (yield* windows(installCli()).pipe(Effect.flip)).message,
+        "no command was changed",
+      );
+      assert.equal(yield* fs.readFileString(managed), editedShim);
     }),
   );
 
