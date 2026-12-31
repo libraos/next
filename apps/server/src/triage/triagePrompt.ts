@@ -48,7 +48,7 @@ the server process is currently running, and the exact paths for state, logs, an
 the database.
 
 Its triage CLI version (called "Installed version" in older context files) is only
-the version of the \`t3\` that ran \`t3 triage\`. It is often not the build the bug
+the version of the \`libraos\` that ran \`libraos triage\`. It is often not the build the bug
 happened on: \`npx t3 triage\` runs whatever \`t3\` npm resolves, while the user may
 run the desktop app, the background service, or a nightly. The server process line
 gives the local server's version when the server recorded one.
@@ -208,7 +208,7 @@ export const buildTriageSeedPrompt = (input: {
   readonly contextFilePath: string;
   readonly entry: TriageEntry;
 }) => `A LibraOS Next user is having a problem with their install and started this \
-session ${input.entry.kind === "cli" ? "with `lnext triage`" : "from the LibraOS Next app"}.
+session ${input.entry.kind === "cli" ? "with `libraos triage`" : "from the LibraOS Next app"}.
 
 Machine facts (versions, OS, paths, server liveness) are in the triage context file:
 
@@ -264,8 +264,8 @@ export interface TriageContextInput {
 const entryLines = (entry: TriageEntry) =>
   entry.kind === "cli"
     ? {
-        generatedBy: "`lnext triage`",
-        before: `- Triage CLI version: ${entry.cliVersion} (the \`t3\` that ran this command; the bug may have happened on another build)`,
+        generatedBy: "`libraos triage`",
+        before: `- Triage CLI version: ${entry.cliVersion} (the \`libraos\` that ran this command; the bug may have happened on another build)`,
         after: `- CLI launched as: ${entry.launchedAs}`,
       }
     : {
