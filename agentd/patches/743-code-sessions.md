@@ -1,0 +1,24 @@
+# 743 — Code Inbox and Settled pages
+
+- `apps/web/src/components/Sidebar.tsx` only gains lines: calls to `useSidebarTabMemory` and `useCodeSidebar`, mount points for the Code actions and the Settled entry, and the settled count for project rows. The logic lives in `apps/web/src/components/agentd/`.
+- `apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx` only gains lines: a collapsed project shows its Settled count, with its machine name in the tooltip.
+- `apps/web/src/components/sidebar/mainAppLocation.ts` recognizes the sessions page as a sidebar destination.
+- `apps/web/src/routes/_chat.sessions.tsx` opens the Code Inbox or one project's Settled page in the main pane.
+- `apps/web/src/routeTree.gen.ts` registers the generated sessions route.
+- `apps/web/src/components/Sidebar.browser.test.tsx` covers the Code actions, adding and cancelling New project, collapsed folders, folders added twice, the Inbox, a project's Settled page, Resume and the scratch chat boundary.
+- `packages/client-runtime/src/state/threadList.ts` exposes session list helpers alongside the existing thread list functions.
+- `packages/client-runtime/src/state/codeSessions.ts` derives each thread's section and the scoped counts from thread shells.
+- `packages/client-runtime/src/state/threadList.test.ts` covers the settled counts across environments and the section of idle, held, waiting and reconnecting threads.
+- `apps/web/src/components/agentd/projectTrust.ts` (ours) also tells the sidebar that a project was added, so `CommandPalette.tsx` needs no change.
+- `docs/user/thread-sidebar.md` explains where to find project work and recover a settled thread.
+- `apps/web/src/i18n/translations/de.json` includes the Code sidebar and session labels.
+- `apps/web/src/i18n/translations/en.json` includes the Code sidebar and session labels.
+- `apps/web/src/i18n/translations/es.json` includes the Code sidebar and session labels.
+- `apps/web/src/i18n/translations/fr.json` includes the Code sidebar and session labels.
+- `apps/web/src/i18n/translations/ja.json` includes the Code sidebar and session labels.
+- `apps/web/src/i18n/translations/ko.json` includes the Code sidebar and session labels.
+- `apps/web/src/i18n/translations/pl.json` includes the Code sidebar and session labels.
+- `apps/web/src/i18n/translations/pt-BR.json` includes the Code sidebar and session labels.
+- `apps/web/src/i18n/translations/ru.json` includes the Code sidebar and session labels.
+- `apps/web/src/i18n/translations/sv.json` includes the Code sidebar and session labels.
+- `apps/web/src/i18n/translations/zh.json` includes the Code sidebar and session labels.

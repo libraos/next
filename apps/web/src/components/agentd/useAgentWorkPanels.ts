@@ -11,7 +11,7 @@ import { latestAgentBrowserCall, resolveAgentWorkPanelAction } from "./agentWork
  * Opens a Code thread's right panel on the browser tab when the agent drives the app's
  * browser. Nothing here moves keyboard focus.
  */
-export function useAgentWorkPanels(input: {
+function useAgentWorkPanels(input: {
   /** Null when the thread is not a Code thread, is embedded, or the setting is off. */
   readonly threadRef: ScopedThreadRef | null;
   readonly turnItems: ReadonlyArray<ThreadStructureTurnItem>;

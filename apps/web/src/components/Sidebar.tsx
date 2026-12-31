@@ -1,3 +1,5 @@
+import { CodeSidebarActions, ProjectHistoryButton, useCodeSidebar } from "./agentd/CodeSidebar";
+import { useSidebarTabMemory } from "./agentd/useSidebarTabMemory";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
@@ -1322,6 +1324,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     followRouteTab(routeTabFollowKey, routeTab);
     if (rememberedRouteThreadRef) rememberSidebarTabThread(routeTab, rememberedRouteThreadRef);
   }, [rememberedRouteThreadRef, routeTab, routeTabFollowKey]);
+  const onSessionsPage = routeUtilityPathname === "/sessions";
+  useSidebarTabMemory({
+    tab: sidebarTab,
+    query: threadSearchQuery,
+    setQuery: setThreadSearchQuery,
+    contentRef: sidebarContentRef,
+    onSessionsPage,
+  });
   const tabThreads = threads.filter((thread) => tabOfThread(thread) === sidebarTab);
   const hasCodeThreadsOutsideChat =
     sidebarTab === "chat" && threads.some((thread) => tabOfThread(thread) === "code");
@@ -3852,6 +3862,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setSidebarTab(tab);
     // The open thread or draft already belongs to this tab, so the main pane keeps it.
     if (routeTabFollowKey !== null && routeTab === tab) return;
+    if (onSessionsPage && tab === "code") return;
     const last = lastSidebarTabThread(tab);
     const lastKey = last === null ? null : scopedThreadKey(last);
     // `threads` holds no archived or deleted thread, so a dead remembered route is never opened.
@@ -3934,6 +3945,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     openCommandPalette({ open: "new-thread-in" });
   };
 
+  const codeSidebar = useCodeSidebar({
+    enabled: sidebarTab === "code",
+    threads: listedThreads,
+    projectKeys: tabProjectKeys,
+    delegatedUnderParent,
+    olderSettled: olderSettledShelf.environments,
+    now: snoozeNow,
+  });
   const newThreadShortcutLabel =
     shortcutLabelForCommand(keybindings, "chat.new") ??
     (canReuseCurrentProject ? shortcutLabelForCommand(keybindings, "chat.newLocal") : undefined);
@@ -4008,6 +4027,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchHighlight={searchHighlight}
               onClearSearch={clearThreadSearch}
             />
+            {codeSidebar ? (
+              <CodeSidebarActions
+                attention={codeSidebar.attention}
+                onOpen={codeSidebar.openInbox}
+                onAdd={openAddProjectCommandPalette}
+                onAdded={() => {
+                  clearThreadSearch();
+                  scrollSidebarToTop(sidebarContentRef.current);
+                }}
+              />
+            ) : null}
             {scopedProjectGroups.length > 0 && !showEmptyState ? (
               <div className="mt-1 flex px-2">
                 <SharedTooltipTrigger
@@ -4128,6 +4158,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   <button
                     type="button"
                     onClick={openAddProjectCommandPalette}
+                    hidden={codeSidebar !== null}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
                   >
                     <PlusIcon className="-mx-0.5 size-3" />
@@ -4467,6 +4498,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key={`project-folder:${folder.group.projectKey}`}
                               group={folder.group}
                               collapsed={folder.collapsed}
+                              settledCount={codeSidebar?.settledCount(folder.group)}
+                              onOpenSettled={codeSidebar?.openSettled}
                               hiddenThreads={folder.hiddenThreads}
                               onDragProject={manualProjectOrder ? setDraggedProjectKey : undefined}
                               draggedProject={draggedProject}
@@ -4508,6 +4541,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                       )}`
                                     : gt`Show less`}
                                 </button>
+                              </li>,
+                            );
+                          }
+                          if (codeSidebar && !folder.collapsed) {
+                            items.push(
+                              <li className="list-none" key={`${folderRow}:history`}>
+                                <ProjectHistoryButton
+                                  group={folder.group}
+                                  count={codeSidebar.settledCount(folder.group)}
+                                  onOpen={codeSidebar.openSettled}
+                                />
                               </li>,
                             );
                           }

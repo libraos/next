@@ -6,6 +6,7 @@ import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useState } from "react";
 
+import { ProjectHistoryButton, ProjectHistorySpace } from "~/components/agentd/CodeSidebar";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
@@ -50,6 +51,8 @@ export function sidebarFolderRowId(projectKey: string) {
 export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHeader(props: {
   group: SidebarProjectSnapshot;
   collapsed: boolean;
+  settledCount?: number | undefined;
+  onOpenSettled?: ((group: SidebarProjectSnapshot) => void) | undefined;
   hiddenThreads: readonly EnvironmentThreadShell[];
   onDragProject: ((key: string | null) => void) | undefined;
   draggedProject: SidebarProjectSnapshot | undefined;
@@ -98,6 +101,8 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       )
     : null;
   const hasCount = collapsed && hiddenThreads.length > 0;
+  // A closed folder also shows its settled count, so the machine moves to the name's tooltip.
+  const settledCount = collapsed ? props.settledCount : undefined;
   return (
     <li
       data-testid="sidebar-project-folder"
@@ -168,12 +173,16 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           label={group.displayName}
           align="start"
           disabled={cutOffName !== group.displayName}
+          {...(settledCount === undefined
+            ? null
+            : { label: `${group.displayName} · ${machineLabel}`, disabled: false })}
         >
           {group.displayName}
         </SharedTooltipTrigger>{" "}
         <SharedTooltipTrigger
           render={<span className="max-w-24 truncate text-xs text-sidebar-muted-foreground" />}
           label={machineLabel}
+          {...(settledCount === undefined ? null : { render: <span className="sr-only" /> })}
         >
           {machineLabel}
         </SharedTooltipTrigger>
@@ -194,6 +203,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             {hiddenThreads.length}
           </span>
         ) : null}
+        {settledCount === undefined ? null : <ProjectHistorySpace count={settledCount} />}
         <span aria-hidden className="min-w-4 shrink-0" />
         <ChevronDownIcon
           aria-hidden
@@ -204,6 +214,14 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         />
       </button>
       <span className="absolute inset-y-0 right-6 flex items-center">
+        {settledCount !== undefined && props.onOpenSettled ? (
+          <ProjectHistoryButton
+            compact
+            group={group}
+            count={settledCount}
+            onOpen={props.onOpenSettled}
+          />
+        ) : null}
         <SharedTooltipTrigger
           render={
             <Button
