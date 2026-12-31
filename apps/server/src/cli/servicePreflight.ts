@@ -8,6 +8,7 @@ import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 
 import packageJson from "../../package.json" with { type: "json" };
+import { addLaunchersForLegacyUpdate } from "../cloud/pinnedRuntime.ts";
 import {
   installedLauncherVersion,
   runningLauncherVersion,
@@ -64,18 +65,28 @@ export const trialUnderLauncher = Effect.fn("cli.service_preflight.trial")(funct
   };
 });
 
+const printResult = (result: ReturnType<typeof runServicePreflight>) =>
+  Console.log(JSON.stringify(result));
+
 export const servicePreflightCommand = Command.make("__service-preflight", {
   databasePath: Flag.String("database-path"),
   launcherProtocol: Flag.Int("launcher-protocol"),
 }).pipe(
   Command.unlisted,
   Command.withHandler(({ databasePath, launcherProtocol }) =>
-    trialUnderLauncher(databasePath, launcherProtocol).pipe(
-      Effect.flatMap((trial) =>
-        Console.log(JSON.stringify(runServicePreflight({ databasePath, launcherProtocol, trial }))),
-      ),
-      Effect.asVoid,
-    ),
+    Effect.gen(function* () {
+      const trial = yield* trialUnderLauncher(databasePath, launcherProtocol);
+      const result = runServicePreflight({ databasePath, launcherProtocol, trial });
+      // A server's own request only stages; its trial adds the names once it is committed.
+      if (
+        result.status === "ready" &&
+        !(yield* HostProcess.Environment)[SERVICE_LAUNCHER_CONTEXT_ENV]
+      ) {
+        // Missing names never block an update; the docs name the command that adds them.
+        yield* addLaunchersForLegacyUpdate(packageJson.version).pipe(Effect.ignore);
+      }
+      yield* printResult(result);
+    }),
   ),
 );
 

@@ -141,7 +141,12 @@ repository's `scripts/install.sh` (`scripts/install.ps1` on Windows) with
 `T3CODE_VERSION` set to a release and `T3CODE_RELEASE_BASE_URL` to where releases
 are downloaded from. The script puts `lnext`, `libraos-next` and `t3` in
 `~/.local/bin`. If another program already has one of those names, the script
-leaves it alone and tells you which name it skipped.
+leaves it alone and tells you which name it skipped. If the script stops partway,
+it says which names it set up; run it again to finish.
+
+An install from before `lnext` has only `t3`. Updating it adds the other names.
+If `lnext` is still missing after the update, run `t3 install` once.
+
 Also set `T3CODE_HOME` to `~/.agentd-desktop`, the folder `lnext` uses by default;
 the script's own default is `~/.t3`, where `lnext update` and `lnext uninstall`
 find the install only with `--base-dir ~/.t3`.

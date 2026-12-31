@@ -197,9 +197,28 @@ if ((Test-Path -LiteralPath (Join-Path $targetDir "t3.exe") -PathType Leaf) -and
 
 Step "Setting up the lnext command..."
 New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+$launchers = Join-Path $t3Home "runtime\launchers"
+$realBinDir = (Resolve-Path -LiteralPath $binDir).ProviderPath
+$utf8 = New-Object System.Text.UTF8Encoding $false
+function Get-RecordedLaunchers {
+  if (Test-Path -LiteralPath $launchers) { [System.IO.File]::ReadAllLines($launchers, $utf8) }
+}
+# The attributes of the entry itself, or null when the name is free. Unlike Test-Path, this never
+# follows a link, so a link whose target is gone still counts as taken.
+function Get-EntryAttributes([string] $path) {
+  try { return [System.IO.File]::GetAttributes($path) }
+  catch [System.IO.FileNotFoundException] { return $null }
+}
 # Replace only a shim that runs a version in this home; never the desktop app's or another command.
 function Test-OwnShim([string] $path) {
-  if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
+  # Reading or writing through a link would reach a file outside the bin folder.
+  $attributes = Get-EntryAttributes $path
+  if ($null -eq $attributes) { return $false }
+  $linkOrFolder = [System.IO.FileAttributes]::ReparsePoint -bor [System.IO.FileAttributes]::Directory
+  if (([int]$attributes -band [int]$linkOrFolder) -ne 0) { return $false }
+  # lnext and libraos-next are always recorded, so any other is a person's own.
+  $leaf = [System.IO.Path]::GetFileName($path)
+  if ($leaf -ne "t3.cmd" -and (Get-RecordedLaunchers) -notcontains (Join-Path $realBinDir $leaf)) { return $false }
   # The shim is UTF-8 without a BOM; Windows PowerShell 5.1 reads files as ANSI by default.
   # Only a shim exactly as written here counts; a user's wrapper that also runs t3.exe does not.
   $existing = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
@@ -211,25 +230,54 @@ function Test-OwnShim([string] $path) {
   return $existingTarget.StartsWith($ownedPrefix, [System.StringComparison]::OrdinalIgnoreCase) -and
     ($existingTarget.Substring($ownedPrefix.Length) -match '^[^\\/]+\\t3\.exe$')
 }
-$launchers = Join-Path $t3Home "runtime\launchers"
 # The first name set up is the one to suggest; a name someone else holds is skipped.
 $command = $shim = $shimPath = $null
 $skipped = @()
+$planned = @()
+$written = @()
+# Says what this run did before it stopped, so it can be run again.
+function Stop-Partway([string] $problem) {
+  if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
+  if ($written) { [Console]::Error.WriteLine("  Set up in ${binDir}: $($written -join ', ')") }
+  else { [Console]::Error.WriteLine("  No command was changed.") }
+  foreach ($line in $skipped) { [Console]::Error.WriteLine($line) }
+  Fail "$problem Fix that and run this again."
+}
 foreach ($name in "lnext", "libraos-next", "t3") {
-  $candidate = Join-Path $binDir "$name.cmd"
-  if ((Test-Path -LiteralPath $candidate) -and -not (Test-OwnShim $candidate)) {
+  $candidate = Join-Path $realBinDir "$name.cmd"
+  $isNew = $null -eq (Get-EntryAttributes $candidate)
+  if (-not $isNew -and -not (Test-OwnShim $candidate)) {
     $skipped += "  Skipped ${name}: another $name is already at $candidate, so it was left as it is."
     continue
   }
-  # UTF-8 without a BOM: cmd.exe reads the shim as-is, and ASCII would corrupt
-  # non-ASCII characters in the user's home path.
-  [System.IO.File]::WriteAllText($candidate, "@echo off`r`n`"$(Join-Path $targetDir 't3.exe')`" %*", (New-Object System.Text.UTF8Encoding $false))
-  # Pruning keeps what this shim points at; a background service cannot see $binDir otherwise.
-  $recorded = (Resolve-Path -LiteralPath $candidate).Path
-  if (-not ((Test-Path $launchers) -and ((Get-Content $launchers) -contains $recorded))) {
-    [System.IO.File]::AppendAllText($launchers, "$recorded`r`n", (New-Object System.Text.UTF8Encoding $false))
+  $planned += [pscustomobject]@{ Name = $name; Path = $candidate; IsNew = $isNew }
+}
+# Recorded before any is written: pruning keeps what recorded shims point at, a background service
+# cannot see $binDir otherwise, and an unrecorded lnext would not count as this install's.
+try {
+  foreach ($entry in $planned) {
+    if ((Get-RecordedLaunchers) -notcontains $entry.Path) {
+      [System.IO.File]::AppendAllText($launchers, "$($entry.Path)`r`n", $utf8)
+    }
   }
-  if (-not $command) { $command = $name; $shim = $candidate; $shimPath = $recorded }
+} catch { Stop-Partway "could not write ${launchers}: $($_.Exception.Message)" }
+# UTF-8 without a BOM: cmd.exe reads the shim as-is, and ASCII would corrupt
+# non-ASCII characters in the user's home path.
+$shimBytes = $utf8.GetBytes("@echo off`r`n`"$(Join-Path $targetDir 't3.exe')`" %*")
+foreach ($entry in $planned) {
+  $stagedShim = Join-Path $realBinDir ".t3.$([guid]::NewGuid().ToString('N')).tmp"
+  try {
+    # CreateNew fails on anything already there, a link included, so nothing is written through.
+    $stream = [System.IO.File]::Open($(if ($entry.IsNew) { $entry.Path } else { $stagedShim }), [System.IO.FileMode]::CreateNew)
+    try { $stream.Write($shimBytes, 0, $shimBytes.Length) } finally { $stream.Dispose() }
+    if (-not $entry.IsNew) { [System.IO.File]::Replace($stagedShim, $entry.Path, [NullString]::Value) }
+  } catch {
+    $problem = "could not write $($entry.Path): $($_.Exception.Message)"
+    if (Test-Path -LiteralPath $stagedShim) { Remove-Item -LiteralPath $stagedShim -Force -ErrorAction SilentlyContinue }
+    Stop-Partway $problem
+  }
+  $written += $entry.Name
+  if (-not $command) { $command = $entry.Name; $shim = Join-Path $binDir "$($entry.Name).cmd"; $shimPath = $entry.Path }
 }
 if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
 foreach ($line in $skipped) { [Console]::Error.WriteLine($line) }

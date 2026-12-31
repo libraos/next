@@ -270,8 +270,16 @@ version_t3() {
   case "$1" in "$2"/*) ;; *) return 1 ;; esac
   case "${1#"$2"/}" in */*/*) return 1 ;; */t3) return 0 ;; *) return 1 ;; esac
 }
+launchers="${t3_home}/runtime/launchers"
+real_bin_dir="$(CDPATH='' cd -P -- "$bin_dir" && pwd)"
 real_versions_dir="$(CDPATH='' cd -P -- "$versions_dir" && pwd)"
 owns_launcher() {
+  # lnext and libraos-next are always recorded and never links; any other is a person's own.
+  case "${1##*/}" in
+    lnext | libraos-next)
+      if [ -L "$1" ] || ! grep -qxF "${real_bin_dir}/${1##*/}" "$launchers" 2>/dev/null; then return 1; fi
+      ;;
+  esac
   if [ -L "$1" ]; then
     existing="$(readlink "$1" 2>/dev/null || true)"
     case "$existing" in /*) ;; *) existing="${bin_dir}/${existing}" ;; esac
@@ -291,45 +299,69 @@ owns_launcher() {
   esac
   [ -n "$existing_dir" ] && version_t3 "${existing_dir}/${existing##*/}" "$real_versions_dir"
 }
-launchers="${t3_home}/runtime/launchers"
 # The first name set up is the one to suggest; a name someone else holds is skipped.
 command_name=
 skipped=
+planned=
+written=
+# $1 is what went wrong. Says what this run did before it stopped, so it can be run again.
+stop_partway() {
+  if "$interactive"; then printf '\r\033[2K' >&2; fi
+  if [ -n "$written" ]; then
+    printf '  Set up in %s:%s\n' "$bin_dir" "$written" >&2
+  else
+    printf '  No command was changed.\n' >&2
+  fi
+  report_skipped
+  fail "$1 Fix that and run this again."
+}
+report_skipped() {
+  for name in $skipped; do
+    printf '  Skipped %s: another %s is already at %s, so it was left as it is.\n' "$name" "$name" "${bin_dir}/${name}" >&2
+  done
+}
 for name in lnext libraos-next t3; do
   launcher="${bin_dir}/${name}"
-  slot_empty=true
-  if [ -e "$launcher" ] || [ -L "$launcher" ]; then
-    slot_empty=false
-    if ! owns_launcher "$launcher"; then
-      skipped="${skipped} ${name}"
-      continue
-    fi
+  if [ ! -e "$launcher" ] && [ ! -L "$launcher" ]; then
+    planned="${planned} new:${name}"
+  elif owns_launcher "$launcher"; then
+    planned="${planned} own:${name}"
+  else
+    skipped="${skipped} ${name}"
   fi
-  launcher_tmp="$(mktemp "${bin_dir}/.t3.XXXXXX")"
+done
+# Recorded before any is written: pruning keeps what recorded launchers point at, a background
+# service cannot see bin_dir otherwise, and an unrecorded lnext would not count as this install's.
+for entry in $planned; do
+  recorded="${real_bin_dir}/${entry#*:}"
+  grep -qxF "$recorded" "$launchers" 2>/dev/null ||
+    { printf '%s\n' "$recorded" >> "$launchers"; } 2>/dev/null ||
+    stop_partway "could not write ${launchers}."
+done
+for entry in $planned; do
+  name="${entry#*:}"
+  launcher="${bin_dir}/${name}"
+  launcher_tmp="$(mktemp "${bin_dir}/.t3.XXXXXX")" || stop_partway "could not write to ${bin_dir}."
   trap 'rm -f "$launcher_tmp"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  launcher_script "${target_dir}/t3" > "$launcher_tmp"
-  chmod 755 "$launcher_tmp"
+  { launcher_script "${target_dir}/t3" > "$launcher_tmp" && chmod 755 "$launcher_tmp"; } ||
+    stop_partway "could not write to ${bin_dir}."
   # An empty spot is hard-linked without -f, so a file that appears after the check above is kept.
-  if "$slot_empty"; then
-    ln "$launcher_tmp" "$launcher" || fail "could not write ${launcher}; something else was created there."
+  if [ "${entry%%:*}" = new ]; then
+    ln "$launcher_tmp" "$launcher" || stop_partway "could not write ${launcher}."
   else
     # Known race, accepted: a file written here after the ownership check above is overwritten.
     # mv replaces a legacy symlink rather than writing through it.
-    mv -f "$launcher_tmp" "$launcher"
+    mv -f "$launcher_tmp" "$launcher" || stop_partway "could not write ${launcher}."
   fi
   rm -f "$launcher_tmp"
   trap - EXIT
+  written="${written} ${name}"
   [ -n "$command_name" ] || command_name="$name"
-  # Pruning keeps what this launcher points at; a background service cannot see bin_dir otherwise.
-  recorded="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/${name}"
-  grep -qxF "$recorded" "$launchers" 2>/dev/null || printf '%s\n' "$recorded" >> "$launchers"
 done
 if "$interactive"; then printf '\r\033[2K' >&2; fi
-for name in $skipped; do
-  printf '  Skipped %s: another %s is already at %s, so it was left as it is.\n' "$name" "$name" "${bin_dir}/${name}" >&2
-done
+report_skipped
 [ -n "$command_name" ] || fail "no command was set up in ${bin_dir}. Remove one of the files named above and run this again, or run ${target_dir}/t3 directly."
 printf '  %sInstalled LibraOS Next %s%s\n\n' "$green" "$version" "$reset" >&2
 # The folder a shell reads its startup file from: $1 when set and safe to paste, else $2 when

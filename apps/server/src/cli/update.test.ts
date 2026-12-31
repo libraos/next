@@ -10,6 +10,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Command from "effect/cli/Command";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 import * as HttpClient from "effect/http/HttpClient";
@@ -25,8 +26,10 @@ import {
   readPosixLauncherTarget,
   resolveLauncherPath,
 } from "../cloud/pinnedRuntime.ts";
+import packageJson from "../../package.json" with { type: "json" };
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { servicePreflightCommand } from "./servicePreflight.ts";
 import { repointLauncher, resolveMirrorVersion, runUpdate, updateLaunchers } from "./update.ts";
 
 // lsof listing one process, so prune sees a process list in which no runtime is running.
@@ -853,5 +856,163 @@ it.layer(NodeServices.layer)("lnext update with a service whose home it cannot r
         T3CODE_RELEASE_BASE_URL: "https://updates.example.com/libraos",
       }),
     ),
+  );
+});
+
+it.layer(NodeServices.layer)("lnext update names beside an existing command", (it) => {
+  const current = packageJson.version;
+  const newer = "99.0.0";
+  const setup = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+    const baseDir = path.join(root, "home");
+    const bin = path.join(root, "my bin");
+    for (const version of [current, newer]) {
+      const runtime = pinnedRuntimePaths(path, baseDir, version, "linux");
+      yield* fs.makeDirectory(runtime.versionDir, { recursive: true });
+      yield* fs.writeFileString(runtime.entryPath, "", { mode: 0o755 });
+      yield* fs.writeFileString(runtime.sentinelPath, `${version}\n`);
+    }
+    const entry = (version: string) =>
+      pinnedRuntimePaths(path, baseDir, version, "linux").entryPath;
+    yield* fs.makeDirectory(bin);
+    yield* fs.writeFileString(path.join(bin, "t3"), posixLauncherScript(entry(current)), {
+      mode: 0o755,
+    });
+    return { root, baseDir, bin, entry };
+  });
+
+  it.effect.each([
+    { targetVersion: newer, owner: "a desktop app earlier on PATH" },
+    { targetVersion: current, owner: "a desktop app earlier on PATH" },
+    { targetVersion: newer, owner: "a person's own link" },
+    { targetVersion: current, owner: "a person's own link" },
+  ])("suggests only what runs this install at $targetVersion with $owner", (input) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root, baseDir, bin, entry } = yield* setup;
+      const desktop = input.owner.startsWith("a desktop");
+      const desktopBin = path.join(root, "desktop");
+      yield* fs.makeDirectory(desktopBin);
+      if (desktop) {
+        yield* fs.writeFileString(path.join(desktopBin, "lnext"), "#!/bin/sh\n", { mode: 0o755 });
+      } else {
+        yield* fs.symlink(entry(current), path.join(bin, "lnext"));
+      }
+      const output = yield* runUpdate({
+        baseDir,
+        logsDir: baseDir,
+        databasePath: path.join(baseDir, "statev2.sqlite"),
+        serverRuntimeStatePath: path.join(baseDir, "server-runtime.json"),
+        channel: undefined,
+        requestedVersion: input.targetVersion,
+        allowDowngrade: false,
+        assumeYes: true,
+      }).pipe(
+        Effect.andThen(TestConsole.logLines),
+        Effect.map((lines) => lines.join("\n")),
+        Effect.provide(
+          Layer.mergeAll(
+            emptyBootServiceLayer({ baseDir, logsDir: baseDir }),
+            Layer.succeed(
+              ProcessRunner.ProcessRunner,
+              ProcessRunner.ProcessRunner.of({
+                run: (command) =>
+                  unrelatedLsof.run(command).pipe(
+                    Effect.map((result) =>
+                      command.args?.includes("__service-preflight") === true
+                        ? {
+                            ...result,
+                            stdout: JSON.stringify({
+                              status: "ready",
+                              version: newer,
+                              launcherProtocol: SERVICE_LAUNCHER_PROTOCOL,
+                            }),
+                          }
+                        : result,
+                    ),
+                  ),
+              }),
+            ),
+            ManagedPolicy.layerTest(),
+            Layer.succeed(
+              HttpClient.HttpClient,
+              HttpClient.make(() => Effect.die("unexpected release lookup")),
+            ),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+        Effect.provideService(HostProcess.IsExecutable, true),
+        Effect.provideService(HostProcess.InvokedAs, entry(current)),
+        Effect.provideService(HostProcess.HomeDirectory, root),
+        Effect.provideService(HostProcess.Environment, {
+          PATH: `${desktopBin}:${bin}`,
+          T3CODE_RELEASE_BASE_URL: "https://updates.example.com/libraos",
+        }),
+      );
+
+      assert.notMatch(output, /^\s*(?:Run )?`?lnext\b/m);
+      const own = desktop ? `'${path.join(bin, "lnext")}'` : "libraos-next";
+      assert.include(output, `Run ${own} to get started.`);
+      if (!desktop) {
+        assert.include(output, "Skipped lnext");
+        assert.equal(yield* fs.readLink(path.join(bin, "lnext")), entry(current));
+        assert.equal(yield* fs.readFileString(entry(current)), "");
+        assert.notInclude(
+          yield* fs.readFileString(path.join(baseDir, "runtime/launchers")),
+          path.join(bin, "lnext"),
+        );
+      }
+    }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
+  );
+
+  // Updaters from before the added names run only this check of the version they install.
+  it.effect("adds the names when an older update runs the new version's check", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root, baseDir, bin, entry } = yield* setup;
+      const versions = path.join(baseDir, "runtime/versions");
+      const older = path.join(versions, "0.0.1/t3");
+      yield* fs.writeFileString(path.join(bin, "t3"), posixLauncherScript(older), { mode: 0o755 });
+      const check = (context: string) =>
+        Command.runWith(servicePreflightCommand, { version: current })([
+          "--database-path",
+          path.join(baseDir, "userdata/statev2.sqlite"),
+          "--launcher-protocol",
+          String(SERVICE_LAUNCHER_PROTOCOL),
+        ]).pipe(
+          Effect.andThen(TestConsole.logLines),
+          Effect.provide(Layer.fresh(TestConsole.layer)),
+          Effect.provideService(HostProcess.IsExecutable, true),
+          Effect.provideService(HostProcess.ExecutablePath, path.join(versions, ".staging-a/t3")),
+          Effect.provideService(HostProcess.HomeDirectory, root),
+          Effect.provideService(HostProcess.Environment, {
+            PATH: bin,
+            T3_SERVICE_LAUNCHER_CONTEXT: context,
+          }),
+        );
+
+      // A server only stages here, and its trial may still roll back.
+      yield* check(JSON.stringify({ protocol: SERVICE_LAUNCHER_PROTOCOL, childVersion: "0.0.1" }));
+      assert.deepStrictEqual(yield* fs.readDirectory(bin), ["t3"]);
+
+      const lines = yield* check("");
+      assert.lengthOf(lines, 1);
+      assert.include(String(lines[0]), '"status":"ready"');
+      for (const name of ["lnext", "libraos-next"]) {
+        assert.equal(
+          yield* fs.readFileString(path.join(bin, name)),
+          posixLauncherScript(entry(current)),
+        );
+      }
+      assert.equal(yield* fs.readFileString(path.join(bin, "t3")), posixLauncherScript(older));
+
+      yield* fs.writeFileString(path.join(bin, "lnext"), "mine\n");
+      yield* check("");
+      assert.equal(yield* fs.readFileString(path.join(bin, "lnext")), "mine\n");
+    }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
   );
 });

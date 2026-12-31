@@ -96,6 +96,75 @@ it.layer(NodeServices.layer)("lnext install", (it) => {
     }),
   );
 
+  it.effect.each([{ platform: "linux" as const }, { platform: "win32" as const }])(
+    "never writes through or replaces a person's own link or unrecorded command on $platform",
+    ({ platform }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { runtimeDir, executable, link, provide } = yield* setup;
+        const windows = platform === "win32";
+        const older = path.join(runtimeDir, "versions/0.0.1", windows ? "t3.exe" : "t3");
+        const generated = (target: string) =>
+          windows ? `@echo off\r\n"${target}" %*` : posixLauncherScript(target);
+        const file = (name: string) =>
+          path.join(path.dirname(link), windows ? `${name}.cmd` : name);
+        const elsewhere = path.join(path.dirname(link), "elsewhere");
+        yield* fs.makeDirectory(path.dirname(link), { recursive: true });
+        yield* fs.makeDirectory(path.dirname(older), { recursive: true });
+        yield* fs.writeFileString(older, "runtime");
+        yield* fs.writeFileString(elsewhere, generated(older));
+        const linkTarget = windows ? elsewhere : older;
+        yield* fs.symlink(linkTarget, file("lnext"));
+        yield* fs.writeFileString(file("libraos-next"), generated(older));
+
+        const result = yield* provide(
+          installCli().pipe(Effect.provideService(HostProcess.Platform, platform)),
+        );
+        assert.deepStrictEqual(skippedNames(result), ["lnext", "libraos-next"]);
+        assert.equal(yield* fs.readLink(file("lnext")), linkTarget);
+        assert.equal(yield* fs.readFileString(elsewhere), generated(older));
+        assert.equal(yield* fs.readFileString(older), "runtime");
+        assert.equal(yield* fs.readFileString(file("libraos-next")), generated(older));
+        assert.equal(yield* fs.readFileString(file("t3")), generated(executable));
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("says what it set up when it stops partway, and writes no name it cannot record", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { runtimeDir, link, provide } = yield* setup;
+      const file = (name: string) => path.join(path.dirname(link), name);
+      const record = path.join(runtimeDir, "launchers");
+      yield* fs.makeDirectory(record);
+      const unrecorded = yield* provide(installCli()).pipe(Effect.flip);
+      assert.include(unrecorded.message, "No command was changed.");
+      assert.include(unrecorded.message, "run this again");
+      for (const name of ["lnext", "libraos-next", "t3"]) {
+        assert.isFalse(yield* fs.exists(file(name)), name);
+      }
+
+      yield* fs.remove(record);
+      yield* fs.writeFileString(file("t3"), "mine\n");
+      const partial = yield* provide(
+        installCli().pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            link: (from, to) =>
+              fs.link(to.endsWith("libraos-next") ? path.join(runtimeDir, "missing") : from, to),
+          }),
+        ),
+      ).pipe(Effect.flip);
+      assert.include(partial.message, `Could not write ${file("libraos-next")}`);
+      assert.include(partial.message, `Set up: ${file("lnext")}.`);
+      assert.include(partial.message, `Skipped, in use by another command: ${file("t3")}.`);
+      const retried = yield* provide(installCli());
+      assert.deepStrictEqual(skippedNames(retried), ["t3"]);
+      assert.isTrue(yield* fs.exists(file("libraos-next")));
+    }),
+  );
+
   it.effect("installs the running runtime, records it, and never replaces another t3", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

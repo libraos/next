@@ -385,6 +385,46 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
       }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, platform)),
   );
 
+  it.effect.each([{ platform: "linux" as const }, { platform: "win32" as const }])(
+    "adds missing names beside an older install's t3 and leaves a person's own on $platform",
+    ({ platform }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+        const windows = platform === "win32";
+        const exe = (version: string) =>
+          path.join(root, ".t3/runtime/versions", version, windows ? "t3.exe" : "t3");
+        const script = (version: string) =>
+          windows ? `@echo off\r\n"${exe(version)}" %*` : posixLauncherScript(exe(version));
+        for (const version of ["1.0.0", "2.0.0"]) {
+          yield* fs.makeDirectory(path.dirname(exe(version)), { recursive: true });
+          yield* fs.writeFileString(exe(version), "", { mode: 0o755 });
+        }
+        const file = (name: string) => path.join(root, "bin", windows ? `${name}.cmd` : name);
+        yield* fs.makeDirectory(path.join(root, "bin"));
+        yield* fs.writeFileString(file("t3"), script("1.0.0"), { mode: 0o755 });
+        const own = path.join(root, "own");
+        yield* fs.writeFileString(own, script("1.0.0"), { mode: 0o755 });
+        yield* fs.symlink(own, file("lnext"));
+        const record = path.join(root, ".t3/runtime/launchers");
+        yield* fs.writeFileString(record, `${file("t3")}\n`);
+
+        yield* ServiceLauncherClient.repointLaunchers({
+          baseDir: path.join(root, ".t3"),
+          targetVersion: "2.0.0",
+        }).pipe(Effect.provideService(HostProcess.Environment, { PATH: path.join(root, "bin") }));
+
+        assert.equal(yield* fs.readLink(file("lnext")), own);
+        assert.equal(yield* fs.readFileString(own), script("1.0.0"));
+        assert.equal(yield* fs.readFileString(file("t3")), script("2.0.0"));
+        assert.equal(yield* fs.readFileString(file("libraos-next")), script("2.0.0"));
+        const recorded = yield* fs.readFileString(record);
+        assert.include(recorded, file("libraos-next"));
+        assert.notInclude(recorded, file("lnext"));
+      }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, platform)),
+  );
+
   // regression: #45698 an update from the app left the Windows t3.cmd shim on the old runtime
   it.effect("moves the Windows t3.cmd shim the installer wrote to the new runtime", () =>
     Effect.gen(function* () {

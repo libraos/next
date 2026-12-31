@@ -19,15 +19,12 @@ import * as DatabaseMigrationProgress from "../persistence/DatabaseMigrationProg
 import { boundServiceLog, SERVICE_LOG_CHECK_INTERVAL_MS } from "../serviceLauncher.ts";
 import { bootServiceUnitPath } from "./bootService.ts";
 import {
-  generatedWindowsShimTarget,
-  isVersionExecutable,
-  launcherOwnsVersionsDir,
+  addMissingLaunchers,
+  ownedLauncherTarget,
   pinnedRuntimePaths,
   pinnedRuntimeVersionsDir,
-  readPosixLauncherTarget,
-  STANDALONE_COMMAND_NAMES,
   standaloneLauncherNames,
-  writePosixLauncher,
+  writeLauncher,
 } from "./pinnedRuntime.ts";
 import {
   decodeServiceLauncherContext,
@@ -60,7 +57,7 @@ export class ServiceLauncherClientError extends Schema.TaggedError<ServiceLaunch
       case "decode-context":
         return "The service launcher supplied invalid startup context.";
       case "version-mismatch":
-        return "The service launcher started a different t3 version.";
+        return "The service launcher started a different LibraOS Next version.";
       case "unmanaged":
         return "This server is not managed by the launcher.";
       case "send":
@@ -167,176 +164,98 @@ export const resolveServiceLauncherMode = Effect.fn("cloud.service_launcher_clie
   },
 );
 
-const repointWindowsShims = Effect.fn("cloud.service_launcher_client.repoint_windows_shims")(
-  function* (input: { readonly baseDir: string; readonly targetVersion: string }) {
+/** Every place a launcher of this home may be; {@link ownedLauncherTarget} decides which are. */
+const launcherCandidates = Effect.fn("cloud.service_launcher_client.launcher_candidates")(
+  function* (versionsDir: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const environment = yield* HostProcess.Environment;
-    const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
-    const realVersionsDir = yield* fs
-      .realPath(versionsDir)
-      .pipe(Effect.orElseSucceed(() => versionsDir));
-    const target = pinnedRuntimePaths(path, input.baseDir, input.targetVersion, "win32");
+    const platform = yield* HostProcess.Platform;
+    const windows = platform === "win32";
+    const legacyName = windows ? "t3.cmd" : "t3";
+    const home = environment[windows ? "USERPROFILE" : "HOME"];
+    const candidates = new Set<string>();
     const installBinDir =
       environment["T3CODE_INSTALL_BIN_DIR"] ||
-      (environment["USERPROFILE"]
-        ? path.join(environment["USERPROFILE"], ".local", "bin")
-        : undefined);
-    // The service does not see the installer's bin dir or PATH; the installer records its shim.
+      (home ? path.join(home, ".local", "bin") : undefined);
+    if (installBinDir !== undefined) candidates.add(path.join(installBinDir, legacyName));
+    // The service does not see the installer's bin dir or PATH; the installer records its launchers.
+    // Only the historical `t3` can be unrecorded, so only it is searched for.
+    const names = standaloneLauncherNames(platform);
     const recorded = yield* fs
       .readFileString(path.join(path.dirname(versionsDir), "launchers"))
       .pipe(Effect.orElseSucceed(() => ""));
-    const names = standaloneLauncherNames("win32");
-    const candidates = new Set(
-      [
-        ...[
-          ...(installBinDir === undefined ? [] : [installBinDir]),
-          ...(environment["PATH"] ?? environment["Path"] ?? "")
-            .split(";")
-            .filter((directory) => directory.trim().length > 0),
-        ].flatMap((directory) => names.map((name) => path.join(directory, name))),
-        ...recorded
-          .split(/\r?\n/)
-          .filter((shim) => names.includes(path.basename(shim).toLowerCase())),
-      ]
-        .filter((shim) => path.isAbsolute(shim))
-        .map((shim) => path.resolve(shim)),
-    );
-    for (const shim of candidates) {
-      yield* Effect.gen(function* () {
-        const contents = yield* fs.readFileString(shim).pipe(Effect.option);
-        if (Option.isNone(contents)) return;
-        const current = generatedWindowsShimTarget(contents.value);
-        if (current === undefined) return;
-        // The installer may have reached the same T3 home through a junction.
-        if (
-          !isVersionExecutable(path, versionsDir, current) &&
-          !isVersionExecutable(
-            path,
-            realVersionsDir,
-            yield* fs.realPath(current).pipe(Effect.orElseSucceed(() => current)),
-          )
-        )
-          return;
-        yield* fs.writeFileString(shim, `@echo off\r\n"${target.entryPath}" %*`);
-      }).pipe(
-        Effect.catchCause((cause) =>
-          Cause.hasInterrupts(cause)
-            ? Effect.interrupt
-            : Effect.logWarning("Could not move a command to the updated version", {
-                launchedAs: shim,
-                cause,
-              }),
-        ),
-      );
+    for (const launcher of recorded.split(/\r?\n/)) {
+      const name = path.basename(launcher);
+      if (path.isAbsolute(launcher) && names.includes(windows ? name.toLowerCase() : name)) {
+        candidates.add(path.resolve(launcher));
+      }
     }
+    const searchPath = environment["PATH"] ?? environment["Path"] ?? "";
+    if (windows) {
+      for (const directory of searchPath.split(";")) {
+        if (path.isAbsolute(directory)) candidates.add(path.resolve(directory, legacyName));
+      }
+      return candidates;
+    }
+    const cwd = yield* HostProcess.WorkingDirectory;
+    for (const directory of searchPath.split(":")) {
+      // Like the shell, an empty entry of a nonempty PATH is the working directory.
+      if (directory.length === 0 && searchPath.length === 0) continue;
+      const candidate = path.join(directory || cwd, legacyName);
+      if (directory.length === 0) {
+        // The shell passes over a working-directory entry it cannot run and keeps searching.
+        const info = yield* fs.stat(candidate).pipe(Effect.option);
+        if (Option.isNone(info) || info.value.type !== "File" || (info.value.mode & 0o111) === 0) {
+          continue;
+        }
+        candidates.add(candidate);
+        break;
+      }
+      if (
+        yield* fs.exists(candidate).pipe(
+          Effect.catch((cause) =>
+            Effect.logWarning("Could not check a command on PATH", {
+              launchedAs: candidate,
+              cause,
+            }).pipe(Effect.as(false)),
+          ),
+        )
+      ) {
+        candidates.add(candidate);
+        break;
+      }
+    }
+    return candidates;
   },
 );
 
 export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint_launchers")(
   function* (input: { readonly baseDir: string; readonly targetVersion: string }) {
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const environment = yield* HostProcess.Environment;
     const platform = yield* HostProcess.Platform;
-    if (platform === "win32") return yield* repointWindowsShims(input);
-    if (platform !== "linux" && platform !== "darwin") return;
-    const installBinDir =
-      environment["T3CODE_INSTALL_BIN_DIR"] ||
-      (environment["HOME"] ? path.join(environment["HOME"], ".local", "bin") : undefined);
-    const candidates = new Set<string>();
-    const names: ReadonlyArray<string> = STANDALONE_COMMAND_NAMES;
-    if (installBinDir !== undefined) {
-      for (const name of names) candidates.add(path.join(installBinDir, name));
-    }
-    const searchPath = environment["PATH"] ?? "";
-    const cwd = yield* HostProcess.WorkingDirectory;
-    for (const name of names) {
-      for (const directory of searchPath.split(":")) {
-        // Like the shell, an empty entry of a nonempty PATH is the working directory.
-        if (directory.length === 0 && searchPath.length === 0) continue;
-        const candidate = path.join(directory || cwd, name);
-        if (directory.length === 0) {
-          // The shell passes over a working-directory entry it cannot run and keeps searching.
-          const info = yield* fs.stat(candidate).pipe(Effect.option);
-          if (
-            Option.isNone(info) ||
-            info.value.type !== "File" ||
-            (info.value.mode & 0o111) === 0
-          ) {
-            continue;
-          }
-          candidates.add(candidate);
-          break;
-        }
-        if (
-          yield* fs.exists(candidate).pipe(
-            Effect.catch((cause) =>
-              Effect.logWarning("Could not check a command on PATH", {
-                launchedAs: candidate,
-                cause,
-              }).pipe(Effect.as(false)),
-            ),
-          )
-        ) {
-          candidates.add(candidate);
-          break;
-        }
-      }
-    }
+    if (platform !== "win32" && platform !== "linux" && platform !== "darwin") return;
     const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
-    const realVersionsDir = yield* fs
-      .realPath(versionsDir)
-      .pipe(Effect.orElseSucceed(() => versionsDir));
-    // The service does not see the installer's bin dir or PATH; the installer records its launcher.
-    const recorded = yield* fs
-      .readFileString(path.join(path.dirname(versionsDir), "launchers"))
-      .pipe(Effect.orElseSucceed(() => ""));
-    for (const launcher of recorded.split(/\r?\n/)) {
-      if (path.isAbsolute(launcher) && names.includes(path.basename(launcher))) {
-        candidates.add(path.resolve(launcher));
-      }
-    }
-    const target = pinnedRuntimePaths(path, input.baseDir, input.targetVersion, platform);
-    for (const launchedAs of candidates) {
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const linkTarget = yield* fs.readLink(launchedAs).pipe(
-            Effect.asSome,
-            Effect.catchIf(
-              (error) =>
-                error.reason._tag === "NotFound" ||
-                (error.reason.cause as NodeJS.ErrnoException | undefined)?.code === "EINVAL",
-              () => Effect.succeedNone,
-            ),
-          );
-          // A legacy symlink, or the script install.sh and `t3 update` write.
-          const current = Option.isSome(linkTarget)
-            ? path.resolve(path.dirname(launchedAs), linkTarget.value)
-            : yield* readPosixLauncherTarget(launchedAs);
-          if (current === undefined) return;
-          // The installer may have reached the same T3 home through a symlink.
-          if (
-            !launcherOwnsVersionsDir(path, versionsDir, current) &&
-            !launcherOwnsVersionsDir(
-              path,
-              realVersionsDir,
-              yield* fs.realPath(current).pipe(Effect.orElseSucceed(() => current)),
-            )
-          )
-            return;
-          yield* writePosixLauncher({
-            launcher: launchedAs,
-            executable: target.entryPath,
-            exclusive: false,
-          });
-        }),
-      ).pipe(
+    const executable = pinnedRuntimePaths(
+      path,
+      input.baseDir,
+      input.targetVersion,
+      platform,
+    ).entryPath;
+    for (const launcher of yield* launcherCandidates(versionsDir)) {
+      yield* Effect.gen(function* () {
+        if ((yield* ownedLauncherTarget({ launcher, versionsDir })) === undefined) return;
+        yield* writeLauncher({ launcher, executable, exclusive: false });
+        // An install from before the added names has only `t3`.
+        if (path.parse(launcher).name.toLowerCase() === "t3") {
+          yield* addMissingLaunchers({ baseDir: input.baseDir, launcher, executable });
+        }
+      }).pipe(
         Effect.catchCause((cause) =>
           Cause.hasInterrupts(cause)
             ? Effect.interrupt
             : Effect.logWarning("Could not move a command to the updated version", {
-                launchedAs,
+                launchedAs: launcher,
                 cause,
               }),
         ),

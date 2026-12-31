@@ -20,10 +20,10 @@ import {
   generatedWindowsShimTarget,
   isVersionExecutable,
   launcherOwnsVersionsDir,
+  mayOwnLauncher,
   pinnedRuntimeVersionsDir,
   readPosixLauncherTarget,
   resolveLauncherPath,
-  standaloneLauncherNames,
 } from "../cloud/pinnedRuntime.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import * as CliService from "./service.ts";
@@ -74,6 +74,7 @@ const ownsLauncher = Effect.fn("cli.uninstall.owns_launcher")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
+  if (!(yield* mayOwnLauncher({ launcher, versionsDir }))) return false;
   const realVersionsDir = yield* fs
     .realPath(versionsDir)
     .pipe(Effect.orElseSucceed(() => versionsDir));
@@ -130,8 +131,9 @@ export const findRecordedLaunchers = Effect.fn("cli.uninstall.find_recorded_laun
 });
 
 /**
- * The launchers in the install bin dir and on PATH that point into this home's
- * runtime/versions. Installs from before launchers were recorded left them unrecorded.
+ * The `t3` launchers in the install bin dir and on PATH that point into this home's
+ * runtime/versions. Installs from before launchers were recorded left them unrecorded; the other
+ * names came later and are always recorded.
  */
 const findUnrecordedLaunchers = Effect.fn("cli.uninstall.find_unrecorded_launchers")(function* (
   versionsDir: string,
@@ -148,9 +150,7 @@ const findUnrecordedLaunchers = Effect.fn("cli.uninstall.find_unrecorded_launche
       .split(platform === "win32" ? ";" : ":")
       .filter((directory) => path.isAbsolute(directory)),
   ]
-    .flatMap((directory) =>
-      standaloneLauncherNames(platform).map((name) => path.join(directory, name)),
-    )
+    .map((directory) => path.join(directory, platform === "win32" ? "t3.cmd" : "t3"))
     // A version's own entry on PATH goes with the runtime directory.
     .filter((candidate) => !launcherOwnsVersionsDir(path, versionsDir, candidate));
   const owned: Array<string> = [];

@@ -1,5 +1,5 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { pathSetupCommand, resolveCommandPath } from "@t3tools/shared/shell";
+import { pathSetupCommand, resolveCommandPath, resolveCommandPaths } from "@t3tools/shared/shell";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -16,11 +16,12 @@ import packageJson from "../../package.json" with { type: "json" };
 import {
   generatedWindowsShimTarget,
   isVersionExecutable,
+  mayOwnLauncher,
   readPosixLauncherTarget,
   recordPinnedRuntimeLauncher,
   STANDALONE_COMMAND_NAMES,
   standaloneLauncherNames,
-  writePosixLauncher,
+  writeLauncher,
 } from "../cloud/pinnedRuntime.ts";
 import {
   detectCliRunner,
@@ -57,6 +58,30 @@ export interface InstalledLaunchers {
   /** Files under one of the names that this home did not write, left as they are. */
   readonly skipped: ReadonlyArray<{ readonly command: string; readonly link: string }>;
 }
+
+/** `file` as a command to paste. PowerShell runs a quoted path only through the call operator. */
+export const runnablePath = (platform: NodeJS.Platform, file: string) =>
+  `${platform === "win32" ? "& " : ""}${hostShellWord(platform, file)}`;
+
+/** What to type to run the launcher at `link`: its bare name only when that name reaches it. */
+export const runnableCommand = Effect.fn("cli.install.runnable_command")(function* (launcher: {
+  readonly command: string;
+  readonly link: string;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const platform = yield* HostProcess.Platform;
+  const real = (file: string) =>
+    fs.realPath(file).pipe(
+      Effect.orElseSucceed(() => file),
+      Effect.map((resolved) => (platform === "win32" ? resolved.toLowerCase() : resolved)),
+    );
+  // Uncached: the launcher may have been written a moment ago.
+  const [first] = yield* resolveCommandPaths(launcher.command, { until: () => true });
+  if (first !== undefined && (yield* real(first)) === (yield* real(launcher.link))) {
+    return launcher.command;
+  }
+  return runnablePath(platform, launcher.link);
+});
 
 /** Writes every standalone command name in `binDir`, replacing only this home's own launchers. */
 export const installLaunchers = Effect.fn("cli.install.launchers")(function* (input: {
@@ -126,6 +151,11 @@ export const installLaunchers = Effect.fn("cli.install.launchers")(function* (in
   const realBinDir = yield* fs.realPath(binDir).pipe(Effect.orElseSucceed(() => binDir));
   const installed: Array<{ readonly command: string; readonly link: string }> = [];
   const skipped: Array<{ readonly command: string; readonly link: string }> = [];
+  const planned: Array<{
+    readonly command: string;
+    readonly link: string;
+    readonly occupied: boolean;
+  }> = [];
   for (const command of STANDALONE_COMMAND_NAMES) {
     const link = path.join(binDir, windows ? `${command}.cmd` : command);
     const current = windows
@@ -153,6 +183,7 @@ export const installLaunchers = Effect.fn("cli.install.launchers")(function* (in
       !(
         Option.isSome(current) &&
         current.value !== undefined &&
+        (yield* mayOwnLauncher({ launcher: link, versionsDir })) &&
         (isVersionExecutable(path, versionsDir, current.value) ||
           isVersionExecutable(path, realVersionsDir, current.value) ||
           // This home's desktop launcher, which install.sh also replaces.
@@ -163,29 +194,35 @@ export const installLaunchers = Effect.fn("cli.install.launchers")(function* (in
       skipped.push({ command, link });
       continue;
     }
+    planned.push({ command, link, occupied });
+  }
 
-    // An empty spot is created exclusively, so a file that appears after the check above is kept.
-    if (windows) {
-      yield* fs
-        .writeFileString(link, `@echo off\r\n"${executable}" %*`, occupied ? {} : { flag: "wx" })
-        .pipe(Effect.mapError(failed(`Could not write ${link}.`)));
-    } else {
-      yield* writePosixLauncher({ launcher: link, executable, exclusive: !occupied }).pipe(
-        Effect.mapError(failed(`Could not write ${link}.`)),
-      );
-    }
-
-    // Pruning keeps what recorded launchers point at; a background service cannot see binDir otherwise.
-    const recorded = path.join(realBinDir, path.basename(link));
+  const outcome = () =>
+    [
+      installed.length === 0
+        ? "No command was changed."
+        : `Set up: ${installed.map(({ link }) => link).join(", ")}.`,
+      ...(skipped.length === 0
+        ? []
+        : [`Skipped, in use by another command: ${skipped.map(({ link }) => link).join(", ")}.`]),
+      "Fix that file or its folder.",
+    ].join(" ");
+  // Recorded before any is written: pruning keeps what recorded launchers point at, a background
+  // service cannot see binDir otherwise, and an unrecorded `lnext` would not count as this install's.
+  for (const { link } of planned) {
     yield* recordPinnedRuntimeLauncher({
-      baseDir: path.dirname(runtimeDir),
-      launcher: recorded,
+      baseDir,
+      launcher: path.join(realBinDir, path.basename(link)),
     }).pipe(
-      Effect.catch(() =>
-        Console.error(
-          `Warning: could not record ${recorded} in ${path.join(runtimeDir, "launchers")}. Cleanup may remove the version it runs.`,
-        ),
+      Effect.mapError((cause) =>
+        failed(`Could not write ${path.join(runtimeDir, "launchers")}. ${outcome()}`)(cause),
       ),
+    );
+  }
+  for (const { command, link, occupied } of planned) {
+    // An empty spot is created exclusively, so a file that appears after the check above is kept.
+    yield* writeLauncher({ launcher: link, executable, exclusive: !occupied }).pipe(
+      Effect.mapError((cause) => failed(`Could not write ${link}. ${outcome()}`)(cause)),
     );
     installed.push({ command, link });
   }
@@ -211,7 +248,12 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const binDir = path.resolve(
     environment.T3CODE_INSTALL_BIN_DIR?.trim() || path.join(home, ".local", "bin"),
   );
-  const { installed, skipped } = yield* installLaunchers({ binDir, executable, versionsDir });
+  const { installed, skipped } = yield* installLaunchers({ binDir, executable, versionsDir }).pipe(
+    Effect.mapError(
+      (error) =>
+        new CliInstallError({ reason: `${error.message} Then run this again.`, cause: error }),
+    ),
+  );
   const first = installed[0];
   if (first === undefined) {
     return yield* new CliInstallError({

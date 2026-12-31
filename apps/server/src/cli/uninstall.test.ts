@@ -101,7 +101,7 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
   );
 
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "removes a pre-recording install's commands when run through npx, and no other",
+    "removes an old t3 and the recorded names when run through npx, and no other",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -122,6 +122,14 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
         for (const name of names) {
           yield* fs.writeFileString(name, posixLauncherScript(installed), { mode: 0o755 });
         }
+        yield* fs.writeFileString(path.join(baseDir, "runtime/launchers"), `${names.join("\n")}\n`);
+        // A person's own names that run this home's version: the install never recorded them.
+        const ownDir = path.join(home, "own-bin");
+        const ownLink = path.join(ownDir, "lnext");
+        const ownScript = path.join(ownDir, "libraos-next");
+        yield* fs.makeDirectory(ownDir);
+        yield* fs.symlink(installed, ownLink);
+        yield* fs.writeFileString(ownScript, posixLauncherScript(installed), { mode: 0o755 });
         // Another program under one of our names, elsewhere on PATH, is not ours to remove.
         const foreign = path.join(home, "alias-bin/lnext");
         const alias = path.join(home, "alias-bin/t3");
@@ -150,7 +158,7 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
         ]).pipe(
           Effect.provide(bootServiceLayer),
           Effect.provideService(HostProcess.Environment, {
-            PATH: `${path.dirname(alias)}:${binDir}`,
+            PATH: `${ownDir}:${path.dirname(alias)}:${binDir}`,
           }),
           Effect.provideService(HostProcess.HomeDirectory, home),
           Effect.provideService(HostProcess.IsExecutable, true),
@@ -164,6 +172,8 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
           assert.isFalse(yield* fs.readLink(link).pipe(Effect.isSuccess), link);
         }
         for (const name of names) assert.isFalse(yield* fs.exists(name), name);
+        assert.equal(yield* fs.readLink(ownLink), installed);
+        assert.equal(yield* fs.readFileString(ownScript), posixLauncherScript(installed));
         assert.equal(yield* fs.readFileString(foreign), "#!/bin/sh\necho mine\n");
       }),
   );
