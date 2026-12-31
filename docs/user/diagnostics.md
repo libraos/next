@@ -31,6 +31,8 @@ To help us fix a problem, choose **Review report**. It shows the exact text that
 
 On a phone, the same section is on the computer's **LibraOS Engine** screen.
 
+<a id="inspect-local-trace-files-lnext-trace"></a>
+
 ## Inspect local trace files (`libraos trace`)
 
 Summarize latency, rates, interrupts, and failures from the server's rotated trace files directly from the host terminal:

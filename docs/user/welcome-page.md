@@ -336,6 +336,8 @@ page), or a local Runtime is configured, which LibraOS Engine searches instead. 
 needs maintain access to the environment. On a phone, the LibraOS Engine screen shows the same
 state, or why it is unavailable; turn it on or off on your computer, where the upload is previewed.
 
+<a id="the-lnext-command"></a>
+
 ## The `libraos` command
 
 In the desktop app, when the `libraos` command is installed but its folder is

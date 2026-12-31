@@ -1,3 +1,5 @@
+<a id="cli-reference-lnext"></a>
+
 # CLI reference (`libraos`)
 
 The `libraos` command runs and manages LibraOS Next servers, background services, remote access, threads, workflows, and diagnostics. Run `libraos --help` or `libraos <command> --help` for full flags.

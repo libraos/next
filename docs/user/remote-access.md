@@ -12,6 +12,7 @@ Closing the desktop app's last window stops its local server unless you turn on 
 
 - **Desktop host**: Enable **Settings → Sharing & access → Network access** (restarts desktop) and create a one-time pairing link.
 - **CLI host**: Run `libraos up --lan` (background service, which needs a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL`) or `libraos serve --lan` (foreground), then run `libraos pair` to generate a QR code / pairing URL (`libraos-next://pair` opens directly in the desktop app).
+- **Where the command comes from**: `libraos` is installed with LibraOS Next on the computer you pair with; run it there. If it is not found, the install is from before it had that name: type `t3` instead, or `lnext` in a WSL distro the desktop app set up. See [The `libraos` command](install.md#the-libraos-command).
 - **Session lifetime**: Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
 
 ### Reach one machine several ways

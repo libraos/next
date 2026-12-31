@@ -42,6 +42,8 @@ Tools that act as a running LibraOS Next thread (`create_threads`, `request_secr
 
 Conversation tools do not replace LibraOS Engine tasks or approvals. Use the Engine tools for authoritative worker handoffs.
 
+<a id="host-scripts-lnext-thread"></a>
+
 ## Host scripts (`libraos thread`)
 
 On the server machine itself, drive threads directly without OAuth:

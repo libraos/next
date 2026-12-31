@@ -19,4 +19,10 @@ libraos triage --agent codex --model <model-id>
 libraos triage --agent antigravity
 ```
 
+Run it on the computer that runs LibraOS Next, where the command was installed with
+it. If `libraos` is not found there, the install is from before it had that name:
+type `t3` instead, or `lnext` in a WSL distro the desktop app set up. The desktop app
+can add the command under **Settings → About**; see
+[The `libraos` command](install.md#the-libraos-command).
+
 Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; the managed ACP runtime does not include the standalone terminal CLI).

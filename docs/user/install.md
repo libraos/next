@@ -164,8 +164,10 @@ server runtime there automatically; the first launch after an app update can
 take longer.
 
 When the app runs only its WSL server, **Install** in **Settings → About** puts the
-command inside the distro under the name `lnext` only: type `lnext` there where this
-guide says `libraos`.
+command inside the distro as `libraos` and `lnext`. A command either name already
+belongs to is left alone, and Settings shows the one that was installed. A distro set
+up by an earlier version of the app has only `lnext`: type that where this guide says
+`libraos`, or choose **Remove** and then **Install** to get both names.
 
 ### Open a project from a terminal
 

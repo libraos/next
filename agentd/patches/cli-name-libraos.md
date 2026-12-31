@@ -4,38 +4,48 @@ Everywhere a person is told what to type, or shown the command's name, it says `
 
 What reads the `--version` line accepts all three forms builds have printed: `libraos v`, `lnext v` and `t3 v`.
 
-Inside WSL the desktop app installs the command as `lnext` only, so the text about WSL keeps that name.
+A command a person or an agent is told to type has to exist on the machine it is for. Where the code knows what is installed there, it names that; where it cannot know, it says `libraos`, and the guides say that earlier installs have `t3` or, in WSL, `lnext`.
+
+Inside WSL the desktop app installs `libraos` and `lnext`. A distro set up by an earlier app has only `lnext`, so text about a distro names what is installed there.
 
 ## Upstream files changed
 
-- `.github/triage/PLAYBOOK.md`: names `libraos triage`; the same text as `triagePrompt.ts`.
+- `.github/triage/PLAYBOOK.md`: names `libraos triage` and `libraos serve`; the same text as `triagePrompt.ts`.
 - `README.md`: the commands to type.
-- `apps/desktop/src/app/DesktopCliCommand.ts`: the text shown names `libraos`.
-- `apps/desktop/src/backend/DesktopHomeOwner.test.ts`: expects `libraos`.
-- `apps/desktop/src/backend/DesktopHomeOwner.ts`: the text shown names `libraos`.
-- `apps/desktop/src/i18n/translations/*.json`: the changed messages, translations kept with the name replaced.
-- `apps/desktop/src/wsl/DesktopWslBackend.ts`: the text shown names `libraos`.
+- `apps/desktop/src/app/DesktopCliCommand.test.ts`: both names in WSL; the name reported is one that runs this app; conflicts name the file.
+- `apps/desktop/src/app/DesktopCliCommand.ts`: conflict messages name the file found; reports the name verified to run this app.
+- `apps/desktop/src/backend/DesktopBackendPool.ts`: the message for a WSL home in use names the command installed in the distro.
+- `apps/desktop/src/backend/DesktopHomeOwner.test.ts`: expects `libraos`, or the command given.
+- `apps/desktop/src/backend/DesktopHomeOwner.ts`: the text shown names `libraos`, or the command given.
+- `apps/desktop/src/i18n/translations/*.json`: the changed messages, translations kept with the name replaced by a variable.
+- `apps/desktop/src/wsl/DesktopWslBackend.test.ts`: the refusal names the command in the distro.
+- `apps/desktop/src/wsl/DesktopWslBackend.ts`: the text shown names the command installed in the distro.
+- `apps/desktop/src/wsl/DesktopWslEnvironment.test.ts`: runs both installed names.
+- `apps/desktop/src/wsl/DesktopWslEnvironment.ts`: `cliCommand` answers what to type in a distro.
+- `apps/desktop/src/wsl/wslCliCommand.ts`: installs, reports and removes `libraos` as well as `lnext`.
 - `apps/mobile-nitro/src/features/settings/AddEnvironmentScreen.tsx`: the text shown names `libraos`.
-- `apps/mobile-nitro/src/features/triage/useStartTriage.ts`: shows and copies `libraos triage` instead of `npx t3 triage`.
+- `apps/mobile-nitro/src/features/triage/useStartTriage.ts`: shows and copies the command the server reports, else `libraos triage`.
 - `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx`: the text shown names `libraos`.
 - `apps/mobile/src/features/home/home-empty-state.test.ts`: expects `libraos`.
 - `apps/mobile/src/features/layout/WorkspaceEmptyDetail.tsx`: the text shown names `libraos`.
-- `apps/mobile/src/features/triage/useStartTriage.ts`: shows and copies `libraos triage` instead of `npx t3 triage`.
-- `apps/mobile/src/i18n/translations/*.json`: the changed messages, translations kept with the name replaced.
-- `apps/server/src/binCli.test.ts`: the name in help; both forms of `--version`.
-- `apps/server/src/binCli.ts`: the root command is `libraos`; the `update` line in root help matches the subcommand again.
+- `apps/mobile/src/features/triage/useStartTriage.ts`: shows and copies the command the server reports, else `libraos triage`.
+- `apps/mobile/src/i18n/translations/*.json`: the changed messages, translations kept with the name replaced; "hosted relay" translated.
+- `apps/server/src/binCli.test.ts`: the name in help; both forms of `--version`; completions for every name.
+- `apps/server/src/binCli.ts`: the root command is `libraos`; the `update` line in root help matches the subcommand again; completions register every installed name.
 - `apps/server/src/cli/app.ts`: help, output and hints name `libraos`.
 - `apps/server/src/cli/connect.ts`: help, output and hints name `libraos`.
 - `apps/server/src/cli/connectRequest.ts`: help, output and hints name `libraos`.
 - `apps/server/src/cli/environment.ts`: help, output and hints name `libraos`.
 - `apps/server/src/cli/feedback.ts`: help, output and hints name `libraos`.
 - `apps/server/src/cli/invocation.test.ts`: expects `libraos`.
-- `apps/server/src/cli/invocation.ts`: printed hints use `libraos`, and look for that name on PATH.
-- `apps/server/src/cli/pair.test.ts`: expects `libraos`.
-- `apps/server/src/cli/pair.ts`: help, output and hints name `libraos`.
+- `apps/server/src/cli/invocation.ts`: printed hints use `libraos`, and look for that name on PATH; `resolveLaunchedCommand` gives the command really used.
+- `apps/server/src/cli/pair.test.ts`: expects `libraos`; a server on another protocol gets the update command, not `npx t3`.
+- `apps/server/src/cli/pair.ts`: help, output and hints name `libraos`; a server on another protocol gets the update command, not `npx t3`.
 - `apps/server/src/cli/serverCommand.ts`: help, output and hints name `libraos`.
 - `apps/server/src/cli/service.ts`: help, output and hints name `libraos`.
 - `apps/server/src/cli/servicePreflight.ts`: help, output and hints name `libraos`.
+- `apps/server/src/cli/triage.test.ts`: the context records the command really used.
+- `apps/server/src/cli/triage.ts`: the context records the command really used.
 - `apps/server/src/cli/up.test.ts`: expects `libraos`.
 - `apps/server/src/cli/up.ts`: help, output and hints name `libraos`.
 - `apps/server/src/cli/update.test.ts`: a comment.
@@ -53,8 +63,9 @@ Inside WSL the desktop app installs the command as `lnext` only, so the text abo
 - `apps/server/src/cloud/servicePreflight.test.ts`: a test for each of the three version lines; the hint.
 - `apps/server/src/cloud/servicePreflight.ts`: reads a version line starting `libraos v`, `lnext v` or `t3 v` (it read only `t3 v`); the recovery hint names `libraos`.
 - `apps/server/src/feedback/FeedbackReport.test.ts`: every name is stored under `libraos`.
-- `apps/server/src/feedback/FeedbackReport.ts`: reports are stored under `libraos`; `lnext` is an earlier name.
-- `apps/server/src/feedback/FeedbackService.test.ts`: expects `libraos`.
+- `apps/server/src/feedback/FeedbackReport.ts`: reports are stored under `libraos`; `lnext` is an earlier name; lists the spellings stored before.
+- `apps/server/src/feedback/FeedbackService.test.ts`: expects `libraos`; a report under an earlier name counts as the same problem.
+- `apps/server/src/feedback/FeedbackStore.ts`: the once-a-day check finds reports stored under an earlier name.
 - `apps/server/src/mcp/toolkits/feedback/tools.ts`: the tool description says `libraos` command.
 - `apps/server/src/persistence/DatabaseMaintenance.ts`: messages name `libraos`.
 - `apps/server/src/policy/policyTemplates.ts`: messages name `libraos`.
@@ -62,56 +73,64 @@ Inside WSL the desktop app installs the command as `lnext` only, so the text abo
 - `apps/server/src/preview/PreviewBrowserHost.ts`: messages name `libraos`.
 - `apps/server/src/preview/ServerBrowserStream.test.ts`: expects `libraos`.
 - `apps/server/src/preview/ServerBrowserStream.ts`: messages name `libraos`.
-- `apps/server/src/serverOwnership.ts`: messages name `libraos`.
+- `apps/server/src/serverOwnership.ts`: messages name `libraos`, and `t3` for an older install, instead of `npx t3@latest`.
 - `apps/server/src/serverRuntimeState.test.ts`: expects `libraos`.
 - `apps/server/src/startupAccess.test.ts`: expects `libraos`.
 - `apps/server/src/startupAccess.ts`: messages name `libraos`.
-- `apps/server/src/triage/triagePrompt.ts`: names `libraos triage`; the playbook stays the same as `PLAYBOOK.md`.
+- `apps/server/src/triage/triagePrompt.ts`: names `libraos serve` and the command the session was started with; the playbook stays the same as `PLAYBOOK.md`.
 - `apps/web/src/components/HostedEmptyState.tsx`: the text shown names `libraos`.
 - `apps/web/src/components/InstallT3Commands.tsx`: the text shown names `libraos`.
 - `apps/web/src/components/ServerUpdateAction.tsx`: the text shown names `libraos`.
 - `apps/web/src/components/auth/ConnectAgentSurface.tsx`: the text shown names `libraos`.
+- `apps/web/src/components/chat/DraftHeroHeadline.tsx`: passes the triage command of the machine to the hero.
+- `apps/web/src/components/chat/TriageDraftHero.tsx`: shows and copies the command it is given.
 - `apps/web/src/components/cloud/ConnectCliAuthSurface.tsx`: the text shown names `libraos`.
 - `apps/web/src/components/mcp/UseInAnotherAppDialog.tsx`: the text shown names `libraos`.
-- `apps/web/src/components/onboarding/WelcomePage.tsx`: the text shown names `libraos`.
+- `apps/web/src/components/onboarding/WelcomePage.tsx`: the PATH row names the command the app verified.
 - `apps/web/src/components/settings/AddEnvironmentDialog.tsx`: the text shown names `libraos`.
-- `apps/web/src/components/settings/CliCommandSettingsRow.tsx`: says `libraos`, except for WSL, where only `lnext` is installed.
+- `apps/web/src/components/settings/CliCommandSettingsRow.tsx`: names the installed file, or the command the app verified.
 - `apps/web/src/components/settings/LinkEnvironmentDialog.browser.test.tsx`: expects `libraos`.
 - `apps/web/src/components/settings/LinkedEnvironmentsSettings.tsx`: the text shown names `libraos`.
 - `apps/web/src/components/settings/SavedEnvironmentRows.tsx`: the text shown names `libraos`.
-- `apps/web/src/components/settings/settingsSearch.ts`: the text shown names `libraos`.
+- `apps/web/src/components/settings/settingsSearch.test.ts`: the CLI setting is found by `lnext`.
+- `apps/web/src/components/settings/settingsSearch.ts`: the text shown names `libraos`; the earlier names find it too.
 - `apps/web/src/components/sidebar/updateEverything.logic.test.ts`: expects `libraos`.
 - `apps/web/src/components/sidebar/updateEverything.logic.ts`: the text shown names `libraos`.
-- `apps/web/src/hooks/useStartTriage.ts`: shows and copies `libraos triage` instead of `npx t3 triage`.
-- `apps/web/src/i18n/translations/*.json`: the changed messages, translations kept with the name replaced.
-- `apps/web/src/lib/bootError.test.ts`: expects `libraos`.
-- `apps/web/src/lib/bootError.ts`: the text shown names `libraos`.
+- `apps/web/src/hooks/useStartTriage.ts`: shows and copies the command the server reports, else `libraos triage`.
+- `apps/web/src/i18n/translations/*.json`: the changed messages, translations kept with the name replaced; "hosted relay" translated.
+- `apps/web/src/lib/bootError.test.ts`: expects `libraos` only when verified.
+- `apps/web/src/lib/bootError.ts`: names the command the app verified, else the launcher path.
 - `apps/web/src/state/desktopCliCommand.ts`: the text shown names `libraos`.
 - `docs/README.md`: the command's name.
 - `docs/user/README.md`: the commands to type.
 - `docs/user/appearance.md`: the commands to type.
 - `docs/user/background-service.md`: the commands to type.
-- `docs/user/cli.md`: the commands to type.
-- `docs/user/diagnostics.md`: the commands to type.
+- `docs/user/cli.md`: the commands to type; keeps the old anchor.
+- `docs/user/diagnostics.md`: the commands to type; keeps the old anchor.
 - `docs/user/faq.md`: the commands to type.
-- `docs/user/install.md`: the section on the command is about `libraos`, lists the other names, keeps the old anchors, and says WSL has only `lnext`.
+- `docs/user/install.md`: the section on the command is about `libraos`, lists the other names, keeps the old anchors, and says what WSL has.
 - `docs/user/managed-policy.md`: the commands to type.
 - `docs/user/multi-repo-projects.md`: the commands to type.
-- `docs/user/outside-agents.md`: the commands to type; `lnext` stays as the example MCP server name.
-- `docs/user/remote-access.md`: the commands to type.
+- `docs/user/outside-agents.md`: the commands to type; `lnext` stays as the example MCP server name; keeps the old anchor.
+- `docs/user/remote-access.md`: the commands to type, where the command comes from, and its earlier names.
 - `docs/user/secrets-1password-connect.md`: the commands to type.
 - `docs/user/secrets-1password-service-account.md`: the commands to type.
 - `docs/user/source-control.md`: the commands to type.
 - `docs/user/terminal.md`: the commands to type.
 - `docs/user/thread-sidebar.md`: the commands to type.
-- `docs/user/triage.md`: the commands to type.
+- `docs/user/triage.md`: the commands to type, where the command comes from, and its earlier names.
 - `docs/user/updating.md`: the commands to type; the `.deb` package is `libraos-next`.
 - `docs/user/usage.md`: the commands to type.
-- `docs/user/welcome-page.md`: the commands to type.
+- `docs/user/welcome-page.md`: the commands to type; keeps the old anchor.
 - `docs/user/workflows.md`: the commands to type.
 - `packages/client-runtime/src/connection/diagnosis.ts`: the text shown names `libraos`.
+- `packages/client-runtime/src/environment/endpoint.test.ts`: the triage command, from the server or the default.
+- `packages/client-runtime/src/environment/index.ts`: exports `triageCommand.ts`.
+- `packages/client-runtime/src/environment/triageCommand.ts`: new: the triage command for a machine, shared by the clients.
 - `packages/client-runtime/src/preview/serverBrowserStream.ts`: the text shown names `libraos`.
 - `packages/client-runtime/src/state/workspace.ts`: the text shown names `libraos`.
+- `packages/contracts/src/ipc.ts`: the desktop reports the command name it verified.
 - `packages/provider-core/src/server/runtimeInstructions.ts`: the agents' instructions say `libraos` command.
-- `packages/ssh/src/tunnel.test.ts`: a row for each of the three.
-- `packages/ssh/src/tunnel.ts`: a host's own command is reused when it prints `libraos v`, `lnext v` or `t3 v` at the exact version.
+- `packages/ssh/src/tunnel.test.ts`: a row for each of the three names, as printed and as installed.
+- `packages/ssh/src/tunnel.ts`: a host's own `libraos`, `lnext` or `t3` is reused when it prints any of the three version lines at the exact version.
+- `skills/t3-workflows/SKILL.md`: the commands agents run say `libraos`.
