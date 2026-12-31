@@ -47,6 +47,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   createMemoizedSettledThreadSorter,
+  delegatedUnderShownParent,
   deriveThreadListShelves,
   partitionThreadList,
   PROJECT_FOLDER_PREVIEW_COUNT,
@@ -1325,12 +1326,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (rememberedRouteThreadRef) rememberSidebarTabThread(routeTab, rememberedRouteThreadRef);
   }, [rememberedRouteThreadRef, routeTab, routeTabFollowKey]);
   const onSessionsPage = routeUtilityPathname === "/sessions";
-  useSidebarTabMemory({
+  const reopenSessionsPage = useSidebarTabMemory({
     tab: sidebarTab,
     query: threadSearchQuery,
     setQuery: setThreadSearchQuery,
     contentRef: sidebarContentRef,
     onSessionsPage,
+    projectGroups,
   });
   const tabThreads = threads.filter((thread) => tabOfThread(thread) === sidebarTab);
   const hasCodeThreadsOutsideChat =
@@ -1352,10 +1354,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
+  // The tab is each thread's own, not the selected one, so switching tabs moves no open row.
+  const shownDelegatedUnderParent = delegatedUnderShownParent(
+    threads,
+    delegatedUnderParent,
+    (parent, child) => {
+      const tab = tabOfThread(parent);
+      const scope = tab === "code" ? chosenProjectScope.scopedProjectKeys : null;
+      return (
+        tab === tabOfThread(child) &&
+        (scope === null || scope.has(`${parent.environmentId}:${parent.projectId}`))
+      );
+    },
+  );
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
-      : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
+      : scopedThreadKey(
+          resolveListedAncestorThreadRef(routeThreadRef, threads, shownDelegatedUnderParent),
+        );
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
@@ -1380,7 +1397,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeKeyInPlace,
     isSearching: !showThreadList,
     scopedProjectKeys: sidebarTab === "chat" ? null : chosenProjectScope.scopedProjectKeys,
-    delegatedUnderParent,
+    delegatedUnderParent: shownDelegatedUnderParent,
     // An unsent draft's key names no thread, so it never scans the list.
     findThread: (key) =>
       key === routeRowThreadKey
@@ -1624,7 +1641,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     connectedEnvironmentIds,
     optimisticDrop,
     threads: listedThreads,
-    delegatedUnderParent,
+    delegatedUnderParent: shownDelegatedUnderParent,
     routeRowThreadKey,
     departingThreadKey,
     folderGroups:
@@ -3862,7 +3879,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setSidebarTab(tab);
     // The open thread or draft already belongs to this tab, so the main pane keeps it.
     if (routeTabFollowKey !== null && routeTab === tab) return;
-    if (onSessionsPage && tab === "code") return;
+    if (tab === "code" && reopenSessionsPage()) return;
     const last = lastSidebarTabThread(tab);
     const lastKey = last === null ? null : scopedThreadKey(last);
     // `threads` holds no archived or deleted thread, so a dead remembered route is never opened.
@@ -3947,11 +3964,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const codeSidebar = useCodeSidebar({
     enabled: sidebarTab === "code",
-    threads: listedThreads,
+    // Not listedThreads: that list is new on every render, and the count would run again with it.
+    threads,
     projectKeys: tabProjectKeys,
     delegatedUnderParent,
     olderSettled: olderSettledShelf.environments,
-    now: snoozeNow,
   });
   const newThreadShortcutLabel =
     shortcutLabelForCommand(keybindings, "chat.new") ??
@@ -4036,6 +4053,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   clearThreadSearch();
                   scrollSidebarToTop(sidebarContentRef.current);
                 }}
+                settledGroups={
+                  projectFolders === null
+                    ? scopedProjectGroups.length > 0
+                      ? scopedProjectGroups
+                      : scopeGroups.filter((group) => !group.isScratch)
+                    : null
+                }
+                settledCount={codeSidebar.settledCount}
+                onOpenSettled={codeSidebar.openSettled}
               />
             ) : null}
             {scopedProjectGroups.length > 0 && !showEmptyState ? (

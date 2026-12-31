@@ -22,3 +22,11 @@
 - `apps/web/src/i18n/translations/ru.json` includes the Code sidebar and session labels.
 - `apps/web/src/i18n/translations/sv.json` includes the Code sidebar and session labels.
 - `apps/web/src/i18n/translations/zh.json` includes the Code sidebar and session labels.
+
+## Follow-up (#751)
+
+- `apps/web/src/components/Sidebar.tsx` shows a delegated task on its own when the tab or project filter leaves out its parent, returns to the sessions page Code was left on, and passes the project list to the Settled menu used without folders. The Code counts take the stable thread list, so they run once per change.
+- `apps/web/src/state/queries.ts` also returns the older settled rows the server found for the current query.
+- `apps/web/src/sidebarTabStore.ts` (ours) remembers the Inbox or Settled page until a Code thread or draft opens.
+- `packages/client-runtime/src/state/threadShell.ts` lets `resolveListedAncestorThreadRef` take the tasks a view shows under their parent; without it nothing changes, so both mobile clients keep their behaviour.
+- `packages/client-runtime/src/state/codeSessions.ts` (ours) picks the Inbox's rows before sorting and holds the delegated-task rule.
