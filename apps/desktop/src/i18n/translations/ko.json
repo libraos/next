@@ -31,9 +31,27 @@
   "cdfdc0abb6b43c99": "이번 실행에서는 LibraOS Next가 Windows 백엔드를 사용하고, 다음에 앱을 시작할 때 WSL을 다시 시도합니다.",
   "1d2cdba7f33a334f": "WSL 백엔드를 시작할 수 없습니다",
   "998520433c51fde6": "LibraOS Next를 열 수 있도록 Windows 백엔드로 전환합니다. WSL 배포판을 고친 후 설정 > 공유 및 액세스에서 WSL 백엔드를 다시 켜세요.",
-  "cfc1b64322df0ca8": "백그라운드 서비스 등 다른 LibraOS Next 서버가 이 데이터 디렉터리를 사용 중이거나 이전 서비스가 이 디렉터리에 설정되어 있습니다. 해당 서버를 중지하거나 `libraos update`를 실행해 보세요. 이전 실행기를 업데이트할 수 없다면 `libraos service uninstall`을 실행하고 필요하면 `libraos service install`로 다시 설치하세요. `libraos`가 없거나 오래되었다면 최신 LibraOS Next CLI를 설치하세요. 각 명령에 `--base-dir`와 서비스의 데이터 디렉터리를 지정한 다음 LibraOS Next를 다시 여세요. 별도의 LIBRAOS_NEXT_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다.",
-  "963f1e507ea1c3aa": [
-    "백그라운드 서비스 등 다른 LibraOS Next 서버가 이 데이터 디렉터리를 사용 중이거나 이전 서비스가 이 디렉터리에 설정되어 있습니다. 해당 서버를 중지하거나 `libraos update`를 실행해 보세요. 이전 실행기를 업데이트할 수 없다면 `libraos service uninstall`을 실행하고 필요하면 `libraos service install`로 다시 설치하세요. `libraos`가 없거나 오래되었다면 최신 LibraOS Next CLI를 설치하세요. 각 명령에 `",
+  "31b3fdc2b7d0c3a7": [
+    "백그라운드 서비스 등 다른 LibraOS Next 서버가 이 데이터 디렉터리를 사용 중이거나 이전 서비스가 이 디렉터리에 설정되어 있습니다. 해당 서버를 중지하거나 `",
+    ["command"],
+    " update`를 실행해 보세요. 이전 실행기를 업데이트할 수 없다면 `",
+    ["command"],
+    " service uninstall`을 실행하고 필요하면 `",
+    ["command"],
+    " service install`로 다시 설치하세요. `",
+    ["command"],
+    "`가 없거나 오래되었다면 최신 LibraOS Next CLI를 설치하세요. 각 명령에 `--base-dir`와 서비스의 데이터 디렉터리를 지정한 다음 LibraOS Next를 다시 여세요. 별도의 LIBRAOS_NEXT_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
+  ],
+  "c05a0abfe89b795b": [
+    "백그라운드 서비스 등 다른 LibraOS Next 서버가 이 데이터 디렉터리를 사용 중이거나 이전 서비스가 이 디렉터리에 설정되어 있습니다. 해당 서버를 중지하거나 `",
+    ["command"],
+    " update`를 실행해 보세요. 이전 실행기를 업데이트할 수 없다면 `",
+    ["command"],
+    " service uninstall`을 실행하고 필요하면 `",
+    ["command"],
+    " service install`로 다시 설치하세요. `",
+    ["command"],
+    "`가 없거나 오래되었다면 최신 LibraOS Next CLI를 설치하세요. 각 명령에 `",
     ["flag"],
     "`를 지정한 다음 LibraOS Next를 다시 여세요. 별도의 LIBRAOS_NEXT_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
   ],

@@ -127,9 +127,15 @@ export const layer = Layer.effect(
           onStartupFailure: (failure) =>
             failure.kind === "incompatible-database" ? recordRefusal(failure.reason) : Effect.void,
           onStateDirOwned: () =>
-            recordRefusal(
-              "Another LibraOS Next server is using this distro's LibraOS Next home, or an older background service is set up for it. Stop that server or pair with it, or try `libraos update` in the distro. If the older launcher cannot update, run `libraos service uninstall` and optionally reinstall with `libraos service install` from a current CLI in the distro. Install the current LibraOS Next CLI if `libraos` is missing or outdated, and pass `--base-dir` with the service's LibraOS Next home to each command.",
-            ),
+            wslEnvironment
+              .cliCommand(input.distro)
+              .pipe(
+                Effect.flatMap((command) =>
+                  recordRefusal(
+                    `Another LibraOS Next server is using this distro's LibraOS Next home, or an older background service is set up for it. Stop that server or pair with it, or try \`${command} update\` in the distro. If the older launcher cannot update, run \`${command} service uninstall\` and optionally reinstall with \`${command} service install\` from a current CLI in the distro. Install the current LibraOS Next CLI if \`${command}\` is missing or outdated, and pass \`--base-dir\` with the service's LibraOS Next home to each command.`,
+                  ),
+                ),
+              ),
           onReady: () =>
             Ref.set(refusedInstanceRef, Option.none()).pipe(
               Effect.andThen(Ref.set(preflightErrorRef, Option.none())),

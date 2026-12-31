@@ -16,8 +16,12 @@ const notOnPath = (launcherPath: string | null): DesktopCliCommandState => ({
 describe("resolveTriageCommand", () => {
   it("prefers t3 on PATH, then the desktop launcher", async () => {
     const onPath = { ...notOnPath("/home/me/.t3/bin/t3"), onPath: true };
+    await expect(
+      resolveTriageCommand(desktopWith(async () => ({ ...onPath, command: "libraos" }))),
+    ).resolves.toBe("libraos triage");
+    // The app is on PATH, but no name is known to run it.
     await expect(resolveTriageCommand(desktopWith(async () => onPath))).resolves.toBe(
-      "libraos triage",
+      "/home/me/.t3/bin/t3 triage",
     );
     await expect(
       resolveTriageCommand(desktopWith(async () => notOnPath("/home/me/.t3/bin/t3"))),

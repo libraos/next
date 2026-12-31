@@ -63,27 +63,30 @@ export function CliCommandSettingsRow() {
   const installed = state.installedPath !== null;
   const description = state.shadowedBy
     ? resolve(
-        msg`Another libraos at ${{ path: state.shadowedBy }} runs first in a new terminal. Remove it to use LibraOS Next's.`,
+        msg`Another command at ${{ path: state.shadowedBy }} runs first in a new terminal. Remove it to use LibraOS Next's.`,
       )
-    : // In WSL the app installs the command as `lnext` only (wslCliCommand.ts).
-      state.wslDistro !== undefined
+    : state.wslDistro !== undefined
       ? !installed
         ? resolve(
-            msg`Run LibraOS Next's CLI as \`lnext\` from any terminal in WSL (${{ distro: state.wslDistro }}).`,
+            msg`Run LibraOS Next's CLI from any terminal in WSL (${{ distro: state.wslDistro }}).`,
           )
         : state.onPath
           ? resolve(
               msg`Installed in WSL (${{ distro: state.wslDistro }}) at ${{ path: state.installedPath }}. Open a new WSL terminal to use it.`,
             )
           : resolve(
-              msg`Installed in WSL (${{ distro: state.wslDistro }}) at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`lnext\`.`,
+              msg`Installed in WSL (${{ distro: state.wslDistro }}) at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH, or run it by that path.`,
             )
       : !installed
-        ? resolve(msg("Run LibraOS Next's CLI as `libraos` from any terminal."))
+        ? resolve(msg("Run LibraOS Next's CLI from any terminal."))
         : state.onPath
-          ? resolve(
-              msg`Installed at ${{ path: state.installedPath }}. Open a new terminal to use it.`,
-            )
+          ? state.command
+            ? resolve(
+                msg`Installed at ${{ path: state.installedPath }}. Open a new terminal and run \`${{ command: state.command }}\`.`,
+              )
+            : resolve(
+                msg`Installed at ${{ path: state.installedPath }}. Another command with its name runs first in a new terminal, so run it by that path.`,
+              )
           : state.pathSetup?.added
             ? resolve(
                 msg`Installed at ${{ path: state.installedPath }} and added to PATH in ${{ file: state.pathSetup.file }}. Open a new terminal to use it.`,
@@ -93,7 +96,7 @@ export function CliCommandSettingsRow() {
                   msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet.`,
                 )
               : resolve(
-                  msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`libraos\`.`,
+                  msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH, or run it by that path.`,
                 );
 
   return (

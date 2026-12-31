@@ -31,9 +31,27 @@
   "cdfdc0abb6b43c99": "今回の起動では Windows バックエンドを使用し、次回アプリの起動時に WSL を再試行します。",
   "1d2cdba7f33a334f": "WSL バックエンドを起動できませんでした",
   "998520433c51fde6": "LibraOS Next を開けるように Windows バックエンドに切り替えます。WSL ディストリビューションを修正したら、設定 > 共有とアクセスで WSL バックエンドを再度有効にしてください。",
-  "cfc1b64322df0ca8": "バックグラウンドサービスなど、別の LibraOS Next サーバーがこのデータディレクトリを使用しているか、古いサービスがこのディレクトリに設定されています。そのサーバーを停止するか、`libraos update` を試してください。古いランチャーを更新できない場合は `libraos service uninstall` を実行し、必要に応じて `libraos service install` で再インストールしてください。`libraos` がないか古い場合は、最新の LibraOS Next CLI をインストールしてください。各コマンドに `--base-dir` とサービスのデータディレクトリ を指定し、LibraOS Next を開き直してください。別の LIBRAOS_NEXT_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
-  "963f1e507ea1c3aa": [
-    "バックグラウンドサービスなど、別の LibraOS Next サーバーがこのデータディレクトリを使用しているか、古いサービスがこのディレクトリに設定されています。そのサーバーを停止するか、`libraos update` を試してください。古いランチャーを更新できない場合は `libraos service uninstall` を実行し、必要に応じて `libraos service install` で再インストールしてください。`libraos` がないか古い場合は、最新の LibraOS Next CLI をインストールしてください。各コマンドに `",
+  "31b3fdc2b7d0c3a7": [
+    "バックグラウンドサービスなど、別の LibraOS Next サーバーがこのデータディレクトリを使用しているか、古いサービスがこのディレクトリに設定されています。そのサーバーを停止するか、`",
+    ["command"],
+    " update` を試してください。古いランチャーを更新できない場合は `",
+    ["command"],
+    " service uninstall` を実行し、必要に応じて `",
+    ["command"],
+    " service install` で再インストールしてください。`",
+    ["command"],
+    "` がないか古い場合は、最新の LibraOS Next CLI をインストールしてください。各コマンドに `--base-dir` とサービスのデータディレクトリ を指定し、LibraOS Next を開き直してください。別の LIBRAOS_NEXT_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+  ],
+  "c05a0abfe89b795b": [
+    "バックグラウンドサービスなど、別の LibraOS Next サーバーがこのデータディレクトリを使用しているか、古いサービスがこのディレクトリに設定されています。そのサーバーを停止するか、`",
+    ["command"],
+    " update` を試してください。古いランチャーを更新できない場合は `",
+    ["command"],
+    " service uninstall` を実行し、必要に応じて `",
+    ["command"],
+    " service install` で再インストールしてください。`",
+    ["command"],
+    "` がないか古い場合は、最新の LibraOS Next CLI をインストールしてください。各コマンドに `",
     ["flag"],
     "` を指定し、LibraOS Next を開き直してください。別の LIBRAOS_NEXT_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],

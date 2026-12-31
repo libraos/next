@@ -31,9 +31,27 @@
   "cdfdc0abb6b43c99": "LibraOS Next will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "998520433c51fde6": "Falling back to the Windows backend so LibraOS Next can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "cfc1b64322df0ca8": "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `libraos update`. If the older launcher cannot update, run `libraos service uninstall` and optionally reinstall with `libraos service install` from a current CLI. Install the current LibraOS Next CLI if `libraos` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.",
-  "963f1e507ea1c3aa": [
-    "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `libraos update`. If the older launcher cannot update, run `libraos service uninstall` and optionally reinstall with `libraos service install` from a current CLI. Install the current LibraOS Next CLI if `libraos` is missing or outdated, and pass `",
+  "31b3fdc2b7d0c3a7": [
+    "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `",
+    ["command"],
+    " update`. If the older launcher cannot update, run `",
+    ["command"],
+    " service uninstall` and optionally reinstall with `",
+    ["command"],
+    " service install` from a current CLI. Install the current LibraOS Next CLI if `",
+    ["command"],
+    "` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
+  ],
+  "c05a0abfe89b795b": [
+    "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `",
+    ["command"],
+    " update`. If the older launcher cannot update, run `",
+    ["command"],
+    " service uninstall` and optionally reinstall with `",
+    ["command"],
+    " service install` from a current CLI. Install the current LibraOS Next CLI if `",
+    ["command"],
+    "` is missing or outdated, and pass `",
     ["flag"],
     "` to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],

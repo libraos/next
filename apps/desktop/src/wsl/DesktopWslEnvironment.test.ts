@@ -166,7 +166,7 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
       ].join("\n"),
     );
 
-  it("installs lnext against the fork's WSL runtime and respects the configured home", () => {
+  it("installs libraos and lnext against the fork's WSL runtime and respects the configured home", () => {
     const fixture = createFixture();
     expect(fixture.install().status).toBe(0);
     const result = runShell(
@@ -185,11 +185,11 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         "{",
         buildWslCliCommandScript("install"),
         "}",
-        '"$HOME/.local/bin/lnext" --version',
+        '"$HOME/.local/bin/libraos" --version && "$HOME/.local/bin/lnext" --version',
       ].join("\n"),
     );
     expect(result.status, result.stderr || result.stdout).toBe(0);
-    expect(result.stdout).toContain("t3code wsl runtime test server 0.0.0");
+    expect(result.stdout.split("t3code wsl runtime test server 0.0.0")).toHaveLength(3);
   });
 
   it("discovers version-managed Node for providers with a standalone runtime", () => {

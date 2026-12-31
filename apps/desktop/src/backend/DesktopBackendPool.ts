@@ -154,6 +154,7 @@ export const layer = Layer.effect(
     const electronApp = yield* ElectronApp.ElectronApp;
     const appSettings = yield* DesktopAppSettings.DesktopAppSettings;
     const { primaryBackendStartup, databaseMigrationProgress } = yield* DesktopState.DesktopState;
+    const wslEnvironment = yield* DesktopWslEnvironment.DesktopWslEnvironment;
     const recovery = yield* makeRecovery;
     // Parent instance scopes to the pool so shutdown runs stop finalizers before the OS kills backends.
     const layerScope = yield* Scope.Scope;
@@ -292,7 +293,13 @@ export const layer = Layer.effect(
               Effect.map((owner) => DesktopHomeOwner.homeOwnedMessage(owner, environment.baseDir)),
               Effect.provideContext(homeOwnerContext),
             )
-          : Effect.succeed(DesktopHomeOwner.unknownHomeOwnerMessage(run.wslT3Home ?? null))
+          : wslEnvironment
+              .cliCommand(run.runningDistro)
+              .pipe(
+                Effect.map((command) =>
+                  DesktopHomeOwner.unknownHomeOwnerMessage(run.wslT3Home ?? null, command),
+                ),
+              )
         ).pipe(
           Effect.flatMap((message) =>
             electronDialog.showErrorBox(m(msg("This LibraOS Next home is unavailable")), message),

@@ -212,5 +212,8 @@ describe("DesktopHomeOwner.homeOwnedMessage", () => {
       '`--base-dir "/home/me/.t3"`',
     );
     assert.notInclude(DesktopHomeOwner.unknownHomeOwnerMessage(null), '--base-dir "');
+    const inWsl = DesktopHomeOwner.unknownHomeOwnerMessage("/home/me/.t3", "lnext");
+    assert.include(inWsl, "`lnext ");
+    assert.notInclude(inWsl, "libraos ");
   });
 });

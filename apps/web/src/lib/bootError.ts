@@ -28,8 +28,8 @@ export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
     // Windows reports onPath from its PATH entry alone; only an existing launcher proves it runs.
     if (state?.launcherPath) {
       // In WSL-only mode onPath describes the distro, not the host shell this command is pasted into.
-      return state.onPath && state.wslDistro === undefined
-        ? FALLBACK_TRIAGE_COMMAND
+      return state.onPath && state.command !== undefined && state.wslDistro === undefined
+        ? `${state.command} triage`
         : `${launcherCommand(state.launcherPath)} triage`;
     }
   } catch (error) {

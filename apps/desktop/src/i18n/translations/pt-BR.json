@@ -31,9 +31,27 @@
   "cdfdc0abb6b43c99": "O LibraOS Next vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
   "998520433c51fde6": "Usando o backend do Windows para que o LibraOS Next possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
-  "cfc1b64322df0ca8": "Outro servidor do LibraOS Next, como o serviço em segundo plano, está usando este diretório de dados ou há um serviço antigo configurado para ele. Pare esse servidor ou tente `libraos update`. Se não for possível atualizar o inicializador antigo, execute `libraos service uninstall` e, se quiser, reinstale o serviço com `libraos service install`. Instale a CLI atual do LibraOS Next se `libraos` estiver ausente ou desatualizado. Passe `--base-dir` com o diretório de dados do serviço a cada comando. Depois, reabra o LibraOS Next. Você também pode definir um LIBRAOS_NEXT_HOME separado e parear com o servidor em execução.",
-  "963f1e507ea1c3aa": [
-    "Outro servidor do LibraOS Next, como o serviço em segundo plano, está usando este diretório de dados ou há um serviço antigo configurado para ele. Pare esse servidor ou tente `libraos update`. Se não for possível atualizar o inicializador antigo, execute `libraos service uninstall` e, se quiser, reinstale o serviço com `libraos service install`. Instale a CLI atual do LibraOS Next se `libraos` estiver ausente ou desatualizado. Passe `",
+  "31b3fdc2b7d0c3a7": [
+    "Outro servidor do LibraOS Next, como o serviço em segundo plano, está usando este diretório de dados ou há um serviço antigo configurado para ele. Pare esse servidor ou tente `",
+    ["command"],
+    " update`. Se não for possível atualizar o inicializador antigo, execute `",
+    ["command"],
+    " service uninstall` e, se quiser, reinstale o serviço com `",
+    ["command"],
+    " service install`. Instale a CLI atual do LibraOS Next se `",
+    ["command"],
+    "` estiver ausente ou desatualizado. Passe `--base-dir` com o diretório de dados do serviço a cada comando. Depois, reabra o LibraOS Next. Você também pode definir um LIBRAOS_NEXT_HOME separado e parear com o servidor em execução."
+  ],
+  "c05a0abfe89b795b": [
+    "Outro servidor do LibraOS Next, como o serviço em segundo plano, está usando este diretório de dados ou há um serviço antigo configurado para ele. Pare esse servidor ou tente `",
+    ["command"],
+    " update`. Se não for possível atualizar o inicializador antigo, execute `",
+    ["command"],
+    " service uninstall` e, se quiser, reinstale o serviço com `",
+    ["command"],
+    " service install`. Instale a CLI atual do LibraOS Next se `",
+    ["command"],
+    "` estiver ausente ou desatualizado. Passe `",
     ["flag"],
     "` a cada comando. Depois, reabra o LibraOS Next. Você também pode definir um LIBRAOS_NEXT_HOME separado e parear com o servidor em execução."
   ],

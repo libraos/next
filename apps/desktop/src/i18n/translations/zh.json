@@ -31,9 +31,27 @@
   "cdfdc0abb6b43c99": "本次启动 LibraOS Next 将使用 Windows 后端，并在下次启动应用时重试 WSL。",
   "1d2cdba7f33a334f": "WSL 后端无法启动",
   "998520433c51fde6": "正在回退到 Windows 后端，以便打开 LibraOS Next。修复 WSL 发行版后，请在“设置 > 共享与访问”中重新启用 WSL 后端。",
-  "cfc1b64322df0ca8": "另一个 LibraOS Next 服务器（例如后台服务）正在使用此数据目录，或者旧版后台服务仍为该目录配置。请停止该服务器，或尝试运行 `libraos update`。如果旧版启动器无法更新，请运行 `libraos service uninstall`，并可按需运行 `libraos service install` 重新安装。如果 `libraos` 不存在或已过时，请安装最新版 LibraOS Next 命令行工具。为每条命令传入`--base-dir` 和服务的数据目录，然后重新打开 LibraOS Next。你也可以设置单独的 LIBRAOS_NEXT_HOME，并与运行中的服务器配对。",
-  "963f1e507ea1c3aa": [
-    "另一个 LibraOS Next 服务器（例如后台服务）正在使用此数据目录，或者旧版后台服务仍为该目录配置。请停止该服务器，或尝试运行 `libraos update`。如果旧版启动器无法更新，请运行 `libraos service uninstall`，并可按需运行 `libraos service install` 重新安装。如果 `libraos` 不存在或已过时，请安装最新版 LibraOS Next 命令行工具。为每条命令传入`",
+  "31b3fdc2b7d0c3a7": [
+    "另一个 LibraOS Next 服务器（例如后台服务）正在使用此数据目录，或者旧版后台服务仍为该目录配置。请停止该服务器，或尝试运行 `",
+    ["command"],
+    " update`。如果旧版启动器无法更新，请运行 `",
+    ["command"],
+    " service uninstall`，并可按需运行 `",
+    ["command"],
+    " service install` 重新安装。如果 `",
+    ["command"],
+    "` 不存在或已过时，请安装最新版 LibraOS Next 命令行工具。为每条命令传入`--base-dir` 和服务的数据目录，然后重新打开 LibraOS Next。你也可以设置单独的 LIBRAOS_NEXT_HOME，并与运行中的服务器配对。"
+  ],
+  "c05a0abfe89b795b": [
+    "另一个 LibraOS Next 服务器（例如后台服务）正在使用此数据目录，或者旧版后台服务仍为该目录配置。请停止该服务器，或尝试运行 `",
+    ["command"],
+    " update`。如果旧版启动器无法更新，请运行 `",
+    ["command"],
+    " service uninstall`，并可按需运行 `",
+    ["command"],
+    " service install` 重新安装。如果 `",
+    ["command"],
+    "` 不存在或已过时，请安装最新版 LibraOS Next 命令行工具。为每条命令传入`",
     ["flag"],
     "`，然后重新打开 LibraOS Next。你也可以设置单独的 LIBRAOS_NEXT_HOME，并与运行中的服务器配对。"
   ],

@@ -1253,7 +1253,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "cli-command",
     title: msg("libraos command"),
     to: "/settings/about",
-    searchTerms: [msg("cli terminal shell path install command line")],
+    searchTerms: [msg("cli terminal shell path install command line"), "lnext libraos-next t3"],
     desktopOnly: true,
   },
   {
