@@ -271,7 +271,7 @@ version_t3() {
   case "${1#"$2"/}" in */*/*) return 1 ;; */t3) return 0 ;; *) return 1 ;; esac
 }
 # $1 is what the entry runs, as it is written there.
-runs_this_home() {
+runs_version() {
   existing="$1"
   [ -n "$existing" ] || return 1
   # Through a symlinked T3 home the path names the alias; resolve its folder to compare.
@@ -280,36 +280,47 @@ runs_this_home() {
   case "$existing" in
     */./* | */../* | */. | */..) ;;
     *)
-      if version_t3 "$existing" "$versions_dir" || version_t3 "$existing" "$real_versions_dir" ||
-        [ "$existing" = "${t3_home}/bin/t3" ]; then return 0; fi
+      if version_t3 "$existing" "$versions_dir" || version_t3 "$existing" "$real_versions_dir"; then
+        return 0
+      fi
       ;;
   esac
   [ -n "$existing_dir" ] && version_t3 "${existing_dir}/${existing##*/}" "$real_versions_dir"
 }
+runs_this_home() { runs_version "$1" || [ "$1" = "${t3_home}/bin/t3" ]; }
 # Before libraos, t3 was the managed launcher: this script, or a link into the versions.
-owns_legacy_t3() {
-  if [ ! -L "$1" ]; then runs_this_home "$(script_t3 "$1")"; return; fi
+legacy_t3() {
+  if [ ! -L "$1" ]; then script_t3 "$1"; return; fi
   link_text="$(readlink "$1" 2>/dev/null || true)"
   case "$link_text" in /*) ;; *) link_text="${bin_dir}/${link_text}" ;; esac
-  runs_this_home "$link_text"
+  printf '%s' "$link_text"
 }
 real_versions_dir="$(CDPATH='' cd -P -- "$versions_dir" && pwd)"
+managed=libraos
 launcher="${bin_dir}/libraos"
 created=true
 if [ -e "$launcher" ] || [ -L "$launcher" ]; then
   created=false
   # The install never writes libraos as a link, so a link is someone else's.
   if [ -L "$launcher" ] || ! runs_this_home "$(script_t3 "$launcher")"; then
-    fail "another libraos is already at ${launcher}. Remove it and run this again, or run ${target_dir}/t3 directly."
+    # An install from before libraos keeps its t3, so it never stops updating. The desktop app's t3
+    # is no such install.
+    runs_version "$(legacy_t3 "${bin_dir}/t3")" ||
+      fail "another libraos is already at ${launcher}, so no command was changed. Set T3CODE_INSTALL_BIN_DIR to another folder and run this again, or run ${target_dir}/t3 directly."
+    managed=t3
+    other_libraos="$launcher"
+    launcher="${bin_dir}/t3"
   fi
 fi
 # Recorded first: pruning keeps what this launcher points at, and a background service cannot see
 # bin_dir otherwise.
-recorded="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/libraos"
+recorded="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/${managed}"
 launchers="${t3_home}/runtime/launchers"
 if ! grep -qxF "$recorded" "$launchers" 2>/dev/null; then
-  # An append that was cut short leaves a last line without its end; readers skip blank lines.
-  { printf '\n%s\n' "$recorded" >> "$launchers"; } 2>/dev/null ||
+  # An append that was cut short leaves a last line without its end.
+  line_end=
+  if [ -s "$launchers" ] && [ -n "$(tail -c 1 "$launchers" 2>/dev/null)" ]; then line_end="$nl"; fi
+  { printf '%s%s\n' "$line_end" "$recorded" >> "$launchers"; } 2>/dev/null ||
     fail "could not write ${launchers}, so no command was changed. Fix that and run this again."
 fi
 launcher_tmp="$(mktemp "${bin_dir}/.t3.XXXXXX")"
@@ -329,13 +340,18 @@ rm -f "$launcher_tmp"
 trap - EXIT
 if "$interactive"; then printf '\r\033[2K' >&2; fi
 # The other names are links to libraos and nothing else, so an update never touches them.
-for name in lnext libraos-next t3; do
+link_names="lnext libraos-next t3"
+if [ "$managed" = t3 ]; then
+  link_names=
+  printf "  The libraos at %s belongs to something else, so this install's command stays t3, at %s.\n" "$other_libraos" "$launcher" >&2
+fi
+for name in $link_names; do
   link="${bin_dir}/${name}"
   if [ ! -e "$link" ] && [ ! -L "$link" ]; then
     ln -s libraos "$link" || printf '  Could not create %s.\n' "$link" >&2
   elif [ -L "$link" ] && [ "$(readlink "$link"; printf x)" = "libraos${nl}x" ]; then
     :
-  elif [ "$name" = t3 ] && owns_legacy_t3 "$link"; then
+  elif [ "$name" = t3 ] && runs_this_home "$(legacy_t3 "$link")"; then
     # Staged, so t3 always runs something.
     { link_tmp="$(mktemp -d "${bin_dir}/.t3.XXXXXX")" && ln -s libraos "${link_tmp}/t3" &&
       mv -f "${link_tmp}/t3" "$link" && rmdir "$link_tmp"; } ||
@@ -377,14 +393,14 @@ if [ -n "$path_rest" ]; then
       [ -z "$config_dir" ] || path_command="mkdir -p ${fish_dir} && printf '\\n%s\\n' 'fish_add_path --append --path ${path_prefix}${path_rest}' >> ${fish_dir}/config.fish" ;;
   esac
 fi
-# A libraos earlier on PATH runs instead; the PATH command adds this folder last.
+# Another command of this name earlier on PATH runs instead; the PATH command adds this folder last.
 # A PATH entry with a trailing slash gives `dir//libraos`.
-first_command="$(command -v libraos 2>/dev/null | tr -s / || true)"
+first_command="$(command -v "$managed" 2>/dev/null | tr -s / || true)"
 case "$first_command" in "" | "$launcher") first_command= ;; esac
 shown="$(printf '%sx' "$launcher" | sed "s/'/'\\\\''/g")"
 shown="'${shown%x}'"
 if [ -n "$first_command" ]; then
-  printf '  Another libraos at %s runs first, so run %s%s%s to use this one.\n\n' "$first_command" "$bold" "$shown" "$reset"
+  printf '  Another %s at %s runs first, so run %s%s%s to use this one.\n\n' "$managed" "$first_command" "$bold" "$shown" "$reset"
 else
   case ":${PATH}:" in
     *":${bin_dir}:"* | *":${bin_dir}/:"*)
@@ -392,14 +408,14 @@ else
         # The calling shell may remember another libraos from before this one was here.
         printf '  Run %s%s%s to use LibraOS Next here. In a new terminal, run %slibraos%s, or %slibraos up%s to use it from your other devices.\n\n' "$bold" "$shown" "$reset" "$bold" "$reset" "$bold" "$reset"
       else
-        printf '  Run %slibraos%s to use LibraOS Next here, or %slibraos up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset"
+        printf '  Run %s%s%s to use LibraOS Next here, or %s%s up%s to use it from your other devices.\n\n' "$bold" "$managed" "$reset" "$bold" "$managed" "$reset"
       fi
       ;;
     *)
       if [ -n "$path_command" ]; then
-        printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %slibraos%s.\n\n' "$bin_dir" "$path_command" "$bold" "$reset"
+        printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %s%s%s.\n\n' "$bin_dir" "$path_command" "$bold" "$managed" "$reset"
       else
-        printf '  Add %s to your PATH, then run %slibraos%s.\n\n' "$bin_dir" "$bold" "$reset"
+        printf '  Add %s to your PATH, then run %s%s%s.\n\n' "$bin_dir" "$bold" "$managed" "$reset"
       fi
       ;;
   esac

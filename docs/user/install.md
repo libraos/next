@@ -143,11 +143,13 @@ are downloaded from. The script puts the `libraos` command in `~/.local/bin`, wi
 `lnext`, `libraos-next` and `t3` as other names for it. If another program already
 has one of those three names, the script leaves it alone and tells you. If another
 command is already called `libraos`, including the desktop app's, the script stops
-and leaves your commands as they were. Remove that command, then run the script
-again.
+and leaves your commands as they were. Set `T3CODE_INSTALL_BIN_DIR` to another
+folder and run the script again.
 
 An older install has only `t3`. Run `t3 update` twice: the first run installs the
-new version, and the second adds `libraos` and the other names.
+new version, and the second adds `libraos` and the other names. If `libraos` in that
+folder belongs to something else, such as the desktop app, your command stays `t3`
+and keeps updating. The next update after that name is free adds the rest.
 
 Also set `T3CODE_HOME` to `~/.agentd-desktop`, the folder `libraos` uses by default;
 the script's own default is `~/.t3`, where `libraos update` and `libraos uninstall`

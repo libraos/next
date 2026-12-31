@@ -170,6 +170,7 @@ export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint
         binDir,
         executable: target.entryPath,
       }).pipe(
+        Effect.tap(({ notice }) => (notice === undefined ? Effect.void : Effect.logInfo(notice))),
         Effect.catchCause((cause) =>
           Cause.hasInterrupts(cause)
             ? Effect.interrupt

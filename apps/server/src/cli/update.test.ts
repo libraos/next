@@ -334,31 +334,6 @@ it.layer(NodeServices.layer)("libraos update launcher", (it) => {
       }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, platform)),
   );
 
-  it.effect("stops when another libraos is beside the t3 it would move", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
-      const entry = (version: string) => path.join(root, "home/runtime/versions", version, "t3");
-      const bin = path.join(root, "bin");
-      yield* fs.makeDirectory(bin);
-      yield* fs.makeDirectory(path.dirname(entry("1.0.0")), { recursive: true });
-      yield* fs.writeFileString(entry("1.0.0"), "", { mode: 0o755 });
-      const t3 = path.join(bin, "t3");
-      yield* fs.writeFileString(t3, posixLauncherScript(entry("1.0.0")), { mode: 0o755 });
-      yield* fs.writeFileString(path.join(bin, "libraos"), "mine\n");
-      const error = yield* repointLauncher({
-        launchedAs: entry("1.0.0"),
-        baseDir: path.join(root, "home"),
-        targetEntryPath: entry("2.0.0"),
-      }).pipe(Effect.provideService(HostProcess.Environment, { PATH: bin }), Effect.flip);
-      assert.include(error.message, `Another libraos is already at ${path.join(bin, "libraos")}`);
-      assert.equal(yield* fs.readFileString(path.join(bin, "libraos")), "mine\n");
-      assert.equal(yield* fs.readFileString(t3), posixLauncherScript(entry("1.0.0")));
-      assert.deepStrictEqual((yield* fs.readDirectory(bin)).toSorted(), ["libraos", "t3"]);
-    }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
-  );
-
   it.effect("repoints a recorded Windows launcher outside PATH", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -914,6 +889,68 @@ it.layer(NodeServices.layer)("libraos update names beside an existing command", 
     return { root, baseDir, bin, entry };
   });
 
+  const update = Effect.fn(function* (input: {
+    readonly root: string;
+    readonly baseDir: string;
+    readonly launchedAs: string;
+    readonly targetVersion: string;
+    readonly searchPath: string;
+  }) {
+    const path = yield* Path.Path;
+    const { root, baseDir } = input;
+    return yield* runUpdate({
+      baseDir,
+      logsDir: baseDir,
+      databasePath: path.join(baseDir, "statev2.sqlite"),
+      serverRuntimeStatePath: path.join(baseDir, "server-runtime.json"),
+      channel: undefined,
+      requestedVersion: input.targetVersion,
+      allowDowngrade: false,
+      assumeYes: true,
+    }).pipe(
+      Effect.andThen(TestConsole.logLines),
+      Effect.map((lines) => lines.join("\n")),
+      Effect.provide(
+        Layer.mergeAll(
+          emptyBootServiceLayer({ baseDir, logsDir: baseDir }),
+          Layer.succeed(
+            ProcessRunner.ProcessRunner,
+            ProcessRunner.ProcessRunner.of({
+              run: (command) =>
+                unrelatedLsof.run(command).pipe(
+                  Effect.map((result) =>
+                    command.args?.includes("__service-preflight") === true
+                      ? {
+                          ...result,
+                          stdout: JSON.stringify({
+                            status: "ready",
+                            version: newer,
+                            launcherProtocol: SERVICE_LAUNCHER_PROTOCOL,
+                          }),
+                        }
+                      : result,
+                  ),
+                ),
+            }),
+          ),
+          ManagedPolicy.layerTest(),
+          Layer.succeed(
+            HttpClient.HttpClient,
+            HttpClient.make(() => Effect.die("unexpected release lookup")),
+          ),
+          Layer.fresh(TestConsole.layer),
+        ),
+      ),
+      Effect.provideService(HostProcess.IsExecutable, true),
+      Effect.provideService(HostProcess.InvokedAs, input.launchedAs),
+      Effect.provideService(HostProcess.HomeDirectory, root),
+      Effect.provideService(HostProcess.Environment, {
+        PATH: input.searchPath,
+        T3CODE_RELEASE_BASE_URL: "https://updates.example.com/libraos",
+      }),
+    );
+  });
+
   it.effect.each([
     { targetVersion: newer, owner: "a desktop app earlier on PATH" },
     { targetVersion: current, owner: "a desktop app earlier on PATH" },
@@ -932,57 +969,13 @@ it.layer(NodeServices.layer)("libraos update names beside an existing command", 
       } else {
         yield* fs.symlink(entry(current), path.join(bin, "lnext"));
       }
-      const output = yield* runUpdate({
+      const output = yield* update({
+        root,
         baseDir,
-        logsDir: baseDir,
-        databasePath: path.join(baseDir, "statev2.sqlite"),
-        serverRuntimeStatePath: path.join(baseDir, "server-runtime.json"),
-        channel: undefined,
-        requestedVersion: input.targetVersion,
-        allowDowngrade: false,
-        assumeYes: true,
-      }).pipe(
-        Effect.andThen(TestConsole.logLines),
-        Effect.map((lines) => lines.join("\n")),
-        Effect.provide(
-          Layer.mergeAll(
-            emptyBootServiceLayer({ baseDir, logsDir: baseDir }),
-            Layer.succeed(
-              ProcessRunner.ProcessRunner,
-              ProcessRunner.ProcessRunner.of({
-                run: (command) =>
-                  unrelatedLsof.run(command).pipe(
-                    Effect.map((result) =>
-                      command.args?.includes("__service-preflight") === true
-                        ? {
-                            ...result,
-                            stdout: JSON.stringify({
-                              status: "ready",
-                              version: newer,
-                              launcherProtocol: SERVICE_LAUNCHER_PROTOCOL,
-                            }),
-                          }
-                        : result,
-                    ),
-                  ),
-              }),
-            ),
-            ManagedPolicy.layerTest(),
-            Layer.succeed(
-              HttpClient.HttpClient,
-              HttpClient.make(() => Effect.die("unexpected release lookup")),
-            ),
-            Layer.fresh(TestConsole.layer),
-          ),
-        ),
-        Effect.provideService(HostProcess.IsExecutable, true),
-        Effect.provideService(HostProcess.InvokedAs, entry(current)),
-        Effect.provideService(HostProcess.HomeDirectory, root),
-        Effect.provideService(HostProcess.Environment, {
-          PATH: `${desktopBin}:${bin}`,
-          T3CODE_RELEASE_BASE_URL: "https://updates.example.com/libraos",
-        }),
-      );
+        launchedAs: entry(current),
+        targetVersion: input.targetVersion,
+        searchPath: `${desktopBin}:${bin}`,
+      });
 
       // Named in full: it was only just created, or another libraos runs first.
       assert.include(output, `Run '${path.join(bin, "libraos")}' to get started.`);
@@ -994,6 +987,44 @@ it.layer(NodeServices.layer)("libraos update names beside an existing command", 
           yield* fs.readFileString(path.join(baseDir, "runtime/launchers")),
           path.join(bin, "lnext"),
         );
+      }
+    }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
+  );
+
+  it.effect("keeps updating through t3 while libraos is taken, then moves to libraos", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root, baseDir, bin, entry } = yield* setup;
+      const [libraos, t3] = [path.join(bin, "libraos"), path.join(bin, "t3")];
+      yield* fs.writeFileString(libraos, "mine\n", { mode: 0o755 });
+      const output = yield* update({
+        root,
+        baseDir,
+        launchedAs: entry(current),
+        targetVersion: newer,
+        searchPath: bin,
+      });
+      assert.include(
+        output,
+        `The libraos at ${libraos} belongs to something else, so this install's command stays t3, at ${t3}.`,
+      );
+      assert.include(output, "Run t3 to get started.");
+      assert.equal(yield* fs.readFileString(libraos), "mine\n");
+      assert.equal(yield* fs.readFileString(t3), posixLauncherScript(entry(newer)));
+      assert.deepStrictEqual((yield* fs.readDirectory(bin)).toSorted(), ["libraos", "t3"]);
+      assert.equal(yield* fs.readFileString(path.join(baseDir, "runtime/launchers")), `${t3}\n`);
+
+      yield* fs.remove(libraos);
+      const [moved] = yield* repointLauncher({
+        launchedAs: entry(newer),
+        baseDir,
+        targetEntryPath: entry(newer),
+      }).pipe(Effect.provideService(HostProcess.Environment, { PATH: bin }));
+      assert.equal(moved?.launcher, libraos);
+      assert.equal(yield* fs.readFileString(libraos), posixLauncherScript(entry(newer)));
+      for (const name of ["lnext", "libraos-next", "t3"]) {
+        assert.equal(yield* fs.readLink(path.join(bin, name)), "libraos");
       }
     }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
   );

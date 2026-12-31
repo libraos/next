@@ -148,12 +148,14 @@ it.layer(NodeServices.layer)("libraos install", (it) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const { runtimeDir, link, provide } = yield* setup;
+        const { root, runtimeDir, executable, link, provide } = yield* setup;
         const binDir = path.dirname(link);
         const on = expected(platform, runtimeDir, binDir);
         const libraos = on.file("libraos");
         yield* fs.makeDirectory(binDir, { recursive: true });
-        yield* fs.writeFileString(on.file("t3"), on.script(on.older));
+        // The desktop app's own t3 is no earlier standalone install.
+        const desktop = on.script(path.join(root, ".t3", "bin", path.basename(on.file("t3"))));
+        yield* fs.writeFileString(on.file("t3"), desktop);
         const refused = provide(
           installCli().pipe(Effect.provideService(HostProcess.Platform, platform)),
         ).pipe(
@@ -162,7 +164,11 @@ it.layer(NodeServices.layer)("libraos install", (it) => {
         );
         for (const contents of ["mine\n", `${on.script(on.older)}\nrem mine\n`]) {
           yield* fs.writeFileString(libraos, contents);
-          assert.include(yield* refused, `Another libraos is already at ${libraos}`);
+          const message = yield* refused;
+          assert.include(message, `Another libraos is already at ${libraos}`);
+          assert.include(message, "T3CODE_INSTALL_BIN_DIR");
+          assert.include(message, executable);
+          assert.notMatch(message, /remove/i);
           assert.equal(yield* fs.readFileString(libraos), contents);
         }
         // The install never writes libraos as a link, so even one into this home is a person's own.
@@ -175,7 +181,46 @@ it.layer(NodeServices.layer)("libraos install", (it) => {
         yield* fs.makeDirectory(path.join(runtimeDir, "launchers"));
         assert.include(yield* refused, "no command was changed");
         assert.deepStrictEqual(yield* fs.readDirectory(binDir), [path.basename(on.file("t3"))]);
-        assert.equal(yield* fs.readFileString(on.file("t3")), on.script(on.older));
+        assert.equal(yield* fs.readFileString(on.file("t3")), desktop);
+      }),
+  );
+
+  it.effect.each(platforms)(
+    "keeps a managed t3 on $platform while libraos is taken, then moves to libraos",
+    ({ platform }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { runtimeDir, executable, link, provide } = yield* setup;
+        const binDir = path.dirname(link);
+        const on = expected(platform, runtimeDir, binDir);
+        const [libraos, t3] = [on.file("libraos"), on.file("t3")];
+        yield* fs.makeDirectory(binDir, { recursive: true });
+        yield* fs.writeFileString(t3, on.script(on.older));
+        yield* fs.writeFileString(libraos, "mine\n", { mode: 0o755 });
+        const report = provide(
+          Command.runWith(installCommand, { version: VERSION })([]).pipe(
+            Effect.andThen(TestConsole.logLines),
+            Effect.map((lines) => lines.join("\n")),
+            Effect.provide(Layer.fresh(TestConsole.layer)),
+            Effect.provideService(HostProcess.Platform, platform),
+          ),
+          { PATH: binDir },
+        );
+        const output = yield* report;
+        assert.include(
+          output,
+          `The libraos at ${libraos} belongs to something else, so this install's command stays t3, at ${t3}.`,
+        );
+        assert.include(output, "Run `t3` to get started.");
+        assert.equal(yield* fs.readFileString(libraos), "mine\n");
+        assert.equal(yield* fs.readFileString(t3), on.script(executable));
+        assert.lengthOf(yield* fs.readDirectory(binDir), 2);
+
+        yield* fs.remove(libraos);
+        assert.notInclude(yield* report, "belongs to something else");
+        assert.equal(yield* fs.readFileString(libraos), on.script(executable));
+        for (const name of LINK_NAMES) assert.equal(yield* on.linkText(on.file(name)), on.link);
       }),
   );
 
@@ -240,7 +285,7 @@ it.layer(NodeServices.layer)("libraos install", (it) => {
       assert.isUndefined(directory.shadowedBy);
       const recorded = yield* fs.readFileString(path.join(runtimeDir, "launchers"));
       const realBin = yield* fs.realPath(path.join(root, "bin"));
-      assert.equal(recorded, `\n${realBin}/libraos\n`);
+      assert.equal(recorded, `${realBin}/libraos\n`);
 
       yield* fs.remove(link);
       yield* fs.writeFileString(link, "#!/bin/sh\n");

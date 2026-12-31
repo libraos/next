@@ -237,18 +237,29 @@ function Publish-Shim([string] $path, [string] $contents, [bool] $isNew) {
     if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue }
   }
 }
+$command = "libraos"
 $shim = Join-Path $binDir "libraos.cmd"
 $shimPath = Join-Path $realBinDir "libraos.cmd"
 $created = $null -eq (Get-EntryAttributes $shimPath)
 if (-not $created -and -not (Test-OwnShim $shimPath)) {
-  Fail "another libraos is already at $shimPath. Remove it and run this again, or run $(Join-Path $targetDir 't3.exe') directly."
+  $legacyPath = Join-Path $realBinDir "t3.cmd"
+  # An install from before libraos keeps its t3, so it never stops updating.
+  if ($null -eq (Get-EntryAttributes $legacyPath) -or -not (Test-OwnShim $legacyPath)) {
+    Fail "another libraos is already at $shimPath, so no command was changed. Set T3CODE_INSTALL_BIN_DIR to another folder and run this again, or run $(Join-Path $targetDir 't3.exe') directly."
+  }
+  $otherLibraos = $shimPath
+  $command = "t3"
+  $shim = Join-Path $binDir "t3.cmd"
+  $shimPath = $legacyPath
 }
 # Recorded first: pruning keeps what this shim points at, and a background service cannot see
 # $binDir otherwise.
 try {
-  if (-not (Test-Path -LiteralPath $launchers) -or [System.IO.File]::ReadAllLines($launchers, $utf8) -notcontains $shimPath) {
-    # An append that was cut short leaves a last line without its end; readers skip blank lines.
-    [System.IO.File]::AppendAllText($launchers, "`r`n$shimPath`r`n", $utf8)
+  $records = if (Test-Path -LiteralPath $launchers) { [System.IO.File]::ReadAllText($launchers, $utf8) } else { "" }
+  if (($records -split "\r?\n") -notcontains $shimPath) {
+    # An append that was cut short leaves a last line without its end.
+    $lineEnd = if ($records -match '[^\n]\z') { "`r`n" } else { "" }
+    [System.IO.File]::AppendAllText($launchers, "$lineEnd$shimPath`r`n", $utf8)
   }
 } catch { Fail "no command was changed, because ${launchers} could not be written: $($_.Exception.Message)" }
 # cmd.exe reads the shim as-is; ASCII would corrupt non-ASCII characters in the user's home path.
@@ -258,7 +269,12 @@ if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
 # The other names only run libraos.cmd beside them, with the same text in every install, so an
 # update never touches them.
 $linkText = "@echo off`r`n`"%~dp0libraos.cmd`" %*"
-foreach ($name in "lnext", "libraos-next", "t3") {
+$linkNames = "lnext", "libraos-next", "t3"
+if ($command -eq "t3") {
+  $linkNames = @()
+  [Console]::Error.WriteLine("  The libraos at $otherLibraos belongs to something else, so this install's command stays t3, at $shimPath.")
+}
+foreach ($name in $linkNames) {
   $link = Join-Path $realBinDir "$name.cmd"
   try {
     $isNew = $null -eq (Get-EntryAttributes $link)
@@ -276,19 +292,19 @@ if ($binDir.Contains(";")) {
 } else {
   # Either side may end in a separator. Trim only here: a drive root keeps its `\` for Join-Path.
   $added = ($env:PATH -split ";" | ForEach-Object { $_.TrimEnd('\', '/') }) -notcontains $binDir.TrimEnd('\', '/')
-  # `irm | iex` runs in the user's own session, so libraos works in this window right away.
+  # `irm | iex` runs in the user's own session, so the command works in this window right away.
   # Last, so it never shadows another libraos.
   if ($added) { $env:Path = "$env:Path;$binDir" }
-  # A libraos earlier on PATH runs instead, so name this one in full.
-  $first = Get-Command libraos -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  # Another command of this name earlier on PATH runs instead, so name this one in full.
+  $first = Get-Command $command -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($first -and [System.IO.Path]::GetFullPath($first.Source) -ne [System.IO.Path]::GetFullPath($shimPath) -and
       [System.IO.Path]::GetFullPath($first.Source) -ne [System.IO.Path]::GetFullPath($shim)) {
-    Write-Host "  Another libraos at $($first.Source) runs first, so run $shown to use this one.`n"
+    Write-Host "  Another $command at $($first.Source) runs first, so run $shown to use this one.`n"
   } elseif ($added) {
-    Write-Host "  Run $shown to get started. To run ${bold}libraos$reset in new windows, add $binDir to your PATH.`n"
+    Write-Host "  Run $shown to get started. To run ${bold}$command$reset in new windows, add $binDir to your PATH.`n"
   } elseif ($created) {
     Write-Host "  Run $shown to use LibraOS Next here. In a new window, run ${bold}libraos$reset, or ${bold}libraos up$reset to use it from your other devices.`n"
   } else {
-    Write-Host "  Run ${bold}libraos$reset to use LibraOS Next here, or ${bold}libraos up$reset to use it from your other devices.`n"
+    Write-Host "  Run ${bold}$command$reset to use LibraOS Next here, or ${bold}$command up$reset to use it from your other devices.`n"
   }
 }

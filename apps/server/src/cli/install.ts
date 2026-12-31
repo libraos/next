@@ -66,9 +66,9 @@ export const runnableCommand = Effect.fn("cli.install.runnable_command")(functio
     );
   // A shell may remember another command from before this launcher was here.
   if (!setup.created) {
-    const [first] = yield* resolveCommandPaths(MANAGED_COMMAND, { until: () => true });
+    const [first] = yield* resolveCommandPaths(setup.command, { until: () => true });
     if (first !== undefined && (yield* real(first)) === (yield* real(setup.launcher))) {
-      return MANAGED_COMMAND;
+      return setup.command;
     }
   }
   return runnablePath(platform, setup.launcher);
@@ -108,6 +108,8 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
     );
   const {
     launcher: link,
+    command,
+    notice,
     created,
     skipped,
   } = yield* setUpCommands({ baseDir: path.dirname(runtimeDir), binDir, executable }).pipe(
@@ -122,8 +124,8 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const rawPath = environment.PATH ?? environment.Path ?? "";
   const entries = rawPath === "" ? [] : rawPath.split(windows ? ";" : ":");
   let cwd = yield* Effect.catchDefect(HostProcess.WorkingDirectory, () => Effect.undefined);
-  // A libraos earlier on PATH runs instead, and an added folder goes last. Runner caches (npx's own
-  // .bin) are not installs.
+  // Another command of this name earlier on PATH runs instead, and an added folder goes last. Runner
+  // caches (npx's own .bin) are not installs.
   const firstOther = Effect.gen(function* () {
     for (const entry of entries) {
       const absolute = path.isAbsolute(entry);
@@ -135,7 +137,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
             ? undefined
             : path.resolve(cwd, entry);
       if (dir !== undefined && (isBinDir || detectCliRunner(`${dir}/`) === null)) {
-        const candidate = yield* resolveCommandPath(path.join(dir, MANAGED_COMMAND), {
+        const candidate = yield* resolveCommandPath(path.join(dir, command), {
           env: environment,
         });
         if (candidate !== null) {
@@ -161,6 +163,8 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const found = yield* firstOther;
   return {
     link,
+    command,
+    notice,
     created,
     skipped,
     onPath: found === null,
@@ -187,8 +191,12 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
 });
 
 /** Names each command that belongs to something else, so a person knows why it does not run this one. */
-export const reportSkippedCommands = (skipped: CommandSetup["skipped"]) =>
-  Effect.forEach(
+export const reportCommandSetup = Effect.fn("cli.install.report_command_setup")(function* ({
+  notice,
+  skipped,
+}: Pick<CommandSetup, "notice" | "skipped">) {
+  if (notice !== undefined) yield* Console.log(notice);
+  yield* Effect.forEach(
     skipped,
     ({ command, file, taken }) =>
       Console.log(
@@ -198,40 +206,45 @@ export const reportSkippedCommands = (skipped: CommandSetup["skipped"]) =>
       ),
     { discard: true },
   );
+});
 
 const reportInstalled = Effect.fn("cli.install.report")(function* (
   installed: Effect.Success<ReturnType<typeof installCli>>,
 ) {
   const platform = yield* HostProcess.Platform;
   yield* Console.log(`Installed LibraOS Next ${packageJson.version} at ${installed.link}.`);
-  yield* reportSkippedCommands(installed.skipped);
+  yield* reportCommandSetup(installed);
   // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
   const launcher = platform === "win32" ? installed.link : hostShellWord(platform, installed.link);
   if (installed.shadowedBy !== undefined) {
     return yield* Console.log(
-      `Another libraos at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
+      `Another ${installed.command} at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
     );
   }
   if (installed.onPath) {
     return yield* Console.log(
       installed.created
-        ? `Run ${launcher} to get started, or \`libraos\` in a new terminal.`
-        : "Run `libraos` to get started.",
+        ? `Run ${launcher} to get started, or \`${installed.command}\` in a new terminal.`
+        : `Run \`${installed.command}\` to get started.`,
     );
   }
   if (installed.pathCommand === undefined) {
-    return yield* Console.log(`Add ${installed.binDir} to your PATH, then run \`libraos\`.`);
+    return yield* Console.log(
+      `Add ${installed.binDir} to your PATH, then run \`${installed.command}\`.`,
+    );
   }
   if (platform === "win32") {
     yield* Console.log(
       `${installed.binDir} is not on your PATH yet. In this PowerShell window, run:`,
     );
     yield* Console.log(`  ${installed.pathCommand}`);
-    return yield* Console.log("Then run `libraos`. For new windows, add the folder to your PATH.");
+    return yield* Console.log(
+      `Then run \`${installed.command}\`. For new windows, add the folder to your PATH.`,
+    );
   }
   yield* Console.log(`${installed.binDir} is not on your PATH yet. Add it with:`);
   yield* Console.log(`  ${installed.pathCommand}`);
-  yield* Console.log("Then open a new terminal and run `libraos`.");
+  yield* Console.log(`Then open a new terminal and run \`${installed.command}\`.`);
 });
 
 export const installCommand = Command.make("install").pipe(

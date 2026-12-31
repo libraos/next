@@ -598,12 +598,20 @@ const PINNED_RUNTIME_PRUNE_GRACE = Duration.hours(1);
  */
 const PINNED_RUNTIME_LAUNCHERS_FILE = "launchers";
 
-/**
- * Starts on a fresh line whatever the file ends with when the append lands: another process's
- * append may have been cut short since this one read the file. Readers skip the blank lines.
- */
-const launcherRecords = (launchers: ReadonlyArray<string>) =>
-  `\n${launchers.map((launcher) => `${launcher}\n`).join("")}`;
+/** Starts on a fresh line when an append that was cut short left the last one without its end. */
+const appendLauncherRecords = Effect.fn("cloud.pinned_runtime.append_launcher_records")(function* (
+  launchersFile: string,
+  launchers: ReadonlyArray<string>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const recorded = yield* fs.readFileString(launchersFile).pipe(Effect.orElseSucceed(() => ""));
+  const lineEnd = recorded === "" || recorded.endsWith("\n") ? "" : "\n";
+  yield* fs.writeFileString(
+    launchersFile,
+    lineEnd + launchers.map((launcher) => `${launcher}\n`).join(""),
+    { flag: "a" },
+  );
+});
 
 export function launcherOwnsVersionsDir(
   path: Path.Path,
@@ -687,7 +695,7 @@ export const recordPinnedRuntimeLauncher = Effect.fn("cloud.pinned_runtime.recor
     const launcher = path.resolve(input.launcher);
     const recorded = yield* fs.readFileString(launchersFile).pipe(Effect.orElseSucceed(() => ""));
     if (recorded.split(/\r?\n/).includes(launcher)) return;
-    yield* fs.writeFileString(launchersFile, launcherRecords([launcher]), { flag: "a" });
+    yield* appendLauncherRecords(launchersFile, [launcher]);
   },
 );
 
@@ -1013,6 +1021,10 @@ export class LauncherSetupError extends Schema.TaggedError<LauncherSetupError>()
 export interface CommandSetup {
   /** The managed launcher. */
   readonly launcher: string;
+  /** Its name. `t3` only while something else holds {@link MANAGED_COMMAND}. */
+  readonly command: (typeof LAUNCHER_NAMES)[number];
+  /** For the person, when the command stays `t3`. */
+  readonly notice: string | undefined;
   /** Whether it was not there before; a shell may still remember another command by its name. */
   readonly created: boolean;
   /** Links not made: another command has the name, or the link could not be written. */
@@ -1026,6 +1038,8 @@ export interface CommandSetup {
 /**
  * Points this home's {@link MANAGED_COMMAND} in `binDir` at `executable` and links the other names
  * to it. A `t3` that an older install managed becomes a link; anything else already there stays.
+ * While something else holds {@link MANAGED_COMMAND}, such a `t3` stays the launcher and is the only
+ * entry changed, so that install keeps updating.
  */
 export const setUpCommands = Effect.fn("cloud.pinned_runtime.set_up_commands")(function* (input: {
   readonly baseDir: string;
@@ -1041,13 +1055,17 @@ export const setUpCommands = Effect.fn("cloud.pinned_runtime.set_up_commands")(f
   const owned = (launcher: string) =>
     ownsLauncher({ launcher, baseDir: input.baseDir, desktop: true });
 
-  const launcher = inBin(MANAGED_COMMAND);
-  const created = yield* isFree(launcher).pipe(
-    Effect.mapError(failed(`Could not check ${launcher}.`)),
+  const managed = inBin(MANAGED_COMMAND);
+  const created = yield* isFree(managed).pipe(
+    Effect.mapError(failed(`Could not check ${managed}.`)),
   );
-  if (!created && !(yield* owned(launcher))) {
+  const taken = !created && !(yield* owned(managed));
+  const command = taken ? "t3" : MANAGED_COMMAND;
+  const launcher = inBin(command);
+  // The desktop app's own t3 is no earlier install, so it does not count here.
+  if (taken && !(yield* ownsLauncher({ launcher, baseDir: input.baseDir }))) {
     return yield* new LauncherSetupError({
-      reason: `Another ${MANAGED_COMMAND} is already at ${launcher}. Remove it, then run this again.`,
+      reason: `Another ${MANAGED_COMMAND} is already at ${managed}, so no command was changed. Set T3CODE_INSTALL_BIN_DIR to another folder and run this again, or run ${input.executable} directly.`,
     });
   }
   // Recorded first: pruning keeps what a recorded launcher points at, and a background service
@@ -1075,6 +1093,10 @@ export const setUpCommands = Effect.fn("cloud.pinned_runtime.set_up_commands")(f
   }).pipe(Effect.mapError(failed(`Could not write ${launcher}.`)));
 
   const skipped: Array<CommandSetup["skipped"][number]> = [];
+  if (taken) {
+    const notice = `The ${MANAGED_COMMAND} at ${managed} belongs to something else, so this install's command stays ${command}, at ${launcher}.`;
+    return { launcher, command, notice, created, skipped } satisfies CommandSetup;
+  }
   for (const command of COMMAND_LINK_NAMES) {
     const file = inBin(command);
     if (yield* isCommandLink(file)) continue;
@@ -1097,7 +1119,7 @@ export const setUpCommands = Effect.fn("cloud.pinned_runtime.set_up_commands")(f
       ),
     );
   }
-  return { launcher, created, skipped } satisfies CommandSetup;
+  return { launcher, command, notice: undefined, created, skipped } satisfies CommandSetup;
 });
 
 /** Where the `t3` launchers written by the install scripts and `t3 update` point. */
@@ -1170,9 +1192,7 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
     }
   }
   if (unrecorded.length > 0) {
-    yield* fs
-      .writeFileString(launchersFile, launcherRecords(unrecorded), { flag: "a" })
-      .pipe(Effect.ignore);
+    yield* appendLauncherRecords(launchersFile, unrecorded).pipe(Effect.ignore);
   }
   return targets;
 });

@@ -47,7 +47,7 @@ import { managedUpdateMirror, managedUpdateRefusal } from "../policy/managedUpda
 import * as ProcessRunner from "../processRunner.ts";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
-import { reportSkippedCommands, runnableCommand, runnablePath } from "./install.ts";
+import { reportCommandSetup, runnableCommand, runnablePath } from "./install.ts";
 import { followLauncherSymlinks, hostShellWord } from "./invocation.ts";
 import { createUpdateProgress } from "./updateProgress.ts";
 import * as CliService from "./service.ts";
@@ -105,7 +105,7 @@ export const resolveMirrorVersion = Effect.fn("cli.update.resolve_mirror")(funct
 
 /**
  * Moves the launchers of this home that run `launchedAs` to `targetEntryPath`, each with the links
- * beside it, so an install that has only `t3` gains `libraos`. A plain copy of the executable, or a
+ * beside it, so an install that has only `t3` gains `libraos` where that name is free. A plain copy of the executable, or a
  * launcher for some other install, is left alone. The one the user most likely ran comes first.
  */
 export const repointLauncher = Effect.fn("cli.update.repoint_launcher")(function* (input: {
@@ -140,7 +140,7 @@ const updateLaunchers = Effect.fn("cli.update.launchers")(function* (
   input: Parameters<typeof repointLauncher>[0],
 ) {
   const setups = yield* repointLauncher(input);
-  yield* reportSkippedCommands(setups.flatMap((setup) => setup.skipped));
+  yield* Effect.forEach(setups, reportCommandSetup, { discard: true });
   return setups[0] === undefined
     ? Option.none<string>()
     : Option.some(yield* runnableCommand(setups[0]));
