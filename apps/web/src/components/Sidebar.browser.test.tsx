@@ -5,6 +5,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
 import {
@@ -32,6 +33,7 @@ import { useState } from "react";
 
 import { act, fakeTimers, render, stubGlobal } from "../../test/render";
 import { openCommandPalette } from "../commandPaletteBus";
+import { dispatchCommandPalette, useCommandPaletteStore } from "../commandPaletteStore";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture } from "../test-fixtures";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
@@ -43,7 +45,9 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import { getFormattingLocale } from "../i18n/runtime";
 import {
   readEnvironmentServerConfigLoaded,
+  readProjects,
   readThreadShell,
+  subscribeProjects,
   useProjects,
   useQuietThreadShells,
   useServerConfigEnvironmentIds,
@@ -51,6 +55,7 @@ import {
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
 import { useEnvironmentIdentities } from "../state/environments";
+import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -445,6 +450,12 @@ it("groups sessions under project and machine headings with default settings", a
   const ui = useUiStateStore.getState();
   stack.defer(() => useUiStateStore.setState(ui, true));
   const scope = [`local:${local.workspaceRoot}`];
+  const palette = useCommandPaletteStore.getState();
+  stack.defer(() => useCommandPaletteStore.setState(palette, true));
+  vi.mocked(openCommandPalette).mockImplementation(() =>
+    dispatchCommandPalette({ _tag: "OpenAddProject" }),
+  );
+  stack.defer(() => vi.mocked(openCommandPalette).mockReset());
   await act(() =>
     useUiStateStore.setState({
       sidebarProjectScopeKeys: scope,
@@ -458,16 +469,141 @@ it("groups sessions under project and machine headings with default settings", a
     .toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "New project", exact: true }));
   expect(openCommandPalette).toHaveBeenCalledWith({ open: "add-project" });
-  // Opening the picker, or cancelling it, leaves the list as it was.
+  // Cancelling leaves the list as it was, also when another folder is added later.
+  await act(() => dispatchCommandPalette({ _tag: "SetOpen", open: false }));
+  vi.mocked(waitForProject).mockRejectedValue(new Error("not synced"));
+  stack.defer(() => vi.mocked(waitForProject).mockReset());
+  const added = scopeProjectRef(remote.environmentId, ProjectId.make("added"));
+  await act(() => askAddedProjectTrust(added));
   await expect.element(search).toHaveValue("no-matching-thread");
-  expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(scope);
-  vi.mocked(waitForProject).mockRejectedValueOnce(new Error("not synced"));
-  await act(() => askAddedProjectTrust(scopeProjectRef(remote.environmentId, remote.id)));
-  await expect.element(search).toHaveValue("");
   expect(useUiStateStore.getState()).toMatchObject({
-    sidebarProjectScopeKeys: [],
+    sidebarProjectScopeKeys: scope,
+    sidebarExcludedEnvironmentIds: [remote.environmentId],
+  });
+
+  // An added project joins the scope once it arrives, and follows its key when its repository does.
+  const arrivals = new Set<(projects: readonly Project[]) => void>();
+  vi.mocked(subscribeProjects).mockImplementation((listener) => {
+    arrivals.add(listener);
+    return () => arrivals.delete(listener);
+  });
+  vi.mocked(readProjects).mockReturnValue([local, remote]);
+  stack.defer(() => {
+    vi.mocked(subscribeProjects).mockReset();
+    vi.mocked(readProjects).mockReset();
+  });
+  await userEvent.click(screen.getByRole("button", { name: "New project", exact: true }));
+  await act(() => askAddedProjectTrust(added));
+  await expect.element(search).toHaveValue("");
+  const arrive = (projects: Project[]) => {
+    vi.mocked(readProjects).mockReturnValue(projects);
+    return act(() => arrivals.forEach((listener) => listener(projects)));
+  };
+  const plain = { ...project("added"), environmentId: remote.environmentId };
+  await arrive([local, remote, plain]);
+  expect(useUiStateStore.getState()).toMatchObject({
+    sidebarProjectScopeKeys: [...scope, `remote:${plain.workspaceRoot}`],
     sidebarExcludedEnvironmentIds: [],
   });
+  const remoteUrl = "https://github.com/acme/added.git";
+  await arrive([
+    local,
+    remote,
+    {
+      ...plain,
+      repositoryIdentity: {
+        canonicalKey: "github.com/acme/added",
+        locator: { source: "git-remote", remoteName: "origin", remoteUrl },
+      },
+    },
+  ]);
+  expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([
+    ...scope,
+    "github.com/acme/added",
+  ]);
+  expect(arrivals.size).toBe(0);
+});
+
+it("lists on the Code pages every thread the sidebar counts for a folder added twice", async () => {
+  using stack = new DisposableStack();
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  const current = { ...project("web"), updatedAt: "2026-02-01T00:00:00.000Z" };
+  const older = { ...project("web-older"), title: "web", workspaceRoot: current.workspaceRoot };
+  vi.mocked(usePrimaryEnvironmentId).mockReturnValue(current.environmentId);
+  vi.mocked(useProjects).mockReturnValue([current, older]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    { ...threadShell(older.id, 1), hasPendingApprovals: true },
+    {
+      ...threadShell(older.id, 2),
+      settledOverride: "settled",
+      settledAt: "2026-12-26T14:30:00Z",
+    },
+  ]);
+  stack.defer(() => {
+    vi.mocked(usePrimaryEnvironmentId).mockReset();
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  const ui = (project?: string) => (
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      <CodeSessions key={project ?? ""} project={project} />
+    </SidebarProvider>
+  );
+  await using screen = await render(ui());
+  await expect.element(screen.getByRole("button", { name: "Inbox 1", exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Needs you 1" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Settled threads in web (1)" }))
+    .toBeVisible();
+  await screen.rerender(ui(`local:${current.workspaceRoot}`));
+  await expect.element(screen.getByRole("main").getByText("Thread 2")).toBeVisible();
+});
+
+it("opens the Inbox for a history address without a project", async () => {
+  using stack = new DisposableStack();
+  const [one, two] = [project("web"), project("api")];
+  vi.mocked(useProjects).mockReturnValue([one, two]);
+  vi.mocked(useQuietThreadShells).mockReturnValue(
+    [one, two].map(({ id }, index) => ({
+      ...threadShell(id, index),
+      settledOverride: "settled" as const,
+      settledAt: "2026-12-26T14:30:00Z",
+    })),
+  );
+  stack.defer(() => {
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  const root = createRootRoute({
+    component: () => (
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <Outlet />
+      </SidebarProvider>
+    ),
+  });
+  const chat = createRoute({ getParentRoute: () => root, id: "_chat" });
+  const sessions = SessionsRoute.update({
+    id: "/sessions",
+    path: "/sessions",
+    getParentRoute: () => chat,
+  } as never);
+  const router = createRouter({
+    routeTree: root.addChildren([chat.addChildren([sessions])]),
+    history: createMemoryHistory({ initialEntries: ["/sessions?view=history&project="] }),
+  });
+  await using screen = await render(<RouterProvider router={router as never} />, {
+    router: false,
+  });
+  const main = screen.getByRole("main");
+  await expect.element(main.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
+  await expect.element(main.getByText("No threads found")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Inbox", exact: true }))
+    .toHaveAttribute("aria-current", "page");
 });
 
 it("marks the open project's Settled entry and tells two same-named projects apart", async () => {
@@ -673,8 +809,64 @@ it("leaves the person where they are when Resume ends after they moved on", asyn
     await act(() => request.resolve(result));
     await expect.element(button).toBeEnabled();
     expect(router.state.location.pathname).toBe(`/elsewhere-${result._tag}`);
+
+    // Back at the same address, the old request must not act on the new visit.
+    await act(() => router.history.push("/"));
+    request = Promise.withResolvers<unknown>();
+    await userEvent.click(button);
+    await act(() => router.history.push("/elsewhere"));
+    await act(() => router.history.back());
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    await act(() => request.resolve(result));
+    await expect.element(button).toBeEnabled();
+    expect(router.state.location.pathname).toBe("/");
   }
   expect(toast).toHaveBeenCalledOnce();
+});
+
+it("wakes a settled thread that is also snoozed when it resumes", async () => {
+  using stack = new DisposableStack();
+  const web = project("web");
+  vi.mocked(useProjects).mockReturnValue([web]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    {
+      ...threadShell(web.id, 1),
+      settledOverride: "settled",
+      settledAt: "2026-12-26T14:30:00Z",
+      snoozedAt: "2026-12-26T15:00:00Z",
+      snoozedUntil: "2099-01-01T00:00:00Z",
+    },
+  ]);
+  vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
+  const sent: unknown[] = [];
+  let wake: AsyncResult.AsyncResult<unknown, Error> = AsyncResult.failure(
+    Cause.fail(new Error("The machine is asleep.")),
+  );
+  vi.mocked(useOrchestrationCommand).mockImplementation(((command: unknown) => async () => {
+    sent.push(command);
+    return command === threadEnvironment.unsnooze ? wake : AsyncResult.success(undefined);
+  }) as never);
+  stack.defer(() => {
+    vi.mocked(useOrchestrationCommand).mockReset();
+    vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  await using screen = await render(
+    <SidebarProvider>
+      <CodeSessions project={`local:${web.workspaceRoot}`} />
+    </SidebarProvider>,
+  );
+  const button = screen.getByRole("button", { name: "Resume" });
+  // A thread that could not wake stays settled, so it is still listed here.
+  await userEvent.click(button);
+  await expect.element(button).toBeEnabled();
+  expect(sent).toEqual([threadEnvironment.unsnooze]);
+  wake = AsyncResult.success(undefined);
+  await userEvent.click(button);
+  await vi.waitFor(() =>
+    expect(sent.slice(1)).toEqual([threadEnvironment.unsnooze, threadEnvironment.unsettle]),
+  );
 });
 
 it("keeps each sidebar tab's own search text and scroll position", async () => {

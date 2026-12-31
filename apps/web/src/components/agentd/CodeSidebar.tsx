@@ -1,5 +1,6 @@
 import {
   filterVisibleThreadListThreads,
+  sessionProjectKey,
   sessionSummary,
 } from "@t3tools/client-runtime/state/thread-list";
 import { useRouter, useRouterState } from "@tanstack/react-router";
@@ -14,7 +15,7 @@ import { cn } from "../../lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { POP_DIRECTIONAL_ISOLATE, textDirection, textDirectionIsolate } from "../../textDirection";
 import { useUiStateStore } from "../../uiStateStore";
-import { onPaletteProjectAdded } from "./addedProject";
+import { onPaletteProjectAdded, showAddedProject } from "./addedProject";
 
 type SummaryInput = Parameters<typeof sessionSummary>;
 
@@ -52,7 +53,10 @@ export function useCodeSidebar(input: {
   );
   return {
     attention: summary.attention,
-    settledCount: (group: SidebarProjectSnapshot) => summary.settledCount(group.memberProjectRefs),
+    settledCount: (group: SidebarProjectSnapshot) =>
+      summary.settledCount(
+        group.memberProjectRefs.filter((ref) => input.projectKeys.has(sessionProjectKey(ref))),
+      ),
     openInbox,
     openSettled,
   };
@@ -63,11 +67,23 @@ export function useCountFormat() {
   return new Intl.NumberFormat(useFormattingLocale()).format;
 }
 
+/** The project whose Settled page a /sessions address opens; every other address is the Inbox. */
+export function settledPageProject(search: {
+  readonly view?: unknown;
+  readonly project?: unknown;
+}): string | undefined {
+  return search.view === "history" && typeof search.project === "string" && search.project !== ""
+    ? search.project
+    : undefined;
+}
+
 /** The project whose Settled page is open, "" on the Inbox, null on any other page. */
 function useOpenSessionsPage(): string | null {
   return useRouterState({
     select: (state) =>
-      state.location.pathname === "/sessions" ? (state.location.search.project ?? "") : null,
+      state.location.pathname === "/sessions"
+        ? (settledPageProject(state.location.search) ?? "")
+        : null,
   });
 }
 
@@ -105,13 +121,14 @@ export function CodeSidebarActions(props: {
           size="xs"
           onClick={() => {
             props.onAdd();
-            onPaletteProjectAdded(({ environmentId }) => {
+            onPaletteProjectAdded((ref) => {
               props.onAdded();
               useUiStateStore.setState((state) => ({
                 sidebarExcludedEnvironmentIds: state.sidebarExcludedEnvironmentIds.filter(
-                  (id) => id !== environmentId,
+                  (id) => id !== ref.environmentId,
                 ),
               }));
+              showAddedProject(ref);
             });
           }}
         >

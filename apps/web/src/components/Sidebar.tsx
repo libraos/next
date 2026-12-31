@@ -4034,7 +4034,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 onAdd={openAddProjectCommandPalette}
                 onAdded={() => {
                   clearThreadSearch();
-                  setProjectScopeKeys([]);
+                  scrollSidebarToTop(sidebarContentRef.current);
                 }}
               />
             ) : null}

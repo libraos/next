@@ -45,7 +45,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { sidebarTabForProject } from "../../sidebarTabStore";
-import { useDelegatedUnderParent, useQuietThreadShells } from "../../state/entities";
+import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../../state/entities";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
 import { environmentPresentations } from "../../state/presentation";
@@ -128,33 +128,36 @@ export function CodeSessions({ project }: { project: string | undefined }) {
     new Set(["working", "active"]),
   );
   const [resuming, setResuming] = useState<string | null>(null);
-  const { unsettleThread } = useThreadActions();
+  const { unsettleThread, unsnoozeThread } = useThreadActions();
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const providers = useAtomValue(sidebarProviderEntriesAtom);
   const excluded = new Set(useUiStateStore((s) => s.sidebarExcludedEnvironmentIds));
   const groups = useSidebarProjectGroups(excluded);
-  const codeGroups = groups.filter(
-    (group) =>
-      sidebarTabForProject(group, configs.get(group.environmentId)?.scratchWorkspaceRoot) ===
-      "code",
+  const codeProjectKeys = new Set(
+    useProjects().flatMap((candidate) =>
+      sidebarTabForProject(
+        candidate,
+        configs.get(candidate.environmentId)?.scratchWorkspaceRoot,
+      ) === "code"
+        ? [sessionProjectKey({ environmentId: candidate.environmentId, projectId: candidate.id })]
+        : [],
+    ),
   );
-  const projectOptions = new Map(codeGroups.map((group) => [group.projectKey, group.displayName]));
-  const scoped = codeGroups.filter((group) => !projectKey || group.projectKey === projectKey);
-  const members = scoped.flatMap((group) =>
-    group.memberProjects
-      .filter(
-        (member) =>
-          !excluded.has(member.environmentId) &&
-          sidebarTabForProject(member, configs.get(member.environmentId)?.scratchWorkspaceRoot) ===
-            "code",
-      )
-      .map((member) => ({
-        environmentId: member.environmentId,
-        projectId: member.id,
+  // memberProjects holds one project per folder; an older duplicate's threads count in the sidebar.
+  const codeMembers = groups.flatMap((group) =>
+    group.memberProjectRefs
+      .filter((ref) => codeProjectKeys.has(sessionProjectKey(ref)))
+      .map((ref) => ({
+        ...ref,
+        projectKey: group.projectKey,
         name: group.displayName,
-        environment: member.environmentLabel,
+        environment: group.memberProjects.find(
+          (candidate) => candidate.environmentId === ref.environmentId,
+        )?.environmentLabel,
       })),
   );
+  const projectOptions = new Map(codeMembers.map((member) => [member.projectKey, member.name]));
+  const members = codeMembers.filter((member) => !projectKey || member.projectKey === projectKey);
   const byProject = new Map(members.map((member) => [sessionProjectKey(member), member]));
   const scopedProjectKeys = new Set(byProject.keys());
   const connected = useConnectedEnvironmentIds();
@@ -232,11 +235,18 @@ export function CodeSessions({ project }: { project: string | undefined }) {
     });
   const resume = async (t: EnvironmentThreadShell) => {
     const ref = scopeThreadRef(t.environmentId, t.id);
-    const { href } = router.latestLocation;
+    // Coming back to this address is a new visit, so the address alone cannot tell.
+    let left = false;
+    const unsubscribe = router.subscribe("onBeforeLoad", (event) => {
+      left ||= event.hrefChanged;
+    });
     setResuming(scopedThreadKey(ref));
-    const result = await unsettleThread(ref);
+    // Woken first: if either step fails, the thread is still listed here to try again.
+    const woken = t.snoozedUntil == null ? null : await unsnoozeThread(ref);
+    const result = woken?._tag === "Failure" ? woken : await unsettleThread(ref);
+    unsubscribe();
     setResuming(null);
-    if (router.latestLocation.href !== href) return;
+    if (left) return;
     if (result._tag === "Success") await open(t);
     else if (!isAtomCommandInterrupted(result)) {
       toastManager.add(

@@ -5,7 +5,7 @@
 - `apps/web/src/components/sidebar/mainAppLocation.ts` recognizes the sessions page as a sidebar destination.
 - `apps/web/src/routes/_chat.sessions.tsx` opens the Code Inbox or one project's Settled page in the main pane.
 - `apps/web/src/routeTree.gen.ts` registers the generated sessions route.
-- `apps/web/src/components/Sidebar.browser.test.tsx` covers the Code actions, collapsed folders, the Inbox, a project's Settled page and the scratch chat boundary.
+- `apps/web/src/components/Sidebar.browser.test.tsx` covers the Code actions, adding and cancelling New project, collapsed folders, folders added twice, the Inbox, a project's Settled page, Resume and the scratch chat boundary.
 - `packages/client-runtime/src/state/threadList.ts` exposes session list helpers alongside the existing thread list functions.
 - `packages/client-runtime/src/state/codeSessions.ts` derives each thread's section and the scoped counts from thread shells.
 - `packages/client-runtime/src/state/threadList.test.ts` covers the settled counts across environments and the section of idle, held, waiting and reconnecting threads.
