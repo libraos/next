@@ -244,10 +244,14 @@ export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint
     ).entryPath;
     for (const launcher of yield* launcherCandidates(versionsDir)) {
       yield* Effect.gen(function* () {
-        if ((yield* ownedLauncherTarget({ launcher, versionsDir })) === undefined) return;
+        const target = yield* ownedLauncherTarget({ launcher, versionsDir });
+        if (target === undefined) return;
         yield* writeLauncher({ launcher, executable, exclusive: false });
-        // An install from before the added names has only `t3`.
-        if (path.parse(launcher).name.toLowerCase() === "t3") {
+        // An install from before the added names has only `t3`. A link to it is a person's alias.
+        if (
+          path.parse(launcher).name.toLowerCase() === "t3" &&
+          path.basename(path.dirname(path.dirname(target))) === "versions"
+        ) {
           yield* addMissingLaunchers({ baseDir: input.baseDir, launcher, executable });
         }
       }).pipe(

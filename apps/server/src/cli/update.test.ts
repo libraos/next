@@ -977,6 +977,15 @@ it.layer(NodeServices.layer)("lnext update names beside an existing command", (i
       const versions = path.join(baseDir, "runtime/versions");
       const older = path.join(versions, "0.0.1/t3");
       yield* fs.writeFileString(path.join(bin, "t3"), posixLauncherScript(older), { mode: 0o755 });
+      // A person's own link to that command, first on PATH, is no place for new names.
+      const aliasDir = path.join(root, "alias");
+      yield* fs.makeDirectory(aliasDir);
+      yield* fs.makeDirectory(path.dirname(older));
+      yield* fs.writeFileString(older, "", { mode: 0o755 });
+      const chained = path.join(root, "chained");
+      yield* fs.makeDirectory(chained);
+      yield* fs.symlink(older, path.join(chained, "t3"));
+      yield* fs.symlink(path.join(chained, "t3"), path.join(aliasDir, "t3"));
       const check = (context: string) =>
         Command.runWith(servicePreflightCommand, { version: current })([
           "--database-path",
@@ -990,7 +999,7 @@ it.layer(NodeServices.layer)("lnext update names beside an existing command", (i
           Effect.provideService(HostProcess.ExecutablePath, path.join(versions, ".staging-a/t3")),
           Effect.provideService(HostProcess.HomeDirectory, root),
           Effect.provideService(HostProcess.Environment, {
-            PATH: bin,
+            PATH: `${aliasDir}:${bin}`,
             T3_SERVICE_LAUNCHER_CONTEXT: context,
           }),
         );
@@ -1000,6 +1009,7 @@ it.layer(NodeServices.layer)("lnext update names beside an existing command", (i
       assert.deepStrictEqual(yield* fs.readDirectory(bin), ["t3"]);
 
       const lines = yield* check("");
+      assert.deepStrictEqual(yield* fs.readDirectory(aliasDir), ["t3"]);
       assert.lengthOf(lines, 1);
       assert.include(String(lines[0]), '"status":"ready"');
       for (const name of ["lnext", "libraos-next"]) {

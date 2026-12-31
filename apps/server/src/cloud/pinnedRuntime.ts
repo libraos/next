@@ -856,7 +856,13 @@ export const addLaunchersForLegacyUpdate = Effect.fn("cloud.pinned_runtime.add_f
     );
     for (const launcher of candidates) {
       const target = yield* ownedLauncherTarget({ launcher, versionsDir });
-      if (target === undefined) continue;
+      // A link to another launcher is a person's alias, not where the install put its commands.
+      if (
+        target === undefined ||
+        path.basename(path.dirname(path.dirname(target))) !== "versions"
+      ) {
+        continue;
+      }
       yield* addMissingLaunchers({
         baseDir: path.dirname(runtimeDir),
         launcher,
