@@ -14,14 +14,11 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import packageJson from "../../package.json" with { type: "json" };
 import {
-  generatedWindowsShimTarget,
-  isVersionExecutable,
-  mayOwnLauncher,
-  readPosixLauncherTarget,
-  recordPinnedRuntimeLauncher,
-  STANDALONE_COMMAND_NAMES,
-  standaloneLauncherNames,
-  writeLauncher,
+  canonicalLauncherPath,
+  COMMAND_LINK_NAMES,
+  type CommandSetup,
+  MANAGED_COMMAND,
+  setUpCommands,
 } from "../cloud/pinnedRuntime.ts";
 import {
   detectCliRunner,
@@ -52,22 +49,14 @@ const standaloneRuntime = Effect.gen(function* () {
   return Option.some({ executable, versionsDir, runtimeDir });
 });
 
-export interface InstalledLaunchers {
-  /** Launchers written, in the order of `STANDALONE_COMMAND_NAMES`. */
-  readonly installed: ReadonlyArray<{ readonly command: string; readonly link: string }>;
-  /** Files under one of the names that this home did not write, left as they are. */
-  readonly skipped: ReadonlyArray<{ readonly command: string; readonly link: string }>;
-}
-
 /** `file` as a command to paste. PowerShell runs a quoted path only through the call operator. */
 export const runnablePath = (platform: NodeJS.Platform, file: string) =>
   `${platform === "win32" ? "& " : ""}${hostShellWord(platform, file)}`;
 
-/** What to type to run the launcher at `link`: its bare name only when that name reaches it. */
-export const runnableCommand = Effect.fn("cli.install.runnable_command")(function* (launcher: {
-  readonly command: string;
-  readonly link: string;
-}) {
+/** What to type to run `launcher`: the bare name only when it is sure to reach it in the calling shell. */
+export const runnableCommand = Effect.fn("cli.install.runnable_command")(function* (
+  setup: CommandSetup,
+) {
   const fs = yield* FileSystem.FileSystem;
   const platform = yield* HostProcess.Platform;
   const real = (file: string) =>
@@ -75,158 +64,14 @@ export const runnableCommand = Effect.fn("cli.install.runnable_command")(functio
       Effect.orElseSucceed(() => file),
       Effect.map((resolved) => (platform === "win32" ? resolved.toLowerCase() : resolved)),
     );
-  // Uncached: the launcher may have been written a moment ago.
-  const [first] = yield* resolveCommandPaths(launcher.command, { until: () => true });
-  if (first !== undefined && (yield* real(first)) === (yield* real(launcher.link))) {
-    return launcher.command;
-  }
-  return runnablePath(platform, launcher.link);
-});
-
-/** Writes every standalone command name in `binDir`, replacing only this home's own launchers. */
-export const installLaunchers = Effect.fn("cli.install.launchers")(function* (input: {
-  readonly binDir: string;
-  readonly executable: string;
-  readonly versionsDir: string;
-}) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const windows = (yield* HostProcess.Platform) === "win32";
-  const { binDir, executable, versionsDir } = input;
-  const runtimeDir = path.dirname(versionsDir);
-  // cmd.exe expands `%` and reads the shim in the OEM code page, so such a path would not run.
-  if (windows && /[%\u0080-\uffff]/.test(executable)) {
-    return yield* new CliInstallError({
-      reason: `An lnext.cmd cannot run ${executable}, because the path has % or non-ASCII characters. Move the LibraOS Next home to a path without them.`,
-    });
-  }
-  const failed = (reason: string) => (cause: unknown) => new CliInstallError({ reason, cause });
-
-  // Walk the target a segment at a time from a real directory, as the kernel does, so `..` after
-  // a symlinked directory leaves that symlink's target. Past the first missing segment nothing can
-  // be resolved (a pruned version), so a `..` there is refused rather than guessed.
-  const baseDir = path.dirname(runtimeDir);
-  const realVersionsDir = yield* fs
-    .realPath(versionsDir)
-    .pipe(Effect.orElseSucceed(() => versionsDir));
-  const realBaseDir = yield* fs.realPath(baseDir).pipe(Effect.orElseSucceed(() => baseDir));
-  const resolveTarget = Effect.fn("cli.install.resolve_target")(function* (
-    target: string | undefined,
-    from = ".",
-  ) {
-    if (target === undefined) return undefined;
-    const root = path.parse(target).root;
-    const start = yield* fs.realPath(root === "" ? from : root).pipe(Effect.option);
-    if (Option.isNone(start)) return undefined;
-    let resolved = start.value;
-    let missing = false;
-    // A backslash is an ordinary filename character on POSIX.
-    for (const segment of target.slice(root.length).split(windows ? /[\\/]/ : "/")) {
-      if (segment === "" || segment === ".") continue;
-      if (segment === "..") {
-        if (missing) return undefined;
-        resolved = path.dirname(resolved);
-        continue;
-      }
-      const next = path.join(resolved, segment);
-      if (!missing) {
-        const real = yield* fs.realPath(next).pipe(Effect.option);
-        if (Option.isSome(real)) {
-          resolved = real.value;
-          continue;
-        }
-        // A dangling link points somewhere else, not at this path.
-        if (Option.isSome(yield* fs.readLink(next).pipe(Effect.option))) return undefined;
-        missing = true;
-      }
-      resolved = next;
+  // A shell may remember another command from before this launcher was here.
+  if (!setup.created) {
+    const [first] = yield* resolveCommandPaths(MANAGED_COMMAND, { until: () => true });
+    if (first !== undefined && (yield* real(first)) === (yield* real(setup.launcher))) {
+      return MANAGED_COMMAND;
     }
-    return resolved;
-  });
-  // The desktop app's launcher in this home, which install.sh also replaces.
-  const desktopName = windows ? "t3.cmd" : "t3";
-  yield* fs
-    .makeDirectory(binDir, { recursive: true })
-    .pipe(Effect.mapError(failed(`Could not create ${binDir}.`)));
-  const realBinDir = yield* fs.realPath(binDir).pipe(Effect.orElseSucceed(() => binDir));
-  const installed: Array<{ readonly command: string; readonly link: string }> = [];
-  const skipped: Array<{ readonly command: string; readonly link: string }> = [];
-  const planned: Array<{
-    readonly command: string;
-    readonly link: string;
-    readonly occupied: boolean;
-  }> = [];
-  for (const command of STANDALONE_COMMAND_NAMES) {
-    const link = path.join(binDir, windows ? `${command}.cmd` : command);
-    const current = windows
-      ? yield* fs
-          .readFileString(link)
-          .pipe(
-            Effect.map(generatedWindowsShimTarget),
-            Effect.flatMap(resolveTarget),
-            Effect.option,
-          )
-      : yield* fs.readLink(link).pipe(
-          Effect.flatMap((target) => resolveTarget(target, binDir)),
-          // Not a link: the script this command and the install scripts write.
-          Effect.catch(() => readPosixLauncherTarget(link).pipe(Effect.flatMap(resolveTarget))),
-          Effect.option,
-          Effect.map(Option.filter((target) => target !== undefined)),
-        );
-    // A dangling symlink is occupied too: writing the shim would follow it.
-    const occupied =
-      Option.isSome(current) ||
-      (yield* fs.exists(link)) ||
-      Option.isSome(yield* fs.readLink(link).pipe(Effect.option));
-    if (
-      occupied &&
-      !(
-        Option.isSome(current) &&
-        current.value !== undefined &&
-        (yield* mayOwnLauncher({ launcher: link, versionsDir })) &&
-        (isVersionExecutable(path, versionsDir, current.value) ||
-          isVersionExecutable(path, realVersionsDir, current.value) ||
-          // This home's desktop launcher, which install.sh also replaces.
-          current.value === path.join(baseDir, "bin", desktopName) ||
-          current.value === path.join(realBaseDir, "bin", desktopName))
-      )
-    ) {
-      skipped.push({ command, link });
-      continue;
-    }
-    planned.push({ command, link, occupied });
   }
-
-  const outcome = () =>
-    [
-      installed.length === 0
-        ? "No command was changed."
-        : `Set up: ${installed.map(({ link }) => link).join(", ")}.`,
-      ...(skipped.length === 0
-        ? []
-        : [`Skipped, in use by another command: ${skipped.map(({ link }) => link).join(", ")}.`]),
-      "Fix that file or its folder.",
-    ].join(" ");
-  // Recorded before any is written: pruning keeps what recorded launchers point at, a background
-  // service cannot see binDir otherwise, and an unrecorded `lnext` would not count as this install's.
-  for (const { link } of planned) {
-    yield* recordPinnedRuntimeLauncher({
-      baseDir,
-      launcher: path.join(realBinDir, path.basename(link)),
-    }).pipe(
-      Effect.mapError((cause) =>
-        failed(`Could not write ${path.join(runtimeDir, "launchers")}. ${outcome()}`)(cause),
-      ),
-    );
-  }
-  for (const { command, link, occupied } of planned) {
-    // An empty spot is created exclusively, so a file that appears after the check above is kept.
-    yield* writeLauncher({ launcher: link, executable, exclusive: !occupied }).pipe(
-      Effect.mapError((cause) => failed(`Could not write ${link}. ${outcome()}`)(cause)),
-    );
-    installed.push({ command, link });
-  }
-  return { installed, skipped } satisfies InstalledLaunchers;
+  return runnablePath(platform, setup.launcher);
 });
 
 /** Installs this runtime's commands the way the install scripts do. */
@@ -240,31 +85,35 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const windows = platform === "win32";
   if (Option.isNone(runtime)) {
     return yield* new CliInstallError({
-      reason: "Only the standalone lnext can install itself. Use Settings in the desktop app.",
+      reason: "Only the standalone libraos can install itself. Use Settings in the desktop app.",
     });
   }
-  const { executable, versionsDir } = runtime.value;
+  const { executable, runtimeDir } = runtime.value;
+  // cmd.exe expands `%` and reads the shim in the OEM code page, so such a path would not run.
+  if (windows && /[%\u0080-\uffff]/.test(executable)) {
+    return yield* new CliInstallError({
+      reason: `A libraos.cmd cannot run ${executable}, because the path has % or non-ASCII characters. Move the LibraOS Next home to a path without them.`,
+    });
+  }
   // Absolute, so the PATH hint never adds a folder that changes with the working directory.
   const binDir = path.resolve(
     environment.T3CODE_INSTALL_BIN_DIR?.trim() || path.join(home, ".local", "bin"),
   );
-  const { installed, skipped } = yield* installLaunchers({ binDir, executable, versionsDir }).pipe(
-    Effect.mapError(
-      (error) =>
-        new CliInstallError({ reason: `${error.message} Then run this again.`, cause: error }),
-    ),
+  yield* fs
+    .makeDirectory(binDir, { recursive: true })
+    .pipe(
+      Effect.mapError(
+        (cause) => new CliInstallError({ reason: `Could not create ${binDir}.`, cause }),
+      ),
+    );
+  const {
+    launcher: link,
+    created,
+    skipped,
+  } = yield* setUpCommands({ baseDir: path.dirname(runtimeDir), binDir, executable }).pipe(
+    Effect.mapError((error) => new CliInstallError({ reason: error.message, cause: error })),
   );
-  const first = installed[0];
-  if (first === undefined) {
-    return yield* new CliInstallError({
-      reason: `Other commands are already at ${skipped.map(({ link }) => link).join(", ")}. Remove one, then run this again.`,
-    });
-  }
-  const { command, link } = first;
-  const recorded = path.join(
-    yield* fs.realPath(binDir).pipe(Effect.orElseSucceed(() => binDir)),
-    path.basename(link),
-  );
+  const recorded = yield* canonicalLauncherPath(link);
 
   // resolve() drops trailing separators, so `~/.local/bin/` on PATH still matches.
   const normalize = (value: string) =>
@@ -273,7 +122,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const rawPath = environment.PATH ?? environment.Path ?? "";
   const entries = rawPath === "" ? [] : rawPath.split(windows ? ";" : ":");
   let cwd = yield* Effect.catchDefect(HostProcess.WorkingDirectory, () => Effect.undefined);
-  // An lnext earlier on PATH runs instead, and an added folder goes last. Runner caches (npx's own
+  // A libraos earlier on PATH runs instead, and an added folder goes last. Runner caches (npx's own
   // .bin) are not installs.
   const firstOther = Effect.gen(function* () {
     for (const entry of entries) {
@@ -286,7 +135,9 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
             ? undefined
             : path.resolve(cwd, entry);
       if (dir !== undefined && (isBinDir || detectCliRunner(`${dir}/`) === null)) {
-        const candidate = yield* resolveCommandPath(path.join(dir, command), { env: environment });
+        const candidate = yield* resolveCommandPath(path.join(dir, MANAGED_COMMAND), {
+          env: environment,
+        });
         if (candidate !== null) {
           const resolved = yield* fs
             .realPath(candidate)
@@ -309,8 +160,8 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   // null: this launcher runs first; a path: another install does; undefined: none on PATH.
   const found = yield* firstOther;
   return {
-    command,
     link,
+    created,
     skipped,
     onPath: found === null,
     shadowedBy: found ?? undefined,
@@ -336,12 +187,14 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
 });
 
 /** Names each command that belongs to something else, so a person knows why it does not run this one. */
-export const reportSkippedLaunchers = (skipped: InstalledLaunchers["skipped"]) =>
+export const reportSkippedCommands = (skipped: CommandSetup["skipped"]) =>
   Effect.forEach(
     skipped,
-    ({ command, link }) =>
+    ({ command, file, taken }) =>
       Console.log(
-        `Skipped ${command}: another ${command} is already at ${link}, so it was left as it is.`,
+        taken
+          ? `Skipped ${command}: another ${command} is already at ${file}, so it was left as it is.`
+          : `Could not create ${file}, so ${command} is not set up.`,
       ),
     { discard: true },
   );
@@ -349,34 +202,36 @@ export const reportSkippedLaunchers = (skipped: InstalledLaunchers["skipped"]) =
 const reportInstalled = Effect.fn("cli.install.report")(function* (
   installed: Effect.Success<ReturnType<typeof installCli>>,
 ) {
-  const { command } = installed;
+  const platform = yield* HostProcess.Platform;
   yield* Console.log(`Installed LibraOS Next ${packageJson.version} at ${installed.link}.`);
-  yield* reportSkippedLaunchers(installed.skipped);
+  yield* reportSkippedCommands(installed.skipped);
+  // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
+  const launcher = platform === "win32" ? installed.link : hostShellWord(platform, installed.link);
   if (installed.shadowedBy !== undefined) {
-    const platform = yield* HostProcess.Platform;
-    // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
-    const launcher =
-      platform === "win32" ? installed.link : hostShellWord(platform, installed.link);
     return yield* Console.log(
-      `Another ${command} at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
+      `Another libraos at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
     );
   }
-  if (installed.onPath) return yield* Console.log(`Run \`${command}\` to get started.`);
-  if (installed.pathCommand === undefined) {
-    return yield* Console.log(`Add ${installed.binDir} to your PATH, then run \`${command}\`.`);
+  if (installed.onPath) {
+    return yield* Console.log(
+      installed.created
+        ? `Run ${launcher} to get started, or \`libraos\` in a new terminal.`
+        : "Run `libraos` to get started.",
+    );
   }
-  if ((yield* HostProcess.Platform) === "win32") {
+  if (installed.pathCommand === undefined) {
+    return yield* Console.log(`Add ${installed.binDir} to your PATH, then run \`libraos\`.`);
+  }
+  if (platform === "win32") {
     yield* Console.log(
       `${installed.binDir} is not on your PATH yet. In this PowerShell window, run:`,
     );
     yield* Console.log(`  ${installed.pathCommand}`);
-    return yield* Console.log(
-      `Then run \`${command}\`. For new windows, add the folder to your PATH.`,
-    );
+    return yield* Console.log("Then run `libraos`. For new windows, add the folder to your PATH.");
   }
   yield* Console.log(`${installed.binDir} is not on your PATH yet. Add it with:`);
   yield* Console.log(`  ${installed.pathCommand}`);
-  yield* Console.log(`Then open a new terminal and run \`${command}\`.`);
+  yield* Console.log("Then open a new terminal and run `libraos`.");
 });
 
 export const installCommand = Command.make("install").pipe(
@@ -454,7 +309,7 @@ export const inTerminalForeground = Effect.gen(function* () {
 });
 
 /**
- * Before a command run through npx, pnpm dlx, or bunx at a terminal, asks to install the `lnext`
+ * Before a command run through npx, pnpm dlx, or bunx at a terminal, asks to install the `libraos`
  * command. Yes is the default. No, no answer, or a failed install is saved in the T3 home until
  * the next minor release. Returns false when the user quits the prompt, so the command does not run.
  */
@@ -485,7 +340,9 @@ export const offerCliInstall = Effect.fn("cli.install.offer")(function* <E, R, E
   // Any of our commands already installed means no prompt: ours (even when off PATH) or another on PATH.
   // Runners put their own cache's node_modules/.bin on PATH, so skip those.
   const windows = platform === "win32";
-  const names = [...standaloneLauncherNames(platform), ...(windows ? ["t3.exe"] : [])];
+  const names = [MANAGED_COMMAND, ...COMMAND_LINK_NAMES].flatMap((name) =>
+    windows ? [`${name}.cmd`, `${name}.exe`] : [name],
+  );
   const launchers = yield* fs
     .readFileString(path.join(runtimeDir, "launchers"))
     .pipe(Effect.orElseSucceed(() => ""));
@@ -514,7 +371,7 @@ export const offerCliInstall = Effect.fn("cli.install.offer")(function* <E, R, E
   const answer = yield* input.confirm.pipe(Effect.timeoutOption(PROMPT_TIMEOUT));
   if (Option.isNone(answer)) {
     yield* saveDecline;
-    yield* Console.log(`\nNo answer, so lnext was not installed. ${installHint}\n`);
+    yield* Console.log(`\nNo answer, so libraos was not installed. ${installHint}\n`);
     return true;
   }
   if (answer.value === undefined) return false;
@@ -526,7 +383,7 @@ export const offerCliInstall = Effect.fn("cli.install.offer")(function* <E, R, E
   yield* installCli().pipe(
     Effect.flatMap(reportInstalled),
     Effect.catch((error) =>
-      Effect.andThen(saveDecline, Console.error(`Could not install lnext: ${error.message}`)),
+      Effect.andThen(saveDecline, Console.error(`Could not install libraos: ${error.message}`)),
     ),
   );
   yield* Console.log("");
@@ -535,7 +392,7 @@ export const offerCliInstall = Effect.fn("cli.install.offer")(function* <E, R, E
 
 export const confirmCliInstall = Prompt.run(
   Prompt.Confirm({
-    message: "Install the lnext command? Then you can run `lnext` directly.",
+    message: "Install the libraos command? Then you can run `libraos` directly.",
     initial: true,
   }),
 ).pipe(Effect.catchTags({ QuitError: () => Effect.void }));

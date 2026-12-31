@@ -139,16 +139,18 @@ There is no npm package for LibraOS Next. To run a server without the desktop
 app, build it from source as described in the repository's README, or run the
 repository's `scripts/install.sh` (`scripts/install.ps1` on Windows) with
 `T3CODE_VERSION` set to a release and `T3CODE_RELEASE_BASE_URL` to where releases
-are downloaded from. The script puts `lnext`, `libraos-next` and `t3` in
-`~/.local/bin`. If another program already has one of those names, the script
-leaves it alone and tells you which name it skipped. If the script stops partway,
-it says which names it set up; run it again to finish.
+are downloaded from. The script puts the `libraos` command in `~/.local/bin`, with
+`lnext`, `libraos-next` and `t3` as other names for it. If another program already
+has one of those three names, the script leaves it alone and tells you. If another
+command is already called `libraos`, including the desktop app's, the script stops
+and leaves your commands as they were. Remove that command, then run the script
+again.
 
-An install from before `lnext` has only `t3`. Updating it adds the other names.
-If `lnext` is still missing after the update, run `t3 install` once.
+An older install has only `t3`. Run `t3 update` twice: the first run installs the
+new version, and the second adds `libraos` and the other names.
 
-Also set `T3CODE_HOME` to `~/.agentd-desktop`, the folder `lnext` uses by default;
-the script's own default is `~/.t3`, where `lnext update` and `lnext uninstall`
+Also set `T3CODE_HOME` to `~/.agentd-desktop`, the folder `libraos` uses by default;
+the script's own default is `~/.t3`, where `libraos update` and `libraos uninstall`
 find the install only with `--base-dir ~/.t3`.
 
 ### Windows Subsystem for Linux

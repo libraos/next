@@ -9,7 +9,7 @@
 #   T3CODE_RELEASE_BASE_URL  mirror laid out as releases/download (required)
 #
 # The archive is unpacked into $T3CODE_HOME\runtime\versions\<version>, the
-# same layout `lnext service install` uses, so the service reuses this download.
+# same layout `libraos service install` uses, so the service reuses this download.
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -20,7 +20,7 @@ $binDir = if ($env:T3CODE_INSTALL_BIN_DIR) { $env:T3CODE_INSTALL_BIN_DIR } else 
 $binDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($binDir)
 
 function Fail([string] $message) {
-  Write-Error "lnext install: $message"
+  Write-Error "libraos install: $message"
   exit 1
 }
 
@@ -195,112 +195,100 @@ if ((Test-Path -LiteralPath (Join-Path $targetDir "t3.exe") -PathType Leaf) -and
   }
 }
 
-Step "Setting up the lnext command..."
+Step "Setting up the libraos command..."
 New-Item -ItemType Directory -Force -Path $binDir | Out-Null
 $launchers = Join-Path $t3Home "runtime\launchers"
 $realBinDir = (Resolve-Path -LiteralPath $binDir).ProviderPath
 $utf8 = New-Object System.Text.UTF8Encoding $false
-function Get-RecordedLaunchers {
-  if (Test-Path -LiteralPath $launchers) { [System.IO.File]::ReadAllLines($launchers, $utf8) }
-}
 # The attributes of the entry itself, or null when the name is free. Unlike Test-Path, this never
 # follows a link, so a link whose target is gone still counts as taken.
 function Get-EntryAttributes([string] $path) {
   try { return [System.IO.File]::GetAttributes($path) }
   catch [System.IO.FileNotFoundException] { return $null }
 }
+# What a .cmd of our own could hold, or null: a link or folder is never ours and never read through.
+function Read-Shim([string] $path) {
+  $linkOrFolder = [System.IO.FileAttributes]::ReparsePoint -bor [System.IO.FileAttributes]::Directory
+  if (([int](Get-EntryAttributes $path) -band [int]$linkOrFolder) -ne 0) { return $null }
+  # UTF-8 without a BOM; Windows PowerShell 5.1 reads files as ANSI by default.
+  return [System.IO.File]::ReadAllText($path, $utf8)
+}
 # Replace only a shim that runs a version in this home; never the desktop app's or another command.
 function Test-OwnShim([string] $path) {
-  # Reading or writing through a link would reach a file outside the bin folder.
-  $attributes = Get-EntryAttributes $path
-  if ($null -eq $attributes) { return $false }
-  $linkOrFolder = [System.IO.FileAttributes]::ReparsePoint -bor [System.IO.FileAttributes]::Directory
-  if (([int]$attributes -band [int]$linkOrFolder) -ne 0) { return $false }
-  # lnext and libraos-next are always recorded, so any other is a person's own.
-  $leaf = [System.IO.Path]::GetFileName($path)
-  if ($leaf -ne "t3.cmd" -and (Get-RecordedLaunchers) -notcontains (Join-Path $realBinDir $leaf)) { return $false }
-  # The shim is UTF-8 without a BOM; Windows PowerShell 5.1 reads files as ANSI by default.
   # Only a shim exactly as written here counts; a user's wrapper that also runs t3.exe does not.
-  $existing = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
-  if (-not ($existing -match '^@echo off\r?\n"([^"]+)" %\*\s*$')) { return $false }
+  if (-not ((Read-Shim $path) -match '^@echo off\r?\n"([^"]+)" %\*\s*$')) { return $false }
+  # A person's wrapper can name anything here, even what is no path at all.
+  try { $existingTarget = [System.IO.Path]::GetFullPath($Matches[1]) } catch { return $false }
   # Full paths, so a target like versions\..\other cannot pass as ours.
-  $existingTarget = [System.IO.Path]::GetFullPath($Matches[1])
   $ownedPrefix = [System.IO.Path]::GetFullPath($versionsDir).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
   # Exactly <version>\t3.exe, never another program inside a version.
   return $existingTarget.StartsWith($ownedPrefix, [System.StringComparison]::OrdinalIgnoreCase) -and
     ($existingTarget.Substring($ownedPrefix.Length) -match '^[^\\/]+\\t3\.exe$')
 }
-# The first name set up is the one to suggest; a name someone else holds is skipped.
-$command = $shim = $shimPath = $null
-$skipped = @()
-$planned = @()
-$written = @()
-# Says what this run did before it stopped, so it can be run again.
-function Stop-Partway([string] $problem) {
-  if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
-  if ($written) { [Console]::Error.WriteLine("  Set up in ${binDir}: $($written -join ', ')") }
-  else { [Console]::Error.WriteLine("  No command was changed.") }
-  foreach ($line in $skipped) { [Console]::Error.WriteLine($line) }
-  Fail "$problem Fix that and run this again."
-}
-foreach ($name in "lnext", "libraos-next", "t3") {
-  $candidate = Join-Path $realBinDir "$name.cmd"
-  $isNew = $null -eq (Get-EntryAttributes $candidate)
-  if (-not $isNew -and -not (Test-OwnShim $candidate)) {
-    $skipped += "  Skipped ${name}: another $name is already at $candidate, so it was left as it is."
-    continue
-  }
-  $planned += [pscustomobject]@{ Name = $name; Path = $candidate; IsNew = $isNew }
-}
-# Recorded before any is written: pruning keeps what recorded shims point at, a background service
-# cannot see $binDir otherwise, and an unrecorded lnext would not count as this install's.
-try {
-  foreach ($entry in $planned) {
-    if ((Get-RecordedLaunchers) -notcontains $entry.Path) {
-      [System.IO.File]::AppendAllText($launchers, "$($entry.Path)`r`n", $utf8)
-    }
-  }
-} catch { Stop-Partway "could not write ${launchers}: $($_.Exception.Message)" }
-# UTF-8 without a BOM: cmd.exe reads the shim as-is, and ASCII would corrupt
-# non-ASCII characters in the user's home path.
-$shimBytes = $utf8.GetBytes("@echo off`r`n`"$(Join-Path $targetDir 't3.exe')`" %*")
-foreach ($entry in $planned) {
-  $stagedShim = Join-Path $realBinDir ".t3.$([guid]::NewGuid().ToString('N')).tmp"
+# Staged beside it, so a whole file appears in one step. A new one is moved in, which fails when
+# something is already there, a link included.
+function Publish-Shim([string] $path, [string] $contents, [bool] $isNew) {
+  $staged = Join-Path $realBinDir ".t3.$([guid]::NewGuid().ToString('N')).tmp"
   try {
-    # CreateNew fails on anything already there, a link included, so nothing is written through.
-    $stream = [System.IO.File]::Open($(if ($entry.IsNew) { $entry.Path } else { $stagedShim }), [System.IO.FileMode]::CreateNew)
-    try { $stream.Write($shimBytes, 0, $shimBytes.Length) } finally { $stream.Dispose() }
-    if (-not $entry.IsNew) { [System.IO.File]::Replace($stagedShim, $entry.Path, [NullString]::Value) }
-  } catch {
-    $problem = "could not write $($entry.Path): $($_.Exception.Message)"
-    if (Test-Path -LiteralPath $stagedShim) { Remove-Item -LiteralPath $stagedShim -Force -ErrorAction SilentlyContinue }
-    Stop-Partway $problem
+    [System.IO.File]::WriteAllText($staged, $contents, $utf8)
+    if ($isNew) { [System.IO.File]::Move($staged, $path) }
+    else { [System.IO.File]::Replace($staged, $path, [NullString]::Value) }
+  } finally {
+    if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue }
   }
-  $written += $entry.Name
-  if (-not $command) { $command = $entry.Name; $shim = Join-Path $binDir "$($entry.Name).cmd"; $shimPath = $entry.Path }
 }
+$shim = Join-Path $binDir "libraos.cmd"
+$shimPath = Join-Path $realBinDir "libraos.cmd"
+$created = $null -eq (Get-EntryAttributes $shimPath)
+if (-not $created -and -not (Test-OwnShim $shimPath)) {
+  Fail "another libraos is already at $shimPath. Remove it and run this again, or run $(Join-Path $targetDir 't3.exe') directly."
+}
+# Recorded first: pruning keeps what this shim points at, and a background service cannot see
+# $binDir otherwise.
+try {
+  if (-not (Test-Path -LiteralPath $launchers) -or [System.IO.File]::ReadAllLines($launchers, $utf8) -notcontains $shimPath) {
+    # An append that was cut short leaves a last line without its end; readers skip blank lines.
+    [System.IO.File]::AppendAllText($launchers, "`r`n$shimPath`r`n", $utf8)
+  }
+} catch { Fail "no command was changed, because ${launchers} could not be written: $($_.Exception.Message)" }
+# cmd.exe reads the shim as-is; ASCII would corrupt non-ASCII characters in the user's home path.
+try { Publish-Shim $shimPath "@echo off`r`n`"$(Join-Path $targetDir 't3.exe')`" %*" $created }
+catch { Fail "could not write ${shimPath}: $($_.Exception.Message)" }
 if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
-foreach ($line in $skipped) { [Console]::Error.WriteLine($line) }
-if (-not $command) {
-  Fail "no command was set up in $binDir. Remove one of the files named above and run this again, or run $(Join-Path $targetDir 't3.exe') directly."
+# The other names only run libraos.cmd beside them, with the same text in every install, so an
+# update never touches them.
+$linkText = "@echo off`r`n`"%~dp0libraos.cmd`" %*"
+foreach ($name in "lnext", "libraos-next", "t3") {
+  $link = Join-Path $realBinDir "$name.cmd"
+  try {
+    $isNew = $null -eq (Get-EntryAttributes $link)
+    if (-not $isNew -and (Read-Shim $link) -ceq $linkText) { continue }
+    # Before libraos, t3 was the managed command.
+    if ($isNew -or ($name -eq "t3" -and (Test-OwnShim $link))) { Publish-Shim $link $linkText $isNew }
+    else { [Console]::Error.WriteLine("  Skipped ${name}: another $name is already at $link, so it was left as it is.") }
+  } catch { [Console]::Error.WriteLine("  Could not set up ${link}: $($_.Exception.Message)") }
 }
 [Console]::Error.WriteLine("  ${green}Installed LibraOS Next $version$reset`n")
+$shown = "${bold}& '$($shim.Replace("'", "''"))'$reset"
 if ($binDir.Contains(";")) {
   # PATH would split the folder at the `;`, so name the command in full instead.
-  Write-Host "  Run ${bold}& '$($shim.Replace("'", "''"))'$reset to get started.`n"
+  Write-Host "  Run $shown to get started.`n"
 } else {
   # Either side may end in a separator. Trim only here: a drive root keeps its `\` for Join-Path.
   $added = ($env:PATH -split ";" | ForEach-Object { $_.TrimEnd('\', '/') }) -notcontains $binDir.TrimEnd('\', '/')
-  # `irm | iex` runs in the user's own session, so lnext works in this window right away.
-  # Last, so it never shadows another lnext.
+  # `irm | iex` runs in the user's own session, so libraos works in this window right away.
+  # Last, so it never shadows another libraos.
   if ($added) { $env:Path = "$env:Path;$binDir" }
-  # An lnext earlier on PATH runs instead, so name this one in full.
-  $first = Get-Command $command -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($first -and [System.IO.Path]::GetFullPath($first.Source) -ne [System.IO.Path]::GetFullPath($shimPath)) {
-    Write-Host "  Another $command at $($first.Source) runs first, so run ${bold}& '$($shim.Replace("'", "''"))'$reset to use this one.`n"
+  # A libraos earlier on PATH runs instead, so name this one in full.
+  $first = Get-Command libraos -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($first -and [System.IO.Path]::GetFullPath($first.Source) -ne [System.IO.Path]::GetFullPath($shimPath) -and
+      [System.IO.Path]::GetFullPath($first.Source) -ne [System.IO.Path]::GetFullPath($shim)) {
+    Write-Host "  Another libraos at $($first.Source) runs first, so run $shown to use this one.`n"
   } elseif ($added) {
-    Write-Host "  Run ${bold}$command$reset to get started. For new windows, add $binDir to your PATH.`n"
+    Write-Host "  Run $shown to get started. To run ${bold}libraos$reset in new windows, add $binDir to your PATH.`n"
+  } elseif ($created) {
+    Write-Host "  Run $shown to use LibraOS Next here. In a new window, run ${bold}libraos$reset, or ${bold}libraos up$reset to use it from your other devices.`n"
   } else {
-    Write-Host "  Run ${bold}$command$reset to use LibraOS Next here, or ${bold}$command up$reset to use it from your other devices.`n"
+    Write-Host "  Run ${bold}libraos$reset to use LibraOS Next here, or ${bold}libraos up$reset to use it from your other devices.`n"
   }
 }

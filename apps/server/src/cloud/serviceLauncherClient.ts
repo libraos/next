@@ -18,14 +18,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as DatabaseMigrationProgress from "../persistence/DatabaseMigrationProgress.ts";
 import { boundServiceLog, SERVICE_LOG_CHECK_INTERVAL_MS } from "../serviceLauncher.ts";
 import { bootServiceUnitPath } from "./bootService.ts";
-import {
-  addMissingLaunchers,
-  ownedLauncherTarget,
-  pinnedRuntimePaths,
-  pinnedRuntimeVersionsDir,
-  standaloneLauncherNames,
-  writeLauncher,
-} from "./pinnedRuntime.ts";
+import { findLaunchers, pinnedRuntimePaths, setUpCommands } from "./pinnedRuntime.ts";
 import {
   decodeServiceLauncherContext,
   decodeServiceLauncherParentMessage,
@@ -164,102 +157,24 @@ export const resolveServiceLauncherMode = Effect.fn("cloud.service_launcher_clie
   },
 );
 
-/** Every place a launcher of this home may be; {@link ownedLauncherTarget} decides which are. */
-const launcherCandidates = Effect.fn("cloud.service_launcher_client.launcher_candidates")(
-  function* (versionsDir: string) {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const environment = yield* HostProcess.Environment;
-    const platform = yield* HostProcess.Platform;
-    const windows = platform === "win32";
-    const legacyName = windows ? "t3.cmd" : "t3";
-    const home = environment[windows ? "USERPROFILE" : "HOME"];
-    const candidates = new Set<string>();
-    const installBinDir =
-      environment["T3CODE_INSTALL_BIN_DIR"] ||
-      (home ? path.join(home, ".local", "bin") : undefined);
-    if (installBinDir !== undefined) candidates.add(path.join(installBinDir, legacyName));
-    // The service does not see the installer's bin dir or PATH; the installer records its launchers.
-    // Only the historical `t3` can be unrecorded, so only it is searched for.
-    const names = standaloneLauncherNames(platform);
-    const recorded = yield* fs
-      .readFileString(path.join(path.dirname(versionsDir), "launchers"))
-      .pipe(Effect.orElseSucceed(() => ""));
-    for (const launcher of recorded.split(/\r?\n/)) {
-      const name = path.basename(launcher);
-      if (path.isAbsolute(launcher) && names.includes(windows ? name.toLowerCase() : name)) {
-        candidates.add(path.resolve(launcher));
-      }
-    }
-    const searchPath = environment["PATH"] ?? environment["Path"] ?? "";
-    if (windows) {
-      for (const directory of searchPath.split(";")) {
-        if (path.isAbsolute(directory)) candidates.add(path.resolve(directory, legacyName));
-      }
-      return candidates;
-    }
-    const cwd = yield* HostProcess.WorkingDirectory;
-    for (const directory of searchPath.split(":")) {
-      // Like the shell, an empty entry of a nonempty PATH is the working directory.
-      if (directory.length === 0 && searchPath.length === 0) continue;
-      const candidate = path.join(directory || cwd, legacyName);
-      if (directory.length === 0) {
-        // The shell passes over a working-directory entry it cannot run and keeps searching.
-        const info = yield* fs.stat(candidate).pipe(Effect.option);
-        if (Option.isNone(info) || info.value.type !== "File" || (info.value.mode & 0o111) === 0) {
-          continue;
-        }
-        candidates.add(candidate);
-        break;
-      }
-      if (
-        yield* fs.exists(candidate).pipe(
-          Effect.catch((cause) =>
-            Effect.logWarning("Could not check a command on PATH", {
-              launchedAs: candidate,
-              cause,
-            }).pipe(Effect.as(false)),
-          ),
-        )
-      ) {
-        candidates.add(candidate);
-        break;
-      }
-    }
-    return candidates;
-  },
-);
-
+/** Moves every launcher of this home, whatever version it runs, to the version that just took over. */
 export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint_launchers")(
   function* (input: { readonly baseDir: string; readonly targetVersion: string }) {
     const path = yield* Path.Path;
     const platform = yield* HostProcess.Platform;
-    if (platform !== "win32" && platform !== "linux" && platform !== "darwin") return;
-    const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
-    const executable = pinnedRuntimePaths(
-      path,
-      input.baseDir,
-      input.targetVersion,
-      platform,
-    ).entryPath;
-    for (const launcher of yield* launcherCandidates(versionsDir)) {
-      yield* Effect.gen(function* () {
-        const target = yield* ownedLauncherTarget({ launcher, versionsDir });
-        if (target === undefined) return;
-        yield* writeLauncher({ launcher, executable, exclusive: false });
-        // An install from before the added names has only `t3`. A link to it is a person's alias.
-        if (
-          path.parse(launcher).name.toLowerCase() === "t3" &&
-          path.basename(path.dirname(path.dirname(target))) === "versions"
-        ) {
-          yield* addMissingLaunchers({ baseDir: input.baseDir, launcher, executable });
-        }
+    const target = pinnedRuntimePaths(path, input.baseDir, input.targetVersion, platform);
+    const launchers = yield* findLaunchers({ baseDir: input.baseDir });
+    for (const binDir of new Set(launchers.map((launcher) => path.dirname(launcher)))) {
+      yield* setUpCommands({
+        baseDir: input.baseDir,
+        binDir,
+        executable: target.entryPath,
       }).pipe(
         Effect.catchCause((cause) =>
           Cause.hasInterrupts(cause)
             ? Effect.interrupt
-            : Effect.logWarning("Could not move a command to the updated version", {
-                launchedAs: launcher,
+            : Effect.logWarning("Could not move the libraos command to the updated version", {
+                binDir,
                 cause,
               }),
         ),

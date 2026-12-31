@@ -341,7 +341,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect(installed.installedPath).toBe(path.join(home, ".local", "bin", "libraos-next"));
       expect(yield* fs.readFileString(earlierLauncher)).toContain(DesktopCliShim.MARKER);
       // Every name runs the same launcher, with the same T3 home baked in.
-      for (const name of ["libraos-next", "lnext", "agentd-next", "t3"]) {
+      for (const name of ["libraos-next", "libraos", "lnext", "agentd-next", "t3"]) {
         const each = path.join(home, ".local", "bin", name);
         expect(yield* fs.readLink(each)).toBe(launcher);
         expect(yield* fs.realPath(each)).toBe(yield* fs.realPath(launcher));
@@ -349,7 +349,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect(yield* fs.readFileString(launcher)).toContain(baseDir);
 
       yield* command.uninstall;
-      for (const name of ["libraos-next", "lnext", "agentd-next", "t3"]) {
+      for (const name of ["libraos-next", "libraos", "lnext", "agentd-next", "t3"]) {
         const each = path.join(home, ".local", "bin", name);
         expect(Option.isNone(yield* fs.readLink(each).pipe(Effect.option))).toBe(true);
       }
@@ -397,7 +397,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       yield* command.install;
       expect(registry.path).toBe(`${userPath};${launcherDir}`);
       const separator = launcherDir.includes("\\") ? "\\" : "/";
-      const windowsAliases = ["lnext.cmd", "t3.cmd", "agentd-next.cmd"].map(
+      const windowsAliases = ["libraos.cmd", "lnext.cmd", "t3.cmd", "agentd-next.cmd"].map(
         (name) => `${launcherDir}${separator}${name}`,
       );
       for (const windowsAlias of windowsAliases) {

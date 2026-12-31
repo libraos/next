@@ -139,9 +139,12 @@ it.effect.each([
       const client = yield* makeClient(host, "1.1.0").pipe(
         Effect.provideService(HostProcess.Platform, "linux"),
       );
-      const prepared = yield* Effect.forkChild(client.prepareTrial({ baseDir }), {
-        startImmediately: true,
-      });
+      const prepared = yield* client
+        .prepareTrial({ baseDir })
+        .pipe(
+          Effect.provideService(HostProcess.HomeDirectory, root),
+          Effect.forkChild({ startImmediately: true }),
+        );
       yield* Deferred.await(sentPrepared);
       // Nothing runs systemctl after "prepared", so the log is what ran before it.
       expect(yield* fs.readFileString(calls)).toContain(
@@ -341,7 +344,9 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
         yield* ServiceLauncherClient.repointLaunchers({ baseDir, targetVersion: "2.0.0" }).pipe(
           Effect.provideService(HostProcess.Environment, {}),
         );
-        const target = generatedWindowsShimTarget(yield* fs.readFileString(shim));
+        const target = generatedWindowsShimTarget(
+          yield* fs.readFileString(path.join(root, "libraos.cmd")),
+        );
         assert.isDefined(target);
         assert.equal(path.basename(path.dirname(target)), "2.0.0");
       }
@@ -349,44 +354,7 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
   );
 
   it.effect.each([{ platform: "linux" as const }, { platform: "win32" as const }])(
-    "moves every standalone command name on $platform",
-    ({ platform }) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-" });
-        const windows = platform === "win32";
-        const exe = (version: string) =>
-          path.join(root, ".t3/runtime/versions", version, windows ? "t3.exe" : "t3");
-        const script = (version: string) =>
-          windows ? `@echo off\r\n"${exe(version)}" %*` : posixLauncherScript(exe(version));
-        for (const version of ["1.0.0", "2.0.0"]) {
-          yield* fs.makeDirectory(path.dirname(exe(version)), { recursive: true });
-          yield* fs.writeFileString(exe(version), "", { mode: 0o755 });
-        }
-        const launchers = ["lnext", "libraos-next", "t3"].map((name) =>
-          path.join(root, "bin", windows ? `${name}.cmd` : name),
-        );
-        yield* fs.makeDirectory(path.join(root, "bin"));
-        for (const launcher of launchers) {
-          yield* fs.writeFileString(launcher, script("1.0.0"), { mode: 0o755 });
-        }
-        yield* fs.writeFileString(
-          path.join(root, ".t3/runtime/launchers"),
-          `${launchers.join("\n")}\n`,
-        );
-        yield* ServiceLauncherClient.repointLaunchers({
-          baseDir: path.join(root, ".t3"),
-          targetVersion: "2.0.0",
-        }).pipe(Effect.provideService(HostProcess.Environment, {}));
-        for (const launcher of launchers) {
-          assert.equal(yield* fs.readFileString(launcher), script("2.0.0"));
-        }
-      }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, platform)),
-  );
-
-  it.effect.each([{ platform: "linux" as const }, { platform: "win32" as const }])(
-    "adds missing names beside an older install's t3 and leaves a person's own on $platform",
+    "gives an older install with only t3 libraos and the links, but not a person's own, on $platform",
     ({ platform }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -417,11 +385,17 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
 
         assert.equal(yield* fs.readLink(file("lnext")), own);
         assert.equal(yield* fs.readFileString(own), script("1.0.0"));
-        assert.equal(yield* fs.readFileString(file("t3")), script("2.0.0"));
-        assert.equal(yield* fs.readFileString(file("libraos-next")), script("2.0.0"));
-        const recorded = yield* fs.readFileString(record);
-        assert.include(recorded, file("libraos-next"));
-        assert.notInclude(recorded, file("lnext"));
+        assert.equal(yield* fs.readFileString(file("libraos")), script("2.0.0"));
+        for (const name of ["libraos-next", "t3"]) {
+          assert.equal(
+            yield* windows ? fs.readFileString(file(name)) : fs.readLink(file(name)),
+            windows ? '@echo off\r\n"%~dp0libraos.cmd" %*' : "libraos",
+          );
+        }
+        assert.deepStrictEqual(
+          (yield* fs.readFileString(record)).split("\n").filter((line) => line !== ""),
+          [file("t3"), file("libraos")],
+        );
       }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, platform)),
   );
 
@@ -450,7 +424,11 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
         }),
       );
 
-      assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${exe("2.0.0")}" %*`);
+      assert.equal(
+        yield* fs.readFileString(path.join(path.dirname(shim), "libraos.cmd")),
+        `@echo off\r\n"${exe("2.0.0")}" %*`,
+      );
+      assert.equal(yield* fs.readFileString(shim), '@echo off\r\n"%~dp0libraos.cmd" %*');
     }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
   );
 

@@ -8,7 +8,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-/** The launcher install.sh, `lnext install`, and `lnext update` write; exec by absolute path. */
+/** The launcher install.sh, `libraos install`, and `libraos update` write; exec by absolute path. */
 const launcherScript = (executable: string) =>
   `#!/bin/sh\nexec '${executable.replaceAll("'", "'\\''")}' "$@"\n`;
 
@@ -72,9 +72,9 @@ async function installOver(input: {
 }
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh commands", () => {
-  const names = ["lnext", "libraos-next", "t3"];
+  const linkNames = ["lnext", "libraos-next", "t3"];
   const withRoot = async (run: (root: string, home: string, binDir: string) => Promise<void>) => {
-    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "lnext-install-"));
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "libraos-install-"));
     try {
       const binDir = NodePath.join(root, "bin");
       await NodeFSP.mkdir(binDir);
@@ -83,117 +83,121 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh com
       await NodeFSP.rm(root, { recursive: true, force: true });
     }
   };
-  const expectRuns = async (binDir: string, name: string, target: string) => {
-    const command = NodePath.join(binDir, name);
-    expect(await NodeFSP.readFile(command, "utf8")).toBe(
+  const expectManaged = async (binDir: string, target: string) => {
+    const launcher = NodePath.join(binDir, "libraos");
+    expect((await NodeFSP.lstat(launcher)).isFile()).toBe(true);
+    expect(await NodeFSP.readFile(launcher, "utf8")).toBe(
       launcherScript(NodePath.join(target, "t3")),
-    );
-    expect(NodeChildProcess.execFileSync(command, ["two words"], { encoding: "utf8" }).trim()).toBe(
-      "runtime 1.2.3 two words",
     );
   };
 
-  it.each(["fresh install", "upgrade from only t3"])(
-    "%s leaves three names for one executable",
+  it.each([
+    "a fresh install",
+    "an install that only had a managed t3",
+    "an install that only had a t3 link",
+  ])("%s ends with one managed launcher and three links to it", (kind) =>
+    withRoot(async (root, home, binDir) => {
+      const t3 = NodePath.join(binDir, "t3");
+      const older = NodePath.join(home, "runtime/versions/1.0.0/t3");
+      if (kind.endsWith("managed t3")) {
+        await NodeFSP.writeFile(t3, launcherScript(older), { mode: 0o755 });
+      } else if (kind.endsWith("t3 link")) await NodeFSP.symlink(older, t3);
+      const env = { HOME: root, PATH: `${binDir}:/usr/bin:/bin` };
+      const result = await installOver({ script: "install.sh", home, binDir, env });
+      expect(result.code, result.output).toBe(0);
+      expect((await NodeFSP.readdir(binDir)).toSorted()).toEqual(
+        ["libraos", ...linkNames].toSorted(),
+      );
+      await expectManaged(binDir, result.target);
+      for (const name of linkNames) {
+        expect(await NodeFSP.readlink(NodePath.join(binDir, name))).toBe("libraos");
+      }
+      for (const name of ["libraos", ...linkNames]) {
+        expect(
+          NodeChildProcess.execFileSync(NodePath.join(binDir, name), ["two words"], {
+            encoding: "utf8",
+          }).trim(),
+        ).toBe("runtime 1.2.3 two words");
+      }
+      expect(
+        (await NodeFSP.readFile(NodePath.join(home, "runtime/launchers"), "utf8")).trim(),
+      ).toBe(NodePath.join(binDir, "libraos"));
+      expect(result.output).toContain("Installed LibraOS Next 1.2.3");
+      // The calling shell may have cached another libraos, so a new one is named in full.
+      expect(result.output).toContain(`Run '${NodePath.join(binDir, "libraos")}' to use`);
+      expect(result.output).not.toContain("T3 Code");
+      expect(result.output).not.toContain("Skipped");
+
+      const again = await installOver({ script: "install.sh", home, binDir, env });
+      expect(again.code, again.output).toBe(0);
+      expect(again.output).toContain("Run libraos to use LibraOS Next here, or libraos up");
+      expect(again.output).not.toContain("Skipped");
+      expect((await NodeFSP.readdir(binDir)).length).toBe(4);
+    }),
+  );
+
+  it("leaves a person's own names alone, whatever they run, and names them", () =>
+    withRoot(async (root, home, binDir) => {
+      const env = { HOME: root, PATH: `${binDir}:/usr/bin:/bin` };
+      const file = (name: string) => NodePath.join(binDir, name);
+      const older = NodePath.join(home, "runtime/versions/1.0.0/t3");
+      const wrapper = NodePath.join(root, "my-next");
+      await NodeFSP.writeFile(wrapper, launcherScript(older), { mode: 0o755 });
+      await NodeFSP.symlink(older, file("lnext"));
+      await NodeFSP.writeFile(file("libraos-next"), launcherScript(older), { mode: 0o755 });
+      await NodeFSP.symlink(wrapper, file("t3"));
+      const result = await installOver({ script: "install.sh", home, binDir, env });
+      expect(result.code, result.output).toBe(0);
+      for (const name of linkNames) {
+        expect(result.output).toContain(`Skipped ${name}: another ${name} is already at`);
+      }
+      expect(await NodeFSP.readlink(file("lnext"))).toBe(older);
+      expect(await NodeFSP.readFile(file("libraos-next"), "utf8")).toBe(launcherScript(older));
+      expect(await NodeFSP.readlink(file("t3"))).toBe(wrapper);
+      expect(await NodeFSP.readFile(wrapper, "utf8")).toBe(launcherScript(older));
+      await expectManaged(binDir, result.target);
+    }));
+
+  it.each(["a program", "a link into this home", "an edited launcher"])(
+    "stops when libraos is already %s",
     (kind) =>
-      withRoot(async (root, home, binDir) => {
-        if (kind !== "fresh install") {
-          await NodeFSP.writeFile(
-            NodePath.join(binDir, "t3"),
-            launcherScript(NodePath.join(home, "runtime/versions/1.0.0/t3")),
-            { mode: 0o755 },
-          );
-        }
-        const env = { HOME: root, PATH: `${binDir}:/usr/bin:/bin` };
-        const result = await installOver({ script: "install.sh", home, binDir, env });
-        expect(result.code, result.output).toBe(0);
-        expect((await NodeFSP.readdir(binDir)).toSorted()).toEqual(names.toSorted());
-        for (const name of names) await expectRuns(binDir, name, result.target);
-        const recorded = await NodeFSP.readFile(NodePath.join(home, "runtime/launchers"), "utf8");
-        expect(recorded.trim().split("\n")).toEqual(
-          names.map((name) => NodePath.join(binDir, name)),
-        );
-        expect(result.output).toContain("Installed LibraOS Next 1.2.3");
-        expect(result.output).toContain("Run lnext to use LibraOS Next here, or lnext up");
-        expect(result.output).not.toContain("T3 Code");
-        expect(result.output).not.toContain("Skipped");
+      withRoot(async (_root, home, binDir) => {
+        const launcher = NodePath.join(binDir, "libraos");
+        const older = NodePath.join(home, "runtime/versions/1.0.0/t3");
+        const t3 = NodePath.join(binDir, "t3");
+        await NodeFSP.writeFile(t3, launcherScript(older), { mode: 0o755 });
+        const contents = kind === "a program" ? "mine\n" : `${launcherScript(older)}# mine\n`;
+        if (kind === "a link into this home") await NodeFSP.symlink(older, launcher);
+        else await NodeFSP.writeFile(launcher, contents);
+        const result = await installOver({ script: "install.sh", home, binDir });
+        expect(result.code).not.toBe(0);
+        expect(result.output).toContain(`another libraos is already at ${launcher}`);
+        expect(result.output).not.toContain("Installed");
+        if (kind === "a link into this home") {
+          expect(await NodeFSP.readlink(launcher)).toBe(older);
+        } else expect(await NodeFSP.readFile(launcher, "utf8")).toBe(contents);
+        expect(await NodeFSP.readFile(t3, "utf8")).toBe(launcherScript(older));
+        expect((await NodeFSP.readdir(binDir)).toSorted()).toEqual(["libraos", "t3"]);
       }),
   );
 
-  it("leaves names it did not write, names them, and suggests one that works", () =>
-    withRoot(async (root, home, binDir) => {
-      const env = { HOME: root, PATH: `${binDir}:/usr/bin:/bin` };
-      const lnext = NodePath.join(binDir, "lnext");
-      const longName = NodePath.join(binDir, "libraos-next");
-      await NodeFSP.writeFile(lnext, "#!/bin/sh\necho mine\n", { mode: 0o755 });
-      await NodeFSP.symlink("/opt/elsewhere/t3", longName);
-      const partial = await installOver({ script: "install.sh", home, binDir, env });
-      expect(partial.code, partial.output).toBe(0);
-      expect(partial.output).toContain(`another lnext is already at ${lnext}`);
-      expect(partial.output).toContain(`another libraos-next is already at ${longName}`);
-      expect(partial.output).toContain("Run t3 to use LibraOS Next here");
-      expect(await NodeFSP.readFile(lnext, "utf8")).toBe("#!/bin/sh\necho mine\n");
-      expect(await NodeFSP.readlink(longName)).toBe("/opt/elsewhere/t3");
-      await expectRuns(binDir, "t3", partial.target);
-
-      // With no name left to set up, the install fails.
-      await NodeFSP.writeFile(NodePath.join(binDir, "t3"), "mine\n");
-      const none = await installOver({ script: "install.sh", home, binDir, env });
-      expect(none.code).not.toBe(0);
-      expect(none.output).toContain(`no command was set up in ${binDir}`);
-      expect(none.output).not.toContain("Installed");
-    }));
-
-  it("leaves a person's own names alone even when they run this home's version", () =>
-    withRoot(async (root, home, binDir) => {
-      const env = { HOME: root, PATH: `${binDir}:/usr/bin:/bin` };
-      const lnext = NodePath.join(binDir, "lnext");
-      const longName = NodePath.join(binDir, "libraos-next");
-      const older = NodePath.join(home, "runtime/versions/1.0.0/t3");
-      await NodeFSP.symlink(older, lnext);
-      await NodeFSP.writeFile(longName, launcherScript(older), { mode: 0o755 });
-      const result = await installOver({ script: "install.sh", home, binDir, env });
-      expect(result.code, result.output).toBe(0);
-      expect(result.output).toContain("Skipped lnext");
-      expect(result.output).toContain("Skipped libraos-next");
-      expect(await NodeFSP.readlink(lnext)).toBe(older);
-      expect(await NodeFSP.readFile(longName, "utf8")).toBe(launcherScript(older));
-      await expectRuns(binDir, "t3", result.target);
-    }));
-
-  it("says what it set up when it stops partway, and writes no name it cannot record", () =>
-    withRoot(async (root, home, binDir) => {
-      const tools = NodePath.join(root, "tools");
-      const env = { HOME: root, PATH: `${tools}:${binDir}:/usr/bin:/bin` };
+  it("starts a new record line after a cut-short one, and changes nothing it cannot record", () =>
+    withRoot(async (_root, home, binDir) => {
       const record = NodePath.join(home, "runtime/launchers");
       await NodeFSP.mkdir(record, { recursive: true });
-      const unrecorded = await installOver({ script: "install.sh", home, binDir, env });
+      const unrecorded = await installOver({ script: "install.sh", home, binDir });
       expect(unrecorded.code).not.toBe(0);
-      expect(unrecorded.output).toContain("No command was changed.");
-      expect(unrecorded.output).toContain("run this again");
+      expect(unrecorded.output).toContain("no command was changed");
       expect(await NodeFSP.readdir(binDir)).toEqual([]);
 
       await NodeFSP.rmdir(record);
-      await NodeFSP.writeFile(NodePath.join(binDir, "t3"), "mine\n");
-      await NodeFSP.mkdir(tools);
-      const ln = NodePath.join(tools, "ln");
-      await NodeFSP.writeFile(
-        ln,
-        '#!/bin/sh\ncase "$2" in */libraos-next) exit 1 ;; esac\nexec /bin/ln "$@"\n',
-        { mode: 0o755 },
-      );
-      const partial = await installOver({ script: "install.sh", home, binDir, env });
-      expect(partial.code).not.toBe(0);
-      expect(partial.output).toContain(`Set up in ${binDir}: lnext\n`);
-      expect(partial.output).toContain("Skipped t3");
-      expect(partial.output).toContain("run this again");
-      expect(partial.output).not.toContain("Installed");
-      expect((await NodeFSP.readdir(binDir)).toSorted()).toEqual(["lnext", "t3"]);
-
-      await NodeFSP.unlink(ln);
-      const retried = await installOver({ script: "install.sh", home, binDir, env });
-      expect(retried.code, retried.output).toBe(0);
-      await expectRuns(binDir, "libraos-next", retried.target);
+      await NodeFSP.writeFile(record, "/opt/cut-sho");
+      const result = await installOver({ script: "install.sh", home, binDir });
+      expect(result.code, result.output).toBe(0);
+      expect((await NodeFSP.readFile(record, "utf8")).split("\n").filter(Boolean)).toEqual([
+        "/opt/cut-sho",
+        NodePath.join(binDir, "libraos"),
+      ]);
     }));
 
   it("says LibraOS Next, never T3 Code, in a terminal", () =>
@@ -223,16 +227,17 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh com
       expect(status, stdout).toBe(0);
       expect(stdout).toContain("CLI installer");
       expect(stdout).toContain("Installed LibraOS Next 1.2.3");
-      expect(stdout).toContain("open a new terminal and run lnext");
+      expect(stdout).toContain("open a new terminal and run libraos");
       expect(stdout).not.toContain("T3 Code");
     }));
 
-  it("replaces only this home's own launchers and prints a PATH command", async () => {
+  it("turns only this home's own t3 into a link and prints a PATH command", async () => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-link-"));
     try {
       const home = NodePath.join(root, "home");
       const binDir = NodePath.join(root, "bin");
       const link = NodePath.join(binDir, "t3");
+      const launcher = NodePath.join(binDir, "libraos");
       await NodeFSP.mkdir(binDir, { recursive: true });
 
       await NodeFSP.writeFile(link, "#!/bin/sh\necho mine\n");
@@ -278,7 +283,8 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh com
         env: { HOME: root, SHELL: "/bin/zsh", PATH: "/usr/bin:/bin" },
       });
       expect(upgrade.code, upgrade.output).toBe(0);
-      expect(await NodeFSP.readFile(link, "utf8")).toBe(
+      expect(await NodeFSP.readlink(link)).toBe("libraos");
+      expect(await NodeFSP.readFile(launcher, "utf8")).toBe(
         launcherScript(NodePath.join(root, "alias/runtime/versions/1.2.3/t3")),
       );
       expect(upgrade.output).toContain(
@@ -303,7 +309,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh com
         env: { HOME: root, PATH: `${binDir}/:/usr/bin:/bin` },
       });
       expect(slashed.code, slashed.output).toBe(0);
-      expect(slashed.output).toContain("Run lnext to use LibraOS Next here");
+      expect(slashed.output).toContain("Run libraos to use LibraOS Next here");
 
       // A relative folder is made absolute, so the PATH command never follows the working directory.
       const relative = await installOver({
@@ -317,6 +323,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh com
       expect(relative.output).toContain(`'export PATH="$PATH:$HOME/bin"'`);
 
       // A launcher script someone edited is theirs now.
+      await NodeFSP.rm(link);
       const edited = `${launcherScript(NodePath.join(home, "runtime/versions/1.2.3/t3"))}# mine\n`;
       await NodeFSP.writeFile(link, edited);
       const overEdited = await installOver({ script: "install.sh", home, binDir });
@@ -331,7 +338,8 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh com
         binDir: `${binDir}/`,
       });
       expect(overDesktop.code, overDesktop.output).toBe(0);
-      expect(await NodeFSP.readFile(link, "utf8")).toBe(
+      expect(await NodeFSP.readlink(link)).toBe("libraos");
+      expect(await NodeFSP.readFile(launcher, "utf8")).toBe(
         launcherScript(NodePath.join(home, "runtime/versions/1.2.3/t3")),
       );
     } finally {
@@ -341,8 +349,10 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh com
 });
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 commands", () => {
-  it("leaves a person's own names alone and writes no name it cannot record", async () => {
-    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "lnext-install-ps1-"));
+  const linkShim = '@echo off\r\n"%~dp0libraos.cmd" %*';
+
+  it("leaves a person's own names alone and changes nothing it cannot record", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "libraos-install-ps1-"));
     try {
       const home = NodePath.join(root, "home");
       const binDir = NodePath.join(root, "bin");
@@ -351,10 +361,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 co
       await NodeFSP.mkdir(record, { recursive: true });
       const unrecorded = await installOver({ script: "install.ps1", home, binDir });
       expect(unrecorded.code).not.toBe(0);
-      expect(unrecorded.output).toContain("No command was changed.");
+      expect(unrecorded.output).toContain("no command was changed");
       expect(await NodeFSP.readdir(binDir)).toEqual([]);
 
       await NodeFSP.rmdir(record);
+      await NodeFSP.writeFile(record, "C:\\cut-sho");
       const own = `@echo off\r\n"${NodePath.join(home, "runtime", "versions", "1.0.0", "t3.exe")}" %*`;
       const target = NodePath.join(root, "own.cmd");
       await NodeFSP.writeFile(target, own);
@@ -366,6 +377,18 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 co
       expect(result.output).toContain("Skipped libraos-next");
       expect(await NodeFSP.readFile(target, "utf8")).toBe(own);
       expect(await NodeFSP.readFile(NodePath.join(binDir, "libraos-next.cmd"), "utf8")).toBe(own);
+      expect(await NodeFSP.readFile(NodePath.join(binDir, "t3.cmd"), "utf8")).toBe(linkShim);
+      expect((await NodeFSP.readFile(record, "utf8")).split(/\r?\n/).filter(Boolean)).toEqual([
+        "C:\\cut-sho",
+        NodePath.join(binDir, "libraos.cmd"),
+      ]);
+
+      const launcher = NodePath.join(binDir, "libraos.cmd");
+      await NodeFSP.writeFile(launcher, "mine");
+      const taken = await installOver({ script: "install.ps1", home, binDir });
+      expect(taken.code).not.toBe(0);
+      expect(taken.output).toContain("another libraos is already at");
+      expect(await NodeFSP.readFile(launcher, "utf8")).toBe("mine");
     } finally {
       await NodeFSP.rm(root, { recursive: true, force: true });
     }
@@ -384,10 +407,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 co
       await NodeFSP.writeFile(shim, desktopShim);
       const foreign = await installOver({ script: "install.ps1", home, binDir });
       expect(foreign.output).toContain("Skipped t3");
+      const launcher = NodePath.join(binDir, "libraos.cmd");
+      const managed = `@echo off\r\n"${NodePath.join(foreign.target, "t3.exe")}" %*`;
+      expect(await NodeFSP.readFile(launcher, "utf8")).toBe(managed);
       for (const name of ["lnext.cmd", "libraos-next.cmd"]) {
-        expect(await NodeFSP.readFile(NodePath.join(binDir, name), "utf8")).toBe(
-          `@echo off\r\n"${NodePath.join(foreign.target, "t3.exe")}" %*`,
-        );
+        expect(await NodeFSP.readFile(NodePath.join(binDir, name), "utf8")).toBe(linkShim);
       }
       expect(await NodeFSP.readFile(shim, "utf8")).toBe(desktopShim);
 
@@ -408,17 +432,16 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 co
       await NodeFSP.writeFile(shim, `@echo off\r\n"${older}" %*`, "utf8");
       const upgrade = await installOver({ script: "install.ps1", home, binDir });
       expect(upgrade.code, upgrade.output).toBe(0);
-      expect(await NodeFSP.readFile(shim, "utf8")).toContain(
-        NodePath.join(upgrade.target, "t3.exe"),
-      );
+      expect(await NodeFSP.readFile(shim, "utf8")).toBe(linkShim);
+      expect(await NodeFSP.readFile(launcher, "utf8")).toBe(managed);
 
       const again = await installOver({ script: "install.ps1", home, binDir });
       expect(again.code, again.output).toBe(0);
 
-      // Another lnext first on PATH still runs, so the installer names this one in full.
+      // Another libraos first on PATH still runs, so the installer names this one in full.
       const otherBin = NodePath.join(root, "other");
       await NodeFSP.mkdir(otherBin);
-      await NodeFSP.writeFile(NodePath.join(otherBin, "lnext.cmd"), "@echo off\r\n");
+      await NodeFSP.writeFile(NodePath.join(otherBin, "libraos.cmd"), "@echo off\r\n");
       // Windows spells it Path; a second PATH key would be ambiguous.
       const pathKey =
         Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
@@ -430,7 +453,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 co
       });
       expect(shadowed.code, shadowed.output).toBe(0);
       expect(shadowed.output).toContain(
-        `Another lnext at ${NodePath.join(otherBin, "lnext.cmd")} runs first`,
+        `Another libraos at ${NodePath.join(otherBin, "libraos.cmd")} runs first`,
       );
 
       // Its own folder on PATH with a trailing separator is already on PATH.
@@ -566,7 +589,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer arch
             expect(
               await NodeFSP.readFile(NodePath.join(versions, version, ".install-complete"), "utf8"),
             ).toBe("1.2.3\n");
-            for (const name of ["lnext", "libraos-next", "t3"]) {
+            for (const name of ["libraos", "lnext", "libraos-next", "t3"]) {
               expect(
                 NodeChildProcess.execFileSync(NodePath.join(root, "bin", name), ["--version"], {
                   encoding: "utf8",

@@ -28,20 +28,13 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import {
   ensurePinnedRuntimeInstalled,
-  findPosixLaunchers,
-  generatedWindowsShimTarget,
-  launcherOwnsVersionsDir,
-  mayOwnLauncher,
+  findLaunchers,
   isUnpublishedRelease,
   pinnedRuntimePaths,
   PinnedRuntimePreflightBlockedError,
-  pinnedRuntimeVersionsDir,
   prunePinnedRuntimes,
-  recordPinnedRuntimeLauncher,
   resolveLauncherPath,
-  standaloneLauncherNames,
-  windowsShimTarget,
-  writeLauncher,
+  setUpCommands,
 } from "../cloud/pinnedRuntime.ts";
 import {
   compareExactServiceVersions,
@@ -54,13 +47,8 @@ import { managedUpdateMirror, managedUpdateRefusal } from "../policy/managedUpda
 import * as ProcessRunner from "../processRunner.ts";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
-import {
-  installLaunchers,
-  reportSkippedLaunchers,
-  runnableCommand,
-  runnablePath,
-} from "./install.ts";
-import { followLauncherSymlinks } from "./invocation.ts";
+import { reportSkippedCommands, runnableCommand, runnablePath } from "./install.ts";
+import { followLauncherSymlinks, hostShellWord } from "./invocation.ts";
 import { createUpdateProgress } from "./updateProgress.ts";
 import * as CliService from "./service.ts";
 
@@ -116,184 +104,47 @@ export const resolveMirrorVersion = Effect.fn("cli.update.resolve_mirror")(funct
 });
 
 /**
- * Only a launcher that already points into this home's `runtime/versions` tree is touched; a
- * plain copy of the executable, or a launcher for some other install, is left alone. It is
- * recorded before any moves, so prune never meets a repointed launcher it does not know about.
+ * Moves the launchers of this home that run `launchedAs` to `targetEntryPath`, each with the links
+ * beside it, so an install that has only `t3` gains `libraos`. A plain copy of the executable, or a
+ * launcher for some other install, is left alone. The one the user most likely ran comes first.
  */
 export const repointLauncher = Effect.fn("cli.update.repoint_launcher")(function* (input: {
   readonly launchedAs: string | undefined;
   readonly baseDir: string;
   readonly targetEntryPath: string;
 }) {
-  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const platform = yield* HostProcess.Platform;
-  if (input.launchedAs === undefined) return Option.none<string>();
-  const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
-  const remember = (launcher: string) =>
-    recordPinnedRuntimeLauncher({ baseDir: input.baseDir, launcher }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new CliUpdateError({ reason: `Could not record the launcher at ${launcher}.`, cause }),
-      ),
-    );
-  const move = Effect.fn("cli.update.move_launchers")(function* (launchers: ReadonlyArray<string>) {
-    yield* Effect.forEach(launchers, remember, { discard: true });
-    const moved: Array<string> = [];
-    for (const launcher of launchers) {
-      yield* writeLauncher({
-        launcher,
-        executable: input.targetEntryPath,
-        exclusive: false,
-      }).pipe(
-        Effect.mapError(
-          (cause) =>
-            new CliUpdateError({
-              reason: [
-                `Could not repoint the launcher at ${launcher}.`,
-                ...(moved.length === 0 ? [] : [`Already on the new version: ${moved.join(", ")}.`]),
-                "Fix that file or its folder, then run the update again.",
-              ].join(" "),
-              cause,
-            }),
-        ),
-      );
-      moved.push(launcher);
-    }
-    return Option.fromNullishOr(moved[0]);
-  });
-
-  if (platform === "win32") {
-    // A shim written through the physical home still belongs to a home named through a junction.
-    const realVersionsDir = yield* fs
-      .realPath(versionsDir)
-      .pipe(Effect.orElseSucceed(() => versionsDir));
-    // So does a shim written through a junction to this home.
-    const ownsTarget = (candidate: string) =>
-      launcherOwnsVersionsDir(path, versionsDir, candidate) ||
-      launcherOwnsVersionsDir(path, realVersionsDir, candidate)
-        ? Effect.succeed(true)
-        : fs.realPath(candidate).pipe(
-            Effect.map((real) => launcherOwnsVersionsDir(path, realVersionsDir, real)),
-            Effect.orElseSucceed(() => false),
-          );
-    const owned: Array<string> = [];
-    for (const shimPath of yield* findWindowsShims(input.launchedAs, versionsDir)) {
-      const current = yield* fs.readFileString(shimPath).pipe(Effect.option);
-      // Only a shim exactly as written; an edited one is the user's own wrapper.
-      const quoted = Option.isSome(current) ? generatedWindowsShimTarget(current.value) : undefined;
-      if (quoted === undefined || !(yield* ownsTarget(quoted))) continue;
-      owned.push(shimPath);
-    }
-    return yield* move(owned);
-  }
-
-  // Keep outer aliases intact. A legacy launcher is the link that points into runtime/versions.
+  if (input.launchedAs === undefined) return [];
+  // A person's alias may be the only way to an old `t3` link that was never recorded.
   const legacy = yield* followLauncherSymlinks(input.launchedAs);
-  const launchers = yield* findPosixLaunchers({
+  const launchers = yield* findLaunchers({
+    baseDir: input.baseDir,
     launchedAs: legacy?.launcher ?? input.launchedAs,
-    versionsDir,
+    runBy: input.launchedAs,
   });
-  return yield* move(launchers);
+  return yield* Effect.forEach(
+    new Set(launchers.map((launcher) => path.dirname(launcher))),
+    (binDir) =>
+      setUpCommands({
+        baseDir: input.baseDir,
+        binDir,
+        executable: input.targetEntryPath,
+      }).pipe(
+        Effect.mapError((error) => new CliUpdateError({ reason: error.message, cause: error })),
+      ),
+  );
 });
 
-/**
- * {@link repointLauncher}, then every standalone command name beside the launcher it moved, so an
- * install that has only `t3` gains `lnext`. Returns what to type to run it, or none when no
- * launcher of this home was found.
- */
-export const updateLaunchers = Effect.fn("cli.update.launchers")(function* (
+/** {@link repointLauncher}, naming what it skipped. Returns what to type to run the result, if anything. */
+const updateLaunchers = Effect.fn("cli.update.launchers")(function* (
   input: Parameters<typeof repointLauncher>[0],
 ) {
-  const path = yield* Path.Path;
-  const repointed = yield* repointLauncher(input);
-  if (Option.isNone(repointed)) return Option.none<string>();
-  const platform = yield* HostProcess.Platform;
-  const windows = platform === "win32";
-  const file = path.basename(repointed.value);
-  // A launcher under the user's own name says nothing about where our names belong.
-  if (!standaloneLauncherNames(platform).includes(windows ? file.toLowerCase() : file)) {
-    return Option.some(
-      yield* runnableCommand({ command: path.parse(file).name, link: repointed.value }),
-    );
-  }
-  const own = yield* runnableCommand({ command: path.parse(file).name, link: repointed.value });
-  const { installed, skipped } = yield* installLaunchers({
-    binDir: path.dirname(repointed.value),
-    executable: input.targetEntryPath,
-    versionsDir: pinnedRuntimeVersionsDir(path, input.baseDir),
-  }).pipe(
-    // The launcher already runs the new version, so a missing extra name does not fail the update.
-    Effect.catch((error) =>
-      Console.error(
-        `Warning: ${error.message} Then run \`${own} install\` to add the missing names.`,
-      ).pipe(Effect.as({ installed: [], skipped: [] })),
-    ),
-  );
-  yield* reportSkippedLaunchers(skipped);
-  return Option.some(installed[0] === undefined ? own : yield* runnableCommand(installed[0]));
+  const setups = yield* repointLauncher(input);
+  yield* reportSkippedCommands(setups.flatMap((setup) => setup.skipped));
+  return setups[0] === undefined
+    ? Option.none<string>()
+    : Option.some(yield* runnableCommand(setups[0]));
 });
-
-/** Windows executables see their own path, so locate the installer shims by matching their target. */
-const findWindowsShims = Effect.fn("cli.update.find_windows_shims")(function* (
-  executablePath: string,
-  versionsDir?: string,
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const environment = yield* HostProcess.Environment;
-  const names = standaloneLauncherNames("win32");
-  const candidates = [
-    ...(environment["T3CODE_INSTALL_BIN_DIR"] ? [environment["T3CODE_INSTALL_BIN_DIR"]] : []),
-    ...(environment["PATH"] ?? environment["Path"] ?? "").split(";"),
-  ]
-    .filter((entry) => entry.trim().length > 0)
-    .flatMap((directory) =>
-      names.map((name) => ({
-        shimPath: path.join(directory, name),
-        parseTarget: windowsShimTarget,
-      })),
-    );
-  if (versionsDir !== undefined) {
-    const recorded = yield* fs
-      .readFileString(path.join(path.dirname(versionsDir), "launchers"))
-      .pipe(Effect.orElseSucceed(() => ""));
-    for (const shimPath of recorded.split(/\r?\n/)) {
-      if (path.isAbsolute(shimPath) && names.includes(path.basename(shimPath).toLowerCase())) {
-        candidates.push({ shimPath, parseTarget: generatedWindowsShimTarget });
-      }
-    }
-  }
-  const shims: Array<string> = [];
-  const seen = new Set<string>();
-  for (const { shimPath, parseTarget } of candidates) {
-    const key = path.resolve(shimPath).toLowerCase();
-    if (seen.has(key)) continue;
-    if (
-      !(yield* mayOwnLauncher({
-        launcher: shimPath,
-        versionsDir: versionsDir ?? path.dirname(path.dirname(executablePath)),
-      }))
-    ) {
-      continue;
-    }
-    const contents = yield* fs.readFileString(shimPath).pipe(Effect.option);
-    if (Option.isNone(contents)) continue;
-    const target = parseTarget(contents.value);
-    if (
-      target !== undefined &&
-      path.resolve(target).toLowerCase() === path.resolve(executablePath).toLowerCase()
-    ) {
-      seen.add(key);
-      shims.push(shimPath);
-    }
-  }
-  return shims;
-});
-
-/** The first of {@link findWindowsShims}: the shim a user most likely ran. */
-export const findWindowsShim = (executablePath: string, versionsDir?: string) =>
-  findWindowsShims(executablePath, versionsDir).pipe(Effect.map((shims) => shims[0]));
 
 const updateFlags = {
   ...projectLocationFlags,
@@ -328,7 +179,7 @@ export const updateCommand = Command.make("update", {
   version: versionArgument,
 }).pipe(
   Command.withDescription(
-    "Download a newer lnext and switch this machine to it, including the background service when one is installed.",
+    "Download a newer LibraOS Next and switch this machine to it, including the background service when one is installed.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -496,7 +347,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
 
   const launchedAs = (yield* HostProcess.IsExecutable) ? yield* resolveLauncherPath : undefined;
   if (executableCurrent && serviceCurrent) {
-    // An older version's update moved only `t3` here; the other names are still missing.
+    // An update by a version from before `libraos` moved only `t3` here.
     const command = yield* updateLaunchers({
       launchedAs,
       baseDir: input.baseDir,
@@ -586,7 +437,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
                 ? error
                 : new PinnedRuntimePreflightBlockedError({
                     version: targetVersion,
-                    reason: `LibraOS Next ${targetVersion} could not confirm it supports this database (its check exited with code ${error.exitCode}), so lnext did not switch to it.`,
+                    reason: `LibraOS Next ${targetVersion} could not confirm it supports this database (its check exited with code ${error.exitCode}), so libraos did not switch to it.`,
                   }),
             ),
         }),
@@ -677,7 +528,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
           ? `the version before ${serviceVersion}`
           : serviceVersion;
     yield* Console.log(
-      `  Background service still running ${running}. Run \`${runnable} service restart\` when you are ready to switch it to ${targetVersion}.`,
+      `  Background service still running ${running}. Run \`${runnable} service restart --base-dir ${hostShellWord(platform, input.baseDir)}\` when you are ready to switch it to ${targetVersion}.`,
     );
   } else if (status.installed && status.installedBaseDir === undefined) {
     yield* Console.log(

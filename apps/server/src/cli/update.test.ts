@@ -10,7 +10,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Command from "effect/cli/Command";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 import * as HttpClient from "effect/http/HttpClient";
@@ -29,8 +28,7 @@ import {
 import packageJson from "../../package.json" with { type: "json" };
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { servicePreflightCommand } from "./servicePreflight.ts";
-import { repointLauncher, resolveMirrorVersion, runUpdate, updateLaunchers } from "./update.ts";
+import { repointLauncher, resolveMirrorVersion, runUpdate } from "./update.ts";
 
 // lsof listing one process, so prune sees a process list in which no runtime is running.
 const unrelatedLsof = ProcessRunner.ProcessRunner.of({
@@ -148,7 +146,7 @@ it.effect("reads the newest version from the update feed file a mirror publishes
   }),
 );
 
-it.layer(NodeServices.layer)("lnext update under a managed policy", (it) => {
+it.layer(NodeServices.layer)("libraos update under a managed policy", (it) => {
   const runWithPolicy = (
     updates: ManagedUpdatesPolicy,
     input: { readonly channel?: "stable" | "nightly"; readonly requestedVersion?: string } = {},
@@ -236,7 +234,7 @@ it.layer(NodeServices.layer)("lnext update under a managed policy", (it) => {
   );
 });
 
-it.layer(NodeServices.layer)("lnext update launcher", (it) => {
+it.layer(NodeServices.layer)("libraos update launcher", (it) => {
   it.effect.each([
     { via: "the physical T3 home", symlinked: false },
     { via: "a symlink to the T3 home", symlinked: true },
@@ -262,7 +260,8 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
       yield* fs.symlink(oldExe, launcher);
       const command = throughAlias ? path.join(root, "t3") : launcher;
       if (throughAlias) yield* fs.symlink("bin/t3", command);
-      const script = path.join(root, "bin/t3-script");
+      const script = path.join(root, "script-bin/t3");
+      yield* fs.makeDirectory(path.dirname(script));
       yield* fs.writeFileString(script, posixLauncherScript(oldExe), { mode: 0o755 });
       yield* fs.writeFileString(path.join(home, "runtime/launchers"), `${script}\n`);
 
@@ -272,9 +271,10 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
         targetEntryPath: newExe,
       });
 
-      assert.deepStrictEqual(Option.getOrUndefined(repointed), launcher);
+      assert.equal(repointed[0]?.launcher, path.join(root, "bin/libraos"));
       if (throughAlias) assert.equal(yield* fs.readLink(command), "bin/t3");
       for (const file of [launcher, script]) {
+        assert.equal(yield* fs.readLink(file), "libraos");
         assert.equal(yield* fs.readFileString(file), posixLauncherScript(newExe));
       }
       // Replaced, not written through.
@@ -283,7 +283,7 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
   );
 
   it.effect.each([{ platform: "linux" as const }, { platform: "win32" as const }])(
-    "adds the missing names beside a t3 launcher on $platform, never over another command",
+    "gives an install with only t3 libraos and the links on $platform, then rewrites only libraos",
     ({ platform }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -303,42 +303,67 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
         yield* fs.makeDirectory(path.join(root, "bin"));
         yield* fs.writeFileString(file("t3"), script("1.0.0"), { mode: 0o755 });
         const update = (from: string, to: string) =>
-          updateLaunchers({
-            launchedAs: entry(from),
-            baseDir,
-            targetEntryPath: entry(to),
-          }).pipe(
+          repointLauncher({ launchedAs: entry(from), baseDir, targetEntryPath: entry(to) }).pipe(
             Effect.provideService(HostProcess.Environment, { PATH: path.join(root, "bin") }),
-            Effect.map(Option.getOrUndefined),
+            Effect.map((setups) => setups.flatMap(({ skipped }) => skipped)),
           );
+        const linkText = (name: string) =>
+          windows ? fs.readFileString(file(name)) : fs.readLink(file(name));
+        const link = windows ? '@echo off\r\n"%~dp0libraos.cmd" %*' : "libraos";
 
-        assert.equal(yield* update("1.0.0", "2.0.0"), "lnext");
+        assert.deepStrictEqual(yield* update("1.0.0", "2.0.0"), []);
+        assert.equal(yield* fs.readFileString(file("libraos")), script("2.0.0"));
         for (const name of ["lnext", "libraos-next", "t3"]) {
-          assert.equal(yield* fs.readFileString(file(name)), script("2.0.0"));
+          assert.equal(yield* linkText(name), link);
         }
 
-        yield* fs.writeFileString(file("lnext"), "mine\n", { mode: 0o755 });
-        assert.equal(yield* update("2.0.0", "3.0.0"), "libraos-next");
-        assert.equal(yield* fs.readFileString(file("lnext")), "mine\n");
-        for (const name of ["libraos-next", "t3"]) {
-          assert.equal(yield* fs.readFileString(file(name)), script("3.0.0"));
-        }
-        assert.include(
-          (yield* TestConsole.logLines).join("\n"),
-          `another lnext is already at ${file("lnext")}`,
+        // A person's own names stay, even one that runs this home.
+        yield* fs.remove(file("lnext"));
+        yield* fs.symlink(entry("2.0.0"), file("lnext"));
+        yield* fs.remove(file("t3"));
+        yield* fs.writeFileString(file("t3"), "mine\n", { mode: 0o755 });
+        assert.deepStrictEqual(
+          (yield* update("2.0.0", "3.0.0")).map(({ command }) => command),
+          ["lnext", "t3"],
         );
-      }).pipe(
-        Effect.scoped,
-        Effect.provide(Layer.fresh(TestConsole.layer)),
-        Effect.provideService(HostProcess.Platform, platform),
-      ),
+        assert.equal(yield* fs.readLink(file("lnext")), entry("2.0.0"));
+        assert.equal(yield* fs.readFileString(entry("2.0.0")), "");
+        assert.equal(yield* fs.readFileString(file("t3")), "mine\n");
+        assert.equal(yield* linkText("libraos-next"), link);
+        assert.equal(yield* fs.readFileString(file("libraos")), script("3.0.0"));
+      }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, platform)),
+  );
+
+  it.effect("stops when another libraos is beside the t3 it would move", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const entry = (version: string) => path.join(root, "home/runtime/versions", version, "t3");
+      const bin = path.join(root, "bin");
+      yield* fs.makeDirectory(bin);
+      yield* fs.makeDirectory(path.dirname(entry("1.0.0")), { recursive: true });
+      yield* fs.writeFileString(entry("1.0.0"), "", { mode: 0o755 });
+      const t3 = path.join(bin, "t3");
+      yield* fs.writeFileString(t3, posixLauncherScript(entry("1.0.0")), { mode: 0o755 });
+      yield* fs.writeFileString(path.join(bin, "libraos"), "mine\n");
+      const error = yield* repointLauncher({
+        launchedAs: entry("1.0.0"),
+        baseDir: path.join(root, "home"),
+        targetEntryPath: entry("2.0.0"),
+      }).pipe(Effect.provideService(HostProcess.Environment, { PATH: bin }), Effect.flip);
+      assert.include(error.message, `Another libraos is already at ${path.join(bin, "libraos")}`);
+      assert.equal(yield* fs.readFileString(path.join(bin, "libraos")), "mine\n");
+      assert.equal(yield* fs.readFileString(t3), posixLauncherScript(entry("1.0.0")));
+      assert.deepStrictEqual((yield* fs.readDirectory(bin)).toSorted(), ["libraos", "t3"]);
+    }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
   );
 
   it.effect("repoints a recorded Windows launcher outside PATH", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped();
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
       const baseDir = path.join(root, "home");
       const runtimeDir = path.join(baseDir, "runtime");
       const launcher = path.join(root, "custom bin", "t3.cmd");
@@ -364,9 +389,14 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
         }),
       );
 
-      assert.equal(Option.getOrUndefined(repointed), onPath);
+      const managed = (shim: string) => path.join(path.dirname(shim), "libraos.cmd");
+      assert.equal(repointed[0]?.launcher, managed(onPath));
       for (const shim of [launcher, onPath]) {
-        assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${targetEntryPath}" %*`);
+        assert.equal(
+          yield* fs.readFileString(managed(shim)),
+          `@echo off\r\n"${targetEntryPath}" %*`,
+        );
+        assert.equal(yield* fs.readFileString(shim), '@echo off\r\n"%~dp0libraos.cmd" %*');
       }
       assert.equal(yield* fs.readFileString(wrapper), wrapped);
     }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "win32")),
@@ -396,8 +426,9 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
           targetEntryPath,
         }).pipe(Effect.provideService(HostProcess.Environment, { PATH: path.dirname(shim) }));
 
-        assert.equal(Option.getOrUndefined(repointed), shim);
-        assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${targetEntryPath}" %*`);
+        const managed = path.join(path.dirname(shim), "libraos.cmd");
+        assert.equal(repointed[0]?.launcher, managed);
+        assert.equal(yield* fs.readFileString(managed), `@echo off\r\n"${targetEntryPath}" %*`);
       }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "win32")),
   );
 
@@ -426,8 +457,9 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
           targetEntryPath,
         }).pipe(Effect.provideService(HostProcess.Environment, { PATH: path.dirname(shim) }));
 
-        assert.equal(Option.getOrUndefined(repointed), shim);
-        assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${targetEntryPath}" %*`);
+        const managed = path.join(path.dirname(shim), "libraos.cmd");
+        assert.equal(repointed[0]?.launcher, managed);
+        assert.equal(yield* fs.readFileString(managed), `@echo off\r\n"${targetEntryPath}" %*`);
       }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "win32")),
   );
 
@@ -456,6 +488,8 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
         yield* fs.makeDirectory(path.dirname(alias), { recursive: true });
         yield* fs.writeFileString(launcher, posixLauncherScript(entry("1.0.0")), { mode: 0o755 });
         yield* fs.symlink(launcher, alias);
+        const managed = path.join(root, "bin/libraos");
+        yield* fs.writeFileString(path.join(home, "runtime/launchers"), `${launcher}\n`);
         const repoint = (environment: Record<string, string>) =>
           repointLauncher({
             // The script execs by absolute path, so argv0 names the executable.
@@ -464,10 +498,7 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
             targetEntryPath: entry("2.0.0"),
           }).pipe(Effect.provideService(HostProcess.Environment, environment));
 
-        assert.equal(
-          Option.getOrUndefined(yield* repoint({ PATH: path.dirname(alias) })),
-          launcher,
-        );
+        assert.equal((yield* repoint({ PATH: path.dirname(alias) }))[0]?.launcher, managed);
         assert.equal(yield* fs.readLink(alias), launcher);
         const args = ["two words", "it's quoted", "", "*", "$HOME"];
         assert.equal(
@@ -480,7 +511,7 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
         const unrunnable = path.join(root, "unrunnable/t3");
         yield* fs.makeDirectory(path.dirname(unrunnable), { recursive: true });
         yield* fs.writeFileString(unrunnable, posixLauncherScript(entry("2.0.0")), { mode: 0o644 });
-        yield* fs.writeFileString(launcher, posixLauncherScript(entry("2.0.0")), { mode: 0o755 });
+        yield* fs.writeFileString(managed, posixLauncherScript(entry("2.0.0")), { mode: 0o755 });
         const relative = yield* repointLauncher({
           launchedAs: entry("2.0.0"),
           baseDir: home,
@@ -491,18 +522,18 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
           }),
           Effect.provideService(HostProcess.WorkingDirectory, root),
         );
-        assert.equal(Option.getOrUndefined(relative), launcher);
+        assert.equal(relative[0]?.launcher, managed);
         assert.equal(yield* fs.readFileString(unrunnable), posixLauncherScript(entry("2.0.0")));
 
         // An edited script is the user's own wrapper now.
         const edited = `${posixLauncherScript(entry("1.0.0"))}# mine\n`;
-        yield* fs.writeFileString(launcher, edited);
-        assert.isTrue(Option.isNone(yield* repoint({ PATH: path.dirname(launcher) })));
-        assert.equal(yield* fs.readFileString(launcher), edited);
+        yield* fs.writeFileString(managed, edited);
+        assert.deepStrictEqual(yield* repoint({ PATH: path.dirname(launcher) }), []);
+        assert.equal(yield* fs.readFileString(managed), edited);
 
         const custom = path.join(root, "custom/bin/t3");
         yield* fs.makeDirectory(path.dirname(custom), { recursive: true });
-        for (const command of [launcher, custom]) {
+        for (const command of [managed, custom]) {
           yield* fs.writeFileString(command, posixLauncherScript(entry("1.0.0")), { mode: 0o755 });
         }
         yield* fs.writeFileString(path.join(home, "runtime/launchers"), `${launcher}\n${custom}\n`);
@@ -605,7 +636,7 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
           baseDir: root,
           targetEntryPath: newExe,
         });
-        assert.equal(repointed._tag, "None", launchedAs ?? "undefined");
+        assert.deepStrictEqual(repointed, [], launchedAs ?? "undefined");
       }
       assert.equal(yield* fs.readLink(foreign), elsewhere);
       assert.equal(yield* fs.readLink(otherLauncher), otherHome);
@@ -650,7 +681,7 @@ it.layer(NodeServices.layer)("lnext update launcher", (it) => {
   );
 });
 
-it.layer(NodeServices.layer)("lnext update checks the database before switching", (it) => {
+it.layer(NodeServices.layer)("libraos update checks the database before switching", (it) => {
   const preflightOutput = (stdout: string, code = 0) => ({
     stdout,
     stderr: code === 0 ? "" : "Unknown command: __service-preflight",
@@ -688,7 +719,7 @@ it.layer(NodeServices.layer)("lnext update checks the database before switching"
       launcherProtocol: 3,
       preflight: preflightOutput("", 1),
       failure:
-        "LibraOS Next 0.1.8 could not confirm it supports this database (its check exited with code 1), so lnext did not switch to it.",
+        "LibraOS Next 0.1.8 could not confirm it supports this database (its check exited with code 1), so libraos did not switch to it.",
     },
     {
       // Newer builds keep accepting the current launcher protocol, which may drop 3.
@@ -779,7 +810,7 @@ it.layer(NodeServices.layer)("lnext update checks the database before switching"
   );
 });
 
-it.layer(NodeServices.layer)("lnext update with a service whose home it cannot read", (it) => {
+it.layer(NodeServices.layer)("libraos update with a service whose home it cannot read", (it) => {
   it.effect("says the service's home could not be determined, not that it serves another", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -859,7 +890,7 @@ it.layer(NodeServices.layer)("lnext update with a service whose home it cannot r
   );
 });
 
-it.layer(NodeServices.layer)("lnext update names beside an existing command", (it) => {
+it.layer(NodeServices.layer)("libraos update names beside an existing command", (it) => {
   const current = packageJson.version;
   const newer = "99.0.0";
   const setup = Effect.gen(function* () {
@@ -897,7 +928,7 @@ it.layer(NodeServices.layer)("lnext update names beside an existing command", (i
       const desktopBin = path.join(root, "desktop");
       yield* fs.makeDirectory(desktopBin);
       if (desktop) {
-        yield* fs.writeFileString(path.join(desktopBin, "lnext"), "#!/bin/sh\n", { mode: 0o755 });
+        yield* fs.writeFileString(path.join(desktopBin, "libraos"), "#!/bin/sh\n", { mode: 0o755 });
       } else {
         yield* fs.symlink(entry(current), path.join(bin, "lnext"));
       }
@@ -953,9 +984,8 @@ it.layer(NodeServices.layer)("lnext update names beside an existing command", (i
         }),
       );
 
-      assert.notMatch(output, /^\s*(?:Run )?`?lnext\b/m);
-      const own = desktop ? `'${path.join(bin, "lnext")}'` : "libraos-next";
-      assert.include(output, `Run ${own} to get started.`);
+      // Named in full: it was only just created, or another libraos runs first.
+      assert.include(output, `Run '${path.join(bin, "libraos")}' to get started.`);
       if (!desktop) {
         assert.include(output, "Skipped lnext");
         assert.equal(yield* fs.readLink(path.join(bin, "lnext")), entry(current));
@@ -968,61 +998,81 @@ it.layer(NodeServices.layer)("lnext update names beside an existing command", (i
     }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
   );
 
-  // Updaters from before the added names run only this check of the version they install.
-  it.effect("adds the names when an older update runs the new version's check", () =>
+  it.effect("names the home it updated in the hint to restart the service later", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const { root, baseDir, bin, entry } = yield* setup;
-      const versions = path.join(baseDir, "runtime/versions");
-      const older = path.join(versions, "0.0.1/t3");
-      yield* fs.writeFileString(path.join(bin, "t3"), posixLauncherScript(older), { mode: 0o755 });
-      // A person's own link to that command, first on PATH, is no place for new names.
-      const aliasDir = path.join(root, "alias");
-      yield* fs.makeDirectory(aliasDir);
-      yield* fs.makeDirectory(path.dirname(older));
-      yield* fs.writeFileString(older, "", { mode: 0o755 });
-      const chained = path.join(root, "chained");
-      yield* fs.makeDirectory(chained);
-      yield* fs.symlink(older, path.join(chained, "t3"));
-      yield* fs.symlink(path.join(chained, "t3"), path.join(aliasDir, "t3"));
-      const check = (context: string) =>
-        Command.runWith(servicePreflightCommand, { version: current })([
-          "--database-path",
-          path.join(baseDir, "userdata/statev2.sqlite"),
-          "--launcher-protocol",
-          String(SERVICE_LAUNCHER_PROTOCOL),
-        ]).pipe(
-          Effect.andThen(TestConsole.logLines),
-          Effect.provide(Layer.fresh(TestConsole.layer)),
-          Effect.provideService(HostProcess.IsExecutable, true),
-          Effect.provideService(HostProcess.ExecutablePath, path.join(versions, ".staging-a/t3")),
-          Effect.provideService(HostProcess.HomeDirectory, root),
-          Effect.provideService(HostProcess.Environment, {
-            PATH: `${aliasDir}:${bin}`,
-            T3_SERVICE_LAUNCHER_CONTEXT: context,
-          }),
-        );
-
-      // A server only stages here, and its trial may still roll back.
-      yield* check(JSON.stringify({ protocol: SERVICE_LAUNCHER_PROTOCOL, childVersion: "0.0.1" }));
-      assert.deepStrictEqual(yield* fs.readDirectory(bin), ["t3"]);
-
-      const lines = yield* check("");
-      assert.deepStrictEqual(yield* fs.readDirectory(aliasDir), ["t3"]);
-      assert.lengthOf(lines, 1);
-      assert.include(String(lines[0]), '"status":"ready"');
-      for (const name of ["lnext", "libraos-next"]) {
-        assert.equal(
-          yield* fs.readFileString(path.join(bin, name)),
-          posixLauncherScript(entry(current)),
-        );
-      }
-      assert.equal(yield* fs.readFileString(path.join(bin, "t3")), posixLauncherScript(older));
-
-      yield* fs.writeFileString(path.join(bin, "lnext"), "mine\n");
-      yield* check("");
-      assert.equal(yield* fs.readFileString(path.join(bin, "lnext")), "mine\n");
+      const service = Layer.mock(BootService.BootService, {
+        status: Effect.succeed<BootService.BootServiceStatus>({
+          supported: true,
+          installed: true,
+          current: true,
+          installedVersion: current,
+          installedBaseDir: baseDir,
+          problems: [],
+          unitPath: path.join(root, "agentd-desktop.service"),
+          logPath: path.join(baseDir, "boot-service.log"),
+        }),
+      });
+      const output = yield* runUpdate({
+        baseDir,
+        logsDir: baseDir,
+        databasePath: path.join(baseDir, "statev2.sqlite"),
+        serverRuntimeStatePath: path.join(baseDir, "server-runtime.json"),
+        channel: undefined,
+        requestedVersion: newer,
+        allowDowngrade: false,
+        assumeYes: false,
+      }).pipe(
+        Effect.andThen(TestConsole.logLines),
+        Effect.map((lines) => lines.join("\n")),
+        Effect.provide(
+          Layer.mergeAll(
+            service,
+            Layer.succeed(
+              ProcessRunner.ProcessRunner,
+              ProcessRunner.ProcessRunner.of({
+                run: (command) =>
+                  unrelatedLsof.run(command).pipe(
+                    Effect.map((result) =>
+                      command.args?.includes("__service-preflight") === true
+                        ? {
+                            ...result,
+                            stdout: JSON.stringify({
+                              status: "ready",
+                              version: newer,
+                              launcherProtocol: SERVICE_LAUNCHER_PROTOCOL,
+                            }),
+                          }
+                        : command.command === "loginctl"
+                          ? { ...result, stdout: "yes\n" }
+                          : result,
+                    ),
+                  ),
+              }),
+            ),
+            ManagedPolicy.layerTest(),
+            Layer.succeed(
+              HttpClient.HttpClient,
+              HttpClient.make(() => Effect.die("unexpected release lookup")),
+            ),
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: { HOME: root } })),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+        Effect.provideService(HostProcess.UserId, 1000),
+        Effect.provideService(HostProcess.IsExecutable, true),
+        Effect.provideService(HostProcess.InvokedAs, entry(current)),
+        Effect.provideService(HostProcess.HomeDirectory, root),
+        Effect.provideService(HostProcess.Environment, {
+          PATH: bin,
+          T3CODE_RELEASE_BASE_URL: "https://updates.example.com/libraos",
+        }),
+      );
+      assert.include(
+        output,
+        `Run \`'${path.join(bin, "libraos")}' service restart --base-dir ${baseDir}\` when`,
+      );
     }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "linux")),
   );
 });
