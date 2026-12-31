@@ -451,7 +451,7 @@ it.effect("keeps the thread waiting on the person until its refused task starts"
 const reasonsNoted = Effect.flatMap(ProjectionStore.ProjectionStoreV2, (projections) =>
   Effect.map(
     projections.getThread(threadId),
-    ({ agentdRefusedTasks }) => agentdRefusedTasks?.map(({ id, reason }) => [id, reason]) ?? [],
+    ({ agentdTaskWaits }) => agentdTaskWaits?.map(({ id, reason }) => [id, reason]) ?? [],
   ),
 );
 const claimedHere = (extra: Partial<AgentdTaskRow> = {}) =>
@@ -661,10 +661,18 @@ it.effect(
       // The mark is stored in the thread; the link that led to it is gone.
       yield* orchestrator.noteRefusedTasks({ threadId, tasks: [mark] });
       const noted = Effect.flatMap(ProjectionStore.ProjectionStoreV2, (projections) =>
-        Effect.map(projections.getThread(threadId), ({ agentdRefusedTasks }) => agentdRefusedTasks),
+        Effect.map(projections.getThread(threadId), (thread) => thread.agentdTaskWaits),
       );
       yield* tasks.check;
       assert.deepEqual(yield* noted, [mark]);
+      const stored = yield* Effect.flatMap(ProjectionStore.ProjectionStoreV2, (projections) =>
+        projections.getThread(threadId),
+      );
+      assert.deepEqual(
+        stored.agentdRefusedTasks,
+        [],
+        "an older client words every task it finds there as not started",
+      );
       listed.current = [claimedHere()];
       yield* tasks.check;
       assert.deepEqual(yield* noted, []);

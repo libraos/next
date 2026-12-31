@@ -704,6 +704,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
   guestShare: Schema.optional(Schema.NullOr(ThreadGuestShare)),
   agentdRefusedTasks: Schema.optional(Schema.Array(OrchestrationV2RefusedTask)),
+  /** Entries with a `reason`, apart: an older client words every refused task as not started. */
+  agentdTaskWaits: Schema.optional(Schema.Array(OrchestrationV2RefusedTask)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   pinOrderKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),

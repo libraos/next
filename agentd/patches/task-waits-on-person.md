@@ -1,10 +1,14 @@
 # A thread waits on the person while a task it handed off does
 
-- `packages/contracts/src/orchestrationV2.ts`: an entry of `agentdRefusedTasks` can name another `reason` than a refused start.
+- `packages/contracts/src/orchestrationV2.ts`: a thread's `agentdTaskWaits`, for tasks that started and wait; an entry names its `reason`.
 - `packages/shared/src/orchestrationV2PendingBackgroundWork.ts`: one wait per kind, each with its own id, so each has its own words and alert.
 - `packages/client-runtime/src/state/threadExecution.ts`: word the new waits.
 - `packages/client-runtime/src/state/threadExecution.test.ts`: its test.
-- `apps/server/src/orchestration-v2/Orchestrator.ts`: `noteRefusedTasks` writes a changed reason too.
+- `apps/server/src/orchestration-v2/Orchestrator.ts`: `noteRefusedTasks` writes a changed reason too, and keeps the two lists apart.
+- `apps/server/src/orchestration-v2/ProjectionStore.ts`: a thread's waits come from both lists.
+- `apps/server/src/orchestration-v2/ProjectionStore.test.ts`: its test.
+- `apps/server/src/orchestration-v2/ThreadForkService.ts`: a fork does not wait on its source's tasks.
+- `apps/server/src/orchestration-v2/ThreadForkService.test.ts`: its test.
 - `apps/web/src/components/chat/BackgroundWorkDetails.tsx`: a waiting task's row leads to a task of the same kind of wait.
 - `apps/web/src/components/chat/ThreadActivityBanners.tsx`: the type of that action.
 - `apps/web/src/components/chat/useThreadLifecycle.tsx`: the type of that action.
@@ -32,7 +36,7 @@
 - `apps/mobile/src/i18n/translations/sv.json`: the new copy.
 - `apps/mobile/src/i18n/translations/zh.json`: the new copy.
 
-A task refused at start already marked its thread (`726-untrusted-project-start.md`). The same mark now also stands while a started task waits: its worker asks something, its budget is spent, or Engine holds a pending approval for it. The field keeps its name, as threads store it; an entry without a reason is a refused start.
+A task refused at start already marked its thread (`726-untrusted-project-start.md`). The same mark now also stands while a started task waits: its worker asks something, its budget is spent, or Engine holds a pending approval for it.
 
 Only a refused start gets a turn in the thread. The other waits are the person's to end, and a turn costs model use.
 
@@ -42,4 +46,4 @@ Approvals are read once per poll, only while a thread waits on a task, and apart
 
 Only a task its offer's answer or Hand to a worker ties to the thread marks it. A task linked by time and folder alone can be another session's; its end still continues the thread, as before.
 
-The new waits have an id prefix of their own. A client from before them words every id with the refused start's prefix as "A task did not start", and shows any other id by its description.
+The new waits have an id prefix of their own. A client from before them words every id with the refused start's prefix as "A task did not start", and shows any other id by its description. The waits have a list of their own on the thread for the same client: where it derives them from the thread itself, it words every entry of `agentdRefusedTasks` as a refused start, and drops a field it does not know.

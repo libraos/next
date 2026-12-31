@@ -22,6 +22,7 @@ import {
 } from "@t3tools/shared/agentdThreadTask";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { agentdHandoffFromToolItem } from "@t3tools/shared/toolOutput";
+import { threadTaskWaits } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -1116,8 +1117,8 @@ const make = Effect.gen(function* () {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const lost: Link[] = [];
     for (const threadId of yield* projections.listThreadsWithRefusedTasks) {
-      const { agentdRefusedTasks = [] } = yield* projections.getThread(threadId);
-      for (const { id, untrusted, at, reason } of agentdRefusedTasks) {
+      const waits = threadTaskWaits(yield* projections.getThread(threadId));
+      for (const { id, untrusted, at, reason } of waits) {
         const entry: Link = {
           threadId,
           id,

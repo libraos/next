@@ -1,17 +1,20 @@
 import { shellPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
+import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { OrchestrationV2RefusedTask } from "@t3tools/contracts/orchestrationV2";
 import type { RefusedTaskWaitKind } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { LegendListRef } from "@legendapp/list/react";
 import type { RefObject } from "react";
 
-import { readThreadShell } from "../../state/entities";
+import { readThreadShell, useThreadStructureValue } from "../../state/entities";
 import {
   TIMELINE_MINIMAP_TARGET_OFFSET,
   type MessagesTimelineRow,
 } from "../chat/MessagesTimeline.logic";
 import { newestWait, refusedWaits, waitingTasks } from "./backgroundTasks.logic";
 import { useOpenBackgroundTask } from "./backgroundTaskReveal";
+
+const selectTaskWaits = (structure: ThreadStructure | null) => structure?.thread.agentdTaskWaits;
 
 /** Focusable only while it is led to, so a click on a card's text never rings it. */
 function focusCard(card: HTMLElement | null | undefined) {
@@ -35,9 +38,10 @@ export function useShowRefusedTask(input: {
 }) {
   const openBackgroundTask = useOpenBackgroundTask();
   const { threadRef, refusedTasks, listRef, releaseFollow } = input;
+  const taskWaits = useThreadStructureValue(threadRef, selectTaskWaits);
   return (kind?: RefusedTaskWaitKind) => {
     if (threadRef === null) return;
-    const waiting = waitingTasks(refusedTasks, kind);
+    const waiting = waitingTasks([...(refusedTasks ?? []), ...(taskWaits ?? [])], kind);
     const list = listRef.current;
     const rows = (list?.getState().data ?? []) as ReadonlyArray<MessagesTimelineRow>;
     const index = rows.findLastIndex(

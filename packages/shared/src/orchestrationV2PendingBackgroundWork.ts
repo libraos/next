@@ -1,5 +1,6 @@
 import { type ThreadId, RunId } from "@t3tools/contracts/baseSchemas";
 import {
+  type OrchestrationV2AppThread,
   type OrchestrationV2PendingBackgroundTask,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2RefusedTask,
@@ -144,6 +145,14 @@ const REFUSED_TASK_WAITS = {
 };
 export type RefusedTaskWaitKind = keyof typeof REFUSED_TASK_WAITS;
 const REFUSED_TASK_WAIT_KINDS = Object.keys(REFUSED_TASK_WAITS) as Array<RefusedTaskWaitKind>;
+
+/** Every handed-off task a thread waits on the person for: refused at start, or started and waiting. */
+export const threadTaskWaits = (
+  thread: Pick<OrchestrationV2AppThread, "agentdRefusedTasks" | "agentdTaskWaits"> | undefined,
+): ReadonlyArray<OrchestrationV2RefusedTask> => [
+  ...(thread?.agentdRefusedTasks ?? []),
+  ...(thread?.agentdTaskWaits ?? []),
+];
 
 export const refusedTaskWaitKind = (
   task: Pick<OrchestrationV2RefusedTask, "untrusted" | "reason">,

@@ -109,8 +109,7 @@ function statusFromTask(task: AgentdTask): AgentdTaskRow {
   };
 }
 
-const selectWaitingTasks = (structure: ThreadStructure | null) =>
-  structure?.thread.agentdRefusedTasks;
+const selectWaitingTasks = (structure: ThreadStructure | null) => structure?.thread.agentdTaskWaits;
 
 function money(amount: number) {
   return `US$${amount.toFixed(2)}`;

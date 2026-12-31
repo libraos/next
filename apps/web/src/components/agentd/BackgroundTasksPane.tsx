@@ -9,6 +9,7 @@ import { T, Var } from "gt-react";
 import { agentdEnvironment, useAgentdTasks } from "../../lib/agentdState";
 import { useQuietThreadProjection } from "../../state/entities";
 import { deriveThreadPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
+import { threadTaskWaits } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { useCommandOutputStreaming } from "../chat/CommandOutputPanel";
 import { AgentdBackgroundTaskRow } from "./AgentdBackgroundTaskRow";
 import { useBackgroundTaskReveal } from "./backgroundTaskReveal";
@@ -71,7 +72,7 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
   const { running, queued, waiting, finished } = useAtomValue(taskSections(environmentId));
   const { id: linkedId, link } = useBackgroundTaskReveal(
     threadRef,
-    projection?.thread.agentdRefusedTasks,
+    threadTaskWaits(projection?.thread),
   );
   const linkFor = (row: AgentdTaskRow) => (row.id === linkedId ? link : null);
 

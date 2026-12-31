@@ -34,6 +34,7 @@ import {
   derivePendingBackgroundWork,
   isPullRequestWatchTask,
   refusedTaskWaitKindOf,
+  threadTaskWaits,
   type RefusedTaskWaitKind,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
@@ -992,7 +993,7 @@ export function deriveThreadPendingBackgroundTasks(
     hasActiveRun: false,
     runs: projection.runs,
     pullRequests: projection.thread.pullRequests,
-    refusedTasks: projection.thread.agentdRefusedTasks,
+    refusedTasks: threadTaskWaits(projection.thread),
   });
 }
 

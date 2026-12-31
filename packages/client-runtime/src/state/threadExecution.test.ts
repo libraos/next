@@ -583,8 +583,9 @@ describe("deriveThreadPendingBackgroundTasks", () => {
       at: "2026-12-28T01:00:00.000Z",
       ...stored,
     });
+    const field = "reason" in stored ? "agentdTaskWaits" : "agentdRefusedTasks";
     const tasks = deriveThreadPendingBackgroundTasks(
-      projection({ thread: { ...v2Projection.thread, agentdRefusedTasks: [task] } }),
+      projection({ thread: { ...v2Projection.thread, [field]: [task] } }),
     );
     expect(tasks).toMatchObject([{ needsUserAction: true, needsUserActionAt: task.at }]);
     expect(presentPendingBackgroundWork(tasks)?.items).toMatchObject([

@@ -713,6 +713,7 @@ describe("AgentdBridge", () => {
         },
         costUsd: 2.87,
         costEstimate: true,
+        a2aState: "completed",
         budget: "120m,$12",
         budgetState: null,
         branch: "agentd/hof-a6e5f4e329",
