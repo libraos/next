@@ -673,6 +673,8 @@ export const AgentdTask = Schema.Struct({
   planId: Schema.optionalKey(Schema.String),
   /** On a plan's root only: the plan's tasks, and what they cost together. */
   planTasks: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** How many tasks Engine says the plan has: `planTasks` can lack one, or hold a later handoff. */
+  planTaskCount: Schema.optionalKey(Schema.Number),
   planCostUsd: Schema.optionalKey(Schema.Number),
   budget: Schema.NullOr(Schema.String),
   budgetState: Schema.NullOr(Schema.String),

@@ -390,44 +390,51 @@ function requiredParkAction(reason: string): AgentdTask["parkAction"] {
   return undefined;
 }
 
-const records = (value: unknown): ReadonlyArray<Record<string, unknown>> =>
-  Array.isArray(value)
-    ? value.filter((entry) => typeof entry === "object" && entry !== null && !Array.isArray(entry))
-    : [];
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
  * What a plan's task cost by itself. Engine's table covers the whole plan, with a line for each
- * attempt of each task. As in Engine's own total, one unpriced line makes the amount unknown; a
- * worker line without `usd` only means that worker time has no price here.
+ * attempt of each task. As in Engine's own total, one unpriced line makes the amount unknown, and so
+ * does a line or section in a shape not known here: it could be this task's. Only a worker line can
+ * lack `usd` or `job`: worker time has no price here, and the foreman's line is of no one task.
  */
 function planTaskCost(show: AgentdHandoffShowJson): number | null {
-  const lines = [show.cost?.inference, show.cost?.worker, show.cost?.workspace]
-    .flatMap((section) => records(records([section])[0]?.items))
-    .filter((line) => line.job === show.id && line.usd !== undefined);
-  if (lines.length === 0) return null;
-  let sum = 0;
-  for (const { usd } of lines) {
-    if (typeof usd !== "number") return null;
-    sum += usd;
+  let sum: number | null = null;
+  for (const kind of ["inference", "worker", "workspace"] as const) {
+    const section = show.cost?.[kind] ?? {};
+    if (!isRecord(section)) return null;
+    const items = section.items ?? [];
+    if (!Array.isArray(items)) return null;
+    for (const line of items) {
+      if (!isRecord(line)) return null;
+      const { job, usd } = line;
+      if (typeof job !== "string" && (kind !== "worker" || job !== undefined)) return null;
+      if (job !== show.id || (kind === "worker" && usd === undefined)) continue;
+      if (typeof usd !== "number") return null;
+      sum = (sum ?? 0) + usd;
+    }
   }
   return sum;
 }
 
 /** Engine writes this on the root it makes for `handoff_plan`; other handoffs can have children too. */
-const PLAN_ROOT_STATE = /^plan of \d+ tasks?\b/;
+const PLAN_ROOT_STATE = /^plan of (\d+) tasks?\b/;
 
 /** A plan's task has its own cost. Its root does no work: it holds the tasks and what they cost together. */
 function costFields(
   show: AgentdHandoffShowJson,
-): Pick<AgentdTask, "costUsd" | "planId" | "planTasks" | "planCostUsd"> {
+): Pick<AgentdTask, "costUsd" | "planId" | "planTasks" | "planTaskCount" | "planCostUsd"> {
   const total = show.cost?.total?.usd ?? null;
   const planId = nonEmpty(show.plan_root);
   if (planId !== null) return { costUsd: planTaskCost(show), planId };
-  if (!PLAN_ROOT_STATE.test(show.body?.state ?? "")) return { costUsd: total };
+  const count = PLAN_ROOT_STATE.exec(show.body?.state ?? "")?.[1];
+  if (count === undefined) return { costUsd: total };
   const children = Array.isArray(show.children) ? show.children : [];
   return {
     costUsd: null,
-    planTasks: children.filter((id) => typeof id === "string"),
+    planTasks: [...new Set(children.filter((id) => typeof id === "string"))],
+    planTaskCount: Number(count),
     ...(total === null ? {} : { planCostUsd: total }),
   };
 }

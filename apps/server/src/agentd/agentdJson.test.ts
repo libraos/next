@@ -484,6 +484,23 @@ describe("What a plan's task cost", () => {
     }
   });
 
+  it("is unknown when only some of its lines can be read", () => {
+    const line = { job: "hof-a1", usd: 0.1 };
+    for (const odd of [
+      { workspace: "0.05" },
+      { workspace: { items: { "hof-a1": 0.05 } } },
+      { workspace: { items: [{ usd: 0.05 }] } },
+      { inference: { items: [line, { job: "hof-a1" }] } },
+      { inference: { items: [line, { usd: 0.1 }] } },
+      { worker: { items: [{ job: "hof-a1", usd: "0.05" }] } },
+      { worker: [line] },
+    ])
+      expect(child({ cost: { ...cost, inference: { items: [line] }, ...odd } }).costUsd).toBeNull();
+    // Another task's unpriced line says nothing of this one.
+    const other = { inference: { items: [line, { job: "hof-b2", usd: null }] } };
+    expect(child({ cost: { ...cost, ...other } }).costUsd).toBe(0.1);
+  });
+
   it("is the plan's total on its root only, whatever the table's lines say", () => {
     const own = { ...cost, inference: { items: [{ job: "hof-root", usd: 0.02 }] } };
     for (const table of [cost, own, { total: cost.total }]) {
@@ -493,6 +510,9 @@ describe("What a plan's task cost", () => {
       expect(root.planTasks).toEqual(children);
     }
     expect(read({ id: "hof-root", body, children: ["hof-a1"] }).planCostUsd).toBe(0.35);
+    const odd = read({ id: "hof-root", body, children: ["hof-a1", { id: "hof-b2" }, "hof-a1"] });
+    expect(odd.planTasks).toEqual(["hof-a1"]);
+    expect(odd.planTaskCount).toBe(3);
     const unpriced = read({ id: "hof-root", body, children, cost: { total: { usd: null } } });
     expect(unpriced.planTasks).toEqual(children);
     expect(unpriced.planCostUsd).toBeUndefined();

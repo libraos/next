@@ -23,6 +23,7 @@ import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -1538,11 +1539,14 @@ const planned = (
 const agentMessages = Effect.map(records, ({ messages }) =>
   messages.filter((message) => message.createdBy === "agent"),
 );
+/** What the thread was told. */
+const toldTexts = Effect.map(agentMessages, (messages) => messages.map(({ text }) => text));
 const planTest = (
   name: string,
   run: (world: {
     readonly tasks: ThreadTasks.ThreadTasks["Service"];
     readonly set: (next: ReturnType<typeof planned>) => void;
+    readonly asked: Asked;
   }) => Effect.Effect<
     void,
     Effect.Error<typeof agentMessages>,
@@ -1553,6 +1557,7 @@ const planTest = (
   const start = planned(["claimed", "claimed"]);
   const listed = { current: start.listed };
   const details = { current: {}, byId: start.byId };
+  const asked: Asked = { current: [], reads: 0, taskReads: 0 };
   it.effect(name, () =>
     Effect.gen(function* () {
       yield* setup;
@@ -1562,12 +1567,13 @@ const planTest = (
       assert.equal((yield* agentMessages).length, 0);
       yield* run({
         tasks,
+        asked,
         set: (next) => {
           listed.current = next.listed;
           details.byId = next.byId;
         },
       });
-    }).pipe(Effect.provide(layerFor(listed, undefined, details))),
+    }).pipe(Effect.provide(layerFor(listed, undefined, details, undefined, asked))),
   );
 };
 
@@ -1678,12 +1684,26 @@ const eachOnItsOwn = (first: ReturnType<typeof planned>, last: ReturnType<typeof
     }
   });
 
+for (const [name, change] of [
+  ["names none of its tasks", (shows) => delete shows[PLAN]!.children],
+  [
+    "names one task in a shape not known here",
+    (shows) => void (shows[PLAN]!.children = [PLAN_TASKS[0], { id: PLAN_TASKS[1] }]),
+  ],
+  ["does not confirm one task", (shows) => delete shows[PLAN_TASKS[1]]!.plan_root],
+] satisfies ReadonlyArray<readonly [string, (shows: PlanShows) => void]>)
+  planTest(
+    `closes no plan when Engine's answer ${name}`,
+    eachOnItsOwn(
+      planned(["done", "claimed"], "claimed", change),
+      planned(["done", "done"], "claimed", change),
+    ),
+  );
+
 planTest(
-  "closes no plan whose tasks Engine's answer does not name",
-  eachOnItsOwn(
-    planned(["done", "claimed"], "claimed", (shows) => delete shows[PLAN]!.children),
-    planned(["done", "done"], "claimed", (shows) => delete shows[PLAN]!.children),
-  ),
+  "closes no plan whose root this thread does not have",
+  eachOnItsOwn(planned(["done", "claimed"]), planned(["done", "done"])),
+  PLAN_TASKS,
 );
 
 planTest(
@@ -1695,17 +1715,26 @@ planTest(
 planTest("counts a handoff offered after the plan's root as no task of it", ({ tasks, set }) =>
   Effect.gen(function* () {
     const fix = "hof-90000000c3";
-    set(
-      planned(["done", "done"], "claimed", (shows) => {
+    const withFix = (state: string) => {
+      const next = planned(["done", "done"], "claimed", (shows) => {
         shows[PLAN]!.children = [...PLAN_TASKS, fix];
-        shows[fix] = { state: "claimed", worker_running: true };
-      }),
-    );
+        shows[fix] = { state, worker_running: state === "claimed" };
+      });
+      return { ...next, listed: [...next.listed, row(state, { id: fix, runsOn: "local" })] };
+    };
+    yield* tasks.link({ id: fix, threadId });
+    set(withFix("claimed"));
     yield* tasks.check;
     const [message, ...more] = yield* agentMessages;
     assert.equal(more.length, 0);
     assert.include(message!.text, `\`handoff_done\` id=${PLAN}`);
     assert.notInclude(message!.text, fix);
+
+    set(withFix("done"));
+    yield* tasks.check;
+    const all = yield* agentMessages;
+    assert.equal(all.length, 2);
+    assert.include(all[1]!.text, `task ${fix} `);
   }),
 );
 
@@ -1725,5 +1754,135 @@ for (const [name, lost] of [
       assert.equal(messages.length, 2);
       for (const id of PLAN_TASKS) assert.isTrue(messages.some(({ text }) => text.includes(id)));
       for (const { text } of messages) assert.notInclude(text, "handoff_done");
+    }),
+  );
+
+const engineNotStarted = engineRefusedStart(PLAN_TASKS[1], "codex_not_approved").show.not_started;
+const withoutPlan = (shows: PlanShows) => delete shows[PLAN_TASKS[1]]!.plan_root;
+
+planTest("tells of a held end when the last task's answer lacks its plan", ({ tasks, set }) =>
+  Effect.gen(function* () {
+    set(planned(["done", "claimed"]));
+    yield* tasks.check;
+    assert.equal((yield* toldTexts).length, 0);
+    set(planned(["done", "done"], "claimed", withoutPlan));
+    yield* tasks.check;
+    yield* tasks.check;
+    const texts = yield* toldTexts;
+    assert.equal(texts.length, 2);
+    for (const id of PLAN_TASKS)
+      assert.equal(texts.filter((text) => text.includes(`task ${id} `)).length, 1);
+  }),
+);
+
+planTest("keeps a held end when another task of the thread can't be read", ({ tasks, set }) =>
+  Effect.gen(function* () {
+    const other = "hof-90000000d4";
+    yield* tasks.link({ id: other, threadId });
+    const next = (states: readonly [string, string]) => {
+      const plan = planned(states);
+      return {
+        listed: [...plan.listed, row("done", { id: other, runsOn: "local" })],
+        byId: { ...plan.byId, [other]: null },
+      };
+    };
+    set({ ...next(["done", "claimed"]), listed: planned(["done", "claimed"]).listed });
+    yield* tasks.check;
+    set(next(["done", "claimed"]));
+    yield* tasks.check;
+    const [alone, ...none] = yield* toldTexts;
+    assert.equal(none.length, 0);
+    assert.include(alone!, `task ${other} `);
+
+    set(next(["done", "done"]));
+    yield* tasks.check;
+    yield* tasks.check;
+    const texts = yield* toldTexts;
+    assert.equal(texts.length, 2);
+    const report = texts.find((text) => text !== alone);
+    for (const id of PLAN_TASKS) assert.include(report!, `${id} (state done`);
+  }),
+);
+
+planTest("tells of both ends when the last is found while the first is decided", (world) =>
+  Effect.gen(function* () {
+    const { tasks, set, asked } = world;
+    const wakes = yield* ThreadTaskWakes.ThreadTaskWakes;
+    const reading = yield* Deferred.make<void>();
+    const answer = yield* Deferred.make<void>();
+    asked.beforeTask = (id) =>
+      id === PLAN_TASKS[1]
+        ? Deferred.succeed(reading, undefined).pipe(Effect.andThen(Deferred.await(answer)))
+        : Effect.void;
+    set(planned(["done", "claimed"]));
+    const first = yield* Effect.forkChild(wakes.absorbs(threadId));
+    yield* Deferred.await(reading);
+    delete asked.beforeTask;
+    const next = planned(["done", "done"]);
+    set({ ...next, byId: { ...next.byId, [PLAN_TASKS[1]]: null } });
+    const second = yield* Effect.forkChild(tasks.check);
+    // Long enough for the poll to find the end while the wake's pass still waits.
+    for (let turn = 0; turn < 500; turn++) yield* Effect.yieldNow;
+    yield* Deferred.succeed(answer, undefined);
+    yield* Fiber.join(first);
+    yield* Fiber.join(second);
+    yield* tasks.check;
+    const texts = yield* toldTexts;
+    assert.equal(texts.length, 2);
+    for (const id of PLAN_TASKS)
+      assert.equal(texts.filter((text) => text.includes(`task ${id} `)).length, 1);
+  }),
+);
+
+planTest("holds an end while the other task is queued or runs", ({ tasks, set, asked }) =>
+  Effect.gen(function* () {
+    for (const state of ["blocked", "offered", "claimed"] as const) {
+      set(planned(["done", state]));
+      yield* tasks.check;
+      yield* tasks.check;
+      assert.equal((yield* toldTexts).length, 0, state);
+    }
+    const read: string[] = [];
+    asked.beforeTask = (id) => Effect.sync(() => void read.push(id));
+    yield* tasks.check;
+    assert.notInclude(read, PLAN_TASKS[0], "a running task needs no look at the plan");
+    set(planned(["done", "done"]));
+    yield* tasks.check;
+    assert.equal((yield* toldTexts).length, 1);
+  }),
+);
+
+for (const [name, state, stop] of [
+  ["runs out of budget", "claimed", { worker_running: false, budget_state: "budget_exceeded" }],
+  ["is refused at start", "offered", { not_started: engineNotStarted }],
+] as const)
+  planTest(`tells of a held end when the other task then ${name}`, ({ tasks, set }) =>
+    Effect.gen(function* () {
+      set(planned(["done", "claimed"]));
+      yield* tasks.check;
+      assert.equal((yield* toldTexts).length, 0);
+      const next = planned(["done", state], "claimed", (shows) => {
+        Object.assign(shows[PLAN_TASKS[1]]!, stop);
+      });
+      set({
+        ...next,
+        listed: next.listed.map((entry) =>
+          entry.id === PLAN_TASKS[1] ? { ...entry, workerRunning: false } : entry,
+        ),
+      });
+      yield* tasks.check;
+      yield* tasks.check;
+      const reports = () =>
+        Effect.map(toldTexts, (texts) => texts.filter((text) => text.includes(`plan ${PLAN}`)));
+      const [report, ...more] = yield* reports();
+      assert.equal(more.length, 0);
+      assert.include(report!, `${PLAN_TASKS[0]} (state done`);
+      assert.include(report!, "One task has not ended");
+
+      set(planned(["done", "done"]));
+      yield* tasks.check;
+      const all = yield* reports();
+      assert.equal(all.length, 2);
+      assert.include(all[1]!, `\`handoff_done\` id=${PLAN}`);
     }),
   );
