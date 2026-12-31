@@ -120,7 +120,8 @@ new install sets it up on first launch; after an update, or any time, choose
 `~/bin`); on Windows it adds the app's command folder to your `PATH`. Open a new
 terminal afterwards. If the folder is not on your `PATH`, **Add to PATH** on the
 Welcome page or in **Settings → About** adds one line to your shell's startup
-file. **Remove** takes it off, and the app does not add it again.
+file. **Remove** takes it off, and the app does not add it again. If one of these
+names is already a file, link or folder of your own, the app leaves it as it is.
 
 | Task                                  | Command                                                                             |
 | ------------------------------------- | ----------------------------------------------------------------------------------- |
