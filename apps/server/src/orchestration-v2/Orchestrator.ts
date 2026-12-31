@@ -602,7 +602,7 @@ export interface OrchestratorV2Shape {
     /** agentd: the notice is a LibraOS Engine task's card in the thread. */
     readonly agentdHandoff?: string;
   }) => Effect.Effect<void, OrchestratorV2Error>;
-  /** agentd: replaces the thread's tasks refused at start; a repeat of the same list writes nothing. */
+  /** agentd: replaces the thread's tasks that wait for the person; a repeat of the same list writes nothing. */
   readonly noteRefusedTasks: (input: {
     readonly threadId: ThreadId;
     readonly tasks: ReadonlyArray<OrchestrationV2RefusedTask>;
@@ -859,6 +859,25 @@ export function threadHasUnfinishedWork(records: {
         run.status !== "interrupted" &&
         run.status !== "rolled_back",
     ) || records.runtimeRequests.some((request) => request.status === "pending")
+  );
+}
+
+/** agentd: the stored list of tasks that wait for the person already says this. */
+function sameRefusedTasks(
+  stored: ReadonlyArray<OrchestrationV2RefusedTask> = [],
+  tasks: ReadonlyArray<OrchestrationV2RefusedTask>,
+): boolean {
+  return (
+    stored.length === tasks.length &&
+    tasks.every((task) =>
+      stored.some(
+        (noted) =>
+          noted.id === task.id &&
+          noted.untrusted === task.untrusted &&
+          noted.reason === task.reason &&
+          noted.at === task.at,
+      ),
+    )
   );
 }
 
@@ -21809,16 +21828,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         input.threadId,
         Effect.gen(function* () {
           const thread = yield* projectionStore.getThread(input.threadId);
+          const refused = input.tasks.filter((task) => task.reason === undefined);
+          const waits = input.tasks.filter((task) => task.reason !== undefined);
           const same =
-            (thread.agentdRefusedTasks ?? []).length === input.tasks.length &&
-            input.tasks.every((task) =>
-              thread.agentdRefusedTasks?.some(
-                (noted) =>
-                  noted.id === task.id &&
-                  noted.untrusted === task.untrusted &&
-                  noted.at === task.at,
-              ),
-            );
+            sameRefusedTasks(thread.agentdRefusedTasks, refused) &&
+            sameRefusedTasks(thread.agentdTaskWaits, waits);
           if (same || thread.deletedAt !== null) return;
           const now = yield* DateTime.now;
           yield* writeSystemEvents([
@@ -21827,7 +21841,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               threadId: input.threadId,
               providerInstanceId: thread.providerInstanceId,
               occurredAt: now,
-              payload: { ...thread, agentdRefusedTasks: input.tasks, updatedAt: now },
+              payload: {
+                ...thread,
+                agentdRefusedTasks: refused,
+                agentdTaskWaits: waits,
+                updatedAt: now,
+              },
             },
           ]);
         }).pipe(

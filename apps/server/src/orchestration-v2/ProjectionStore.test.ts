@@ -15228,9 +15228,11 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const at = "2026-12-28T00:00:00.000Z";
       const waiting = [{ id: "hof-0000000001", untrusted: true, at }];
+      const waitingOnWorker = { id: "hof-0000000002", untrusted: false, at, reason: "worker" };
       const cases: ReadonlyArray<readonly [string, object]> = [
         ["thread:refused", { agentdRefusedTasks: waiting }],
         ["thread:refused-side", { agentdRefusedTasks: waiting, sideChat: true }],
+        ["thread:task-waits", { agentdRefusedTasks: [], agentdTaskWaits: [waitingOnWorker] }],
         ["thread:refused-over", { agentdRefusedTasks: [] }],
         ["thread:refused-named", { title: '"agentdRefusedTasks":[{' }],
       ];
@@ -15254,6 +15256,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       assert.deepEqual((yield* store.listThreadsWithRefusedTasks).toSorted(), [
         ThreadId.make("thread:refused"),
         ThreadId.make("thread:refused-side"),
+        ThreadId.make("thread:task-waits"),
       ]);
 
       const traced = traceSqlStatements();
@@ -15266,7 +15269,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       const candidates = yield* sql.unsafe<{ readonly thread_id: string }>(bound);
       assert.includeMembers(
         candidates.map((row) => row.thread_id),
-        ["thread:refused", "thread:refused-side"],
+        ["thread:refused", "thread:refused-side", "thread:task-waits"],
       );
       const plan = (yield* sql.unsafe<{ readonly detail: string }>(`EXPLAIN QUERY PLAN ${bound}`))
         .map((row) => row.detail)

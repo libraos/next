@@ -113,6 +113,7 @@ import {
   deriveBlockedOnThreadWait,
   derivePendingBackgroundWork,
   deriveRunningSubagentCount,
+  threadTaskWaits,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -2115,6 +2116,7 @@ const SweepThread = OrchestrationV2AppThreadJsonSchema.mapFields((fields) => ({
   delegatedFrom: fields.delegatedFrom,
   guestShare: fields.guestShare,
   agentdRefusedTasks: fields.agentdRefusedTasks,
+  agentdTaskWaits: fields.agentdTaskWaits,
   pinnedAt: fields.pinnedAt,
   autoSettleDisabledAt: fields.autoSettleDisabledAt,
   snoozedUntil: fields.snoozedUntil,
@@ -2669,7 +2671,7 @@ export function threadShellFromProjection(
     activeProviderThreadId: projection.thread.activeProviderThreadId,
     runs,
     pullRequests: projection.thread.pullRequests,
-    refusedTasks: projection.thread.agentdRefusedTasks,
+    refusedTasks: threadTaskWaits(projection.thread),
   });
   const runningSubagentCount = deriveRunningSubagentCount({
     latestRun,
@@ -14038,7 +14040,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     activeProviderThreadId: thread.activeProviderThreadId,
                     hasActiveRun: false,
                     pullRequests: thread.pullRequests,
-                    refusedTasks: thread.agentdRefusedTasks,
+                    refusedTasks: threadTaskWaits(thread),
                   }),
                 } satisfies ProjectionSettlementCandidate;
               }),
@@ -14297,7 +14299,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             activeProviderThreadId: thread.activeProviderThreadId,
             hasActiveRun: row.active_run_id !== null,
             pullRequests: thread.pullRequests,
-            refusedTasks: thread.agentdRefusedTasks,
+            refusedTasks: threadTaskWaits(thread),
           }),
         ];
         const runningSubagentCount = deriveRunningSubagentCount({

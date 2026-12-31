@@ -809,6 +809,24 @@ it.each([true, false])(
   },
 );
 
+it.each(["worker", "budget", "approval"] as const)(
+  "leads Details to the row of a task that waits for the person (%s), not to another wait's",
+  async (reason) => {
+    setupRefused();
+    const waits = { ...REFUSED, reason };
+    useThreadSummary.setState({ refused: [waits] });
+    await using screen = await render(<DetailsAndPane />);
+    const row = screen.getByRole("button", { name: /Refused widget/ });
+    await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+    // Same time, another kind of wait: not the one Details was pressed for.
+    await act(() => useThreadDetail.setState({ refused: [{ ...REFUSED, id: running.id }] }));
+    expect(revealRequests()).toHaveLength(1);
+    await act(() => useThreadDetail.setState({ refused: [waits] }));
+    await expect.element(row).toHaveAttribute("aria-expanded", "true");
+    expect(revealRequests()).toEqual([]);
+  },
+);
+
 it.each([false, true])(
   "leads the first Details to a refusal the summary announced before the detail (a run starts: %s)",
   async (running) => {
@@ -827,6 +845,32 @@ it.each([false, true])(
     expect(revealRequests()).toEqual([]);
   },
 );
+
+it("leads Details to the real task once newer ones push it off Engine's list", async () => {
+  setupRefused();
+  bridge.useAgentdTasks.mockReturnValue(answer([running]));
+  const held = { ...running, id: REFUSED.id, title: "Held widget", workerRunning: false };
+  bridge.useAgentdTask.mockImplementation((id) =>
+    answer(
+      id === held.id
+        ? taskDetails(held, { budgetState: "stopped", a2aState: "working" })
+        : taskDetails(running, {}),
+    ),
+  );
+  const waits = { ...REFUSED, reason: "budget" as const };
+  useThreadSummary.setState({ refused: [waits] });
+  useThreadDetail.setState({ refused: [waits] });
+  await using screen = await render(<DetailsAndPane />);
+  await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+  const row = screen.getByRole("button", { name: /Held widget/ });
+  await expect.element(row).toHaveAttribute("aria-expanded", "true");
+  await expect.element(row).toHaveFocus();
+  await expect.element(screen.getByRole("heading", { name: "Waiting 1" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("heading", { name: "Running 1", exact: true }))
+    .toBeVisible();
+  expect(screen.getByText("This session").query()).toBeNull();
+});
 
 const LATER = { id: running.id, untrusted: false, at: "2026-12-28T02:00:00.000Z" };
 

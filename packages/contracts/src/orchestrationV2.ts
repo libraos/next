@@ -639,12 +639,14 @@ export const sameThreadGroup = (
   b: ThreadGroup | null | undefined,
 ) => a?.id === b?.id && a?.name === b?.name && iconKey(a?.icon) === iconKey(b?.icon);
 
-/** agentd: a LibraOS Engine task this thread handed off that was refused at start and waits for the person. */
+/** agentd: a LibraOS Engine task this thread handed off that waits for the person. */
 export const OrchestrationV2RefusedTask = Schema.Struct({
   id: TrimmedNonEmptyString,
   /** Claude Code's missing trust kept it from starting; each card starts its own task. */
   untrusted: Schema.Boolean,
   at: IsoDateTime,
+  /** What a started task waits for; `person` when Engine says no more. Absent: refused at start. */
+  reason: Schema.optional(Schema.Literals(["worker", "budget", "approval", "person"])),
 });
 export type OrchestrationV2RefusedTask = typeof OrchestrationV2RefusedTask.Type;
 
@@ -702,6 +704,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
   guestShare: Schema.optional(Schema.NullOr(ThreadGuestShare)),
   agentdRefusedTasks: Schema.optional(Schema.Array(OrchestrationV2RefusedTask)),
+  /** Entries with a `reason`, apart: an older client words every refused task as not started. */
+  agentdTaskWaits: Schema.optional(Schema.Array(OrchestrationV2RefusedTask)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   pinOrderKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),

@@ -239,6 +239,14 @@ it.effect("does not carry the source's rollback, limit recovery, move or title j
     const sourceThread: OrchestrationV2AppThread = {
       ...makeSourceThread(),
       rollbackRequestId: CommandId.make("command:source-rollback"),
+      agentdTaskWaits: [
+        {
+          id: "hof-c357b80b83",
+          untrusted: false,
+          at: "2026-07-24T09:05:00.000Z",
+          reason: "worker",
+        },
+      ],
       rollbackFailure: {
         requestId: CommandId.make("command:source-rollback-failed"),
         message: "Rollback failed",
@@ -267,6 +275,7 @@ it.effect("does not carry the source's rollback, limit recovery, move or title j
 
     const sourceOnlyFields = [
       "rollbackRequestId",
+      "agentdTaskWaits",
       "rollbackFailure",
       "rollbackUnrestored",
       "limitRecovery",

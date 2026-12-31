@@ -27,6 +27,7 @@ import {
   agentdTaskIdFromHash,
   refusedWaits,
   type RefusedWait,
+  waitingTasks,
 } from "./backgroundTasks.logic";
 
 declare module "@tanstack/react-router" {
@@ -132,14 +133,14 @@ function announcedTaskId(
   announced: ReadonlyArray<RefusedWait> | null,
 ): string | null | undefined {
   if (wait === undefined) return undefined;
-  const sameReason = (refusedTasks ?? []).filter((task) => task.untrusted === wait.untrusted);
-  const task = sameReason.find(({ at }) => at === wait.at);
+  const sameKind = waitingTasks(refusedTasks, wait.kind);
+  const task = sameKind.find(({ at }) => at === wait.at);
   if (task !== undefined) return task.id;
   // The detail and the summary arrive in either order, so a detail without it can be behind. One
   // with a later refusal isn't.
   const over =
-    sameReason.some(({ at }) => at > wait.at) ||
-    announced?.some(({ untrusted }) => untrusted === wait.untrusted) === false;
+    sameKind.some(({ at }) => at > wait.at) ||
+    announced?.some(({ kind }) => kind === wait.kind) === false;
   return over ? undefined : null;
 }
 

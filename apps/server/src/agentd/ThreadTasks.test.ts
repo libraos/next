@@ -36,6 +36,10 @@ describe("prunedLinks", () => {
     const kept = prunedLinks([{ ...link("hof-waits", 0), refusal }, ...many], now);
     expect(kept).toHaveLength(500);
     expect(kept[0]?.id).toBe("hof-waits");
+    const wait = { reason: "approval" as const, at: "2026-12-03T12:00:00Z" };
+    expect(prunedLinks([{ ...link("hof-asks", 0), wait }, ...many], now)[0]?.id).toBe("hof-asks");
+    const reserved = new Set(["thread-1\nhof-0"]);
+    expect(prunedLinks(many, now, reserved)[0]?.id).toBe("hof-0");
   });
 });
 

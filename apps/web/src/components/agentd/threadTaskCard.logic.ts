@@ -9,6 +9,8 @@ import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import {
   isUntrustedProblem,
   threadTaskEnded,
+  threadTaskRefusedStart,
+  threadTaskWait,
   waitsForParentTask,
 } from "@t3tools/shared/agentdThreadTask";
 import { msg } from "gt-react";
@@ -53,25 +55,33 @@ type Details = Pick<
   | "workedOn"
 >;
 
+/** The row of a task Engine no longer lists, from its own record. */
+export function statusFromTask(task: AgentdTask): AgentdTaskRow {
+  return {
+    id: task.id,
+    title: task.title,
+    state: task.state,
+    workerState: task.workerState,
+    workerRunning: task.workerRunning ?? false,
+    workerTool: task.workerTool,
+    workerName: null,
+    workerCwd: task.startFolder ?? null,
+    runsOn: task.runsOn,
+    project: task.project,
+    issue: null,
+    started: task.started,
+    branch: task.branch,
+    updated: task.updated,
+    cloudState: task.cloud?.state ?? null,
+    a2aState: task.a2aState ?? null,
+    cloudUsd: task.cloud?.totalUsd ?? null,
+    ...(task.placement === undefined ? {} : { placement: task.placement }),
+    ...(task.routeReason === undefined ? {} : { routeReason: task.routeReason }),
+  };
+}
+
 /** How long an offered task may wait for its worker before the card says it didn't start. */
 const START_GRACE_MS = 2 * 60 * 1000;
-
-/**
- * Engine refused to start it here and says why. It lists such a task as "blocked" and
- * "input-required" too, but no worker is there to answer. Only while offered, as the details can be
- * older than the row.
- */
-function isRefusedStart(
-  row: Pick<Row, "state" | "workerRunning" | "runsOn">,
-  details: Pick<Details, "startProblem" | "startProblemCode"> | null,
-): boolean {
-  return (
-    row.runsOn !== "cloud" &&
-    row.state === "offered" &&
-    !row.workerRunning &&
-    (details?.startProblemCode !== undefined || isUntrustedProblem(details?.startProblem))
-  );
-}
 
 /**
  * not-started: offered here with no worker after the grace, or at once when Engine says why it
@@ -82,18 +92,11 @@ export function threadTaskPhase(
   row: Row | null,
   details: Details | null,
   nowMs: number = Number.NaN,
+  approvalPending = false,
 ): ThreadTaskPhase {
   if (row === null) return "starting";
   if (isFinishedAgentdTask(row.state) || threadTaskEnded(row)) return "ended";
-  if (
-    (!isRefusedStart(row, details) &&
-      (row.workerState === "blocked" ||
-        row.workerState === "waiting_answer" ||
-        row.a2aState === "input-required" ||
-        row.a2aState === "auth-required")) ||
-    details?.budgetState === "budget_exceeded"
-  )
-    return "waiting";
+  if (threadTaskWait(row, details, approvalPending) !== null) return "waiting";
   if (row.runsOn !== "cloud" && row.state === "offered" && !row.workerRunning) {
     if (details?.workedOn === true || isFailedCheck(details?.verdict?.check)) return "stopped";
     const waited = nowMs - Date.parse(details?.created ?? "");
@@ -124,7 +127,7 @@ export function isFailedStart(
   details: Details & Pick<AgentdTask, "queuePickup">,
 ): boolean {
   return (
-    isRefusedStart(row, details) ||
+    threadTaskRefusedStart(row, details) ||
     (threadTaskPhase(row, details) === "not-started" &&
       details.parked === undefined &&
       details.queuePickup === undefined &&

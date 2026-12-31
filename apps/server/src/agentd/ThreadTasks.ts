@@ -5,6 +5,7 @@ import {
   type AgentdLinkThreadTaskInput,
   type AgentdPullTaskBranchInput,
   type AgentdPullTaskBranchResult,
+  type AgentdTask,
   type AgentdTaskRow,
 } from "@t3tools/contracts/agentd";
 import { CommandId, MessageId, type RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -14,22 +15,26 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import {
   isUntrustedProblem,
+  threadTaskBudgetSpent,
   threadTaskEnded,
   threadTaskEndPrompt,
   threadTaskRefusedPrompt,
+  threadTaskWait,
 } from "@t3tools/shared/agentdThreadTask";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { agentdHandoffFromToolItem } from "@t3tools/shared/toolOutput";
+import { threadTaskWaits } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import type * as Scope from "effect/Scope";
+import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
@@ -65,6 +70,8 @@ const Link = Schema.Struct({
   threadId: Schema.String,
   id: Schema.String,
   source: Schema.Literals(["agent", "dialog"]),
+  /** An offer's own answer named it. Without one, an agent's link is a guess by time and folder. */
+  receipt: Schema.optionalKey(Schema.Boolean),
   at: Schema.String,
   ended: Schema.optionalKey(Schema.Boolean),
   /** Its worker was refused at start; gone once one starts. */
@@ -80,9 +87,17 @@ const Link = Schema.Struct({
       told: Schema.Boolean,
     }),
   ),
+  /** It waits for the person after its start: marks the thread, and starts no turn. */
+  wait: Schema.optionalKey(
+    Schema.Struct({
+      reason: Schema.Literals(["worker", "budget", "approval", "person"]),
+      at: Schema.String,
+    }),
+  ),
 });
 type Link = typeof Link.Type;
 type Refusal = NonNullable<Link["refusal"]>;
+type Wait = NonNullable<Link["wait"]>;
 const Store = Schema.fromJsonString(Schema.Struct({ links: Schema.Array(Link) }));
 const decodeLinks = Schema.decodeUnknownEffect(Store);
 const encodeLinks = Schema.encodeEffect(Store);
@@ -91,8 +106,10 @@ const MAX_LINKS = 500;
 const KEEP_ENDED_MS = 14 * 24 * 60 * 60 * 1000;
 const POLL_INTERVAL = Duration.seconds(15);
 const MAX_UNLISTED_READS = 5;
+/** Reads of a task with no worker running, while Engine may still be recording why it stopped it. */
+const MAX_STOP_READS = 8;
 // Tasks that hold a thread waiting on the person are read sooner than the rest.
-const MAX_UNLISTED_REFUSED_READS = 20;
+const MAX_UNLISTED_WAITING_READS = 20;
 const UNKNOWN_TASK = /\b(?:unknown|no such|no) handoff\b|\bhandoff \S+ not found\b/i;
 const BRANCH = /^(?!-)[\w./-]{1,200}$/;
 // A patch `git apply` takes back whatever the person's diff configuration says.
@@ -170,19 +187,71 @@ export function endedSummary(title: string | null | undefined, id: string): stri
   return `Task “${name}” ended`;
 }
 
+/** The row of a task Engine's list left out, from its own record. */
+const unlistedRow = (id: string, task: AgentdTask): AgentdTaskRow => ({
+  id,
+  title: task.title,
+  state: task.state,
+  workerState: task.workerState,
+  workerRunning: task.workerRunning ?? false,
+  workerTool: task.workerTool,
+  workerName: null,
+  workerCwd: null,
+  runsOn: task.runsOn,
+  project: task.project,
+  issue: null,
+  started: task.started,
+  branch: task.branch,
+  updated: task.updated,
+  cloudState: task.cloud?.state ?? null,
+  a2aState: task.a2aState ?? null,
+  cloudUsd: task.cloud?.totalUsd ?? null,
+});
+
 /** Offered to this machine with no worker: it may have been refused at start. */
 const waitsHere = (row: AgentdTaskRow) =>
   row.state === "offered" && row.runsOn === "local" && !row.workerRunning;
 
+type WaitDetails = Pick<
+  AgentdTask,
+  "startProblem" | "startProblemCode" | "budgetState" | "takenOver" | "a2aState"
+>;
+
+/**
+ * Engine's list does not say what stopped it: "auth-required" is a spent dollar cap or an approval,
+ * and a worker stopped at its minutes reads as "working" with none running.
+ */
+const waitUnexplained = (row: AgentdTaskRow) =>
+  row.a2aState === "auth-required" ||
+  (row.state === "claimed" &&
+    row.runsOn === "local" &&
+    !row.workerRunning &&
+    row.a2aState !== "input-required" &&
+    // Engine clears the question of a worker it stops.
+    row.workerState !== "waiting_answer");
+
+const linkKey = (entry: Link) => `${entry.threadId}\n${entry.id}`;
+
+/** This thread surely handed the task off, so the task's waits may mark it. */
+const isBacked = (link: Pick<Link, "source" | "receipt">) =>
+  link.receipt === true || link.source === "dialog";
+
+const waitsForPerson = (link: Link) =>
+  !link.ended && (link.refusal !== undefined || link.wait !== undefined);
+
 /**
  * Links kept: the newest up to the cap, ended ones only for two weeks. One whose task waits for the
- * person stays past the cap, as its thread waits with it.
+ * person stays past the cap, as its thread waits with it, and so does a reserved one.
  */
-export function prunedLinks(links: ReadonlyArray<Link>, now: number): Link[] {
+export function prunedLinks(
+  links: ReadonlyArray<Link>,
+  now: number,
+  reserved: ReadonlySet<string> = new Set(),
+): Link[] {
   const kept = links.filter((link) => !link.ended || now - Date.parse(link.at) < KEEP_ENDED_MS);
   let over = kept.length - MAX_LINKS;
   return kept.filter((link) => {
-    if (over <= 0 || (!link.ended && link.refusal !== undefined)) return true;
+    if (over <= 0 || waitsForPerson(link) || reserved.has(linkKey(link))) return true;
     over--;
     return false;
   });
@@ -200,6 +269,8 @@ export function replacesIgnored(added: ReadonlyArray<string>, ignored: ReadonlyA
   );
 }
 
+const BY_RECEIPT = { source: "agent", receipt: true } as const;
+
 const commandError = (message: string) => new AgentdCommandError({ message, notSetUp: false });
 
 const make = Effect.gen(function* () {
@@ -208,6 +279,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const runner = yield* ProcessRunner.ProcessRunner;
+  const scope = yield* Scope.Scope;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
   const config = yield* ServerConfig.ServerConfig;
@@ -258,17 +330,29 @@ const make = Effect.gen(function* () {
     Effect.provideService(Path.Path, pathService),
     Effect.catchCause((cause) => Effect.logWarning("thread task links not saved", { cause })),
   );
+  // Links whose first wait is being read: the cap must not take one before its wait is stored.
+  const underReview = new Set<string>();
   const hasOpen = () => links.some((link) => !link.ended);
 
-  const record = (input: AgentdLinkThreadTaskInput, source: Link["source"]) =>
+  const record = (input: AgentdLinkThreadTaskInput, by: Pick<Link, "source" | "receipt">) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
-        if (links.some((link) => link.id === input.id && link.threadId === input.threadId))
+        const known = links.find(
+          (link) => link.id === input.id && link.threadId === input.threadId,
+        );
+        if (known !== undefined) {
+          // Its receipt came after the guess.
+          if (isBacked(by) && !isBacked(known)) {
+            links = links.map((link) => (link === known ? { ...link, receipt: true } : link));
+            yield* save;
+          }
           return false;
+        }
         const now = yield* DateTime.now;
         links = prunedLinks(
-          [...links, { ...input, source, at: DateTime.formatIso(now) }],
+          [...links, { ...input, ...by, at: DateTime.formatIso(now) }],
           DateTime.toEpochMillis(now),
+          underReview,
         );
         yield* save;
         return true;
@@ -303,7 +387,7 @@ const make = Effect.gen(function* () {
       const threadId = ThreadId.make(input.threadId);
       // Only a thread that exists here hears about a task.
       const { thread, run } = yield* latestRun(threadId);
-      if (thread.deletedAt !== null || !(yield* record(input, "dialog"))) return;
+      if (thread.deletedAt !== null || !(yield* record(input, { source: "dialog" }))) return;
       if (run === undefined) return;
       yield* noteCard(threadId, run.id, input.id);
     },
@@ -320,7 +404,7 @@ const make = Effect.gen(function* () {
     const item = event.payload;
     if (item.type !== "dynamic_tool" || item.status !== "completed") return;
     const offer = agentdHandoffFromToolItem(item);
-    if (offer !== undefined) yield* record({ threadId: event.threadId, id: offer.id }, "agent");
+    if (offer !== undefined) yield* record({ threadId: event.threadId, id: offer.id }, BY_RECEIPT);
   });
 
   // A turn's offer need not be a tool call Next can read (Codex Code Mode runs it inside a
@@ -439,7 +523,7 @@ const make = Effect.gen(function* () {
     }
     let count = 0;
     for (const { id } of made) {
-      if (!(yield* record({ threadId: seen.threadId, id }, "agent"))) continue;
+      if (!(yield* record({ threadId: seen.threadId, id }, { source: "agent" }))) continue;
       yield* noteCard(seen.threadId, seen.runId, id);
       count++;
     }
@@ -506,7 +590,7 @@ const make = Effect.gen(function* () {
     const { attempt } = entry;
     if (attempt.missing === 0) attempts.delete(entry.itemId);
     for (const id of attempt.ids)
-      if ((yield* record({ threadId: entry.threadId, id }, "agent")) && !attempt.card)
+      if ((yield* record({ threadId: entry.threadId, id }, BY_RECEIPT)) && !attempt.card)
         yield* noteCard(entry.threadId, entry.runId, id);
     for (const [index, reason] of attempt.refusals.entries())
       yield* noteOutcome(entry, `refused:${index}`, refusedMessage(reason));
@@ -704,8 +788,6 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const linkKey = (entry: Link) => `${entry.threadId}\n${entry.id}`;
-
   const setRefusals = (changes: ReadonlyMap<string, Refusal | undefined>) =>
     lock.withPermits(1)(
       Effect.suspend(() => {
@@ -798,9 +880,11 @@ const make = Effect.gen(function* () {
         if (key.startsWith(`${event.threadId}\n`)) retell.delete(key);
   });
 
-  /** Records which open tasks wait for the person now; answers the ones Engine just said so of. */
+  /** Records which open tasks were refused at start; answers the ones Engine just said so of. */
   const readRefusals = Effect.fn("ThreadTasks.readRefusals")(function* (
     rows: ReadonlyMap<string, AgentdTaskRow>,
+    /** Gets the task records this reads. */
+    details: Map<string, WaitDetails>,
   ) {
     const open = links.filter((entry) => !entry.ended && rows.has(entry.id));
     const now = yield* DateTime.now;
@@ -837,12 +921,14 @@ const make = Effect.gen(function* () {
     const sinceRead = new Map<string, Refusal>();
     for (const { entry, task } of read) {
       if (task === null) continue;
+      details.set(entry.id, task);
       readAt.set(linkKey(entry), rows.get(entry.id)!.updated);
       const refused =
         task.state === "offered" &&
         task.startProblem !== undefined &&
         task.startRetries !== true &&
-        task.workedOn !== true;
+        task.workedOn !== true &&
+        !threadTaskBudgetSpent(task);
       if (!refused) {
         if (entry.refusal !== undefined) changes.set(linkKey(entry), undefined);
         continue;
@@ -894,12 +980,139 @@ const make = Effect.gen(function* () {
     return refusedNow;
   });
 
-  /** Keeps the thread itself waiting on the person while a task it handed off does. */
+  // What the last pass read of Engine, for the waits read after it.
+  interface Reading {
+    readonly rows: ReadonlyMap<string, AgentdTaskRow>;
+    readonly details: ReadonlyMap<string, WaitDetails>;
+  }
+  let latest: Reading | null = null;
+
+  // A task whose wait the list leaves open, with no pending approval, is read once for which it is,
+  // and again only after the list showed it changed.
+  const authRead = new Map<
+    string,
+    {
+      readonly seen: string;
+      readonly reads: number;
+      readonly agrees: boolean;
+      readonly details: WaitDetails;
+    }
+  >();
+  const mayWait = (entry: Link) => !entry.ended && (isBacked(entry) || entry.wait !== undefined);
+
+  /** Records which open tasks wait for the person other than by a refused start. */
+  const readWaits = Effect.fn("ThreadTasks.readWaits")(
+    function* () {
+      const open = links.filter(mayWait);
+      if (latest === null || open.length === 0) return;
+      for (const entry of open) underReview.add(linkKey(entry));
+      // The tasks with a pending approval; null when Engine did not say.
+      const asked = yield* bridge.approvals.pipe(
+        Effect.map((approvals) => new Set(approvals.flatMap(({ handoff }) => handoff ?? []))),
+        Effect.catchCause((cause) =>
+          Effect.logDebug("pending approvals not read", { cause }).pipe(Effect.as(null)),
+        ),
+      );
+      // Approvals Engine could not list this time stay as they were.
+      const asks = ({ id, wait }: Link) =>
+        asked === null ? wait?.reason === "approval" : asked.has(id);
+      const reading = latest;
+      const unexplained = new Map<string, string>();
+      for (const entry of links.filter(mayWait)) {
+        const { id, refusal } = entry;
+        const row = reading.rows.get(id);
+        if (
+          row !== undefined &&
+          waitUnexplained(row) &&
+          refusal === undefined &&
+          !asks(entry) &&
+          !reading.details.has(id) &&
+          !waitsHere(row) &&
+          !threadTaskEnded(row)
+        )
+          // A pause at the budget leaves Engine's time of change as it was, but ends the worker.
+          unexplained.set(id, `${row.state}\n${row.updated}\n${row.workerRunning}`);
+      }
+      for (const id of authRead.keys()) if (!unexplained.has(id)) authRead.delete(id);
+      yield* Effect.forEach(
+        [...unexplained].filter(([id, seen]) => {
+          const read = authRead.get(id);
+          return read?.seen !== seen || !read.agrees;
+        }),
+        ([id, seen]) =>
+          bridge.task({ id }).pipe(
+            Effect.option,
+            Effect.map((task) => {
+              if (Option.isNone(task)) return;
+              const { a2aState } = task.value;
+              const before = authRead.get(id);
+              const reads = before?.seen === seen ? before.reads + 1 : 1;
+              // Engine ends a worker before it records why, and the list never shows that record.
+              const agrees =
+                threadTaskBudgetSpent(task.value) ||
+                (reading.rows.get(id)?.a2aState === "auth-required"
+                  ? a2aState === undefined || a2aState === "auth-required"
+                  : reads >= MAX_STOP_READS);
+              authRead.set(id, { seen, reads, agrees, details: task.value });
+            }),
+          ),
+        { concurrency: 2, discard: true },
+      );
+      const reasonOf = (entry: Link): Wait["reason"] | undefined => {
+        const { id, refusal, wait } = entry;
+        const row = reading.rows.get(id);
+        if (!isBacked(entry) || refusal !== undefined) return undefined;
+        if (row !== undefined && threadTaskEnded(row)) return undefined;
+        const known = reading.details.get(id) ?? authRead.get(id)?.details ?? null;
+        if (asks(entry))
+          return row === undefined ? "approval" : (threadTaskWait(row, known, true) ?? undefined);
+        // Its approval was answered.
+        const before = asked !== null && wait?.reason === "approval" ? undefined : wait?.reason;
+        // Not read this time: without its details a refused start looks like a waiting worker, and a
+        // spent budget like any other wait.
+        if (row === undefined || (known === null && (waitsHere(row) || waitUnexplained(row))))
+          return before;
+        // The task's own record is newer than the list's row.
+        const a2aState =
+          row.a2aState === "auth-required" ? (known?.a2aState ?? row.a2aState) : row.a2aState;
+        const reason = threadTaskWait({ ...row, a2aState }, known, false) ?? undefined;
+        // It may be an approval Engine could not list just now.
+        return reason === "person" && asked === null ? before : reason;
+      };
+      const noted = yield* lock.withPermits(1)(
+        Effect.gen(function* () {
+          const now = yield* DateTime.now;
+          let changed = false;
+          const next = links.map((entry) => {
+            if (entry.ended) return entry;
+            const reason = reasonOf(entry);
+            if (reason === entry.wait?.reason) return entry;
+            changed = true;
+            const { wait: _, ...rest } = entry;
+            return reason === undefined
+              ? rest
+              : { ...rest, wait: { reason, at: DateTime.formatIso(now) } };
+          });
+          underReview.clear();
+          const kept = prunedLinks(next, DateTime.toEpochMillis(now));
+          if (!changed && kept.length === links.length) return false;
+          links = kept;
+          yield* save;
+          return true;
+        }),
+      );
+      if (noted) yield* noteRefusals();
+    },
+    Effect.ensuring(Effect.sync(() => underReview.clear())),
+  );
+
+  /**
+   * Keeps the thread itself waiting on the person while a task it handed off does. One at a time, as
+   * ends and waits are read apart: the last one always writes the links as they are.
+   */
+  const noting = yield* Semaphore.make(1);
   const noteRefusals = Effect.fn("ThreadTasks.noteRefusals")(function* () {
-    const waiting = Map.groupBy(
-      links.filter((entry) => !entry.ended && entry.refusal !== undefined),
-      (entry) => entry.threadId,
-    );
+    const waiting = Map.groupBy(links.filter(waitsForPerson), (entry) => entry.threadId);
     // Marked threads too: a wait can have ended, or its link gone, while Next was closed.
     const marked = yield* projections.listThreadsWithRefusedTasks.pipe(
       Effect.catchCause((cause) =>
@@ -907,8 +1120,12 @@ const make = Effect.gen(function* () {
       ),
     );
     for (const threadId of new Set([...waiting.keys(), ...marked])) {
-      const tasks = (waiting.get(threadId) ?? []).flatMap(({ id, refusal }) =>
-        refusal === undefined ? [] : [{ id, untrusted: refusal.untrusted, at: refusal.at }],
+      const tasks = (waiting.get(threadId) ?? []).flatMap(({ id, refusal, wait }) =>
+        refusal !== undefined
+          ? [{ id, untrusted: refusal.untrusted, at: refusal.at }]
+          : wait !== undefined
+            ? [{ id, untrusted: false, at: wait.at, reason: wait.reason }]
+            : [],
       );
       yield* engine
         .noteRefusedTasks({ threadId: ThreadId.make(threadId), tasks })
@@ -918,7 +1135,7 @@ const make = Effect.gen(function* () {
           ),
         );
     }
-  });
+  }, noting.withPermits(1));
 
   // A mark whose link is gone (the cap, a lost file) is linked again, so its task is read and the
   // mark goes when that task starts or ends.
@@ -927,17 +1144,27 @@ const make = Effect.gen(function* () {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const lost: Link[] = [];
     for (const threadId of yield* projections.listThreadsWithRefusedTasks) {
-      const { agentdRefusedTasks = [] } = yield* projections.getThread(threadId);
-      for (const { id, untrusted, at } of agentdRefusedTasks) {
-        const refusal = { key: refusalKey(now, untrusted), at, untrusted, told: true };
-        const entry: Link = { threadId, id, source: "agent", at, refusal };
+      const waits = threadTaskWaits(yield* projections.getThread(threadId));
+      for (const { id, untrusted, at, reason } of waits) {
+        const entry: Link = {
+          threadId,
+          id,
+          source: "agent",
+          at,
+          ...(reason === undefined
+            ? { refusal: { key: refusalKey(now, untrusted), at, untrusted, told: true } }
+            : { receipt: true, wait: { reason, at } }),
+        };
         if (!known.has(linkKey(entry))) lost.push(entry);
       }
     }
     if (lost.length === 0) return;
     yield* lock.withPermits(1)(
       Effect.suspend(() => {
-        links = prunedLinks([...lost, ...links], now);
+        // A wake's pass can have linked them meanwhile.
+        const linked = new Set(links.map(linkKey));
+        const added = lost.filter((entry) => !linked.has(linkKey(entry)));
+        links = prunedLinks([...added, ...links], now, underReview);
         return save;
       }),
     );
@@ -947,8 +1174,9 @@ const make = Effect.gen(function* () {
   // thread gets one turn that says so, and waits on the person until the task starts.
   const tellRefused = Effect.fn("ThreadTasks.tellRefused")(function* (
     rows: ReadonlyMap<string, AgentdTaskRow>,
+    details: Map<string, WaitDetails>,
   ) {
-    const refusedNow = yield* readRefusals(rows);
+    const refusedNow = yield* readRefusals(rows, details);
     // Archived while the event was missed, by a restart in between.
     for (const threadId of new Set(
       links.filter((entry) => entry.refusal?.told === true).map((entry) => entry.threadId),
@@ -1023,95 +1251,35 @@ const make = Effect.gen(function* () {
         ),
       );
     }
-    // After the turn is queued, so the wait shows once it has said what to do.
-    yield* noteRefusals();
   });
 
-  const markEnded = (ended: ReadonlyArray<Link>) =>
+  /** Marks these ended and answers the ones no other pass had marked: each end is reported once. */
+  const markEnded = (
+    ended: ReadonlyArray<Link>,
+    onMarked: (marked: ReadonlySet<string>) => void = () => {},
+  ) =>
     lock.withPermits(1)(
       Effect.suspend(() => {
-        const keys = new Set(ended.map((entry) => `${entry.threadId}\n${entry.id}`));
-        links = links.map((entry) =>
-          keys.has(`${entry.threadId}\n${entry.id}`) ? { ...entry, ended: true } : entry,
+        const keys = new Set(ended.map(linkKey));
+        const marked = new Set(
+          links.filter((entry) => !entry.ended && keys.has(linkKey(entry))).map(linkKey),
         );
-        return save;
+        if (marked.size === 0) return Effect.succeed(marked);
+        links = links.map((entry) =>
+          marked.has(linkKey(entry)) ? { ...entry, ended: true } : entry,
+        );
+        onMarked(marked);
+        return save.pipe(Effect.as(marked));
       }),
     );
-
-  // A task Engine no longer lists is read on its own, a few per pass, the longest unread first.
-  const unlistedReads = new Map<string, number>();
-  let unlistedPass = 0;
-  const unlisted = Effect.fn("ThreadTasks.unlisted")(function* (ids: ReadonlyArray<string>) {
-    const pass = ++unlistedPass;
-    const refused = new Set(
-      links.flatMap((entry) => (!entry.ended && entry.refusal !== undefined ? [entry.id] : [])),
-    );
-    const missing = new Set(ids);
-    for (const id of unlistedReads.keys()) if (!missing.has(id)) unlistedReads.delete(id);
-    const longestUnread = ids.toSorted(
-      (a, b) => (unlistedReads.get(a) ?? 0) - (unlistedReads.get(b) ?? 0),
-    );
-    const due = [
-      ...longestUnread.filter((id) => refused.has(id)).slice(0, MAX_UNLISTED_REFUSED_READS),
-      ...longestUnread.filter((id) => !refused.has(id)).slice(0, MAX_UNLISTED_READS),
-    ];
-    for (const id of due) unlistedReads.set(id, pass);
-    const read = yield* Effect.forEach(
-      due,
-      (id) =>
-        bridge.task({ id }).pipe(
-          Effect.map((task): AgentdTaskRow => ({
-            id,
-            title: task.title,
-            state: task.state,
-            workerState: task.workerState,
-            workerRunning: false,
-            workerTool: task.workerTool,
-            workerName: null,
-            workerCwd: null,
-            runsOn: task.runsOn,
-            project: task.project,
-            issue: null,
-            started: task.started,
-            branch: task.branch,
-            updated: task.updated,
-            cloudState: task.cloud?.state ?? null,
-            a2aState: null,
-            cloudUsd: task.cloud?.totalUsd ?? null,
-          })),
-          // Engine has no such task any more: nothing is left to wait for or to report.
-          Effect.tapError((error) =>
-            error._tag === "AgentdCommandError" && UNKNOWN_TASK.test(error.message)
-              ? markEnded(links.filter((entry) => entry.id === id))
-              : Effect.void,
-          ),
-          Effect.option,
-        ),
-      { concurrency: 2 },
-    );
-    return read.flatMap((row) => Option.toArray(row));
-  });
 
   // When each thread last had a task end reported, for the provider wake Engine's note starts.
   const endedAt = new Map<string, number>();
 
-  const settle = Effect.fn("ThreadTasks.settle")(function* (listed: ReadonlyArray<AgentdTaskRow>) {
-    const open = links.filter((entry) => !entry.ended);
-    const listedIds = new Set(listed.map((row) => row.id));
-    const missing = [...new Set(open.map((entry) => entry.id))].filter((id) => !listedIds.has(id));
-    const rows = [...listed, ...(missing.length === 0 ? [] : yield* unlisted(missing))];
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    const ended = open.flatMap((entry) => {
-      const row = byId.get(entry.id);
-      return row !== undefined && threadTaskEnded(row) ? [{ entry, row }] : [];
-    });
-    yield* tellRefused(byId);
-    if (ended.length === 0) return;
-    // Marked first: a failed turn start is not retried into a second report.
-    yield* markEnded(ended.map(({ entry }) => entry));
+  const reportEnds = Effect.fn("ThreadTasks.reportEnds")(function* (
+    ended: ReadonlyArray<{ readonly entry: Link; readonly row: AgentdTaskRow }>,
+  ) {
     yield* noteRefusals();
-    const now = DateTime.toEpochMillis(yield* DateTime.now);
-    for (const { entry } of ended) endedAt.set(entry.threadId, now);
     yield* Effect.forEach(
       ended,
       ({ entry, row }) =>
@@ -1122,28 +1290,141 @@ const make = Effect.gen(function* () {
         ),
       { discard: true },
     );
+  }, Effect.interruptible);
+
+  const endTasks = Effect.fn("ThreadTasks.endTasks")(function* (
+    ended: ReadonlyArray<{ readonly entry: Link; readonly row: AgentdTaskRow }>,
+  ) {
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    // Marked first: a failed turn start is not retried into a second report. Once marked, a turn is
+    // owed: a wake that stops waiting for this pass must not take the turn along.
+    const report = yield* markEnded(
+      ended.map(({ entry }) => entry),
+      // With the mark: a wake that finds the end taken by another pass reads the time next.
+      () => {
+        for (const { entry } of ended) endedAt.set(entry.threadId, now);
+      },
+    ).pipe(
+      Effect.flatMap((marked) =>
+        Effect.forkIn(reportEnds(ended.filter(({ entry }) => marked.has(linkKey(entry)))), scope),
+      ),
+      Effect.uninterruptible,
+    );
+    yield* Fiber.join(report);
+  });
+
+  /** Ends the open links whose task these rows show as ended. */
+  const endFrom = (rows: ReadonlyArray<AgentdTaskRow>) => {
+    const byId = new Map(rows.filter(threadTaskEnded).map((row) => [row.id, row]));
+    const ended = links.flatMap((entry) => {
+      const row = entry.ended ? undefined : byId.get(entry.id);
+      return row === undefined ? [] : [{ entry, row }];
+    });
+    return ended.length === 0 ? Effect.void : endTasks(ended);
+  };
+
+  /** Reads tasks Engine's list left out. Each that ended is reported at once, not after the others. */
+  const readUnlisted = (ids: ReadonlyArray<string>) =>
+    Effect.forEach(
+      ids,
+      (id) =>
+        bridge.task({ id }).pipe(
+          Effect.map((task) => ({ task, row: unlistedRow(id, task) })),
+          // Engine has no such task any more: nothing is left to wait for or to report.
+          Effect.tapError((error) =>
+            error._tag === "AgentdCommandError" && UNKNOWN_TASK.test(error.message)
+              ? markEnded(links.filter((entry) => entry.id === id))
+              : Effect.void,
+          ),
+          Effect.tap(({ row }) => endFrom([row])),
+          Effect.option,
+        ),
+      { concurrency: 2 },
+    ).pipe(Effect.map((read) => read.flatMap((row) => Option.toArray(row))));
+
+  // A task Engine no longer lists is read on its own, a few per pass, the longest unread first.
+  const unlistedReads = new Map<string, number>();
+  let unlistedPass = 0;
+  const unlisted = Effect.fn("ThreadTasks.unlisted")(function* (ids: ReadonlyArray<string>) {
+    const pass = ++unlistedPass;
+    const waiting = new Set(links.filter(waitsForPerson).map((entry) => entry.id));
+    const missing = new Set(ids);
+    for (const id of unlistedReads.keys()) if (!missing.has(id)) unlistedReads.delete(id);
+    const longestUnread = ids.toSorted(
+      (a, b) => (unlistedReads.get(a) ?? 0) - (unlistedReads.get(b) ?? 0),
+    );
+    const due = [
+      ...longestUnread.filter((id) => waiting.has(id)).slice(0, MAX_UNLISTED_WAITING_READS),
+      ...longestUnread.filter((id) => !waiting.has(id)).slice(0, MAX_UNLISTED_READS),
+    ];
+    for (const id of due) unlistedReads.set(id, pass);
+    return yield* readUnlisted(due);
+  });
+
+  const missingFrom = (listed: ReadonlyArray<AgentdTaskRow>, open: ReadonlyArray<Link>) => {
+    const listedIds = new Set(listed.map((row) => row.id));
+    return [...new Set(open.map((entry) => entry.id))].filter((id) => !listedIds.has(id));
+  };
+
+  const settle = Effect.fn("ThreadTasks.settle")(function* (listed: ReadonlyArray<AgentdTaskRow>) {
+    const missing = missingFrom(
+      listed,
+      links.filter((entry) => !entry.ended),
+    );
+    const read = missing.length === 0 ? [] : yield* unlisted(missing);
+    const byId = new Map([...listed, ...read.map(({ row }) => row)].map((row) => [row.id, row]));
+    const details = new Map<string, WaitDetails>(read.map(({ row, task }) => [row.id, task]));
+    latest = { rows: byId, details };
+    yield* tellRefused(byId, details);
+    // After a refusal's turn is queued, so the wait shows once it has said what to do.
+    yield* noteRefusals();
+  });
+
+  // Engine's list alone, and the ends it shows. The poll and a wake can both be here, as each end is
+  // marked once: neither waits for what the other reads of single tasks.
+  const readListed = Effect.gen(function* () {
+    yield* relinkMarked().pipe(
+      Effect.catchCause((cause) => Effect.logDebug("waiting threads not linked", { cause })),
+    );
+    if (!hasOpen()) return null;
+    const listed = Option.getOrElse(
+      yield* bridge.subscribeTasks.pipe(Stream.take(1), Stream.runHead),
+      () => [],
+    );
+    yield* endFrom(listed);
+    return listed;
   });
 
   // Engine's list is read only while a thread waits on a task, and also with no client open: the
   // thread is to go on by itself. Engine's watchdog keeps cloud jobs' states current.
-  // One pass at a time: the poll and a wake's read never report one end twice.
   const checking = yield* Semaphore.make(1);
   const checkEnds = Effect.gen(function* () {
-    yield* relinkMarked().pipe(
-      Effect.catchCause((cause) => Effect.logDebug("waiting threads not linked", { cause })),
-    );
+    const listed = yield* readListed;
     // A wait written before a restart is cleared also when no task is open any more.
-    if (!hasOpen()) return yield* noteRefusals();
-    const listed = yield* bridge.subscribeTasks.pipe(Stream.take(1), Stream.runHead);
-    yield* settle(Option.getOrElse(listed, () => []));
+    if (listed === null) {
+      latest = null;
+      return yield* noteRefusals();
+    }
+    yield* settle(listed);
   }).pipe(
     checking.withPermits(1),
     Effect.catchCause((cause) => Effect.logDebug("thread task check failed", { cause })),
     Effect.withSpan("ThreadTasks.checkEnds"),
   );
-  const check: ThreadTasks["Service"]["check"] = watchLost().pipe(
+  const checkTasks = watchLost().pipe(
     Effect.catchCause((cause) => Effect.logWarning("lost hand-offs not checked", { cause })),
     Effect.andThen(checkEnds),
+  );
+  // Apart from the ends: Engine can take a minute to list approvals, and neither a wake nor the next
+  // poll waits for that. While one read is still out, another is not started.
+  const reviewing = yield* Semaphore.make(1);
+  const checkWaits = readWaits().pipe(
+    Effect.catchCause((cause) => Effect.logDebug("thread task waits not read", { cause })),
+    reviewing.withPermitsIfAvailable(1),
+    Effect.asVoid,
+  );
+  const check: ThreadTasks["Service"]["check"] = checkTasks.pipe(
+    Effect.andThen(checkWaits),
     Effect.withSpan("ThreadTasks.check"),
   );
 
@@ -1155,23 +1436,42 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  /** Reads whether a task of this thread ended, and of single tasks only its own, the newest first. */
+  const readThreadEnds = Effect.fn("ThreadTasks.readThreadEnds")(function* (threadId: ThreadId) {
+    const listed = yield* readListed;
+    if (listed === null || (yield* endedLately(threadId))) return;
+    const open = links.filter((entry) => entry.threadId === threadId && !entry.ended);
+    yield* Effect.forEach(
+      missingFrom(listed, open).toReversed().slice(0, MAX_UNLISTED_WAITING_READS),
+      (id) =>
+        readUnlisted([id]).pipe(
+          Effect.andThen(endedLately(threadId)),
+          // The first end answers the wake: failing stops the other reads.
+          Effect.flatMap((ended) => (ended ? Effect.fail("ended" as const) : Effect.void)),
+        ),
+      { concurrency: 2, discard: true },
+    ).pipe(Effect.ignore);
+  });
+
   // A wake with no background work of its own, in a thread whose task just ended, is Engine's note
   // of that end: the thread's turn with the result is the one it gets. The note can come before
   // the poll reads the end, so a thread still waiting on a task reads Engine now.
-  const absorbsWake = Effect.fn("ThreadTasks.absorbsWake")(
-    function* (threadId: ThreadId) {
-      if (yield* endedLately(threadId)) return true;
-      if (!links.some((link) => link.threadId === threadId && !link.ended)) return false;
-      yield* checkEnds;
-      return yield* endedLately(threadId);
-    },
-    Effect.timeoutOrElse({ duration: ABSORB_READ_TIMEOUT, orElse: () => Effect.succeed(false) }),
-  );
+  const absorbsWake = Effect.fn("ThreadTasks.absorbsWake")(function* (threadId: ThreadId) {
+    if (yield* endedLately(threadId)) return true;
+    if (!links.some((link) => link.threadId === threadId && !link.ended)) return false;
+    // Also when the time is up: another pass can have found the end and be starting its turn.
+    yield* readThreadEnds(threadId).pipe(
+      Effect.timeoutOption(ABSORB_READ_TIMEOUT),
+      Effect.catchCause((cause) => Effect.logDebug("thread task ends not read", { cause })),
+    );
+    return yield* endedLately(threadId);
+  });
   const wakes = yield* Effect.serviceOption(ThreadTaskWakes);
   if (Option.isSome(wakes)) yield* wakes.value.answer(absorbsWake);
 
   const watch: Effect.Effect<never> = Effect.sleep(POLL_INTERVAL).pipe(
-    Effect.andThen(check),
+    Effect.andThen(checkTasks.pipe(Effect.withSpan("ThreadTasks.poll"))),
+    Effect.andThen(Effect.forkIn(checkWaits, scope)),
     Effect.forever,
   );
 

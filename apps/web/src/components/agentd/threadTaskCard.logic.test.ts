@@ -63,6 +63,12 @@ describe("threadTaskPhase", () => {
     );
   });
 
+  it("waits for a person while Engine lists an approval for a working task", () => {
+    const working = { ...row, a2aState: "working" };
+    expect(threadTaskPhase(working, details, Number.NaN, true)).toBe("waiting");
+    expect(threadTaskPhase(working, details, Number.NaN, false)).toBe("running");
+  });
+
   it("is not started when Engine holds a refused start, and offers what clears it", () => {
     // As Engine lists one (a2astate.go, coordination.go HandoffList), mapped by the server's
     // agentdTaskRow; its engineRefusedStart fixture has the raw JSON.

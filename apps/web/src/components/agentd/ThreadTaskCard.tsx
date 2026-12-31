@@ -1,16 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
-import type {
-  AgentdHandoffId,
-  AgentdProgressEvent,
-  AgentdTask,
-  AgentdTaskRow,
-} from "@t3tools/contracts/agentd";
+import type { AgentdHandoffId, AgentdProgressEvent } from "@t3tools/contracts/agentd";
+import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import { isUntrustedProblem } from "@t3tools/shared/agentdThreadTask";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { BotIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { use, useEffect, useRef, useState } from "react";
 
@@ -19,12 +15,14 @@ import { requestConfirmDialog } from "../../confirmDialog";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import {
   agentdEnvironment,
+  useAgentdApprovals,
   useAgentdCommands,
   useAgentdLiveTask,
   useAgentdTask,
   useAgentdTaskProgress,
   useAgentdTasks,
 } from "../../lib/agentdState";
+import { useThreadStructureValue } from "../../state/entities";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { LiveDuration } from "../chat/ThreadDetailsBackgroundTasks";
 import { DiffStatLabel } from "../chat/DiffStatLabel";
@@ -34,6 +32,7 @@ import { useAmountsHidden, useReasonText } from "./amounts";
 import { RecheckTaskButton, StopTaskButton } from "./AgentdBackgroundTaskRow";
 import { useOpenBackgroundTask } from "./backgroundTaskReveal";
 import {
+  agentdTaskApprovals,
   finishedAgentdTaskLabel,
   isFinishedAgentdTask,
   queuedAgentdTaskWait,
@@ -51,6 +50,7 @@ import {
   memberLimitKind,
   threadTaskFailedCheck,
   progressLine,
+  statusFromTask,
   threadTaskChanges,
   threadTaskFixes,
   threadTaskPhase,
@@ -80,30 +80,10 @@ export function ThreadTaskTimelineRow({
   );
 }
 
-// A task Engine no longer lists (finished long ago) still reads from its own record.
-function statusFromTask(task: AgentdTask): AgentdTaskRow {
-  return {
-    id: task.id,
-    title: task.title,
-    state: task.state,
-    workerState: task.workerState,
-    workerRunning: false,
-    workerTool: task.workerTool,
-    workerName: null,
-    workerCwd: task.startFolder ?? null,
-    runsOn: task.runsOn,
-    project: task.project,
-    issue: null,
-    started: task.started,
-    branch: task.branch,
-    updated: task.updated,
-    cloudState: task.cloud?.state ?? null,
-    a2aState: null,
-    cloudUsd: task.cloud?.totalUsd ?? null,
-    ...(task.placement === undefined ? {} : { placement: task.placement }),
-    ...(task.routeReason === undefined ? {} : { routeReason: task.routeReason }),
-  };
-}
+const NO_WAITS: NonNullable<ThreadStructure["thread"]["agentdTaskWaits"]> = [];
+/** Null until the thread is loaded, which is no word that a wait is over. */
+const selectWaitingTasks = (structure: ThreadStructure | null) =>
+  structure === null ? null : (structure.thread.agentdTaskWaits ?? NO_WAITS);
 
 function money(amount: number) {
   return `US$${amount.toFixed(2)}`;
@@ -145,7 +125,30 @@ export function ThreadTaskCard({
   const routing = useCloudRouting(environmentId);
   // Engine stamps `created` on the host; the tick is UTC without its zone.
   const now = toServerClock(environmentId, Date.parse(`${useNowMinute()}Z`));
-  const phase = threadTaskPhase(status, task, now);
+  const { data: approvals, refresh: refreshApprovals } = useAgentdApprovals(environmentId);
+  const asked = agentdTaskApprovals(approvals ?? [], id).map((approval) => approval.id);
+  // Approvals are read again only when Engine's task list changes, so the thread's mark goes first:
+  // the ones read before it was cleared are answered, and only another adds a wait.
+  const marks = useThreadStructureValue(threadRef, selectWaitingTasks);
+  const mark = marks?.find((wait) => wait.id === id)?.reason ?? null;
+  const markedApproval = mark === "approval";
+  const [settled, setSettled] = useState({ markedApproval, ids: asked.slice(0, 0) });
+  if (marks !== null && settled.markedApproval !== markedApproval)
+    setSettled({ markedApproval, ids: markedApproval ? [] : asked });
+  const approvalPending =
+    markedApproval || asked.some((approval) => !settled.ids.includes(approval));
+  const phase = threadTaskPhase(status, task, now, approvalPending);
+  // The card's own reads say it waits and the thread does not: they can be from before its end.
+  const unconfirmed = marks !== null && mark === null && phase === "waiting";
+  const waitSnapshot = JSON.stringify([mark, unconfirmed]);
+  const lastWaitSnapshot = useRef(JSON.stringify([mark, false]));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- approvals and the task are read from Engine again when the thread's mark changes or does not bear them out
+  useEffect(() => {
+    if (lastWaitSnapshot.current === waitSnapshot) return;
+    lastWaitSnapshot.current = waitSnapshot;
+    refresh();
+    refreshApprovals();
+  }, [lastWaitSnapshot, refresh, refreshApprovals, waitSnapshot]);
   const placement = threadTaskPlacement(offer, status, routing.route);
   const reason = placement?.reason ?? null;
   const member = offer.member === true || routing.route?.member === true;
@@ -252,7 +255,9 @@ export function ThreadTaskCard({
                       : gt`Not started`
                     : ended && status.runsOn === "cloud"
                       ? gt`Cloud job ended: ${{ state: status.cloudState ?? "" }}`
-                      : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
+                      : phase === "waiting"
+                        ? resolve(msg("Waiting for a person"))
+                        : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
           </span>
           {wait === null ? null : <span>{wait}</span>}
           {!ended && !stopped && phase !== "not-started" && Number.isFinite(startedAt) ? (

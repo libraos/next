@@ -403,6 +403,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   // Results are oldest first: an earlier failure past a later "not run" is a superseded attempt.
   const lastCheck = nonEmpty(show.results?.at(-1)?.check_result);
   const total = show.cost?.total ?? null;
+  const a2aState = nonEmpty(show.a2a_state);
   const cloudState = nonEmpty(show.cloud?.state) ?? nonEmpty(show.cloud_state);
   const modelAccess = nonEmpty(show.body?.model_access);
   const cloudMessages = [show.cloud?.reason, show.cloud?.result, show.cloud?.note, show.parked];
@@ -465,6 +466,8 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     goal,
     state: show.state,
     workerState: nonEmpty(show.worker_state),
+    ...(show.worker_running === undefined ? {} : { workerRunning: show.worker_running }),
+    ...(a2aState === null ? {} : { a2aState }),
     workerTool:
       nonEmpty(show.worker_tool) ??
       nonEmpty(show.start_tool) ??
@@ -490,6 +493,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     costEstimate: total?.estimate === true,
     budget: nonEmpty(show.budget),
     budgetState: nonEmpty(show.budget_state),
+    ...(nonEmpty(show.takeover) === null ? {} : { takenOver: true }),
     branch: nonEmpty(show.worker_branch) ?? nonEmpty(show.lease_branch),
     note: cloudNote ?? nonEmpty(show.worker_note) ?? nonEmpty(show.close_reason),
     ...optionalReport(show.report_note),
