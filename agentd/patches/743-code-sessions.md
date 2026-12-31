@@ -1,14 +1,14 @@
 # 743 — Code sidebar and session history
 
-- `apps/web/src/components/Sidebar.tsx` adds Code actions above the list, keeps each tab's query and scroll position and passes the scoped history counts to project rows.
-- `apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx` reserves space for a direct history action when a project is collapsed.
+- `apps/web/src/components/Sidebar.tsx` only gains lines: calls to `useSidebarTabMemory` and `useCodeSidebar`, mount points for the Code actions and the Settled entry, and the settled count for project rows. The logic lives in `apps/web/src/components/agentd/`.
+- `apps/web/src/components/sidebar/SidebarProjectFolderHeader.tsx` only gains lines: a collapsed project shows its Settled count, with its machine name in the tooltip.
 - `apps/web/src/components/sidebar/mainAppLocation.ts` recognizes the sessions page as a sidebar destination.
 - `apps/web/src/routes/_chat.sessions.tsx` opens the Code inbox or history in the main pane.
 - `apps/web/src/routeTree.gen.ts` registers the generated sessions route.
 - `apps/web/src/components/Sidebar.browser.test.tsx` covers the Code actions, collapsed folders, cross-project history and the scratch chat boundary.
 - `packages/client-runtime/src/state/threadList.ts` exposes session list helpers alongside the existing thread list functions.
 - `packages/client-runtime/src/state/codeSessions.ts` derives status, scoped counts and history filters from thread shells.
-- `packages/client-runtime/src/state/threadList.test.ts` covers the older-page count across environments.
+- `packages/client-runtime/src/state/threadList.test.ts` covers the older-page count across environments and the section of idle and blocked threads.
 - `docs/user/thread-sidebar.md` explains where to find project work and recover a settled thread.
 - `apps/web/src/i18n/translations/de.json` includes the Code sidebar and session labels.
 - `apps/web/src/i18n/translations/en.json` includes the Code sidebar and session labels.

@@ -4,8 +4,9 @@ import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-groupi
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { memo, useState, type ReactNode } from "react";
+import { memo, useState } from "react";
 
+import { ProjectHistoryButton, ProjectHistorySpace } from "~/components/agentd/CodeSidebar";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
@@ -50,7 +51,8 @@ export function sidebarFolderRowId(projectKey: string) {
 export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHeader(props: {
   group: SidebarProjectSnapshot;
   collapsed: boolean;
-  history?: ReactNode;
+  settledCount?: number | undefined;
+  onOpenSettled?: ((group: SidebarProjectSnapshot) => void) | undefined;
   hiddenThreads: readonly EnvironmentThreadShell[];
   onDragProject: ((key: string | null) => void) | undefined;
   draggedProject: SidebarProjectSnapshot | undefined;
@@ -99,10 +101,12 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       )
     : null;
   const hasCount = collapsed && hiddenThreads.length > 0;
+  // A closed folder also shows its settled count, so the machine moves to the name's tooltip.
+  const settledCount = collapsed ? props.settledCount : undefined;
   return (
     <li
       data-testid="sidebar-project-folder"
-      className="group/project-folder relative mt-2 flex list-none items-center pr-6 first:mt-0"
+      className="group/project-folder relative mt-2 list-none first:mt-0"
     >
       <button
         type="button"
@@ -146,7 +150,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             contextMenuSourceOf(event),
           );
         }}
-        className="flex h-8 min-w-0 flex-1 cursor-pointer [&[draggable=true]]:cursor-grab items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
+        className="flex h-8 w-full cursor-pointer [&[draggable=true]]:cursor-grab items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
       >
         <ProjectFavicon
           project={group}
@@ -166,23 +170,19 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
               dir={textDirection(group.displayName)}
             />
           }
-          label={props.history ? `${group.displayName} · ${machineLabel}` : group.displayName}
+          label={group.displayName}
           align="start"
-          disabled={!props.history && cutOffName !== group.displayName}
+          disabled={cutOffName !== group.displayName}
+          {...(settledCount === undefined
+            ? null
+            : { label: `${group.displayName} · ${machineLabel}`, disabled: false })}
         >
           {group.displayName}
         </SharedTooltipTrigger>{" "}
         <SharedTooltipTrigger
-          render={
-            <span
-              className={
-                props.history
-                  ? "sr-only"
-                  : "max-w-24 truncate text-xs text-sidebar-muted-foreground"
-              }
-            />
-          }
+          render={<span className="max-w-24 truncate text-xs text-sidebar-muted-foreground" />}
           label={machineLabel}
+          {...(settledCount === undefined ? null : { render: <span className="sr-only" /> })}
         >
           {machineLabel}
         </SharedTooltipTrigger>
@@ -203,16 +203,25 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             {hiddenThreads.length}
           </span>
         ) : null}
+        {settledCount === undefined ? null : <ProjectHistorySpace count={settledCount} />}
+        <span aria-hidden className="min-w-4 shrink-0" />
         <ChevronDownIcon
           aria-hidden
           className={cn(
-            "absolute right-2 size-3 text-sidebar-muted-foreground transition-transform",
+            "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
             collapsed && "-rotate-90",
           )}
         />
       </button>
-      <span className="flex shrink-0 items-center">
-        {props.history}
+      <span className="absolute inset-y-0 right-6 flex items-center">
+        {settledCount !== undefined && props.onOpenSettled ? (
+          <ProjectHistoryButton
+            compact
+            group={group}
+            count={settledCount}
+            onOpen={props.onOpenSettled}
+          />
+        ) : null}
         <SharedTooltipTrigger
           render={
             <Button

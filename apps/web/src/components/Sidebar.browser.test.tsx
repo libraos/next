@@ -438,6 +438,54 @@ it("groups sessions under project and machine headings with default settings", a
   expect(openCommandPalette).toHaveBeenCalledWith({ open: "add-project" });
 });
 
+it("keeps each sidebar tab's own search text and scroll position", async () => {
+  await using _viewport = await useDesktopViewport();
+  using stack = new DisposableStack();
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  stack.defer(() => style.remove());
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
+  const code = project("web");
+  const scratch = { ...project("scratch"), isScratch: true as const };
+  vi.mocked(useProjects).mockReturnValue([code, scratch]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    ...Array.from({ length: 60 }, (_, index) => threadShell(code.id, index)),
+    threadShell(scratch.id, 90),
+  ]);
+  stack.defer(() => vi.mocked(useProjects).mockReset());
+  stack.defer(() => vi.mocked(useQuietThreadShells).mockReset());
+  await using screen = await render(
+    <SidebarProvider>
+      <div className="flex h-dvh w-64 min-w-0 flex-col overflow-hidden">
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </div>
+    </SidebarProvider>,
+  );
+  const tab = (name: string) => screen.getByRole("button", { name, exact: true });
+  const search = screen.getByRole("combobox", { name: "Search threads" });
+  await expect.element(tab("Code")).toHaveAttribute("aria-pressed", "true");
+  const viewport = document
+    .querySelector("[data-testid^=sidebar-]")!
+    .closest("[data-slot=scroll-area-viewport]")!;
+  viewport.scrollTop = 300;
+  await vi.waitFor(() => expect(viewport.scrollTop).toBe(300));
+  await userEvent.click(tab("Chat"));
+  await expect.element(screen.getByText("Thread 90").first()).toBeVisible();
+  expect(viewport.scrollTop).toBe(0);
+  await search.fill("ninety");
+  await userEvent.click(tab("Code"));
+  await expect.element(search).toHaveValue("");
+  expect(viewport.scrollTop).toBe(300);
+  await search.fill("sixty");
+  await userEvent.click(tab("Chat"));
+  await expect.element(search).toHaveValue("ninety");
+  await userEvent.click(tab("Code"));
+  await expect.element(search).toHaveValue("sixty");
+});
+
 it("keeps Code history scoped when a second project and a scratch chat have settled threads", async () => {
   const prev = { width: window.innerWidth, height: window.innerHeight };
   await page.viewport(390, 844);
@@ -456,6 +504,7 @@ it("keeps Code history scoped when a second project and a scratch chat have sett
     finished(two.id, 20),
     finished(scratch.id, 30),
     { ...threadShell(one.id, 40), hasPendingApprovals: true },
+    threadShell(two.id, 41),
   ]);
   const resume = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
   vi.mocked(useOrchestrationCommand).mockReturnValue(resume);
@@ -475,6 +524,16 @@ it("keeps Code history scoped when a second project and a scratch chat have sett
   await using screen = await render(ui(true), { router: "/" });
   await expect.element(screen.getByText("Approval required")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Needs you 1" })).toBeVisible();
+  const active = screen.getByRole("button", { name: "Active 1" });
+  await expect.element(active).toHaveAttribute("aria-expanded", "false");
+  await expect.element(screen.getByText("Thread 41", { exact: true })).not.toBeInTheDocument();
+  active.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(active).toHaveAttribute("aria-expanded", "true");
+  await expect.element(screen.getByText("Thread 41", { exact: true })).toBeVisible();
+  await userEvent.click(active);
+  await expect.element(screen.getByText("Thread 41", { exact: true })).not.toBeInTheDocument();
   await screen.rerender(ui(false));
   await expect.element(screen.getByText("Thread 11", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("Thread 20", { exact: true })).toBeVisible();
