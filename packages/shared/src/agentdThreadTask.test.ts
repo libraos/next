@@ -4,6 +4,7 @@ import {
   isUntrustedProblem,
   threadTaskEnded,
   threadTaskEndPrompt,
+  threadTaskWait,
   withoutThreadTaskCost,
   threadTaskRefusedPrompt,
 } from "./agentdThreadTask.ts";
@@ -42,6 +43,40 @@ describe("threadTaskEnded", () => {
     expect(threadTaskEnded({ ...cloud, cloudState: "running" })).toBe(false);
     expect(threadTaskEnded({ ...cloud, cloudState: "completed" })).toBe(true);
     expect(threadTaskEnded({ ...cloud, cloudState: "budget_exceeded" })).toBe(true);
+  });
+});
+
+describe("threadTaskWait", () => {
+  const claimed = { ...local, state: "claimed" };
+  const offered = { ...local, state: "offered", workerRunning: false };
+
+  it.each([
+    ["a working worker", { ...claimed, a2aState: "working" }, null, null],
+    ["a blocked worker", { ...claimed, workerState: "blocked" }, null, "worker"],
+    ["a worker's question", { ...claimed, workerState: "waiting_answer" }, null, "worker"],
+    ["input-required", { ...claimed, a2aState: "input-required" }, null, "worker"],
+    ["auth-required", { ...claimed, a2aState: "auth-required" }, null, "approval"],
+    [
+      "a spent budget",
+      { ...claimed, a2aState: "auth-required" },
+      { budgetState: "budget_exceeded" },
+      "budget",
+    ],
+    ["a budget warning", claimed, { budgetState: "warned" }, null],
+    [
+      "a refused start",
+      { ...offered, workerState: "blocked", a2aState: "input-required" },
+      { startProblemCode: "folder_not_trusted" },
+      null,
+    ],
+    [
+      "a finished task",
+      { ...claimed, state: "done", workerState: "blocked" },
+      { budgetState: "budget_exceeded" },
+      null,
+    ],
+  ] as const)("%s", (_, task, details, wait) => {
+    expect(threadTaskWait(task, details)).toBe(wait);
   });
 });
 

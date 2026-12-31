@@ -126,31 +126,47 @@ export const isPullRequestWatchTask = (task: Pick<PendingBackgroundWorkTask, "ta
 
 const REFUSED_TASK_ID = "agentd-refused:";
 
-/** agentd: LibraOS Engine tasks refused at start. Nothing runs, so Stop and process upkeep skip it. */
+/** agentd: LibraOS Engine tasks that wait for the person. Nothing runs, so Stop and process upkeep skip it. */
 export const isRefusedTaskWait = (task: Pick<PendingBackgroundWorkTask, "taskId">) =>
   task.taskId.startsWith(REFUSED_TASK_ID);
 
-export const isUntrustedTaskWait = (task: Pick<PendingBackgroundWorkTask, "taskId">) =>
-  task.taskId === `${REFUSED_TASK_ID}trust`;
+// What the person has to do, in the order the waits are listed.
+const REFUSED_TASK_WAITS = {
+  trust: "Let Claude Code work in this project",
+  start: "A task did not start",
+  approval: "A task needs your approval",
+  worker: "A worker needs your answer",
+  budget: "A task needs a higher budget",
+};
+export type RefusedTaskWaitKind = keyof typeof REFUSED_TASK_WAITS;
+const REFUSED_TASK_WAIT_KINDS = Object.keys(REFUSED_TASK_WAITS) as Array<RefusedTaskWaitKind>;
+
+export const refusedTaskWaitKind = (
+  task: Pick<OrchestrationV2RefusedTask, "untrusted" | "reason">,
+): RefusedTaskWaitKind => task.reason ?? (task.untrusted ? "trust" : "start");
+
+/** Which wait a pending task is; undefined for other work and for a newer server's kind. */
+export const refusedTaskWaitKindOf = (
+  task: Pick<PendingBackgroundWorkTask, "taskId">,
+): RefusedTaskWaitKind | undefined =>
+  REFUSED_TASK_WAIT_KINDS.find((kind) => task.taskId === `${REFUSED_TASK_ID}${kind}`);
 
 /** One wait per thing the person has to do, however many tasks wait for it. */
 function refusedTaskWaits(
   refused: ReadonlyArray<OrchestrationV2RefusedTask> | undefined,
 ): Array<PendingBackgroundWorkTask> {
-  return [true, false].flatMap((untrusted) => {
+  return REFUSED_TASK_WAIT_KINDS.flatMap((kind) => {
     const newest = (refused ?? [])
-      .filter((task) => task.untrusted === untrusted)
+      .filter((task) => refusedTaskWaitKind(task) === kind)
       .reduce<string | null>((at, task) => (at === null || task.at > at ? task.at : at), null);
     return newest === null
       ? []
       : [
           {
-            taskId: `${REFUSED_TASK_ID}${untrusted ? "trust" : "start"}`,
+            taskId: `${REFUSED_TASK_ID}${kind}`,
             // A command holds no completion, and unlike a monitor it holds no wake's either.
             kind: "command" as const,
-            description: untrusted
-              ? "Let Claude Code work in this project"
-              : "A task did not start",
+            description: REFUSED_TASK_WAITS[kind],
             needsUserAction: true as const,
             needsUserActionAt: newest,
           },

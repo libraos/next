@@ -11,11 +11,13 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import {
   WORKSPACE_MISSING_ERROR_CODE,
+  OrchestrationV2RefusedTask,
   type OrchestrationV2RunStatus,
   type OrchestrationV2RuntimeRequest,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
 import {
   usageLimitBlockedRun,
   usageLimitNoticeResetAt,
@@ -31,10 +33,13 @@ import {
   deriveThreadRuntime,
   formatSelectedEffort,
   isBackgroundWorkStopPending,
+  presentPendingBackgroundWork,
   presentRunStop,
   threadRuntimeHasInterruptibleRun,
   deriveThreadPendingBackgroundTasks,
 } from "./threadExecution.ts";
+
+const decodeRefusedTask = Schema.decodeUnknownSync(OrchestrationV2RefusedTask);
 
 const now = DateTime.makeUnsafe("2026-07-28T10:00:00.000Z");
 
@@ -563,6 +568,27 @@ describe("deriveThreadPendingBackgroundTasks", () => {
   });
   const projection = (overrides: object) =>
     ({ ...v2Projection, ...overrides }) as unknown as typeof v2Projection;
+
+  it.each([
+    [{ untrusted: true }, "Let Claude Code work in this project"],
+    [{ untrusted: false }, "A task did not start"],
+    [{ untrusted: false, reason: "worker" }, "A worker needs your answer"],
+    [{ untrusted: false, reason: "budget" }, "A task needs a higher budget"],
+    [{ untrusted: false, reason: "approval" }, "A task needs your approval"],
+  ])("waits on the person for a handed-off task stored as %o", (stored, label) => {
+    const task = decodeRefusedTask({
+      id: "hof-c357b80b83",
+      at: "2026-12-28T01:00:00.000Z",
+      ...stored,
+    });
+    const tasks = deriveThreadPendingBackgroundTasks(
+      projection({ thread: { ...v2Projection.thread, agentdRefusedTasks: [task] } }),
+    );
+    expect(tasks).toMatchObject([{ needsUserAction: true, needsUserActionAt: task.at }]);
+    expect(presentPendingBackgroundWork(tasks)?.items).toMatchObject([
+      { label, needsUserAction: true },
+    ]);
+  });
 
   it("uses the shell's full roster when older subagent rows are outside loaded history", () => {
     const pendingBackgroundTasks = [

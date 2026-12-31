@@ -809,6 +809,24 @@ it.each([true, false])(
   },
 );
 
+it.each(["worker", "budget", "approval"] as const)(
+  "leads Details to the row of a task that waits for the person (%s), not to another wait's",
+  async (reason) => {
+    setupRefused();
+    const waits = { ...REFUSED, reason };
+    useThreadSummary.setState({ refused: [waits] });
+    await using screen = await render(<DetailsAndPane />);
+    const row = screen.getByRole("button", { name: /Refused widget/ });
+    await userEvent.click(screen.getByRole("button", { name: "Show refused" }));
+    // Same time, another kind of wait: not the one Details was pressed for.
+    await act(() => useThreadDetail.setState({ refused: [{ ...REFUSED, id: running.id }] }));
+    expect(revealRequests()).toHaveLength(1);
+    await act(() => useThreadDetail.setState({ refused: [waits] }));
+    await expect.element(row).toHaveAttribute("aria-expanded", "true");
+    expect(revealRequests()).toEqual([]);
+  },
+);
+
 it.each([false, true])(
   "leads the first Details to a refusal the summary announced before the detail (a run starts: %s)",
   async (running) => {

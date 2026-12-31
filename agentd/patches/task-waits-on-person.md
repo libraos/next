@@ -1,0 +1,39 @@
+# A thread waits on the person while a task it handed off does
+
+- `packages/contracts/src/orchestrationV2.ts`: an entry of `agentdRefusedTasks` can name another `reason` than a refused start.
+- `packages/shared/src/orchestrationV2PendingBackgroundWork.ts`: one wait per kind, each with its own id, so each has its own words and alert.
+- `packages/client-runtime/src/state/threadExecution.ts`: word the new waits.
+- `packages/client-runtime/src/state/threadExecution.test.ts`: its test.
+- `apps/server/src/orchestration-v2/Orchestrator.ts`: `noteRefusedTasks` writes a changed reason too.
+- `apps/web/src/components/chat/BackgroundWorkDetails.tsx`: a waiting task's row leads to a task of the same kind of wait.
+- `apps/web/src/components/chat/ThreadActivityBanners.tsx`: the type of that action.
+- `apps/web/src/components/chat/useThreadLifecycle.tsx`: the type of that action.
+- `docs/user/workers.md`: when a chat waits for the person because of a task.
+- `apps/web/src/i18n/translations/de.json`: the new copy.
+- `apps/web/src/i18n/translations/en.json`: the new copy.
+- `apps/web/src/i18n/translations/es.json`: the new copy.
+- `apps/web/src/i18n/translations/fr.json`: the new copy.
+- `apps/web/src/i18n/translations/ja.json`: the new copy.
+- `apps/web/src/i18n/translations/ko.json`: the new copy.
+- `apps/web/src/i18n/translations/pl.json`: the new copy.
+- `apps/web/src/i18n/translations/pt-BR.json`: the new copy.
+- `apps/web/src/i18n/translations/ru.json`: the new copy.
+- `apps/web/src/i18n/translations/sv.json`: the new copy.
+- `apps/web/src/i18n/translations/zh.json`: the new copy.
+- `apps/mobile/src/i18n/translations/de.json`: the new copy.
+- `apps/mobile/src/i18n/translations/en.json`: the new copy.
+- `apps/mobile/src/i18n/translations/es.json`: the new copy.
+- `apps/mobile/src/i18n/translations/fr.json`: the new copy.
+- `apps/mobile/src/i18n/translations/ja.json`: the new copy.
+- `apps/mobile/src/i18n/translations/ko.json`: the new copy.
+- `apps/mobile/src/i18n/translations/pl.json`: the new copy.
+- `apps/mobile/src/i18n/translations/pt-BR.json`: the new copy.
+- `apps/mobile/src/i18n/translations/ru.json`: the new copy.
+- `apps/mobile/src/i18n/translations/sv.json`: the new copy.
+- `apps/mobile/src/i18n/translations/zh.json`: the new copy.
+
+A task refused at start already marked its thread (`726-untrusted-project-start.md`). The same mark now also stands while a started task waits: its worker asks something, its budget is spent, or Engine holds a pending approval for it. The field keeps its name, as threads store it; an entry without a reason is a refused start.
+
+Only a refused start gets a turn in the thread. The other waits are the person's to end, and a turn costs model use.
+
+The card and the server read one predicate, `threadTaskWait` in `packages/shared/src/agentdThreadTask.ts`. Engine's list has no budget state: it says `auth-required` for a spent budget and for a pending approval alike. A task in that state with no listed approval is therefore read on its own, once until the list shows it changed. Approvals are read once per poll, and only while a thread waits on a task; when that read fails, the last answer stands.

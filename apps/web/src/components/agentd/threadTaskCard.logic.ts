@@ -9,6 +9,8 @@ import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import {
   isUntrustedProblem,
   threadTaskEnded,
+  threadTaskRefusedStart,
+  threadTaskWait,
   waitsForParentTask,
 } from "@t3tools/shared/agentdThreadTask";
 import { msg } from "gt-react";
@@ -57,23 +59,6 @@ type Details = Pick<
 const START_GRACE_MS = 2 * 60 * 1000;
 
 /**
- * Engine refused to start it here and says why. It lists such a task as "blocked" and
- * "input-required" too, but no worker is there to answer. Only while offered, as the details can be
- * older than the row.
- */
-function isRefusedStart(
-  row: Pick<Row, "state" | "workerRunning" | "runsOn">,
-  details: Pick<Details, "startProblem" | "startProblemCode"> | null,
-): boolean {
-  return (
-    row.runsOn !== "cloud" &&
-    row.state === "offered" &&
-    !row.workerRunning &&
-    (details?.startProblemCode !== undefined || isUntrustedProblem(details?.startProblem))
-  );
-}
-
-/**
  * not-started: offered here with no worker after the grace, or at once when Engine says why it
  * didn't start. stopped: offered again after a worker claimed it, left changes or failed its check,
  * so Retry would drop its work. waiting: a worker waits for a person.
@@ -85,15 +70,7 @@ export function threadTaskPhase(
 ): ThreadTaskPhase {
   if (row === null) return "starting";
   if (isFinishedAgentdTask(row.state) || threadTaskEnded(row)) return "ended";
-  if (
-    (!isRefusedStart(row, details) &&
-      (row.workerState === "blocked" ||
-        row.workerState === "waiting_answer" ||
-        row.a2aState === "input-required" ||
-        row.a2aState === "auth-required")) ||
-    details?.budgetState === "budget_exceeded"
-  )
-    return "waiting";
+  if (threadTaskWait(row, details) !== null) return "waiting";
   if (row.runsOn !== "cloud" && row.state === "offered" && !row.workerRunning) {
     if (details?.workedOn === true || isFailedCheck(details?.verdict?.check)) return "stopped";
     const waited = nowMs - Date.parse(details?.created ?? "");
@@ -124,7 +101,7 @@ export function isFailedStart(
   details: Details & Pick<AgentdTask, "queuePickup">,
 ): boolean {
   return (
-    isRefusedStart(row, details) ||
+    threadTaskRefusedStart(row, details) ||
     (threadTaskPhase(row, details) === "not-started" &&
       details.parked === undefined &&
       details.queuePickup === undefined &&

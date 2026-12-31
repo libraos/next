@@ -33,8 +33,8 @@ import {
   backgroundWorkHoldsCompletion,
   derivePendingBackgroundWork,
   isPullRequestWatchTask,
-  isRefusedTaskWait,
-  isUntrustedTaskWait,
+  refusedTaskWaitKindOf,
+  type RefusedTaskWaitKind,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   DEFAULT_VARIANT_CHOICE_ID,
@@ -996,6 +996,14 @@ export function deriveThreadPendingBackgroundTasks(
   });
 }
 
+const TASK_WAIT_LABELS: Record<RefusedTaskWaitKind, string | Msg> = {
+  trust: msg("Let Claude Code work in this project"),
+  start: msg("A task did not start"),
+  approval: msg("A task needs your approval"),
+  worker: msg("A worker needs your answer"),
+  budget: msg("A task needs a higher budget"),
+};
+
 export function presentPendingBackgroundWork(
   tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
   resolve: M = mSource,
@@ -1005,19 +1013,17 @@ export function presentPendingBackgroundWork(
   const items = tasks
     .map((task): PendingBackgroundWorkItem => {
       const description = task.description?.trim();
-      const label = isRefusedTaskWait(task)
-        ? resolve(
-            isUntrustedTaskWait(task)
-              ? msg("Let Claude Code work in this project")
-              : msg("A task did not start"),
-          )
-        : description === undefined
-          ? undefined
-          : task.kind === "subagent"
-            ? formatSubagentDisplayTitle(description).trim()
-            : task.kind === "command" || task.kind === "monitor"
-              ? commandDisplayText(description)
-              : description;
+      const taskWait = refusedTaskWaitKindOf(task);
+      const label =
+        taskWait !== undefined
+          ? resolve(TASK_WAIT_LABELS[taskWait])
+          : description === undefined
+            ? undefined
+            : task.kind === "subagent"
+              ? formatSubagentDisplayTitle(description).trim()
+              : task.kind === "command" || task.kind === "monitor"
+                ? commandDisplayText(description)
+                : description;
       return {
         taskId: task.taskId,
         kind: task.kind,

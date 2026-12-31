@@ -11,8 +11,9 @@ import type {
   OrchestrationV2RefusedTask,
 } from "@t3tools/contracts/orchestrationV2";
 import {
-  isRefusedTaskWait,
-  isUntrustedTaskWait,
+  refusedTaskWaitKind,
+  refusedTaskWaitKindOf,
+  type RefusedTaskWaitKind,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { msg, plural, part } from "gt-react";
 
@@ -93,30 +94,40 @@ export function agentdTaskIdFromHash(hash: string): string | null {
     : null;
 }
 
-/** A refusal as a thread's summary names it: the newest of its reason, by time and without its id. */
-export type RefusedWait = Pick<OrchestrationV2RefusedTask, "untrusted" | "at">;
+/** A wait as a thread's summary names it: the newest of its kind, by time and without its id. */
+export interface RefusedWait {
+  readonly kind: RefusedTaskWaitKind;
+  readonly at: string;
+}
 
 export function refusedWaits(
   tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
 ): ReadonlyArray<RefusedWait> {
-  return tasks.flatMap((task) =>
-    isRefusedTaskWait(task) && task.needsUserActionAt !== undefined
-      ? [{ untrusted: isUntrustedTaskWait(task), at: task.needsUserActionAt }]
-      : [],
-  );
+  return tasks.flatMap((task) => {
+    const kind = refusedTaskWaitKindOf(task);
+    return kind !== undefined && task.needsUserActionAt !== undefined
+      ? [{ kind, at: task.needsUserActionAt }]
+      : [];
+  });
 }
 
-/** The task refused last, for one reason or (undefined) any; trust goes first among equals. */
-export function newestRefusedTask<Task extends RefusedWait>(
-  tasks: ReadonlyArray<Task> | undefined,
-  untrusted?: boolean,
-): Task | undefined {
+/** The newest wait; missing trust goes first among equals. */
+export function newestWait<Wait extends RefusedWait>(waits: ReadonlyArray<Wait>): Wait | undefined {
+  return waits.toSorted(
+    (left, right) =>
+      right.at.localeCompare(left.at) ||
+      Number(right.kind === "trust") - Number(left.kind === "trust"),
+  )[0];
+}
+
+/** The tasks that wait for the person, for one kind of wait or (undefined) any. */
+export function waitingTasks(
+  tasks: ReadonlyArray<OrchestrationV2RefusedTask> | undefined,
+  kind?: RefusedTaskWaitKind,
+): ReadonlyArray<RefusedWait & { readonly id: string }> {
   return (tasks ?? [])
-    .filter((task) => untrusted === undefined || task.untrusted === untrusted)
-    .toSorted(
-      (left, right) =>
-        right.at.localeCompare(left.at) || Number(right.untrusted) - Number(left.untrusted),
-    )[0];
+    .map((task) => ({ id: task.id, at: task.at, kind: refusedTaskWaitKind(task) }))
+    .filter((task) => kind === undefined || task.kind === kind);
 }
 
 export function workerName(tool: string | null): string | null {

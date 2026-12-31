@@ -818,36 +818,36 @@ it.each([true, false])(
 
 const TRUST = { id: "hof-aaaaaa0001", untrusted: true, at: "2026-12-28T01:00:00.000Z" };
 const SIGN_IN = { id: "hof-aaaaaa0002", untrusted: false, at: "2026-12-28T02:00:00.000Z" };
+const APPROVAL = { ...SIGN_IN, id: "hof-aaaaaa0003", reason: "approval" as const };
 
 it.each([
   ["the last loaded card, whatever its reason", [TRUST, SIGN_IN], SIGN_IN.id, null],
   ["the only loaded card", [SIGN_IN], SIGN_IN.id, null],
   ["the newest refused task's row with no card", [], null, SIGN_IN.id],
-] as const)(
-  "Details of a trust and a sign-in refusal leads to %s",
-  async (name, cards, card, row) => {
-    state.row = null;
-    state.task = null;
-    state.route = route();
-    const ref = { ...threadRef, threadId: ThreadId.make(`two-refusals ${name}`) };
-    const entries = cards.map(({ id }) => ({
-      id: `card-${id}`,
-      kind: "agentd-task" as const,
-      createdAt: TRUST.at,
-      runId: null,
-      offer: { id },
-    })) as Entries;
-    await using screen = await render(
-      <RegistryProvider>
-        <WaitingThread threadRef={ref} entries={entries} refusedTasks={[TRUST, SIGN_IN]} />
-      </RegistryProvider>,
-    );
-    // The waiting line comes after the cards, each with a Details of its own.
-    const details = screen.getByRole("button", { name: "Details", exact: true });
-    await details.last().click();
-    if (card !== null)
-      await expect.poll(() => document.activeElement?.getAttribute("data-agentd-task")).toBe(card);
-    else
-      await vi.waitFor(() => expect(screen.router?.state.location.hash).toBe(`agentd-task-${row}`));
-  },
-);
+  ["the card of a task that needs an approval", [APPROVAL], APPROVAL.id, null],
+] as const)("Details of two waiting tasks leads to %s", async (name, cards, card, row) => {
+  const refusedTasks = name.includes("approval") ? [TRUST, APPROVAL] : [TRUST, SIGN_IN];
+  state.row = null;
+  state.task = null;
+  state.route = route();
+  const ref = { ...threadRef, threadId: ThreadId.make(`two-refusals ${name}`) };
+  const entries = cards.map(({ id }) => ({
+    id: `card-${id}`,
+    kind: "agentd-task" as const,
+    createdAt: TRUST.at,
+    runId: null,
+    offer: { id },
+  })) as Entries;
+  await using screen = await render(
+    <RegistryProvider>
+      <WaitingThread threadRef={ref} entries={entries} refusedTasks={refusedTasks} />
+    </RegistryProvider>,
+  );
+  // The waiting line comes after the cards, each with a Details of its own.
+  const details = screen.getByRole("button", { name: "Details", exact: true });
+  await details.last().click();
+  if (card !== null)
+    await expect.poll(() => document.activeElement?.getAttribute("data-agentd-task")).toBe(card);
+  else
+    await vi.waitFor(() => expect(screen.router?.state.location.hash).toBe(`agentd-task-${row}`));
+});

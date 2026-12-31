@@ -37,6 +37,53 @@ export function threadTaskEnded(task: ThreadTaskStatus): boolean {
   );
 }
 
+export interface ThreadTaskWaitDetails {
+  readonly startProblem?: string | undefined;
+  readonly startProblemCode?: string | undefined;
+  readonly budgetState?: string | null | undefined;
+}
+
+/**
+ * Engine refused to start it here and says why. It lists such a task as "blocked" and
+ * "input-required" too, but no worker is there to answer. Only while offered, as the details can be
+ * older than the row.
+ */
+export function threadTaskRefusedStart(
+  task: Pick<ThreadTaskStatus, "state" | "workerRunning" | "runsOn">,
+  details: ThreadTaskWaitDetails | null,
+): boolean {
+  return (
+    task.runsOn !== "cloud" &&
+    task.state === "offered" &&
+    !task.workerRunning &&
+    (details?.startProblemCode !== undefined || isUntrustedProblem(details?.startProblem))
+  );
+}
+
+/** What a started task waits on a person for. */
+export type ThreadTaskWait = "budget" | "approval" | "worker";
+
+/**
+ * What a task that hasn't ended waits on a person for: more budget, an approval, or an answer to
+ * its worker. Null while it waits for nobody, and for a refused start, which is told apart. The
+ * task's card and the server's mark on the thread both go by this.
+ */
+export function threadTaskWait(
+  task: ThreadTaskStatus & { readonly a2aState?: string | null | undefined },
+  details: ThreadTaskWaitDetails | null,
+): ThreadTaskWait | null {
+  if (threadTaskEnded(task)) return null;
+  if (details?.budgetState === "budget_exceeded") return "budget";
+  if (threadTaskRefusedStart(task, details)) return null;
+  // Engine's word for a wait that only a person's approval ends.
+  if (task.a2aState === "auth-required") return "approval";
+  return task.workerState === "blocked" ||
+    task.workerState === "waiting_answer" ||
+    task.a2aState === "input-required"
+    ? "worker"
+    : null;
+}
+
 export interface ThreadTaskEnd {
   readonly id: string;
   readonly state: string;
