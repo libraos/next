@@ -213,12 +213,35 @@ function Read-Shim([string] $path) {
   # UTF-8 without a BOM; Windows PowerShell 5.1 reads files as ANSI by default.
   return [System.IO.File]::ReadAllText($path, $utf8)
 }
+# The same text as windowsLauncherScript in apps/server/src/cloud/pinnedRuntime.ts. cmd.exe expands %
+# even inside quotes, and reads the file in the console's code page. So a path outside ASCII is read
+# under UTF-8 into a variable, and the code page is put back before the CLI starts.
+function Get-ShimText([string] $executable) {
+  $escaped = $executable.Replace("%", "%%")
+  if ($executable -cnotmatch '[^\x00-\x7F]') { return "@echo off`r`n`"$escaped`" %*" }
+  $chcp = "%SystemRoot%\System32\chcp.com"
+  return @(
+    '@echo off'
+    'setlocal EnableExtensions DisableDelayedExpansion'
+    "for /f `"tokens=2 delims=:.`" %%c in ('$chcp') do set `"libraos_codepage=%%c`""
+    "$chcp 65001 >nul"
+    "set `"libraos_exe=$escaped`""
+    "$chcp %libraos_codepage% >nul"
+    'set "libraos_codepage=" & set "libraos_exe=" & "%libraos_exe%" %*'
+  ) -join "`r`n"
+}
 # Replace only a shim that runs a version in this home; never the desktop app's or another command.
 function Test-OwnShim([string] $path) {
   # Only a shim exactly as written here counts; a user's wrapper that also runs t3.exe does not.
-  if (-not ((Read-Shim $path) -match '^@echo off\r?\n"([^"]+)" %\*\s*$')) { return $false }
+  $contents = Read-Shim $path
+  if (-not ($contents -match '(?m)^(?:set "libraos_exe=|")([^"]+)"')) { return $false }
+  $named = $Matches[1].Replace("%%", "%")
+  $text = $contents.TrimEnd().Replace("`r`n", "`n")
+  # Installs from before the escaping wrote every path as it is.
+  if ($text -cne (Get-ShimText $named).Replace("`r`n", "`n") -and
+      $text -cne "@echo off`n`"$named`" %*") { return $false }
   # A person's wrapper can name anything here, even what is no path at all.
-  try { $existingTarget = [System.IO.Path]::GetFullPath($Matches[1]) } catch { return $false }
+  try { $existingTarget = [System.IO.Path]::GetFullPath($named) } catch { return $false }
   # Full paths, so a target like versions\..\other cannot pass as ours.
   $ownedPrefix = [System.IO.Path]::GetFullPath($versionsDir).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
   # Exactly <version>\t3.exe, never another program inside a version.
@@ -262,8 +285,7 @@ try {
     [System.IO.File]::AppendAllText($launchers, "$lineEnd$shimPath`r`n", $utf8)
   }
 } catch { Fail "no command was changed, because ${launchers} could not be written: $($_.Exception.Message)" }
-# cmd.exe reads the shim as-is; ASCII would corrupt non-ASCII characters in the user's home path.
-try { Publish-Shim $shimPath "@echo off`r`n`"$(Join-Path $targetDir 't3.exe')`" %*" $created }
+try { Publish-Shim $shimPath (Get-ShimText (Join-Path $targetDir 't3.exe')) $created }
 catch { Fail "could not write ${shimPath}: $($_.Exception.Message)" }
 if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
 # The other names only run libraos.cmd beside them, with the same text in every install, so an

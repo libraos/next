@@ -8,6 +8,8 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
+import { windowsLauncherScript } from "../apps/server/src/cloud/pinnedRuntime.ts";
+
 /** The launcher install.sh, `libraos install`, and `libraos update` write; exec by absolute path. */
 const launcherScript = (executable: string) =>
   `#!/bin/sh\nexec '${executable.replaceAll("'", "'\\''")}' "$@"\n`;
@@ -486,7 +488,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 co
       const foreign = await installOver({ script: "install.ps1", home, binDir });
       expect(foreign.output).toContain("Skipped t3");
       const launcher = NodePath.join(binDir, "libraos.cmd");
-      const managed = `@echo off\r\n"${NodePath.join(foreign.target, "t3.exe")}" %*`;
+      const managed = windowsLauncherScript(NodePath.join(foreign.target, "t3.exe"));
       expect(await NodeFSP.readFile(launcher, "utf8")).toBe(managed);
       for (const name of ["lnext.cmd", "libraos-next.cmd"]) {
         expect(await NodeFSP.readFile(NodePath.join(binDir, name), "utf8")).toBe(linkShim);
@@ -556,6 +558,58 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 co
       await NodeFSP.rm(root, { recursive: true, force: true });
     }
   });
+});
+
+// regression: #748 cmd.exe reads a .cmd in the console's code page and expands % in it
+describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 launcher", () => {
+  it.each(["plain", "100% %PATH% a&b !x! (y)^z", "h-é中", "é%TEMP%中 &b!x!^"])(
+    "runs from a home named %j under every code page",
+    async (name) => {
+      const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "libraos-launcher-"));
+      try {
+        const home = NodePath.join(root, name, ".t3");
+        const binDir = NodePath.join(root, name, "bin");
+        const probe = NodePath.join(root, "probe.cjs");
+        await NodeFSP.writeFile(
+          probe,
+          `const leaked = Object.keys(process.env).filter((key) => /^libraos_(exe|codepage)$/i.test(key));
+console.log(JSON.stringify([process.execPath, process.argv.slice(2), leaked]));
+process.exit(7);`,
+        );
+        // The second install must know the first one's launcher as its own.
+        for (const attempt of ["first", "again"]) {
+          const installed = await installOver({ script: "install.ps1", home, binDir });
+          expect(installed.code, `${attempt}: ${installed.output}`).toBe(0);
+          expect(installed.output).not.toContain("Skipped");
+        }
+        const executable = NodePath.join(home, "runtime", "versions", "1.2.3", "t3.exe");
+        expect(await NodeFSP.readFile(NodePath.join(binDir, "libraos.cmd"), "utf8")).toBe(
+          windowsLauncherScript(executable),
+        );
+        await NodeFSP.copyFile(process.execPath, executable);
+        for (const codePage of [437, 850, 936, 65001]) {
+          // The links hold one fixed text, so one code page covers them.
+          const links = codePage === 437 ? ["lnext", "libraos-next", "t3"] : [];
+          for (const command of ["libraos", ...links]) {
+            const line = `chcp ${codePage} >nul & call ${command}.cmd "${probe}" "a & b" 50% é中 & call echo %^errorlevel% & chcp`;
+            const run = NodeChildProcess.spawnSync("cmd.exe", ["/d", "/s", "/c", `"${line}"`], {
+              cwd: binDir,
+              encoding: "utf8",
+              windowsHide: true,
+              windowsVerbatimArguments: true,
+            });
+            const [ran, status, after] = run.stdout.split(/\r?\n/);
+            const context = `${command} under ${codePage}: ${run.stdout}${run.stderr}`;
+            expect(ran, context).toBe(JSON.stringify([executable, ["a & b", "50%", "é中"], []]));
+            expect(status?.trim(), context).toBe("7");
+            expect(after, context).toContain(String(codePage));
+          }
+        }
+      } finally {
+        await NodeFSP.rm(root, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer archive", () => {

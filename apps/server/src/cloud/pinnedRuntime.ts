@@ -737,12 +737,44 @@ export const launcherFiles = (platform: NodeJS.Platform) =>
 const isLauncherFile = (platform: NodeJS.Platform, file: string) =>
   launcherFiles(platform).includes(platform === "win32" ? file.toLowerCase() : file);
 
+/**
+ * The `.cmd` that `scripts/install.ps1` and `setUpCommands` write; keep the two the same. cmd.exe
+ * expands `%` even inside quotes, and reads the file in the console's code page. So a path outside
+ * ASCII is read under UTF-8 into a variable, and the code page is put back before the CLI starts.
+ */
+export const windowsLauncherScript = (executable: string) => {
+  const escaped = executable.replaceAll("%", "%%");
+  if (!/[^\0-\x7f]/.test(executable)) return `@echo off\r\n"${escaped}" %*`;
+  const chcp = "%SystemRoot%\\System32\\chcp.com";
+  return [
+    "@echo off",
+    // Delayed expansion would rewrite `!name!` in the path.
+    "setlocal EnableExtensions DisableDelayedExpansion",
+    `for /f "tokens=2 delims=:." %%c in ('${chcp}') do set "libraos_codepage=%%c"`,
+    `${chcp} 65001 >nul`,
+    `set "libraos_exe=${escaped}"`,
+    `${chcp} %libraos_codepage% >nul`,
+    // The whole line is expanded before it runs, so the CLI does not inherit the variables.
+    'set "libraos_codepage=" & set "libraos_exe=" & "%libraos_exe%" %*',
+  ].join("\r\n");
+};
+
 /** The executable a `t3.cmd` shim written by the install script or `t3 update` runs. */
-export const windowsShimTarget = (contents: string) => /^"([^"]+)"/m.exec(contents)?.[1];
+export const windowsShimTarget = (contents: string) =>
+  /^(?:set "libraos_exe=|")([^"]+)"/m.exec(contents)?.[1]?.replaceAll("%%", "%");
 
 /** Like {@link windowsShimTarget}, but only for a shim exactly as written; never a user's wrapper. */
-export const generatedWindowsShimTarget = (contents: string) =>
-  /^@echo off\r?\n"([^"]+)" %\*\s*$/.exec(contents)?.[1];
+export const generatedWindowsShimTarget = (contents: string) => {
+  const target = windowsShimTarget(contents);
+  if (target === undefined) return undefined;
+  const text = contents.trimEnd().replaceAll("\r\n", "\n");
+  // Installs from before the escaping wrote every path as it is.
+  return [windowsLauncherScript(target), `@echo off\n"${target}" %*`].some(
+    (written) => written.replaceAll("\r\n", "\n") === text,
+  )
+    ? target
+    : undefined;
+};
 
 /**
  * The `t3` script the install scripts and `t3 update` write on macOS and Linux. Exec by absolute
@@ -1087,7 +1119,7 @@ export const setUpCommands = Effect.fn("cloud.pinned_runtime.set_up_commands")(f
       fs
         .writeFileString(
           staging,
-          windows ? `@echo off\r\n"${input.executable}" %*` : posixLauncherScript(input.executable),
+          (windows ? windowsLauncherScript : posixLauncherScript)(input.executable),
         )
         .pipe(Effect.andThen(windows ? Effect.void : fs.chmod(staging, 0o755))),
   }).pipe(Effect.mapError(failed(`Could not write ${launcher}.`)));
