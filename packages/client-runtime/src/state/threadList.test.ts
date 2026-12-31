@@ -1,8 +1,9 @@
+import * as DateTime from "effect/DateTime";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentThreadShell } from "./models.ts";
-import { partitionThreadList } from "./threadList.ts";
+import { partitionThreadList, sessionSummary } from "./threadList.ts";
 
 function shell(id: string, snoozedUntil: string | null): EnvironmentThreadShell {
   const thread: Partial<EnvironmentThreadShell> = {
@@ -42,4 +43,45 @@ describe("partitionThreadList", () => {
       "late",
     ]);
   });
+});
+
+it("does not double count an older settled thread mounted by search or mix identical project IDs across machines", () => {
+  const now = "2026-04-10T00:00:00.000Z";
+  const base = shell("old", null);
+  const row = {
+    ...base,
+    settledOverride: "settled" as const,
+    settledAt: "2026-04-01T00:00:00.000Z",
+  };
+  const older = {
+    ...row,
+    source: {
+      ...base.source,
+      lineage: base.lineage,
+      settledOverride: row.settledOverride,
+      settledAt: DateTime.makeUnsafe(row.settledAt),
+    },
+  };
+  const remote = { ...row, environmentId: EnvironmentId.make("remote") };
+  const summary = sessionSummary(
+    [older, remote, { ...base, hasPendingApprovals: true, id: ThreadId.make("other") }],
+    new Map([
+      [
+        base.environmentId,
+        {
+          older: {
+            before: now,
+            beforeMs: Date.parse(now),
+            counts: new Map([[base.projectId, 15]]),
+          },
+          pages: { reads: [], frontier: null, status: "ready" },
+        },
+      ],
+    ]),
+    now,
+  );
+  expect(summary.settledCount([base])).toBe(15);
+  expect(summary.settledCount([remote])).toBe(1);
+  expect(summary.settledCount([base, remote])).toBe(16);
+  expect(summary.attention).toBe(1);
 });

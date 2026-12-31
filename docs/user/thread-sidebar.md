@@ -2,6 +2,16 @@
 
 Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so LibraOS Next blocks branch switches while one is running.
 
+## Find work in Code
+
+On web and desktop, choose **Code** and select **New project** to add a folder. Use the plus beside a project to start a thread there.
+
+- **Inbox** lists project threads that need your input first, followed by blocked, working and active threads. Open a row to review the request or error in context.
+- **Session history** searches across projects in the selected environments. Filter by project, workspace, agent or status. **Load older threads** brings earlier sessions into the list.
+- In a project folder, choose **Settled** or the checkmark count on a collapsed folder. Open a thread to read it, or choose **Resume** to return it to active work.
+
+Conversations without a project stay in **Chat**.
+
 ## Filter the thread list
 
 On web and desktop, open **Projects** beside Search. If you have multiple environments, expand **All environments** and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again.

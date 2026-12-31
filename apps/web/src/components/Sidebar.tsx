@@ -1,3 +1,4 @@
+import { CodeSidebarActions, ProjectHistoryButton } from "./agentd/CodeSidebar";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
@@ -47,6 +48,8 @@ import {
   createMemoizedSettledThreadSorter,
   deriveThreadListShelves,
   partitionThreadList,
+  sessionSummary,
+  filterVisibleThreadListThreads,
   PROJECT_FOLDER_PREVIEW_COUNT,
   resolveOlderSettledScopes,
   canLeadThreadList,
@@ -1187,7 +1190,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const clearSearchHistoryRef = useRef<HTMLButtonElement>(null);
   const projectScopeTriggerRef = useRef<HTMLButtonElement>(null);
   const [searchFocused, setSearchFocused] = useState(false);
-  const [threadSearchQuery, setThreadSearchQuery] = useState("");
+  const [tabQueries, setTabQueries] = useState({ chat: "", code: "" });
+  const scrollPositions = useRef({ chat: 0, code: 0 });
   const recentSearches = useSearchQueryHistoryStore((state) => state.queries);
   const [searchHighlight] = useState(createSearchHighlight);
   const isSearchHighlightMoved = useStore(searchHighlight, ({ key }) => key !== null);
@@ -1279,10 +1283,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
     });
   const chosenProjectScope = resolveProjectScope(persistedProjectScopeKeys);
-  const isSearchingThreads = threadSearchQuery.trim().length > 0;
-  const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
-  const showThreadList = !isSearchingThreads && !showRecentSearches;
-  const allThreads = useQuietThreadShells(isSearchingThreads);
+  const storedSidebarTab = useSidebarTab();
+  const allThreads = useQuietThreadShells(tabQueries[storedSidebarTab].trim().length > 0);
   const threads =
     excludedEnvironmentIds.size === 0
       ? allThreads
@@ -1302,7 +1304,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const routeTab: SidebarTab = routeTabThread ? tabOfThread(routeTabThread) : "code";
   // An unsent draft has no thread key yet; its draft id stands in, so a draft follows too.
   const routeTabRouteKey =
-    routeThreadKey ?? (routeTarget?.kind === "draft" ? `draft:${routeTarget.draftId}` : null);
+    routeThreadKey ??
+    (routeTarget?.kind === "draft"
+      ? `draft:${routeTarget.draftId}`
+      : routeUtilityPathname === "/sessions"
+        ? "sessions"
+        : null);
   const routeTabFollowKey = routeTabRouteKey === null ? null : `${routeTab}:${routeTabRouteKey}`;
   const rememberedRouteThreadRef =
     routeTarget?.kind === "server" &&
@@ -1310,7 +1317,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectByKey.has(`${routeTabThread.environmentId}:${routeTabThread.projectId}`)
       ? routeThreadRef
       : null;
-  const storedSidebarTab = useSidebarTab();
   const followedRouteTabKey = useFollowedRouteKey();
   const sidebarTab =
     routeTabFollowKey !== null && routeTabFollowKey !== followedRouteTabKey
@@ -1322,6 +1328,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     followRouteTab(routeTabFollowKey, routeTab);
     if (rememberedRouteThreadRef) rememberSidebarTabThread(routeTab, rememberedRouteThreadRef);
   }, [rememberedRouteThreadRef, routeTab, routeTabFollowKey]);
+  const threadSearchQuery = tabQueries[sidebarTab];
+  const isSearchingThreads = threadSearchQuery.trim().length > 0;
+  const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
+  const showThreadList = !isSearchingThreads && !showRecentSearches;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- save the outgoing DOM scroll offset and restore the incoming tab before paint
+  useLayoutEffect(() => {
+    const viewport = sidebarContentRef.current?.closest("[data-slot=scroll-area-viewport]");
+    if (!viewport) return;
+    const positions = scrollPositions.current;
+    viewport.scrollTop = positions[sidebarTab];
+    return () => {
+      positions[sidebarTab] = viewport.scrollTop;
+    };
+  }, [sidebarTab]);
   const tabThreads = threads.filter((thread) => tabOfThread(thread) === sidebarTab);
   const hasCodeThreadsOutsideChat =
     sidebarTab === "chat" && threads.some((thread) => tabOfThread(thread) === "code");
@@ -1870,7 +1890,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
 
   const changeThreadSearch = (query: string) => {
-    setThreadSearchQuery(query);
+    setTabQueries((previous) => ({ ...previous, [sidebarTab]: query }));
     searchHighlight.setState({ key: null, isKeyboard: false, scrollIntoView: true });
   };
   const clearThreadSearch = () => {
@@ -3934,6 +3954,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     openCommandPalette({ open: "new-thread-in" });
   };
 
+  const codeSummary =
+    sidebarTab === "code"
+      ? sessionSummary(
+          filterVisibleThreadListThreads(listedThreads, { delegatedUnderParent }),
+          olderSettledShelf.environments,
+          snoozeNow,
+        )
+      : null;
+  const openSessions = (view: "inbox" | "history", project?: string) => {
+    if (isMobile) setOpenMobile(false);
+    void router.navigate({
+      to: "/sessions",
+      search: { view, ...(project === undefined ? {} : { project }) },
+    });
+  };
   const newThreadShortcutLabel =
     shortcutLabelForCommand(keybindings, "chat.new") ??
     (canReuseCurrentProject ? shortcutLabelForCommand(keybindings, "chat.newLocal") : undefined);
@@ -4008,6 +4043,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchHighlight={searchHighlight}
               onClearSearch={clearThreadSearch}
             />
+            {codeSummary ? (
+              <CodeSidebarActions
+                attention={codeSummary.attention}
+                onOpen={openSessions}
+                onAdd={() => {
+                  clearThreadSearch();
+                  setProjectScopeKeys([]);
+                  openAddProjectCommandPalette();
+                }}
+              />
+            ) : null}
             {scopedProjectGroups.length > 0 && !showEmptyState ? (
               <div className="mt-1 flex px-2">
                 <SharedTooltipTrigger
@@ -4125,14 +4171,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   <span>
                     <T>No projects yet</T>
                   </span>
-                  <button
-                    type="button"
-                    onClick={openAddProjectCommandPalette}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
-                  >
-                    <PlusIcon className="-mx-0.5 size-3" />
-                    <T>Add project</T>
-                  </button>
+                  {sidebarTab === "chat" ? (
+                    <button
+                      type="button"
+                      onClick={openAddProjectCommandPalette}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                    >
+                      <PlusIcon className="-mx-0.5 size-3" />
+                      <T>Add project</T>
+                    </button>
+                  ) : null}
                 </>
               ) : scopedProjectGroups.length > 0 ? (
                 <>
@@ -4461,12 +4509,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       if (projectFolders !== null && item.marker === "active-placeholder") {
                         for (const folder of projectFolders) {
                           const folderRow = sidebarFolderRowId(folder.group.projectKey);
+                          const historyButton = (
+                            <ProjectHistoryButton
+                              group={folder.group}
+                              count={codeSummary?.settledCount(folder.group.memberProjectRefs) ?? 0}
+                              compact={folder.collapsed}
+                              onOpen={() => openSessions("history", folder.group.projectKey)}
+                            />
+                          );
                           const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
                           items.push(
                             <SidebarProjectFolderHeader
                               key={`project-folder:${folder.group.projectKey}`}
                               group={folder.group}
                               collapsed={folder.collapsed}
+                              history={folder.collapsed ? historyButton : null}
                               hiddenThreads={folder.hiddenThreads}
                               onDragProject={manualProjectOrder ? setDraggedProjectKey : undefined}
                               draggedProject={draggedProject}
@@ -4511,6 +4568,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               </li>,
                             );
                           }
+                          if (!folder.collapsed)
+                            items.push(
+                              <li className="list-none" key={`${folderRow}:history`}>
+                                {historyButton}
+                              </li>,
+                            );
                         }
                         continue;
                       }

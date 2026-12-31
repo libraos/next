@@ -55,6 +55,7 @@ import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
 import Sidebar from "./Sidebar";
+import { CodeSessions } from "./agentd/CodeSessions";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
@@ -374,6 +375,12 @@ it("groups sessions under project and machine headings with default settings", a
   vi.mocked(useProjects).mockReturnValue([local, remote]);
   vi.mocked(useQuietThreadShells).mockReturnValue([
     threadShell(local.id, 1),
+    { ...threadShell(local.id, 3), settledOverride: "settled", settledAt: "2026-01-01T00:00:00Z" },
+    {
+      ...threadShell(remote.id, 4),
+      environmentId: remote.environmentId,
+      hasPendingUserInput: true,
+    },
     { ...threadShell(remote.id, 2), environmentId: remote.environmentId },
   ]);
   vi.mocked(useHandleNewThread).mockReturnValue({
@@ -405,6 +412,91 @@ it("groups sessions under project and machine headings with default settings", a
     environmentId: remote.environmentId,
     projectId: remote.id,
   });
+
+  const history = screen.getByRole("button", { name: "Settled threads in Local project (1)" });
+  await expect.element(history).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Settled threads in Remote project (0)" }))
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Local project This computer" }));
+  await expect.element(history).toBeVisible();
+  const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
+  await userEvent.click(history);
+  expect(navigate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      to: "/sessions",
+      search: { view: "history", project: expect.any(String) },
+    }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: /^Inbox/ }));
+  expect(navigate).toHaveBeenLastCalledWith({ to: "/sessions", search: { view: "inbox" } });
+  await screen.getByRole("combobox", { name: "Search threads" }).fill("no-matching-thread");
+  await expect
+    .element(screen.getByRole("button", { name: "New project", exact: true }))
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "New project", exact: true }));
+  expect(openCommandPalette).toHaveBeenCalledWith({ open: "add-project" });
+});
+
+it("keeps Code history scoped when a second project and a scratch chat have settled threads", async () => {
+  const prev = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(390, 844);
+  await using _viewport = { [Symbol.asyncDispose]: () => page.viewport(prev.width, prev.height) };
+  const one = project("libraos-next"),
+    two = project("website"),
+    scratch = { ...project("scratch"), isScratch: true as const };
+  vi.mocked(useProjects).mockReturnValue([one, two, scratch]);
+  const finished = (id: ProjectId, index: number) => ({
+    ...threadShell(id, index),
+    settledOverride: "settled" as const,
+    settledAt: "2026-12-26T14:30:00Z",
+  });
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    ...Array.from({ length: 12 }, (_, i) => finished(one.id, i)),
+    finished(two.id, 20),
+    finished(scratch.id, 30),
+    { ...threadShell(one.id, 40), hasPendingApprovals: true },
+  ]);
+  const resume = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+  vi.mocked(useOrchestrationCommand).mockReturnValue(resume);
+  vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
+  using stack = new DisposableStack();
+  stack.defer(() => {
+    vi.mocked(useOrchestrationCommand).mockReset();
+    vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  const ui = (inbox: boolean) => (
+    <SidebarProvider>
+      <CodeSessions key={String(inbox)} inbox={inbox} project={undefined} />
+    </SidebarProvider>
+  );
+  await using screen = await render(ui(true), { router: "/" });
+  await expect.element(screen.getByText("Approval required")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+  await screen.rerender(ui(false));
+  await expect.element(screen.getByText("Thread 11", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Thread 20", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Thread 30", { exact: true })).not.toBeInTheDocument();
+  const search = screen.getByRole("searchbox", { name: "Search threads" });
+  await search.fill("Thread 11");
+  await expect.element(screen.getByText("Thread 11", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Thread 20", { exact: true })).not.toBeInTheDocument();
+  await search.fill("");
+  await userEvent.click(screen.getByRole("combobox", { name: "All projects" }));
+  await userEvent.click(page.getByRole("option", { name: "website" }));
+  await expect.element(screen.getByText("Thread 20", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Thread 11", { exact: true })).not.toBeInTheDocument();
+  const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
+  await userEvent.click(screen.getByRole("button", { name: "Resume" }));
+  expect(resume).toHaveBeenCalledWith({
+    environmentId: two.environmentId,
+    input: { threadId: threadShell(two.id, 20).id, reason: "user" },
+  });
+  expect(navigate).toHaveBeenCalledWith(
+    expect.objectContaining({ to: "/$environmentId/$threadId" }),
+  );
 });
 
 // regression: libraos/next#443 the folder's New thread button showed only on focus, mid-list
