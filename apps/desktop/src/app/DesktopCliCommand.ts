@@ -532,7 +532,17 @@ export const make = Effect.gen(function* () {
     const shadowedBy = (yield* foreignFirstOnPath).pipe(
       Option.filter((first) => first !== Option.getOrUndefined(found)),
     );
-    const shadow = Option.isSome(shadowedBy) ? { shadowedBy: shadowedBy.value } : {};
+    // On Windows every name sits in our own folder, so an `lnext` kept there is what runs.
+    const shortName = path.join(binDirectory, "lnext.cmd");
+    const keptShortName =
+      windows &&
+      Option.isSome(installed) &&
+      (yield* DesktopCliShim.inspectLauncher(fs, shortName, windows)).kind === "foreign";
+    const shadow = Option.isSome(shadowedBy)
+      ? { shadowedBy: shadowedBy.value }
+      : keptShortName
+        ? { shadowedBy: shortName }
+        : {};
     const first = yield* firstOnPath;
     const onPath = windows
       ? Option.isSome(installed)
@@ -575,9 +585,14 @@ export const make = Effect.gen(function* () {
     function* (directory: string, name: string) {
       const alias = aliasPath(directory, name);
       if (windows) {
-        const existing = yield* fs.readFileString(alias).pipe(Effect.option);
-        if (Option.isSome(existing) && !DesktopCliShim.isOwnShim(existing.value)) return;
-        yield* fs.writeFileString(alias, yield* fs.readFileString(launcher), { mode: 0o755 });
+        const source = yield* DesktopCliShim.inspectLauncher(fs, launcher, windows);
+        if (source.kind !== "own") return;
+        const existing = yield* DesktopCliShim.inspectLauncher(fs, alias, windows);
+        if (existing.kind === "foreign") {
+          return yield* logWarning("left a command the app did not write in place", { alias });
+        }
+        if (existing.kind === "own" && existing.content === source.content) return;
+        yield* DesktopCliShim.publishLauncher(fs, alias, source.content);
         return;
       }
       const present =
@@ -599,8 +614,11 @@ export const make = Effect.gen(function* () {
     function* (directory: string, name: string) {
       const alias = aliasPath(directory, name);
       if (windows) {
-        const existing = yield* fs.readFileString(alias).pipe(Effect.option);
-        if (Option.isNone(existing) || !DesktopCliShim.isOwnShim(existing.value)) return;
+        const existing = yield* DesktopCliShim.inspectLauncher(fs, alias, windows);
+        if (existing.kind === "foreign") {
+          yield* logWarning("left a command the app did not write in place", { alias });
+        }
+        if (existing.kind !== "own") return;
       } else if (!(yield* isOurLink(alias))) return;
       yield* fs.remove(alias);
     },

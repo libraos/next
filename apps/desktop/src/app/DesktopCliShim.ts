@@ -170,6 +170,77 @@ export const renderCliShim = (input: {
   ].join("\n");
 };
 
+const WINDOWS_MARKER_LINE =
+  /^rem Written by AgentD (?:Next|Desktop): runs the desktop app's bundled [a-z0-9-]+ CLI\.$/;
+const WINDOWS_MOVED_LINE =
+  /^echo (?:LibraOS Next|AgentD Next|AgentD Desktop) has moved or been removed\. Open the app once to update this command\. 1>&2$/;
+
+/**
+ * Whether the content is a whole Windows launcher as the app writes it, not a script that quotes or
+ * extends one: its paths are read back and rendered again. A change to the Windows template must
+ * keep accepting the earlier one here, or an update stops refreshing installed launchers.
+ */
+export const isWindowsCliShim = (content: string) => {
+  const value = (pattern: RegExp) => pattern.exec(content)?.[1]?.replaceAll("%%", "%");
+  const shimPath = value(/^set "T3CODE_CLI_PATH=(.*)"\r$/m);
+  const t3Home = value(/^if not defined T3CODE_HOME set "T3CODE_HOME=(.*)"\r$/m);
+  const executable = value(/^if exist "(.*)" goto run\r$/m);
+  const entry = value(/^:run\r\n"[^"\r\n]*" "([^"\r\n]*)" %\*\r$/m);
+  if (!shimPath || !t3Home || !executable || !entry) return false;
+  const current = content
+    .split("\r\n")
+    .map((line) =>
+      WINDOWS_MARKER_LINE.test(line)
+        ? `rem ${MARKER}`
+        : WINDOWS_MOVED_LINE.test(line)
+          ? `echo ${MOVED} 1>&2`
+          : line,
+    )
+    .join("\r\n");
+  return (
+    current === renderCliShim({ target: { kind: "windows", executable, entry }, shimPath, t3Home })
+  );
+};
+
+export type LauncherFile =
+  | { readonly kind: "absent" }
+  | { readonly kind: "own"; readonly content: string }
+  | { readonly kind: "foreign" };
+
+/** What is at a launcher's name, never followed: a link, a folder or an unreadable file is foreign. */
+export const inspectLauncher = Effect.fn("DesktopCliShim.inspectLauncher")(function* (
+  fs: FileSystem.FileSystem,
+  at: string,
+  windows: boolean,
+) {
+  return yield* Effect.gen(function* () {
+    const info = yield* fs.lstat(at);
+    // A launcher is a few KB; never read a large binary under one of its names.
+    if (info.type !== "File" || Number(info.size) > 16_384) return { kind: "foreign" } as const;
+    const content = yield* fs.readFileString(at);
+    const own = windows ? isWindowsCliShim(content) : isOwnShim(content);
+    return own ? ({ kind: "own", content } as const) : ({ kind: "foreign" } as const);
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed<LauncherFile>({
+        kind: error.reason._tag === "NotFound" ? "absent" : "foreign",
+      }),
+    ),
+  );
+});
+
+/** Puts a whole launcher at the name in one step; a write in place would go through a link. */
+export const publishLauncher = Effect.fn("DesktopCliShim.publishLauncher")(function* (
+  fs: FileSystem.FileSystem,
+  at: string,
+  content: string,
+) {
+  // Unique per call: backend startup and the first-launch command install can race here.
+  const staging = `${at}.${process.pid}.${yield* Random.nextIntBetween(0, 0xffffff)}.tmp`;
+  yield* fs.writeFileString(staging, content, { mode: 0o755, flag: "wx" });
+  yield* fs.rename(staging, at).pipe(Effect.tapError(() => fs.remove(staging).pipe(Effect.ignore)));
+});
+
 const launcherNamed = (
   environment: DesktopEnvironment.DesktopEnvironment["Service"],
   name: string,
@@ -209,27 +280,24 @@ export const install = Effect.gen(function* () {
     renderCliShim({ target, shimPath: at, t3Home: environment.baseDir });
   const write = Effect.fn("DesktopCliShim.write")(function* (at: string, content: string) {
     yield* fs.makeDirectory(path.dirname(at), { recursive: true });
-    // Unique per call: backend startup and the first-launch command install can race here.
-    const staging = `${at}.${process.pid}.${yield* Random.nextIntBetween(0, 0xffffff)}.tmp`;
-    yield* fs.writeFileString(staging, content, { mode: 0o755 });
-    yield* fs.rename(staging, at);
+    yield* publishLauncher(fs, at, content);
     yield* logInfo("installed libraos-next launcher", { shimPath: at });
   });
 
   return yield* Effect.gen(function* () {
-    const existing = yield* fs.readFileString(shimPath).pipe(Effect.option);
-    if (Option.isSome(existing) && !isOwnShim(existing.value)) {
+    const existing = yield* inspectLauncher(fs, shimPath, windows);
+    if (existing.kind === "foreign") {
       yield* logWarning("leaving a libraos-next launcher the app did not write", { shimPath });
       return Option.none<string>();
     }
     const content = contentFor(shimPath);
-    if (Option.getOrUndefined(existing) !== content) yield* write(shimPath, content);
+    if (existing.kind === "absent" || existing.content !== content) yield* write(shimPath, content);
     // Only refreshed, never created: an earlier command keeps working where it was installed.
     for (const earlier of earlierLauncherPaths(environment)) {
-      const earlierExisting = yield* fs.readFileString(earlier).pipe(Effect.option);
-      if (Option.isSome(earlierExisting) && isOwnShim(earlierExisting.value)) {
+      const earlierExisting = yield* inspectLauncher(fs, earlier, windows);
+      if (earlierExisting.kind === "own") {
         const earlierContent = contentFor(earlier);
-        if (earlierExisting.value !== earlierContent) yield* write(earlier, earlierContent);
+        if (earlierExisting.content !== earlierContent) yield* write(earlier, earlierContent);
       }
     }
     return Option.some(shimPath);

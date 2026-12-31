@@ -426,6 +426,76 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
     }),
   );
 
+  it.effect("on Windows leaves links, folders and other files at its command names alone", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const bin = path.join(home, ".agentd-desktop", "bin");
+      const at = (name: string) => path.join(bin, `${name}.cmd`);
+      const shimOf = (install: string) =>
+        DesktopCliShim.renderCliShim({
+          target: { kind: "windows", executable: `${install}\\Next.exe`, entry: "C:\\bin.mjs" },
+          shimPath: `${install}\\100%\\libraos-next.cmd`,
+          t3Home: install,
+        });
+      const other = path.join(home, "other.cmd");
+      const gone = path.join(home, "gone.cmd");
+      const extended = `${shimOf("C:\\Mine")}echo mine\r\n`;
+      yield* fs.makeDirectory(at("agentd-next"), { recursive: true });
+      yield* fs.writeFileString(other, shimOf("C:\\Other"));
+      yield* fs.symlink(other, at("libraos"));
+      yield* fs.symlink(gone, at("lnext"));
+      yield* fs.writeFileString(at("t3"), extended);
+
+      const { spawner } = fakePowerShell("C:\\Tools");
+      const command = yield* commandIn({ home, platform: "win32" }, spawner);
+      const expectUntouched = Effect.gen(function* () {
+        expect(yield* fs.readLink(at("libraos"))).toBe(other);
+        expect(yield* fs.readFileString(other)).toBe(shimOf("C:\\Other"));
+        expect(yield* fs.readLink(at("lnext"))).toBe(gone);
+        expect(yield* fs.exists(gone)).toBe(false);
+        expect((yield* fs.stat(at("agentd-next"))).type).toBe("Directory");
+        expect(yield* fs.readFileString(at("t3"))).toBe(extended);
+        expect((yield* fs.readDirectory(bin)).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+      });
+      const installed = yield* command.install;
+      yield* expectUntouched;
+      expect(installed).toMatchObject({ onPath: true, shadowedBy: at("lnext") });
+      yield* command.installOnFirstLaunch;
+      yield* expectUntouched;
+      yield* command.uninstall;
+      yield* expectUntouched;
+
+      // An earlier version's launcher is the app's own, so it is still brought up to date.
+      yield* fs.remove(at("t3"));
+      yield* fs.writeFileString(
+        at("t3"),
+        shimOf("C:\\Old")
+          .replace(
+            DesktopCliShim.MARKER,
+            "Written by AgentD Desktop: runs the desktop app's bundled t3 CLI.",
+          )
+          .replace("LibraOS Next has moved", "AgentD Desktop has moved"),
+      );
+      yield* command.install;
+      expect(yield* fs.readFileString(at("t3"))).toBe(yield* fs.readFileString(at("libraos-next")));
+
+      // The main launcher follows the same rule, and no other name copies what it leads to.
+      yield* fs.remove(at("t3"));
+      for (const target of [other, gone]) {
+        yield* fs.remove(at("libraos-next"));
+        yield* fs.symlink(target, at("libraos-next"));
+        expect((yield* Effect.flip(command.install)).message).toContain("Could not set up");
+        yield* command.installOnFirstLaunch;
+        expect(yield* fs.readLink(at("libraos-next"))).toBe(target);
+        expect(yield* fs.exists(at("t3"))).toBe(false);
+      }
+      expect(yield* fs.readFileString(other)).toBe(shimOf("C:\\Other"));
+      expect(yield* fs.exists(gone)).toBe(false);
+    }),
+  );
+
   it.effect("uses the native user PATH store and falls back to PowerShell when it fails", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
