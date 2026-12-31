@@ -59,7 +59,7 @@ const fail = (message: string, notAllowed = false) =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** A Computing Gateway relay this computer was connected to with `lnext relay connect`, if any. */
+/** A Computing Gateway relay this computer was connected to with `libraos relay connect`, if any. */
 const otherRelayInUse = (stateDir: string) =>
   Effect.promise(() => readRelayConfig(stateDir).catch(() => null)).pipe(
     Effect.map((config) => (config === null || config.source === "libraos" ? null : config)),
@@ -72,12 +72,12 @@ export const ensureNoOtherRelay = (stateDir: string) =>
       other === null
         ? Effect.void
         : fail(
-            `This computer already uses the relay at ${other.relayUrl}. Disconnect it with \`lnext relay disconnect\` first.`,
+            `This computer already uses the relay at ${other.relayUrl}. Disconnect it with \`libraos relay disconnect\` first.`,
           ),
     ),
   );
 
-/** Fails, as `lnext relay connect` does, while the managed policy keeps remote clients out. */
+/** Fails, as `libraos relay connect` does, while the managed policy keeps remote clients out. */
 export const ensureRemoteClientsAllowed = Effect.gen(function* () {
   const policy = yield* ManagedPolicy.ManagedPolicy;
   if (ManagedLimits.allowsRemoteClients(policy)) return;

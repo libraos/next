@@ -9,7 +9,7 @@ Track token usage, cache hit rates, estimated API-equivalent costs, and pooled s
 
 Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigravity, GitHub Copilot, Pi, and Muse Code from your selected environments. Estimates reflect API-equivalent rates (not your subscription bill); **Premium** shows Fast/Ultrafast surcharge, and **Other** shows unsplit provider-reported costs.
 
-- **Team members**: While you are signed in to LibraOS as a member of a team, Usage in the desktop and web app shows tokens, shares and limits, and no costs or model prices. The mobile app and `lnext usage cost` still show costs.
+- **Team members**: While you are signed in to LibraOS as a member of a team, Usage in the desktop and web app shows tokens, shares and limits, and no costs or model prices. The mobile app and `libraos usage cost` still show costs.
 - **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
 - **Show in Usage**: LibraOS Next reads an agent's local history only for agents you have turned on and allowed. The first time you open Usage, it asks which agents to include; change your answer per agent with **Show in Usage** in **Settings → Providers**. Grok Build, OpenCode Go, and Antigravity limits, Claude reset credits, and matching Claude limits to your account read the agent's sign-in, so they also wait for this permission.
 - **Retention**: Servers keep scanned usage history for **92 days** by default (preserving Claude history after Claude's 30-day cleanup). Change `usageHistoryRetentionDays` in `<libraos-home>/userdata/settings.json` (e.g. `365` or `"unlimited"`; views show up to 90 days).
@@ -32,9 +32,9 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 Run these commands on the machine hosting your LibraOS Next server. Each prints one JSON object for the running local environment. Use `--base-dir /path/to/t3-home` or `T3CODE_HOME` to select another local server.
 
 ```sh
-t3 usage limits
-t3 usage tokens
-t3 usage cost --since 2026-09-01 --until 2026-09-26
+libraos usage limits
+libraos usage tokens
+libraos usage cost --since 2026-09-01 --until 2026-09-26
 ```
 
 `limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages, reset times, and when each account was checked. HTTP quotas appear under `quotaSources`. Check `notices` for failed readings. The command never refreshes providers or spends reset credits.

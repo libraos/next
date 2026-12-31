@@ -152,6 +152,9 @@ describe("DesktopWslBackend", () => {
       yield* recordOwnershipFailure({});
       const refusal = yield* backend.lastPreflightError;
       assert.include(Option.getOrThrow(refusal), "Another LibraOS Next server");
+      // The distro has only the name an earlier app installed.
+      assert.include(Option.getOrThrow(refusal), "`lnext update`");
+      assert.notInclude(Option.getOrThrow(refusal), "`libraos");
       yield* backend.reconcile;
       assert.equal(startCount, 1);
       assert.deepEqual(yield* backend.lastPreflightError, refusal);

@@ -255,7 +255,7 @@ function RemoteAccessShown({
           <p className="text-muted-foreground">
             <T>
               This computer uses its own relay. To use LibraOS instead, disconnect it with{" "}
-              <code>lnext relay disconnect</code>.
+              <code>libraos relay disconnect</code>.
             </T>
           </p>
         ) : null}

@@ -51,18 +51,18 @@ Without `quiet`, the workflow asks for a missing result as soon as the turn ends
 ## CLI commands
 
 ```sh
-lnext workflow start <name> --input '<json>' --key <key>
-lnext workflow list [--status paused] [--tag <tag>] [--subject <url or id>]
-lnext workflow show <run>
-lnext workflow resume <run>
-lnext workflow cancel <run> [--reason '<why>']
-lnext workflow questions [--kind <kind>]
-lnext workflow signal '{"choice":"yes"}' --run <run> --wait <name>
-lnext workflow signal '<json>' --workflow <name> --channel <channel>
-lnext workflow withdraw --run <run> --wait <name> [--reason '<why>']
-lnext workflow hooks
-lnext workflow store list
-lnext workflow store set <key> '<json>'
+libraos workflow start <name> --input '<json>' --key <key>
+libraos workflow list [--status paused] [--tag <tag>] [--subject <url or id>]
+libraos workflow show <run>
+libraos workflow resume <run>
+libraos workflow cancel <run> [--reason '<why>']
+libraos workflow questions [--kind <kind>]
+libraos workflow signal '{"choice":"yes"}' --run <run> --wait <name>
+libraos workflow signal '<json>' --workflow <name> --channel <channel>
+libraos workflow withdraw --run <run> --wait <name> [--reason '<why>']
+libraos workflow hooks
+libraos workflow store list
+libraos workflow store set <key> '<json>'
 ```
 
 - `--key` deduplicates starts across retries and version bumps.
@@ -72,9 +72,9 @@ lnext workflow store set <key> '<json>'
 
 ## Questions, tags, and subjects
 
-- **Question kinds & tags**: Declare `asks: { kindKey: "Label" }` in workflow options and pass `kind` to `ask(...)` to filter open questions under **Needs you** (and `lnext workflow questions --kind <kind>`). Use `tags([...])` to label runs for filtering.
+- **Question kinds & tags**: Declare `asks: { kindKey: "Label" }` in workflow options and pass `kind` to `ask(...)` to filter open questions under **Needs you** (and `libraos workflow questions --kind <kind>`). Use `tags([...])` to label runs for filtering.
 - **Rich choices & links**: Pass `links: [{ label, url }]` and choice objects `{ value, description, requireReason }` to require an explanation before answering. Answers record `answeredAt` and `answeredBy`.
-- **Subjects**: Call `subject(issueOrPrOrThreadOrUrl)` (or pass `{ subject }` to `start(...)`) to display and link the target item in run lists, issue/PR views, and `lnext workflow list --subject <url>`. An issue or pull request view, and `--subject`, also show the runs that opened or touched that item, not only the run it is the subject of.
+- **Subjects**: Call `subject(issueOrPrOrThreadOrUrl)` (or pass `{ subject }` to `start(...)`) to display and link the target item in run lists, issue/PR views, and `libraos workflow list --subject <url>`. An issue or pull request view, and `--subject`, also show the runs that opened or touched that item, not only the run it is the subject of.
 
 ## Concurrency limits
 
@@ -87,7 +87,7 @@ lnext workflow store set <key> '<json>'
 Triggered runs start on this computer's server, so they start only while it is on; one due while it is off or asleep waits or is skipped. Work a run hands to Cloud Workers runs on your LibraOS account and goes on while the computer is off.
 
 - **Schedules**: `every` runs on an interval; `daily` runs at a local time of day (skipped if missed by >10 minutes while offline).
-- **Webhooks**: Run `lnext workflow hooks` to get each hook's secret path (prepend your server URL). Deduplicates retries by delivery header (e.g. `X-GitHub-Delivery`), rejects bodies >1 MiB, and rate-limits to 60 runs/min (`429`). Blocked if managed policy disables webhooks.
+- **Webhooks**: Run `libraos workflow hooks` to get each hook's secret path (prepend your server URL). Deduplicates retries by delivery header (e.g. `X-GitHub-Delivery`), rejects bodies >1 MiB, and rate-limits to 60 runs/min (`429`). Blocked if managed policy disables webhooks.
 - **Issues & PRs**: Triggers automatically on new issues or PRs via **Settings → Source control & issues** (polled ~every minute; only items opened after the workflow first loads).
 
 ## Follow runs, agent threads, and failures

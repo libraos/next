@@ -191,7 +191,7 @@ export class CloudLinkAuthorizationMissingError extends Schema.TaggedError<Cloud
   {},
 ) {
   override get message(): string {
-    return "Run `lnext connect link` to authorize this environment.";
+    return "Run `libraos connect link` to authorize this environment.";
   }
 }
 

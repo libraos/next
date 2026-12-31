@@ -15,8 +15,8 @@ export function InstallT3Commands({
     <div className={cn("space-y-2", className)}>
       <p className="text-xs text-muted-foreground">
         <T>
-          This build has no install script yet. With <code className="font-mono">t3</code> installed
-          on that computer, run:
+          This build has no install script yet. With <code className="font-mono">libraos</code>{" "}
+          installed on that computer, run:
         </T>
       </p>
       <CommandBlock command={command} />

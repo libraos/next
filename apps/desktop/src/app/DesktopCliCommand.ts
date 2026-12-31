@@ -26,11 +26,7 @@ import { pathSetup, readUserLoginShell } from "@t3tools/shared/shell";
 
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
-import {
-  buildWslCliCommandScript,
-  parseWslCliCommandReport,
-  type WslCliCommandAction,
-} from "../wsl/wslCliCommand.ts";
+import { runWslCliCommand, type WslCliCommandAction } from "../wsl/wslCliCommand.ts";
 import * as DesktopCliShim from "./DesktopCliShim.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
@@ -385,13 +381,16 @@ export const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => false),
   );
 
-  const firstOnPath = Effect.gen(function* () {
+  const firstNamedOnPath = Effect.fn("DesktopCliCommand.firstNamedOnPath")(function* (
+    name: string,
+  ) {
     for (const directory of pathEntries(env.PATH, ":")) {
-      const candidate = path.join(directory, CLI_COMMAND_NAME);
+      const candidate = path.join(directory, name);
       if (yield* isExecutableFile(candidate)) return Option.some(candidate);
     }
     return Option.none<string>();
   });
+  const firstOnPath = firstNamedOnPath(CLI_COMMAND_NAME);
 
   const foreignFirstOnPath = Effect.gen(function* () {
     if (windows) return Option.none<string>();
@@ -449,6 +448,33 @@ export const make = Effect.gen(function* () {
       pathEntries(env.PATH, ":").some((entry) => entry.replace(/\/+$/, "") === path.dirname(link)),
     );
 
+  /**
+   * Whether `name` runs this app's launcher in a new terminal. `added` is a folder the startup line
+   * puts last on PATH, searched when no folder already there has the name.
+   */
+  const runsByName = Effect.fn("DesktopCliCommand.runsByName")(function* (
+    name: string,
+    added: string | undefined,
+  ) {
+    if (windows) {
+      const content = yield* fs
+        .readFileString(path.join(binDirectory, `${name}.cmd`))
+        .pipe(Effect.option);
+      if (Option.isNone(content) || !DesktopCliShim.isOwnShim(content.value)) return false;
+      // The app's folder comes last on PATH, so the same name in any other folder runs first.
+      for (const entry of pathEntries(env.PATH ?? env.Path, ";")) {
+        if (sameWindowsPath(entry, binDirectory)) continue;
+        for (const extension of [".com", ".exe", ".bat", ".cmd", ".ps1"]) {
+          if (yield* exists(path.join(entry, `${name}${extension}`))) return false;
+        }
+      }
+      return true;
+    }
+    const first = yield* firstNamedOnPath(name);
+    if (Option.isSome(first)) return yield* runsOurLauncher(first.value);
+    return added !== undefined && (yield* runsOurLauncher(path.join(added, name)));
+  });
+
   // The same check the backend makes: in WSL-only mode `t3` must reach the server in the distro.
   const wslDistro = Effect.gen(function* () {
     if (!windows) return Option.none<string | null>();
@@ -469,30 +495,10 @@ export const make = Effect.gen(function* () {
     action: WslCliCommandAction,
   ) {
     const unreachable = fail(`Could not reach WSL (${distro ?? "default distro"}).`);
-    const stdout = yield* Effect.scoped(
-      Effect.gen(function* () {
-        const handle = yield* spawner.spawn(
-          ChildProcess.make(
-            "wsl.exe",
-            [...(distro === null ? [] : ["-d", distro]), "--exec", "sh", "-s"],
-            {
-              stdin: Stream.encodeText(Stream.make(buildWslCliCommandScript(action))),
-              stderr: "ignore",
-            },
-          ),
-        );
-        const [output] = yield* Effect.all(
-          [handle.stdout.pipe(Stream.decodeText(), Stream.mkString), handle.exitCode],
-          { concurrency: "unbounded" },
-        );
-        return output;
-      }),
-    ).pipe(
-      // Up to two login-shell probes of 10 s each, plus starting the distro.
-      Effect.timeoutOption(Duration.seconds(45)),
-      Effect.orElseSucceed(() => Option.none<string>()),
+    // Up to two login-shell probes of 10 s each, plus starting the distro.
+    const report = yield* runWslCliCommand(distro, action, Duration.seconds(45)).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     );
-    const report = parseWslCliCommandReport(Option.getOrElse(stdout, () => ""));
     if (report.distro === null) return yield* unreachable;
     if (report.error !== null) return yield* fail(report.error);
     return {
@@ -556,11 +562,21 @@ export const make = Effect.gen(function* () {
       (yield* folderOnPath(installed.value))
         ? undefined
         : startupLine(installed.value);
+    let command: string | undefined;
+    if (Option.isSome(installed) && (onPath || setup !== undefined)) {
+      for (const name of ["libraos", CLI_COMMAND_NAME]) {
+        const added = onPath ? undefined : path.dirname(installed.value);
+        if (!(yield* runsByName(name, added))) continue;
+        command = name;
+        break;
+      }
+    }
     return {
       supported: true,
       installedPath: Option.getOrNull(installed),
       onPath,
       launcherPath,
+      ...(command === undefined ? {} : { command }),
       ...shadow,
       ...(setup === undefined
         ? {}
@@ -643,14 +659,14 @@ export const make = Effect.gen(function* () {
     Effect.provideService(FileSystem.FileSystem, fs),
     Effect.flatMap(
       Option.match({
-        onNone: () => Effect.fail(fail(`Could not set up the lnext launcher at ${launcher}.`)),
+        onNone: () => Effect.fail(fail(`Could not set up the launcher at ${launcher}.`)),
         onSome: () => Effect.void,
       }),
     ),
   );
 
   const install: DesktopCliCommand["Service"]["install"] = Effect.gen(function* () {
-    if (!environment.isPackaged) return yield* fail("The t3 command needs an installed app.");
+    if (!environment.isPackaged) return yield* fail("The libraos command needs an installed app.");
     const distro = yield* wslDistro;
     if (Option.isSome(distro)) return yield* runInWsl(distro.value, "install");
     yield* ensureLauncher;
@@ -668,7 +684,7 @@ export const make = Effect.gen(function* () {
           .writeFileString(pendingPathMarker, `${binDirectory}\n`)
           .pipe(
             Effect.mapError(() =>
-              fail("Could not record lnext on your PATH, so it was left unchanged."),
+              fail("Could not record libraos on your PATH, so it was left unchanged."),
             ),
           );
         // PowerShell can fail after setting PATH (e.g. on the change notification), so the pending
@@ -691,7 +707,7 @@ export const make = Effect.gen(function* () {
       if (!present || (!(yield* exists(ownedPathMarker)) && (yield* exists(pendingPathMarker)))) {
         yield* fs
           .writeFileString(ownedPathMarker, `${binDirectory}\n`)
-          .pipe(Effect.mapError(() => fail("Added lnext to your PATH but could not record it.")));
+          .pipe(Effect.mapError(() => fail("Added libraos to your PATH but could not record it.")));
         yield* fs.remove(pendingPathMarker).pipe(Effect.ignore);
       }
       yield* installAliases(binDirectory);
@@ -710,7 +726,7 @@ export const make = Effect.gen(function* () {
     // Our own link into another T3 home runs first too; it is the one this install updates.
     if (Option.isSome(shadowedBy) && shadowedBy.value !== replaced) {
       return yield* fail(
-        `Another lnext at ${shadowedBy.value} runs first in a new terminal. Remove it, or run the launcher directly at ${launcher}.`,
+        `Another command at ${shadowedBy.value} runs first in a new terminal. Remove it, or run the launcher directly at ${launcher}.`,
       );
     }
     // An old link of ours is updated where it is, so a t3 that works now keeps working. It is
@@ -755,7 +771,7 @@ export const make = Effect.gen(function* () {
       return yield* state;
     }
     return yield* fail(
-      `Another lnext command is already in ~/.local/bin and ~/bin, or neither is writable. Run the launcher directly at ${launcher}.`,
+      `Another ${CLI_COMMAND_NAME} command is already in ~/.local/bin and ~/bin, or neither is writable. Run the launcher directly at ${launcher}.`,
     );
   }).pipe(Effect.withSpan("desktop.cliCommand.install"));
 
@@ -793,15 +809,15 @@ export const make = Effect.gen(function* () {
   const addToPath: DesktopCliCommand["Service"]["addToPath"] = Effect.gen(function* () {
     const installed = yield* installedAt;
     if (Option.isNone(installed) || !(yield* leadsHere(installed.value))) {
-      return yield* fail("Install the lnext command first.");
+      return yield* fail("Install the libraos command first.");
     }
     const setup = startupLine(installed.value);
     if (setup === undefined)
-      return yield* fail("LibraOS Next cannot add lnext to this shell's PATH.");
+      return yield* fail("LibraOS Next cannot add libraos to this shell's PATH.");
     const shadowedBy = yield* foreignFirstOnPath;
     if (Option.isSome(shadowedBy)) {
       return yield* fail(
-        `Another lnext at ${shadowedBy.value} runs first; LibraOS Next leaves it in place.`,
+        `Another command at ${shadowedBy.value} runs first; LibraOS Next leaves it in place.`,
       );
     }
     if (!(yield* folderOnPath(installed.value)) && !(yield* hasLine(setup))) {
@@ -811,7 +827,7 @@ export const make = Effect.gen(function* () {
             flag: "a",
           }),
         ),
-        Effect.mapError(() => fail(`Could not add lnext to ${setup.file}.`)),
+        Effect.mapError(() => fail(`Could not add libraos to ${setup.file}.`)),
       );
     }
     return yield* state;

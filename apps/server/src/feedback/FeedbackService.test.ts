@@ -634,14 +634,14 @@ it.effect("scrubs the caller's private values and sends only the event contract"
       expect(closed.conversationTrace).toBeUndefined();
 
       yield* Ref.set(telemetry, true);
-      const sent = yield* feedback.submit({ ...input, subject: "lnext thread show" }, fromThread);
+      const sent = yield* feedback.submit({ ...input, subject: "libraos thread show" }, fromThread);
       expect("sent" in sent && sent.sent).toBe(true);
       expect(yield* Ref.get(events)).toEqual([
         [
           "agent.feedback",
           {
             kind: "bug",
-            subject: "lnext thread show",
+            subject: "libraos thread show",
             userRequested: false,
             trace: null,
             source: "mcp",
@@ -679,9 +679,29 @@ it.effect("scrubs the caller's private values and sends only the event contract"
         { subject: "thread_read", userRequested: false, sent: false, threadId: null },
         { subject: "thread_read", userRequested: false, sent: true, threadId },
         { subject: "general", userRequested: false, sent: true, threadId: null },
-        { subject: "lnext thread show", userRequested: false, sent: true, threadId },
+        { subject: "libraos thread show", userRequested: false, sent: true, threadId },
         { subject: "thread_read", userRequested: true, sent: false, threadId },
       ]);
+    }),
+  ),
+);
+
+it.effect("a report sent under an earlier command name is the same problem", () =>
+  withHarness(({ setActiveRun }) =>
+    Effect.gen(function* () {
+      const feedback = yield* Feedback.FeedbackService;
+      const sql = yield* SqlClient.SqlClient;
+      for (const [index, name] of ["lnext", "t3", "agentd-next", "libraos-next"].entries()) {
+        yield* setActiveRun(RunId.make(`run:earlier-${index}`));
+        const sent = feedback
+          .submit({ ...input, subject: "libraos thread show" }, fromThread)
+          .pipe(Effect.map((stored) => "sent" in stored && stored.sent));
+        expect(yield* sent).toBe(true);
+        // As the build that had this name stored it.
+        yield* sql`UPDATE agent_feedback SET subject = ${`${name} thread show`}`;
+        expect(yield* sent).toBe(false);
+        yield* sql`DELETE FROM agent_feedback`;
+      }
     }),
   ),
 );

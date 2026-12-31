@@ -353,6 +353,8 @@ export const DesktopCliCommandStateSchema = Schema.Struct({
   supported: Schema.Boolean,
   installedPath: Schema.NullOr(Schema.String),
   onPath: Schema.Boolean,
+  /** The name checked to run this app's launcher, now or once `pathSetup` is added; absent if none does. */
+  command: Schema.optionalKey(Schema.String),
   shadowedBy: Schema.optionalKey(Schema.String),
   /** For an installed `t3` that is off PATH: the shell startup file that adds it, and whether it has. */
   pathSetup: Schema.optionalKey(Schema.Struct({ file: Schema.String, added: Schema.Boolean })),

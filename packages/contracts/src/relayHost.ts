@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 
-// This computer's relay host, as `lnext relay status|devices|revoke` show and change it.
+// This computer's relay host, as `libraos relay status|devices|revoke` show and change it.
 
 export const RelayHostDevice = Schema.Struct({
   deviceId: Schema.String,

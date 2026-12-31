@@ -311,7 +311,7 @@ function deriveEmptyState(
     return {
       title: resolve(msg("Pair with your computer")),
       detail: resolve(
-        msg`On your computer, run ${{ command: "lnext pair" }} or open Settings → Sharing & access, then scan the code.`,
+        msg`On your computer, run ${{ command: "libraos pair" }} or open Settings → Sharing & access, then scan the code.`,
       ),
       loading: false,
     };

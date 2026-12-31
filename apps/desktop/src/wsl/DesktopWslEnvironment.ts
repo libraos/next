@@ -20,6 +20,11 @@ import { satisfiesSemverRange } from "@t3tools/shared/semver";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
+import {
+  runWslCliCommand,
+  WSL_RUNTIME_CURRENT_LINK,
+  wslCliCommandToType,
+} from "./wslCliCommand.ts";
 import { parseWslDistroList, type WslDistro } from "./wslPathParsing.ts";
 
 const PROCESS_TERMINATE_GRACE = Duration.seconds(1);
@@ -34,6 +39,8 @@ const RUNTIME_INSTALL_TIMEOUT = Duration.minutes(2);
 const RUNTIME_PRUNE_TIMEOUT = Duration.seconds(30);
 const RUNTIME_INVALIDATE_TIMEOUT = Duration.seconds(15);
 const USER_HOME_TIMEOUT = Duration.seconds(5);
+// The report runs the login shell once, for up to 10 s.
+const CLI_COMMAND_TIMEOUT = Duration.seconds(20);
 const TOOLCHAIN_TRANSPORT_RETRY_LIMIT = 12;
 const BUILD_TRANSPORT_RETRY_LIMIT = 2;
 
@@ -125,6 +132,8 @@ export class DesktopWslEnvironment extends Context.Service<
       t3Home: string | null,
     ) => Effect.Effect<void>;
     readonly probeRuntime: (distro: string | null) => Effect.Effect<ProbeWslRuntimeResult>;
+    /** What to type in the distro to run the command the app installed there. */
+    readonly cliCommand: (distro: string | null) => Effect.Effect<string>;
     readonly ensureNodePty: (
       distro: string | null,
       linuxAppRoot: string,
@@ -275,8 +284,6 @@ const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")
 const WSL_RUNTIME_READY_MARKER = ".t3code-wsl-runtime-ready";
 const WSL_RUNTIME_SELECTED_MARKER = ".t3code-wsl-runtime-selected";
 const WSL_RUNTIME_SELECTION_GRACE_MINUTES = 5;
-/** Under the runtime parent: a link to the runtime the backend last started, for the t3 command. */
-export const WSL_RUNTIME_CURRENT_LINK = "current";
 
 const sanitizeWslRuntimeId = (value: string): string => value.replace(/[^A-Za-z0-9._-]/g, "_");
 
@@ -1305,6 +1312,7 @@ export interface DesktopWslEnvironmentTestStub {
     t3Home: string | null,
   ) => Effect.Effect<void>;
   readonly probeRuntime?: (distro: string | null) => ProbeWslRuntimeResult;
+  readonly cliCommand?: (distro: string | null) => string;
   readonly ensureNodePty?: (
     distro: string | null,
     linuxAppRoot: string,
@@ -1361,6 +1369,9 @@ export const layerTest = (stub: DesktopWslEnvironmentTestStub = {}) => {
             t3Home: null,
           },
         );
+      }),
+      cliCommand: Effect.fn("DesktopWslEnvironment.cliCommand")(function (distro) {
+        return Effect.succeed(stub.cliCommand?.(distro) ?? "lnext");
       }),
       ensureNodePty: Effect.fn("DesktopWslEnvironment.ensureNodePty")(
         function (distro, linuxAppRoot, options) {
@@ -1454,6 +1465,13 @@ export const layer = Layer.effect(
       }),
       probeRuntime: Effect.fn("desktop.wsl.probeRuntime")(function (distro) {
         return provideSpawner(probeWslRuntimeImpl(distro));
+      }),
+      cliCommand: Effect.fn("desktop.wsl.cliCommand")(function (distro) {
+        return provideSpawner(
+          runWslCliCommand(distro, "state", CLI_COMMAND_TIMEOUT).pipe(
+            Effect.map(wslCliCommandToType),
+          ),
+        );
       }),
       ensureNodePty: Effect.fn("desktop.wsl.ensureNodePty")(
         function (distro, linuxAppRoot, options) {

@@ -30,7 +30,7 @@ LibraOS Next is an open-source control plane for coding agents. It gives the cod
 1. **Install LibraOS Next** on the machine where your agents will run ([Install LibraOS Next](./install.md)).
 2. **Set up at least one agent** via the [Welcome page](./welcome-page.md) or **Settings → Providers** (for example, `claude auth login` or `codex login`).
 3. **Open or clone a project** and start a thread ([Working with threads](./thread-sidebar.md)).
-4. **Optional — connect your phone or another computer**: Run `lnext up` on the host and pair through LAN, Tailscale, SSH, or your own HTTPS address ([Remote access](./remote-access.md)).
+4. **Optional — connect your phone or another computer**: Run `libraos up` on the host and pair through LAN, Tailscale, SSH, or your own HTTPS address ([Remote access](./remote-access.md)).
 
 ---
 
@@ -38,7 +38,7 @@ LibraOS Next is an open-source control plane for coding agents. It gives the cod
 
 ### Getting started
 
-- [Install LibraOS Next](./install.md) — Desktop app, `lnext` CLI, mobile app, WSL, and provider setup.
+- [Install LibraOS Next](./install.md) — Desktop app, `libraos` CLI, mobile app, WSL, and provider setup.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
 - [Threads from older LibraOS Next versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
@@ -98,19 +98,19 @@ LibraOS Next is an open-source control plane for coding agents. It gives the cod
 ### Remote, mobile & integrations
 
 - [Remote access](./remote-access.md) — LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
-- [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to LibraOS Next over MCP, plus `lnext thread` host scripting.
+- [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to LibraOS Next over MCP, plus `libraos thread` host scripting.
 - [Secrets](./secrets.md) — 1Password CLI references and private in-thread agent secret cards.
 - [1Password service account](./secrets-1password-service-account.md) — Headless 1Password setup with a service account token.
 - [1Password Connect](./secrets-1password-connect.md) — Headless 1Password setup with a Connect server.
 
 ### Operations, monitoring & admin
 
-- [Running LibraOS Next in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `lnext doctor`.
+- [Running LibraOS Next in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `libraos doctor`.
 - [Updating LibraOS Next](./updating.md) — Updating desktop, servers, providers, Stable/Nightly tracks, and restart continuation.
 - [LibraOS Teams](./teams.md) — Roles, switching between Teams, All teams, invites and New team.
 - [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, pooled subscription quotas, CLIProxyAPI hubs, and HTTP quota sources.
-- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `lnext trace`.
-- [CLI reference (`lnext`)](./cli.md) — Complete overview of `lnext` subcommands.
+- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `libraos trace`.
+- [CLI reference (`libraos`)](./cli.md) — Complete overview of `libraos` subcommands.
 - [Product usage data and diagnostics](./telemetry.md) — Telemetry defaults, local diagnostics, and optional operator-configured export.
 - [Triage an issue](./triage.md) — Letting an agent investigate a LibraOS Next bug and draft an issue.
 - [Managed policy](./managed-policy.md) — Machine-wide enterprise configuration via JSON, macOS profiles, and Windows GPO/registry.

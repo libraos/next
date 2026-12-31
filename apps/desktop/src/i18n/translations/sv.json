@@ -31,29 +31,47 @@
   "cdfdc0abb6b43c99": "LibraOS Next använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
   "998520433c51fde6": "Faller tillbaka på Windows-backend så att LibraOS Next kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
-  "e3458e39a747d85b": "En annan LibraOS Next-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så finns en äldre bakgrundstjänst konfigurerad för den. Stoppa servern eller prova `lnext update`. Om den äldre startaren inte går att uppdatera kör du `lnext service uninstall` och installerar vid behov om tjänsten med `lnext service install`. Installera aktuell LibraOS Next-CLI om `lnext` saknas eller är inaktuellt. Ange `--base-dir` med tjänstens datakatalog för varje kommando. Öppna sedan LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla den server som körs.",
-  "99ac07ba754105a5": [
-    "En annan LibraOS Next-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så finns en äldre bakgrundstjänst konfigurerad för den. Stoppa servern eller prova `lnext update`. Om den äldre startaren inte går att uppdatera kör du `lnext service uninstall` och installerar vid behov om tjänsten med `lnext service install`. Installera aktuell LibraOS Next-CLI om `lnext` saknas eller är inaktuellt. Ange `",
+  "31b3fdc2b7d0c3a7": [
+    "En annan LibraOS Next-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så finns en äldre bakgrundstjänst konfigurerad för den. Stoppa servern eller prova `",
+    ["command"],
+    " update`. Om den äldre startaren inte går att uppdatera kör du `",
+    ["command"],
+    " service uninstall` och installerar vid behov om tjänsten med `",
+    ["command"],
+    " service install`. Installera aktuell LibraOS Next-CLI om `",
+    ["command"],
+    "` saknas eller är inaktuellt. Ange `--base-dir` med tjänstens datakatalog för varje kommando. Öppna sedan LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla den server som körs."
+  ],
+  "c05a0abfe89b795b": [
+    "En annan LibraOS Next-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så finns en äldre bakgrundstjänst konfigurerad för den. Stoppa servern eller prova `",
+    ["command"],
+    " update`. Om den äldre startaren inte går att uppdatera kör du `",
+    ["command"],
+    " service uninstall` och installerar vid behov om tjänsten med `",
+    ["command"],
+    " service install`. Installera aktuell LibraOS Next-CLI om `",
+    ["command"],
+    "` saknas eller är inaktuellt. Ange `",
     ["flag"],
     "` för varje kommando. Öppna sedan LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla den server som körs."
   ],
   "7c38c0cb58f98e27": ["LibraOS Nexts bakgrundstjänst använder den här LibraOS Next-hemkatalogen (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stoppa den med `", ["command"], "` och öppna LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla med servern som körs."],
   "3ac67674e397a0b4": ["LibraOS Nexts bakgrundstjänst använder den här LibraOS Next-hemkatalogen (PID ", ["pid"], ", port ", ["port"], "). Stoppa den med `", ["command"], "` och öppna LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla med servern som körs."],
-  "9e4a62634a559587": [
-    "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
+  "1e10156642bc50b4": [
+    "En annan LibraOS Next-server (till exempel `libraos serve` eller en som startats via SSH) använder den här LibraOS Next-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
+    "). Om en LibraOS Next-app på en annan dator startade den via SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla med servern som körs."
   ],
-  "7183f7e00f378fdc": [
-    "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
+  "a0ea64d9fc5afde0": [
+    "En annan LibraOS Next-server (till exempel `libraos serve` eller en som startats via SSH) använder den här LibraOS Next-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
+    "). Om en LibraOS Next-app på en annan dator startade den via SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna LibraOS Next igen. Du kan också ange en separat LIBRAOS_NEXT_HOME och parkoppla med servern som körs."
   ],
   "98f22d2462790e6b": "Stänga av den lokala miljön?",
   "792396f5bbcc731b": "Bakgrundstjänsten körs redan, så LibraOS Next kan inte starta sin egen server. Tjänsten fortsätter köras och du kan ansluta till den under Inställningar → Miljöer.",

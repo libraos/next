@@ -31,9 +31,27 @@
   "cdfdc0abb6b43c99": "O LibraOS Next vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
   "998520433c51fde6": "Usando o backend do Windows para que o LibraOS Next possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
-  "e3458e39a747d85b": "Outro servidor do LibraOS Next, como o serviço em segundo plano, está usando este diretório de dados ou há um serviço antigo configurado para ele. Pare esse servidor ou tente `lnext update`. Se não for possível atualizar o inicializador antigo, execute `lnext service uninstall` e, se quiser, reinstale o serviço com `lnext service install`. Instale a CLI atual do LibraOS Next se `lnext` estiver ausente ou desatualizado. Passe `--base-dir` com o diretório de dados do serviço a cada comando. Depois, reabra o LibraOS Next. Você também pode definir um LIBRAOS_NEXT_HOME separado e parear com o servidor em execução.",
-  "99ac07ba754105a5": [
-    "Outro servidor do LibraOS Next, como o serviço em segundo plano, está usando este diretório de dados ou há um serviço antigo configurado para ele. Pare esse servidor ou tente `lnext update`. Se não for possível atualizar o inicializador antigo, execute `lnext service uninstall` e, se quiser, reinstale o serviço com `lnext service install`. Instale a CLI atual do LibraOS Next se `lnext` estiver ausente ou desatualizado. Passe `",
+  "31b3fdc2b7d0c3a7": [
+    "Outro servidor do LibraOS Next, como o serviço em segundo plano, está usando este diretório de dados ou há um serviço antigo configurado para ele. Pare esse servidor ou tente `",
+    ["command"],
+    " update`. Se não for possível atualizar o inicializador antigo, execute `",
+    ["command"],
+    " service uninstall` e, se quiser, reinstale o serviço com `",
+    ["command"],
+    " service install`. Instale a CLI atual do LibraOS Next se `",
+    ["command"],
+    "` estiver ausente ou desatualizado. Passe `--base-dir` com o diretório de dados do serviço a cada comando. Depois, reabra o LibraOS Next. Você também pode definir um LIBRAOS_NEXT_HOME separado e parear com o servidor em execução."
+  ],
+  "c05a0abfe89b795b": [
+    "Outro servidor do LibraOS Next, como o serviço em segundo plano, está usando este diretório de dados ou há um serviço antigo configurado para ele. Pare esse servidor ou tente `",
+    ["command"],
+    " update`. Se não for possível atualizar o inicializador antigo, execute `",
+    ["command"],
+    " service uninstall` e, se quiser, reinstale o serviço com `",
+    ["command"],
+    " service install`. Instale a CLI atual do LibraOS Next se `",
+    ["command"],
+    "` estiver ausente ou desatualizado. Passe `",
     ["flag"],
     "` a cada comando. Depois, reabra o LibraOS Next. Você também pode definir um LIBRAOS_NEXT_HOME separado e parear com o servidor em execução."
   ],
@@ -49,21 +67,21 @@
     "` e reabra o LibraOS Next. Você também pode definir um LIBRAOS_NEXT_HOME separado e parear com o servidor em execução."
   ],
   "3ac67674e397a0b4": ["O serviço em segundo plano do LibraOS Next está usando este LibraOS Next home (PID ", ["pid"], ", porta ", ["port"], "). Pare-o com `", ["command"], "` e reabra o LibraOS Next. Você também pode definir um LIBRAOS_NEXT_HOME separado e parear com o servidor em execução."],
-  "9e4a62634a559587": [
-    "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
+  "1e10156642bc50b4": [
+    "Outro servidor do LibraOS Next (por exemplo, `libraos serve` ou um iniciado por SSH) está usando este LibraOS Next home (PID ",
     ["pid"],
-    ", port ",
+    ", porta ",
     ["port"],
-    ", version ",
+    ", versão ",
     ["version"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
+    "). Se um app LibraOS Next em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá, ou feche esse app. Depois, pare o servidor e reabra o LibraOS Next. Você também pode definir um LIBRAOS_NEXT_HOME separado e parear com o servidor em execução."
   ],
-  "7183f7e00f378fdc": [
-    "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
+  "a0ea64d9fc5afde0": [
+    "Outro servidor do LibraOS Next (por exemplo, `libraos serve` ou um iniciado por SSH) está usando este LibraOS Next home (PID ",
     ["pid"],
-    ", port ",
+    ", porta ",
     ["port"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
+    "). Se um app LibraOS Next em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá, ou feche esse app. Depois, pare o servidor e reabra o LibraOS Next. Você também pode definir um LIBRAOS_NEXT_HOME separado e parear com o servidor em execução."
   ],
   "98f22d2462790e6b": "Desativar o ambiente local?",
   "792396f5bbcc731b": "O serviço em segundo plano já está em execução, então o LibraOS Next não pode iniciar o próprio servidor. O serviço continua em execução, e você pode se conectar a ele em Configurações → Ambientes.",

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { mSource, type Msg } from "gt-react";
 
 import {
@@ -201,6 +201,18 @@ describe("searchSettings", () => {
       id: "keybinding-thread.copyReference",
       to: "/settings/keybindings",
     });
+  });
+
+  it("finds the desktop's CLI setting by the command's earlier name", async () => {
+    vi.stubGlobal("window", { desktopBridge: { getAppBranding: () => null } });
+    vi.resetModules();
+    try {
+      const desktop = await import("./settingsSearch");
+      expect(desktop.searchSettings("lnext").map((item) => item.id)).toContain("cli-command");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 
   it("opens Labs search results under All environments", () => {

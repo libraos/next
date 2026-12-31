@@ -202,8 +202,8 @@ describe("DesktopHomeOwner.homeOwnedMessage", () => {
       Option.some({ pid: 24684, port: 3773, serviceManaged: true, serverVersion: "0.1.16" }),
       "C:\\Users\\me\\.t3",
     );
-    assert.match(message, /lnext service uninstall --base-dir \S+/);
-    assert.include(message, 'lnext service uninstall --base-dir "C:\\Users\\me\\.t3"');
+    assert.match(message, /libraos service uninstall --base-dir \S+/);
+    assert.include(message, 'libraos service uninstall --base-dir "C:\\Users\\me\\.t3"');
   });
 
   it("names a known home when no owner is recorded, and stays generic when the home is unknown", () => {
@@ -212,5 +212,8 @@ describe("DesktopHomeOwner.homeOwnedMessage", () => {
       '`--base-dir "/home/me/.t3"`',
     );
     assert.notInclude(DesktopHomeOwner.unknownHomeOwnerMessage(null), '--base-dir "');
+    const inWsl = DesktopHomeOwner.unknownHomeOwnerMessage("/home/me/.t3", "lnext");
+    assert.include(inWsl, "`lnext ");
+    assert.notInclude(inWsl, "libraos ");
   });
 });

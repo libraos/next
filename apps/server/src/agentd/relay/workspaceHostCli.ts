@@ -38,7 +38,7 @@ import {
 } from "./workspaceHost.ts";
 import { workspaceUpdateState } from "./workspaceUpdate.ts";
 
-// `lnext relay workspace …`: what the computer that runs LibraOS Engine has run inside a cloud
+// `libraos relay workspace …`: what the computer that runs LibraOS Engine has run inside a cloud
 // workspace, through `workspace exec`, to make the workspace's server its own relay host and give
 // it LibraOS models. Each prints one JSON line. The host token reaches `adopt`, and the Gateway key
 // `gateway`, on stdin only.

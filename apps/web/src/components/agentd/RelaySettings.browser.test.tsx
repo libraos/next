@@ -163,7 +163,7 @@ it("says how to turn the relay on when this computer has none", async () => {
   await expect.element(page.getByText("Remote access is off")).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Turn on remote access" })).toBeVisible();
   await expect
-    .element(page.getByText("lnext relay connect <relay-url> --token <token>"))
+    .element(page.getByText("libraos relay connect <relay-url> --token <token>"))
     .toBeVisible();
   await expect.element(page.getByText(/No devices reach this computer/)).toBeVisible();
 });
@@ -177,7 +177,7 @@ it("signed out of LibraOS, keeps remote access visible with the account message 
     .element(page.getByText(/reach this computer from anywhere, end-to-end encrypted, through/))
     .toBeVisible();
   await expect
-    .element(page.getByText("lnext relay connect <relay-url> --token <token>"))
+    .element(page.getByText("libraos relay connect <relay-url> --token <token>"))
     .toBeVisible();
   await expect
     .element(page.getByRole("button", { name: "Turn on remote access" }))

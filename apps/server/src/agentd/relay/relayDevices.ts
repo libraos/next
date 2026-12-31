@@ -56,7 +56,7 @@ export interface RelayOverview {
   readonly requireApproval: boolean;
 }
 
-/** What `lnext relay status|devices` print and Settings → Relay shows. */
+/** What `libraos relay status|devices` print and Settings → Relay shows. */
 export const readRelayOverview = async (stateDir: string): Promise<RelayOverview> => {
   const [config, devices, lastConnected, hostStatus, preferences, pending] = await Promise.all([
     readRelayConfig(stateDir),

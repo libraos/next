@@ -30,7 +30,7 @@ Next as its next update. What it does depends on the system:
   LibraOS Next. Installing LibraOS Next by hand also uninstalls AgentD Next.
 - **Linux, AppImage:** the update replaces the AppImage file with LibraOS Next and
   starts it.
-- **Linux, `.deb`:** the update installs the `lnext` package, which removes
+- **Linux, `.deb`:** the update installs the `libraos-next` package, which removes
   the `agentd-desktop` package. AgentD Next then closes without starting again:
   start LibraOS Next from your applications menu.
 - **macOS:** the update opens the LibraOS Next release page. Install
@@ -48,8 +48,8 @@ With a mirror set, the desktop app checks the mirror instead.
 
 ## Update a server
 
-A server you run with `lnext` from the desktop app updates with the app. The
-`lnext update` command and the **Update server** action for remote servers
+A server you run with `libraos` from the desktop app updates with the app. The
+`libraos update` command and the **Update server** action for remote servers
 need a release mirror: set `LIBRAOS_NEXT_RELEASE_BASE_URL` on the server's machine to a
 mirror laid out like a GitHub release's downloads, or use the managed policy's
 `updates.feedUrl`. Without one they report "Updates are not configured for this
@@ -149,7 +149,7 @@ need the steps below.
 
 Otherwise update by hand on the server machine. This makes **no automatic backup**, so do not
 skip step 4. `<home>` is the server's home directory: `~/.agentd-desktop` by default, or
-`~/.t3` on a host added over SSH. `lnext service status` shows the one the service uses.
+`~/.t3` on a host added over SSH. `libraos service status` shows the one the service uses.
 
 1. Disconnect every desktop app that reaches this machine over SSH, so none starts another
    server on the same database.
@@ -160,6 +160,6 @@ skip step 4. `<home>` is the server's home directory: `~/.agentd-desktop` by def
 3. Wait until the launcher and the server have both exited.
 4. Copy `<home>/userdata/statev2.sqlite` with any `-wal` and `-shm` files beside it to a new
    folder, and check that the copy is complete.
-5. In a terminal outside LibraOS Next, run `lnext update --yes --base-dir <home>`. It needs a
+5. In a terminal outside LibraOS Next, run `libraos update --yes --base-dir <home>`. It needs a
    release mirror ([Update a server](#update-a-server)).
-6. On Windows, enable the task again. Then run `lnext service status` and reconnect your devices.
+6. On Windows, enable the task again. Then run `libraos service status` and reconnect your devices.

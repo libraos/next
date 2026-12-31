@@ -2,16 +2,22 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CLI_COMMAND_ALIASES, CLI_COMMAND_NAME } from "@t3tools/shared/desktopIdentity";
 import * as NetService from "@t3tools/shared/Net";
 import * as Cause from "effect/Cause";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as References from "effect/References";
 import * as Runtime from "effect/Runtime";
 import * as Argument from "effect/cli/Argument";
+import * as CliConfig from "effect/cli/CliConfig";
 import * as Command from "effect/cli/Command";
 import * as CliError from "effect/cli/CliError";
+import * as Completions from "effect/cli/Completions";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import type { remoteControlCommand } from "./agentd/relay/remoteControlCli.ts";
@@ -76,7 +82,7 @@ const connectUnavailableCommand = Command.make("connect", {
   Command.withHandler(() =>
     Effect.fail(
       new CliError.ShowHelp({
-        commandPath: ["lnext", "connect"],
+        commandPath: ["libraos", "connect"],
         errors: [new ConnectPublicConfigMissingError({ cause: connectPublicConfigMissingMessage })],
       }),
     ),
@@ -86,7 +92,7 @@ const connectUnavailableCommand = Command.make("connect", {
 const helpCommand = Command.make("help").pipe(
   Command.withDescription("Show command help."),
   Command.withHandler(() =>
-    Effect.fail(new CliError.ShowHelp({ commandPath: ["lnext"], errors: [] })),
+    Effect.fail(new CliError.ShowHelp({ commandPath: ["libraos"], errors: [] })),
   ),
 );
 
@@ -186,7 +192,7 @@ function makeSubcommandEntries(
     },
     {
       name: "start",
-      description: "Same as `lnext`.",
+      description: "Same as `libraos`.",
       unlisted: true,
       load: () => import("./cli/serverCommand.ts").then((m) => m.startCommand),
     },
@@ -194,7 +200,7 @@ function makeSubcommandEntries(
       name: "serve",
       shortDescription: "Run LibraOS Next in this terminal, with no browser.",
       description:
-        "Run LibraOS Next in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `lnext pair`. To set up access from your other devices, run `lnext up`.",
+        "Run LibraOS Next in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `libraos pair`. To set up access from your other devices, run `libraos up`.",
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
     },
     {
@@ -286,7 +292,7 @@ function makeSubcommandEntries(
     {
       name: "update",
       description:
-        "Download a newer lnext and switch this machine to it, including the background service when one is installed.",
+        "Download a newer LibraOS Next and switch this machine to it, including the background service when one is installed.",
       load: () => import("./cli/update.ts").then((m) => m.updateCommand),
     },
     {
@@ -352,7 +358,7 @@ function makeSubcommandEntries(
       ? {
           name: "connect",
           description:
-            "Set up the hosted relay for this machine. Same as `lnext up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+            "Set up the hosted relay for this machine. Same as `libraos up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
           load: () => import("./cli/up.ts").then((m) => m.connectCommand),
         }
       : connectUnavailableCommand,
@@ -398,9 +404,9 @@ async function buildCli({
     }),
   );
 
-  return Command.make("lnext", { ...sharedServerCommandFlags }).pipe(
+  return Command.make("libraos", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run LibraOS Next in this terminal and open it in your browser. To use it from your other devices, run `lnext up`. `libraos-next` runs this same command. Environment variables are named `LIBRAOS_NEXT_*`.",
+      "Run LibraOS Next in this terminal and open it in your browser. To use it from your other devices, run `libraos up`. `libraos-next` runs this same command. Environment variables are named `LIBRAOS_NEXT_*`.",
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(
@@ -410,6 +416,58 @@ async function buildCli({
     Command.withSubcommands(subcommands),
   );
 }
+
+/** Every name the desktop app or the install script puts the command under, besides the root's. */
+const OTHER_COMMAND_NAMES = [
+  CLI_COMMAND_NAME,
+  ...CLI_COMMAND_ALIASES.filter((name) => name !== "libraos"),
+];
+
+/** Effect registers completion for the root command's name only. */
+function registerOtherNames(shell: Completions.Shell, script: string): string {
+  const names = OTHER_COMMAND_NAMES.join(" ");
+  switch (shell) {
+    case "bash":
+      return `${script}\ncomplete -F _libraos ${names}`;
+    case "zsh":
+      return script
+        .replace(/^#compdef libraos$/m, `#compdef libraos ${names}`)
+        .replace(/^( *compdef _libraos libraos)$/m, `$1 ${names}`);
+    case "fish":
+      return [
+        // Fish loads `completions/<name>.fish` for that one name; `conf.d` covers them all.
+        script.replace(
+          "~/.config/fish/completions/libraos.fish",
+          "~/.config/fish/conf.d/libraos.fish",
+        ),
+        ...OTHER_COMMAND_NAMES.map((name) => `complete -c ${name} -w libraos`),
+      ].join("\n");
+    case "powershell":
+      return script.replace(
+        "-CommandName 'libraos'",
+        `-CommandName ${["libraos", ...OTHER_COMMAND_NAMES].map((name) => `'${name}'`).join(", ")}`,
+      );
+  }
+}
+
+const completionsFlag = GlobalFlag.Action({
+  flag: GlobalFlag.Completions.flag,
+  run: Effect.fnUntraced(function* (shell, { builtIns, command }) {
+    if (Option.isNone(shell)) return;
+    const script = Completions.generate(
+      command.name,
+      shell.value,
+      Completions.fromCommand(command, { builtIns }),
+    );
+    yield* Console.log(registerOtherNames(shell.value, script));
+  }),
+});
+
+const layerCliConfig = CliConfig.layer({
+  builtIns: GlobalFlag.BuiltIns.map((flag) =>
+    flag === GlobalFlag.Completions ? completionsFlag : flag,
+  ),
+});
 
 export const makeCli = (options?: {
   readonly cloudEnabled?: boolean;
@@ -427,6 +485,7 @@ export const runCliWith = (
     Effect.flatMap((command) =>
       Command.runWith(command, { version: options?.version ?? packageJson.version })(args),
     ),
+    Effect.provide(layerCliConfig),
   );
 
 export function runCli() {
@@ -474,7 +533,7 @@ export function runCli() {
           }),
     ),
     Effect.scoped,
-    Effect.provide(layerCliRuntime),
+    Effect.provide(Layer.merge(layerCliRuntime, layerCliConfig)),
     // runMain reports a fatal error with console.log, which corrupts `--json` output on stdout.
     Effect.tapCause((cause) =>
       Cause.hasInterruptsOnly(cause) || !Runtime.getErrorReported(Cause.squash(cause))

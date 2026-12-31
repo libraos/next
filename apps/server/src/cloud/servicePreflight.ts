@@ -111,13 +111,13 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      // A stale `t3` earlier on PATH (an old npm/nvm global) makes `t3 service install`
+      // A stale `libraos` earlier on PATH makes `libraos service install`
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
         `The installed service launcher speaks protocol ${launcherProtocol}, but LibraOS Next ${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
         `On the server machine, install LibraOS Next ${version} exactly.`,
-        `Check that \`lnext --version\` prints ${version} and that \`which -a t3\` lists no older t3 (such as an npm or nvm install) first, then run \`~/.local/bin/t3 service install\` (the installer's default path).`,
-        "Updating the desktop app does not update this CLI, and `lnext service update` only repairs the service with whichever CLI runs it.",
+        `Check that \`libraos --version\` prints ${version} and that \`which -a libraos\` lists no older libraos first, then run \`~/.local/bin/libraos service install\` (the installer's default path).`,
+        "Updating the desktop app does not update this CLI, and `libraos service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),
       untilRestart: true,
     };
@@ -308,8 +308,9 @@ export const runningLauncherVersion = Effect.gen(function* () {
     timeout: Duration.seconds(5),
   });
   const { ino } = yield* fs.stat(program);
+  // Builds print the command's name of their time: `libraos v…`, before it `lnext v…` and `t3 v…`.
   if (probe.code === 0 && Option.isSome(ino) && image?.ino === String(ino.value)) {
-    return probe.stdout.trim().replace(/^t3 v/, "");
+    return probe.stdout.trim().replace(/^(?:libraos|lnext|t3) v/, "");
   }
   // An update replaced the file under the running launcher, as every remote update does. Its own
   // PATH normally names the runtime it was installed from, and remote updates only move forward.

@@ -72,7 +72,7 @@ function recoveryHint(error: RelayProtectedError): string {
     case "RelayEnvironmentLinkLimitExceededError":
       return "Unlink an unused environment in the hosted relay, then restart LibraOS Next on this machine.";
     case "RelayAuthInvalidError":
-      return "Run `lnext connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `lnext connect logout`, then run `lnext connect` again. Restart LibraOS Next after signing in.";
+      return "Run `libraos connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `libraos connect logout`, then run `libraos connect` again. Restart LibraOS Next after signing in.";
     case "RelayEnvironmentLinkProofInvalidError":
       if (error.reason === "environment_key_mismatch") {
         return "The hosted relay already has this environment linked with a different key. Unlink it in the hosted relay, then restart LibraOS Next on this machine.";

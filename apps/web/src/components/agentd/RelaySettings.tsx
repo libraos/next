@@ -21,7 +21,7 @@ import { LibraosAccountNeeded, useLibraosSignedOut } from "./LibraosSignIn";
 
 /**
  * Settings → Phone: the code a phone scans, remote access, and the phones that reach this
- * computer. What `lnext relay status|devices|revoke` show and do.
+ * computer. What `libraos relay status|devices|revoke` show and do.
  */
 export function RelaySettings() {
   const gt = useGT();
@@ -100,7 +100,7 @@ export function RelaySettings() {
             <p className="text-xs text-muted-foreground">
               <T>
                 Or connect your own relay with{" "}
-                <code>lnext relay connect &lt;relay-url&gt; --token &lt;token&gt;</code>.
+                <code>libraos relay connect &lt;relay-url&gt; --token &lt;token&gt;</code>.
               </T>
             </p>
           </div>
@@ -114,7 +114,7 @@ export function RelaySettings() {
                   <T>
                     Sign in to LibraOS to reach this computer from your phones and the web anywhere,
                     end-to-end encrypted. Or connect your own relay with{" "}
-                    <code>lnext relay connect &lt;relay-url&gt; --token &lt;token&gt;</code>.
+                    <code>libraos relay connect &lt;relay-url&gt; --token &lt;token&gt;</code>.
                   </T>
                 </span>
                 <TurnOnRemoteAccess environmentId={environmentId} onTurnedOn={query.refresh} />
@@ -175,7 +175,7 @@ export function RelaySettings() {
                     <TurnOnRemoteAccess environmentId={environmentId} onTurnedOn={query.refresh} />
                   </span>
                 ) : status.relay.removed ? (
-                  gt`The relay no longer accepts this computer's token. Connect it again with lnext relay connect.`
+                  gt`The relay no longer accepts this computer's token. Connect it again with libraos relay connect.`
                 ) : status.relay.notAllowed ? (
                   gt`Remote access isn't turned on for you, so the relay refused this computer. Ask your admin to turn it on in one of your plans; the server tries again on its own.`
                 ) : (

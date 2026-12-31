@@ -1,3 +1,4 @@
+import { triageCliCommand } from "@t3tools/client-runtime/environment";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -18,8 +19,6 @@ import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { copyText, showAlert } from "../../ui/uikit.ts";
-
-const CLI_COMMAND = "npx t3 triage";
 
 function nitroClientMetadata(): AuthClientPresentationMetadata {
   const build = t3Platform().getAppBuild();
@@ -45,18 +44,19 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error ? (errorDisplayMessage(error, mNow) ?? error.message) : fallback;
 }
 
-function showTriageFailure(message: string): void {
+function showTriageFailure(environmentId: EnvironmentId, message: string): void {
+  const command = triageCliCommand(
+    appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId)),
+  );
   void showAlert(
     mNow(msg("Could not start triage")),
-    mNow(
-      msg`${{ message }} Run ${{ command: CLI_COMMAND }} in a terminal on that machine instead.`,
-    ),
+    mNow(msg`${{ message }} Run ${{ command }} in a terminal on that machine instead.`),
     [
       { title: mNow(msg("Copy command")), style: "default" },
       { title: mNow(msg("OK")), style: "cancel" },
     ],
   ).then((index) => {
-    if (index === 0) copyText(CLI_COMMAND);
+    if (index === 0) copyText(command);
   });
 }
 
@@ -75,6 +75,7 @@ export async function startTriage(environmentId: EnvironmentId): Promise<void> {
   if (scratch._tag === "Failure") {
     if (!isAtomCommandInterrupted(scratch)) {
       showTriageFailure(
+        environmentId,
         errorText(
           squashAtomCommandFailure(scratch),
           mNow(msg("This machine cannot start threads without a project.")),
@@ -93,6 +94,7 @@ export async function startTriage(environmentId: EnvironmentId): Promise<void> {
   if (prepared._tag === "Failure") {
     if (!isAtomCommandInterrupted(prepared)) {
       showTriageFailure(
+        environmentId,
         errorText(
           squashAtomCommandFailure(prepared),
           mNow(msg("The server could not prepare it.")),

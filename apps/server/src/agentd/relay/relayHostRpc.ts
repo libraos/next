@@ -12,7 +12,7 @@ const tryRelay = <A>(run: () => Promise<A>) =>
       new RelayHostError({ message: cause instanceof Error ? cause.message : String(cause) }),
   });
 
-/** Settings → Relay and Phone: the same reads, revoke and disconnect as `lnext relay`. */
+/** Settings → Relay and Phone: the same reads, revoke and disconnect as `libraos relay`. */
 export const makeRelayHostRpc = (
   stateDir: string,
   options?: {
@@ -48,7 +48,7 @@ export const makeRelayHostRpc = (
       status: yield* status(),
     };
   });
-  // As `lnext relay disconnect`: paired devices are kept, so turning it on again lets them back in.
+  // As `libraos relay disconnect`: paired devices are kept, so turning it on again lets them back in.
   const disconnect = Effect.fn("RelayHost.disconnect")(function* () {
     yield* tryRelay(() => removeRelayConfig(stateDir));
     return yield* status();

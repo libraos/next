@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, triageCliCommand } from "@t3tools/client-runtime/environment";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -13,23 +13,22 @@ import { setRunOnTarget } from "~/components/agentd/cloudRun";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { currentClientMetadata } from "~/connection/platform";
 import { projectEnvironment } from "~/state/projects";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { writeTextToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useScratchProject } from "./useScratchProject";
 
-export const TRIAGE_CLI_COMMAND = "npx t3 triage";
-
-const copyTriageCliCommand = (m: M) =>
-  writeTextToClipboard(TRIAGE_CLI_COMMAND, {
+const copyTriageCliCommand = (m: M, command: string) =>
+  writeTextToClipboard(command, {
     target: "command",
     unavailableMessage: msg("Clipboard API is unavailable while copying command."),
     failureMessage: msg("Failed to copy command to the clipboard."),
   }).catch(() =>
     toastManager.add({
       type: "error",
-      title: m(msg`Could not copy. Type ${{ command: TRIAGE_CLI_COMMAND }} instead.`),
+      title: m(msg`Could not copy. Type ${{ command }} instead.`),
     }),
   );
 
@@ -48,29 +47,34 @@ export function useStartTriage() {
   const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
 
   // With no draft to show, a toast is the only place to point at the CLI.
-  const fail = (description: string) =>
+  const fail = (environmentId: EnvironmentId, description: string) => {
+    const command = triageCliCommand(
+      appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId)),
+    );
     toastManager.add(
       stackedThreadToast({
         type: "error",
         title: m(msg("Could not start triage")),
         description: m(
-          msg`${{ description }} Run ${{ command: TRIAGE_CLI_COMMAND }} in a terminal on that machine instead.`,
+          msg`${{ description }} Run ${{ command }} in a terminal on that machine instead.`,
         ),
         timeout: 0,
         actionProps: {
           children: m(msg("Copy command")),
-          onClick: () => void copyTriageCliCommand(m),
+          onClick: () => void copyTriageCliCommand(m, command),
         },
         // "Copy command" is the copy that helps here, not the error text.
         data: { hideCopyButton: true },
       }),
     );
+  };
   const failWith = (
+    environmentId: EnvironmentId,
     result: Extract<AtomCommandResult<unknown, unknown>, { readonly _tag: "Failure" }>,
   ) => {
     if (isAtomCommandInterrupted(result)) return;
     const error = squashAtomCommandFailure(result);
-    fail(thrownErrorMessage(error, m) ?? m(msg("An error occurred.")));
+    fail(environmentId, thrownErrorMessage(error, m) ?? m(msg("An error occurred.")));
   };
 
   // `routeChanged` tells the steps the user went elsewhere while they waited;
@@ -80,9 +84,9 @@ export function useStartTriage() {
       environmentId,
       input: { client: currentClientMetadata() },
     });
-    if (prepared._tag === "Failure") return failWith(prepared);
+    if (prepared._tag === "Failure") return failWith(environmentId, prepared);
     const project = await openScratch({ environmentId, input: {} });
-    if (project._tag === "Failure") return failWith(project);
+    if (project._tag === "Failure") return failWith(environmentId, project);
     if (routeChanged()) return;
     // A null result means the user went elsewhere; only a throw is a failure.
     await handleNewThread(scopeProjectRef(project.value.environmentId, project.value.id), {
@@ -90,12 +94,12 @@ export function useStartTriage() {
     })
       // agentd: the playbook is on this machine, so Cloud is no default for it (core#2155).
       .then((opened) => opened && setRunOnTarget(opened.draftId, null))
-      .catch(() => fail(m(msg("LibraOS Next could not open a new thread."))));
+      .catch(() => fail(environmentId, m(msg("LibraOS Next could not open a new thread."))));
   };
 
   return async (environmentId: EnvironmentId) => {
     if (scratchWorkspaceRootFor(environmentId) === null) {
-      fail(m(msg("This machine cannot start threads without a project.")));
+      fail(environmentId, m(msg("This machine cannot start threads without a project.")));
       return;
     }
     const requestingRouteHref = router.state.location.href;

@@ -170,7 +170,7 @@ const runUsage = Effect.fn("cli.usage")(
     if (Option.isNone(state)) {
       return yield* new UsageCommandError({
         message:
-          "Usage requires a running LibraOS Next server. Start lnext or select its --base-dir.",
+          "Usage requires a running LibraOS Next server. Start libraos or select its --base-dir.",
       });
     }
     const url = new URL("/ws", state.value.origin);

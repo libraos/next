@@ -28,9 +28,9 @@ import {
 } from "./libraosRelay.ts";
 import { makeRelayHostRpc } from "./relayHostRpc.ts";
 
-// `lnext remote-control`: what Settings → Phone and the composer's /remote-control do, from a
+// `libraos remote-control`: what Settings → Phone and the composer's /remote-control do, from a
 // terminal on a computer that may have no desktop app. It changes the same files and secrets the
-// server reads, so a running server follows within seconds, as after `lnext relay connect`.
+// server reads, so a running server follows within seconds, as after `libraos relay connect`.
 
 const CONSOLE_TIMEOUT = Duration.seconds(20);
 
@@ -45,7 +45,7 @@ export type RemoteControlOutcome =
   | { readonly kind: "alreadyOn" }
   | { readonly kind: "turnedOn" }
   | { readonly kind: "signedIn"; readonly email: string }
-  /** A relay set up with `lnext relay connect`: remote access is on through it, not LibraOS. */
+  /** A relay set up with `libraos relay connect`: remote access is on through it, not LibraOS. */
   | { readonly kind: "otherRelay"; readonly relayUrl: string }
   | { readonly kind: "alreadyOff" }
   | { readonly kind: "turnedOff" };

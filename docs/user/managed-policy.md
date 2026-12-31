@@ -5,10 +5,10 @@ A managed policy lets an administrator set defaults, lock settings, and restrict
 ## Roll out a policy
 
 1. Author a JSON policy (see [Write a policy](#write-a-policy)). Do **not** include secrets—all local users can read the policy.
-2. Validate it: `lnext policy check policy.json`.
+2. Validate it: `libraos policy check policy.json`.
 3. Deploy via MDM/GPO or a file to [one supported location](#where-the-policy-goes).
 4. Restart LibraOS Next on the machine (policies load at startup only).
-5. Verify with `lnext policy show`.
+5. Verify with `libraos policy show`.
 
 ## Write a policy
 
@@ -41,8 +41,8 @@ Use **one** source per machine (having both a native policy and a policy file pr
 | **Windows** | GPO template or `Policy` (`REG_SZ`) under `HKLM\SOFTWARE\Policies\T3Tools\T3Code` | `C:\Program Files\T3Code\policy.json`             |
 | **Linux**   | —                                                                                 | `/etc/t3code/policy.json`                         |
 
-- **macOS profile**: Generate `macos/t3code.mobileconfig` with `lnext policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o com.t3tools.t3code.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).
-- **Windows GPO**: Generate `windows/t3code.admx` and `windows/en-US/t3code.adml` with `lnext policy templates <dir>`, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → LibraOS Next**, set **Organization**, run `gpupdate /target:computer /force`, and restart LibraOS Next.
+- **macOS profile**: Generate `macos/t3code.mobileconfig` with `libraos policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o com.t3tools.t3code.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).
+- **Windows GPO**: Generate `windows/t3code.admx` and `windows/en-US/t3code.adml` with `libraos policy templates <dir>`, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → LibraOS Next**, set **Organization**, run `gpupdate /target:computer /force`, and restart LibraOS Next.
 - **Windows registry**: Set `Policy` (`REG_SZ`) to single-line JSON (do not mix with GPO template values).
 
 ## Host the policy remotely
@@ -50,8 +50,8 @@ Use **one** source per machine (having both a native policy and a policy file pr
 Deploy a pointer once, then change the policy by replacing one file on a web server:
 
 1. Create a signing key: `openssl genpkey -algorithm ed25519 -out key.pem`, then `openssl pkey -in key.pem -pubout`. Keep `key.pem` private.
-2. Sign the policy and publish the result at an `https` URL that needs no sign-in and does not redirect: `lnext policy sign policy.json --key key.pem --url https://it.example.com/t3.jwt > t3.jwt`.
-3. Deploy this pointer in any location above, except the Windows GPO template: use the registry `Policy` value or the policy file there. It cannot hold `settings` or `limits` of its own. `lnext policy check` on the pointer confirms that the published policy works.
+2. Sign the policy and publish the result at an `https` URL that needs no sign-in and does not redirect: `libraos policy sign policy.json --key key.pem --url https://it.example.com/t3.jwt > t3.jwt`.
+3. Deploy this pointer in any location above, except the Windows GPO template: use the registry `Policy` value or the policy file there. It cannot hold `settings` or `limits` of its own. `libraos policy check` on the pointer confirms that the published policy works.
 
 ```json
 {
@@ -74,13 +74,13 @@ To change the signing key, deploy both public keys in `publicKeys`, publish a po
 
 ## Check what the server loaded
 
-Run `lnext policy show` as the user running LibraOS Next to inspect the installed policy, fingerprint, and whether the running server has loaded it. After any policy change or removal, restart the desktop app or run `lnext service restart`. Removing a policy restores the user's own saved settings.
+Run `libraos policy show` as the user running LibraOS Next to inspect the installed policy, fingerprint, and whether the running server has loaded it. After any policy change or removal, restart the desktop app or run `libraos service restart`. Removing a policy restores the user's own saved settings.
 
-> Note: LibraOS Next **refuses to start** if a policy is unreadable, invalid, uses unknown keys from a newer version, or conflicts with another policy source. Always validate with `lnext policy check` and upgrade LibraOS Next before deploying newer keys.
+> Note: LibraOS Next **refuses to start** if a policy is unreadable, invalid, uses unknown keys from a newer version, or conflicts with another policy source. Always validate with `libraos policy check` and upgrade LibraOS Next before deploying newer keys.
 
 ## Settings
 
-Run `lnext policy settings` to list every manageable path from `settings.json` and its default.
+Run `libraos policy settings` to list every manageable path from `settings.json` and its default.
 
 - `"locked": false` sets a default (users can override).
 - `"locked": true` enforces the value across Settings and project overrides.
@@ -132,7 +132,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 
 `clients` allows any subset of `desktop`, `local-browser`, and `remote` (keep `desktop` on desktop machines).
 
-- Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN/Tailscale Serve, and refuses startup if a Tailscale Serve route still forwards to LibraOS Next (or if a legacy service has LAN enabled—run `lnext up --no-lan`).
+- Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN/Tailscale Serve, and refuses startup if a Tailscale Serve route still forwards to LibraOS Next (or if a legacy service has LAN enabled—run `libraos up --no-lan`).
 
 ### Other capabilities
 

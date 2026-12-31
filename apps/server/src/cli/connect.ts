@@ -393,7 +393,7 @@ export const waitForReachability = Effect.fn("cloud.cli.wait_for_reachability")(
   yield* Console.error(
     formatAlertBox(
       last === null
-        ? "✕ Could not check the hosted relay\n  The LibraOS Next server on this machine did not answer.\n  Fix: run `lnext service status`, then `lnext connect status`."
+        ? "✕ Could not check the hosted relay\n  The LibraOS Next server on this machine did not answer.\n  Fix: run `libraos service status`, then `libraos connect status`."
         : formatReachabilityFailure(last),
     ),
   );
@@ -529,7 +529,7 @@ export const disconnectCloud = Effect.fn("cloud.cli.disconnect")(function* (opti
 
   if (options.clearAuthorization) {
     yield* Console.log(
-      "Signed out of the hosted relay locally.\nThe background service is managed separately with `lnext service`.",
+      "Signed out of the hosted relay locally.\nThe background service is managed separately with `libraos service`.",
     );
   }
   return liveResult;

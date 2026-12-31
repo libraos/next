@@ -7,6 +7,9 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as TestConsole from "effect/testing/TestConsole";
 import * as Command from "effect/cli/Command";
@@ -22,7 +25,11 @@ import {
 } from "../persistence/Migrations.ts";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { runServicePreflight, runStagedServicePreflight } from "./servicePreflight.ts";
+import {
+  runningLauncherVersion,
+  runServicePreflight,
+  runStagedServicePreflight,
+} from "./servicePreflight.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 
 // regression: #13239 a stale CLI shadowing the updated one kept "updating" to itself
@@ -38,9 +45,9 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   expect(reason).toMatch(new RegExp(`\\b${launcherProtocol}\\b`));
   expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
   expect(reason).toContain("install LibraOS Next 9.8.7 exactly");
-  expect(reason).toContain("~/.local/bin/t3 service install");
-  expect(reason).toContain("lnext --version");
-  expect(reason).toContain("which -a t3");
+  expect(reason).toContain("~/.local/bin/libraos service install");
+  expect(reason).toContain("libraos --version");
+  expect(reason).toContain("which -a libraos");
 });
 
 // regression: #34502 every installed launcher was protocol 3, so protocol 4 blocked every remote update
@@ -244,6 +251,55 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
     ),
   );
 
+  // On macOS the running launcher sits at a fixed path, so only its --version names its build.
+  it.effect.each(["libraos", "lnext", "t3"])(
+    "reads the running macOS launcher's version from `%s v…`",
+    (name) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-preflight-" });
+        const program = path.join(home, "runtime/launcher/t3");
+        yield* fs.makeDirectory(path.dirname(program), { recursive: true });
+        yield* fs.writeFileString(program, "");
+        const ino = Option.getOrThrow((yield* fs.stat(program)).ino);
+        const answer = (command: string, args: ReadonlyArray<string>) => {
+          if (command === program) return `${name} v9.8.7\n`;
+          if (command === "/usr/sbin/lsof") return `p42\nftxt\ni${ino}\nn${program}\n`;
+          if (args.includes("ppid=")) return "42\n";
+          return args.at(-1) === "42" ? `${program} __service-launcher\n` : `${program} serve\n`;
+        };
+        const spawner = ChildProcessSpawner.make((command) =>
+          Effect.sync(() => {
+            if (command._tag !== "StandardCommand") throw new Error("Expected a standard command");
+            const output = new TextEncoder().encode(
+              answer(command.command, command.args.map(String)),
+            );
+            const code = ChildProcessSpawner.ExitCode(0);
+            return ChildProcessSpawner.makeHandle({
+              pid: ChildProcessSpawner.ProcessId(1),
+              exitCode: Effect.succeed(code),
+              exitStatus: Effect.succeed({ _tag: "Exited", code }),
+              isRunning: Effect.succeed(false),
+              kill: () => Effect.void,
+              unref: Effect.succeed(Effect.void),
+              stdin: Sink.drain,
+              stdout: Stream.make(output),
+              stderr: Stream.empty,
+              all: Stream.make(output),
+              getInputFd: () => Sink.drain,
+              getOutputFd: () => Stream.empty,
+            });
+          }),
+        );
+        const version = yield* runningLauncherVersion.pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.provideService(HostProcess.Platform, "darwin"),
+        );
+        expect(version).toBe("9.8.7");
+      }),
+  );
+
   // The steps must back up and update the home the service serves, not the shell's default.
   it.effect.each([
     ["a V1 server in the default home", ".t3", "state.sqlite"],
@@ -261,7 +317,7 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
       ).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
       const word = hostShellWord(yield* HostProcess.Platform, baseDir);
       expect(reason).toContain(`copy ${databasePath} and any -wal and -shm files`);
-      expect(reason).toContain(`\`lnext update ${version} --yes --base-dir ${word}\``);
+      expect(reason).toContain(`\`libraos update ${version} --yes --base-dir ${word}\``);
     }),
   );
 

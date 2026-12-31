@@ -219,7 +219,7 @@ export class CloudCliCredentialRefreshError extends Schema.TaggedError<CloudCliC
     return this.requiresLogin
       ? `Could not refresh the hosted relay CLI credential${
           this.oauthErrorCode === undefined ? "" : ` (OAuth error: ${this.oauthErrorCode})`
-        }. Run \`lnext connect login\` to authorize again.`
+        }. Run \`libraos connect login\` to authorize again.`
       : "Could not refresh the hosted relay CLI credential.";
   }
 }

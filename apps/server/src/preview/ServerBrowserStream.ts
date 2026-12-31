@@ -338,7 +338,7 @@ const closeReason = (setup: PreviewStreamHostSetup) => {
   const reason = encodeHostSetup(setup);
   return Buffer.byteLength(reason) <= 123
     ? reason
-    : encodeHostSetup({ need: setup.need, command: "sudo lnext browser setup" });
+    : encodeHostSetup({ need: setup.need, command: "sudo libraos browser setup" });
 };
 
 // The request span already covers this download route.

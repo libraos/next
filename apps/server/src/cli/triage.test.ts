@@ -94,6 +94,10 @@ it.live.each([
       expect(
         await NodeFSP.readFile(NodePath.join(launch.cwd, "triage-playbook.md"), "utf8"),
       ).toContain("context.md");
+      // The name really used, not the suggested one: this run has no `libraos`.
+      const context = await NodeFSP.readFile(NodePath.join(launch.cwd, "context.md"), "utf8");
+      expect(context).toMatch(/CLI launched as.*bin\.ts triage/);
+      expect(context).not.toContain("`libraos triage`");
     }),
 );
 

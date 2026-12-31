@@ -15,12 +15,12 @@ import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 const FAILURE_TITLES = {
-  install: msg("Could not install lnext"),
-  uninstall: msg("Could not remove lnext"),
-  addToPath: msg("Could not add lnext to PATH"),
+  install: msg("Could not install libraos"),
+  uninstall: msg("Could not remove libraos"),
+  addToPath: msg("Could not add libraos to PATH"),
 } as const;
 
-/** The desktop `lnext` command's state, and its actions with a toast on failure. */
+/** The desktop `libraos` command's state, and its actions with a toast on failure. */
 export function useDesktopCliCommand() {
   const m = useMessages();
   const bridge = getDesktopCliCommandBridge();
@@ -63,26 +63,30 @@ export function CliCommandSettingsRow() {
   const installed = state.installedPath !== null;
   const description = state.shadowedBy
     ? resolve(
-        msg`Another lnext at ${{ path: state.shadowedBy }} runs first in a new terminal. Remove it to use LibraOS Next's.`,
+        msg`Another command at ${{ path: state.shadowedBy }} runs first in a new terminal. Remove it to use LibraOS Next's.`,
       )
     : state.wslDistro !== undefined
       ? !installed
         ? resolve(
-            msg`Run LibraOS Next's CLI as \`lnext\` from any terminal in WSL (${{ distro: state.wslDistro }}).`,
+            msg`Run LibraOS Next's CLI from any terminal in WSL (${{ distro: state.wslDistro }}).`,
           )
         : state.onPath
           ? resolve(
               msg`Installed in WSL (${{ distro: state.wslDistro }}) at ${{ path: state.installedPath }}. Open a new WSL terminal to use it.`,
             )
           : resolve(
-              msg`Installed in WSL (${{ distro: state.wslDistro }}) at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`lnext\`.`,
+              msg`Installed in WSL (${{ distro: state.wslDistro }}) at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH, or run it by that path.`,
             )
       : !installed
-        ? resolve(msg("Run LibraOS Next's CLI as `lnext` from any terminal."))
+        ? resolve(msg("Run LibraOS Next's CLI from any terminal."))
         : state.onPath
-          ? resolve(
-              msg`Installed at ${{ path: state.installedPath }}. Open a new terminal to use it.`,
-            )
+          ? state.command
+            ? resolve(
+                msg`Installed at ${{ path: state.installedPath }}. Open a new terminal and run \`${{ command: state.command }}\`.`,
+              )
+            : resolve(
+                msg`Installed at ${{ path: state.installedPath }}. Another command with its name runs first in a new terminal, so run it by that path.`,
+              )
           : state.pathSetup?.added
             ? resolve(
                 msg`Installed at ${{ path: state.installedPath }} and added to PATH in ${{ file: state.pathSetup.file }}. Open a new terminal to use it.`,
@@ -92,7 +96,7 @@ export function CliCommandSettingsRow() {
                   msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet.`,
                 )
               : resolve(
-                  msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`lnext\`.`,
+                  msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH, or run it by that path.`,
                 );
 
   return (
@@ -113,8 +117,8 @@ export function CliCommandSettingsRow() {
             onClick={() => run(installed ? "uninstall" : "install")}
           >
             {installed
-              ? resolve(msg({ context: "verb, uninstalls the lnext command" })`Remove`)
-              : resolve(msg({ context: "verb, installs the lnext command" })`Install`)}
+              ? resolve(msg({ context: "verb, uninstalls the libraos command" })`Remove`)
+              : resolve(msg({ context: "verb, installs the libraos command" })`Install`)}
           </Button>
         </div>
       }

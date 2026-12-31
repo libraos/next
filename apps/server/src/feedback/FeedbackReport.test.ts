@@ -18,12 +18,20 @@ const listedPaths = (command: Command.Command.Any, prefix: string): ReadonlyArra
 };
 
 describe("resolveFeedbackSubject", () => {
-  it.effect("keeps every listed lnext command as the subject", () =>
+  it.effect("keeps every listed libraos command as the subject", () =>
     Effect.gen(function* () {
       const paths = listedPaths(yield* makeCli({ cloudEnabled: true }), "");
-      expect(paths).toContain("lnext thread send");
+      expect(paths).toContain("libraos thread send");
       expect(paths.filter((path) => resolveFeedbackSubject(path, []) !== path)).toEqual([]);
     }),
+  );
+
+  it.each(["libraos", "lnext", "libraos-next", "agentd-next", "t3"])(
+    "stores a command named by %s under libraos",
+    (name) => {
+      expect(resolveFeedbackSubject(name, [])).toBe("libraos");
+      expect(resolveFeedbackSubject(`${name} thread send`, [])).toBe("libraos thread send");
+    },
   );
 
   it("resolves an unlisted T3 tool under single- or double-underscore prefixes", () => {

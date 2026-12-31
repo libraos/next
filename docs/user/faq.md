@@ -16,7 +16,7 @@ The source is free under the [MIT License](../../LICENSE). Your agent or model p
 
 ## How do I connect remotely?
 
-Run `lnext up` on the machine that runs your agents, then pair another device using a reachable LAN, Tailscale, SSH, or self-managed HTTPS address. The host must stay awake. See [Remote access](./remote-access.md) and [Background service](./background-service.md).
+Run `libraos up` on the machine that runs your agents, then pair another device using a reachable LAN, Tailscale, SSH, or self-managed HTTPS address. The host must stay awake. See [Remote access](./remote-access.md) and [Background service](./background-service.md).
 
 ## Is there a mobile app?
 

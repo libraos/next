@@ -4,31 +4,31 @@ Run LibraOS Next as a background user service on Linux, macOS, or Windows so you
 
 ## Manage the service
 
-Install the `lnext` CLI first ([Command line](./install.md#the-lnext-command)), then run these commands on the host machine. Installing the service (`lnext up`, `lnext service install`) and `lnext update` need a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL` ([Update a server](./updating.md#update-a-server)):
+Install the `libraos` CLI first ([Command line](./install.md#the-libraos-command)), then run these commands on the host machine. Installing the service (`libraos up`, `libraos service install`) and `libraos update` need a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL` ([Update a server](./updating.md#update-a-server)):
 
-| Task                                    | Command                                                                  |
-| --------------------------------------- | ------------------------------------------------------------------------ |
-| Set up access from other devices        | `lnext up`                                                               |
-| Check how other devices reach it        | `lnext status`                                                           |
-| Install and start (or repair)           | `lnext service install`                                                  |
-| Check status and log path               | `lnext service status`                                                   |
-| Update to a newer release               | `lnext update`                                                           |
-| Restart                                 | `lnext service restart`                                                  |
-| Stop and remove from startup            | `lnext service uninstall`                                                |
-| Remove service, launcher, and downloads | `lnext uninstall` (keeps `~/.agentd-desktop/userdata` and `service.env`) |
+| Task                                    | Command                                                                    |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| Set up access from other devices        | `libraos up`                                                               |
+| Check how other devices reach it        | `libraos status`                                                           |
+| Install and start (or repair)           | `libraos service install`                                                  |
+| Check status and log path               | `libraos service status`                                                   |
+| Update to a newer release               | `libraos update`                                                           |
+| Restart                                 | `libraos service restart`                                                  |
+| Stop and remove from startup            | `libraos service uninstall`                                                |
+| Remove service, launcher, and downloads | `libraos uninstall` (keeps `~/.agentd-desktop/userdata` and `service.env`) |
 
-- Pairing codes are never written to logs; run `lnext pair` or `lnext up` on the host to connect a device.
-- `lnext update` asks before restarting (pass `--yes` in scripts). Pin a version with `lnext update 0.0.42`, switch tracks with `--channel nightly` (no nightly builds are published at present), or downgrade with `--allow-downgrade`.
+- Pairing codes are never written to logs; run `libraos pair` or `libraos up` on the host to connect a device.
+- `libraos update` asks before restarting (pass `--yes` in scripts). Pin a version with `libraos update 0.0.42`, switch tracks with `--channel nightly` (no nightly builds are published at present), or downgrade with `--allow-downgrade`.
 
 ## Use the desktop app on the same computer
 
 Only one server can use a LibraOS Next home directory at a time. If the service is already running when you open the desktop app, choose **Turn off and open**. This turns off **Settings → Environments → Local environment** and leaves the service running.
 
-If your projects don't appear, run `lnext pair` and add the link in **Settings → Environments**. To go back to the app's own server, run `lnext service uninstall`, then turn **Local environment** back on.
+If your projects don't appear, run `libraos pair` and add the link in **Settings → Environments**. To go back to the app's own server, run `libraos service uninstall`, then turn **Local environment** back on.
 
 ## Local network access
 
-New services bind to localhost only. Run `lnext up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `lnext up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`. If `service.env` spells a setting `LIBRAOS_NEXT_LAN` or `LIBRAOS_NEXT_HOST`, that name wins and `lnext up` keeps it.
+New services bind to localhost only. Run `libraos up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `libraos up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`. If `service.env` spells a setting `LIBRAOS_NEXT_LAN` or `LIBRAOS_NEXT_HOST`, that name wins and `libraos up` keeps it.
 
 ## Configure the service environment
 
@@ -41,12 +41,12 @@ LIBRAOS_NEXT_HOST=127.0.0.1
 
 - `PATH`, `T3CODE_HOME` (or `LIBRAOS_NEXT_HOME`), `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
 - Any `T3CODE_<NAME>` can be written `LIBRAOS_NEXT_<NAME>`; when both are set, `LIBRAOS_NEXT_<NAME>` wins.
-- Run `lnext service restart` after editing (and `chmod 600 ~/.agentd-desktop/service.env` if it holds secrets).
+- Run `libraos service restart` after editing (and `chmod 600 ~/.agentd-desktop/service.env` if it holds secrets).
 
 ## Platform support
 
 - **Linux**: Requires systemd user services with lingering enabled so LibraOS Next starts at boot and survives logout.
-- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `lnext` path in `~/Library/LaunchAgents/ai.libraos.agentd-desktop.service.plist`.
+- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the program path in `~/Library/LaunchAgents/ai.libraos.agentd-desktop.service.plist`.
 - **Windows**: Runs windowless via Task Scheduler (`agentd-desktop-<domain>-<user>`) while signed in and auto-restarts on exit. Lock the screen instead of signing out for unattended access.
 
 ## Keep the server responsive under memory pressure (Linux)
@@ -54,10 +54,10 @@ LIBRAOS_NEXT_HOST=127.0.0.1
 On Linux, agents run at lower priority than the server, but heavy memory use can still trigger the OOM killer. Run as your normal user:
 
 ```sh
-lnext service protect
+libraos service protect
 ```
 
-It previews system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Run `lnext service restart` for OOM-killer protection to take effect, or `lnext service protect --undo` to remove it.
+It previews system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Run `libraos service restart` for OOM-killer protection to take effect, or `libraos service protect --undo` to remove it.
 
 When the host is in trouble, the sidebar (or a pill at the bottom of the thread
 list on mobile) says so: **Low on memory** (this can happen before
@@ -79,15 +79,15 @@ offered and a swipe hides the pill for an hour.
 
 ## Troubleshooting
 
-Run `lnext service status` on the host to see the log path and health checks:
+Run `libraos service status` on the host to see the log path and health checks:
 
 | Status                                 | Fix                                                                                                                                                  |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `linger-disabled`                      | Run `sudo loginctl enable-linger "$(id -un)"` (or `ssh -t your-server '...'`), then retry setup as your normal user. Never run LibraOS Next as root. |
 | `linger-unavailable`                   | Check `loginctl show-user "$(id -un)" --property=Linger` and verify `systemd-logind`.                                                                |
 | `user-manager-unavailable`             | Run `systemctl --user status` in a login session to verify systemd user support.                                                                     |
-| `service-disabled` / `service-stopped` | Check the log and `systemctl --user status agentd-desktop.service`, then run `lnext service install`.                                                |
-| `restart-pending`                      | Run `lnext service restart` to switch to the newly installed version.                                                                                |
+| `service-disabled` / `service-stopped` | Check the log and `systemctl --user status agentd-desktop.service`, then run `libraos service install`.                                              |
+| `restart-pending`                      | Run `libraos service restart` to switch to the newly installed version.                                                                              |
 
 ## Reclaim database space
 
@@ -106,10 +106,10 @@ LibraOS Next returns freed space to the disk in the background while you keep wo
 For manually started servers (or CLI use), stop any hand-started server or desktop app and run:
 
 ```sh
-lnext doctor          # Interactive repair (auto-stops/restarts a background service)
-lnext doctor --dry-run
-lnext doctor --fix    # Non-interactive recommended repairs
+libraos doctor          # Interactive repair (auto-stops/restarts a background service)
+libraos doctor --dry-run
+libraos doctor --fix    # Non-interactive recommended repairs
 ```
 
 - Needs free disk space of ~2× active data size (in `TMPDIR`/`/var/tmp` and beside the database). Large databases can take over an hour.
-- `lnext doctor` optionally offers to remove the legacy pre-0.1.0 `state.sqlite` backup only when all active projects and threads exist in the current database (`--fix` never deletes it automatically).
+- `libraos doctor` optionally offers to remove the legacy pre-0.1.0 `state.sqlite` backup only when all active projects and threads exist in the current database (`--fix` never deletes it automatically).

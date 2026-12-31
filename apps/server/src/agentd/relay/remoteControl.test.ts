@@ -100,7 +100,7 @@ const publishing = Effect.gen(function* () {
   return Option.map(value, (bytes) => new TextDecoder().decode(bytes));
 });
 
-describe("lnext remote-control", () => {
+describe("libraos remote-control", () => {
   it.live("signs in with a code, then turns off and on as the Phone switch does", () =>
     withComputer(({ stateDir, relay, codes, on }) =>
       Effect.gen(function* () {
@@ -128,7 +128,7 @@ describe("lnext remote-control", () => {
     ),
   );
 
-  it.live("leaves a relay set up with `lnext relay connect` alone", () =>
+  it.live("leaves a relay set up with `libraos relay connect` alone", () =>
     withComputer(({ stateDir, relay, codes, on }) =>
       Effect.gen(function* () {
         yield* Effect.promise(() =>

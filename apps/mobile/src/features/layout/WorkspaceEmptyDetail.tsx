@@ -33,7 +33,7 @@ export function WorkspaceEmptyDetail(props: {
           <View className="w-full max-w-[430px]">
             <EmptyState
               title={gt`Pair with your computer`}
-              detail={gt`On your computer, run ${{ command: "lnext pair" }} or open Settings → Sharing & access, then scan the code.`}
+              detail={gt`On your computer, run ${{ command: "libraos pair" }} or open Settings → Sharing & access, then scan the code.`}
               variant="plain"
               action={
                 <FloatingActionButton

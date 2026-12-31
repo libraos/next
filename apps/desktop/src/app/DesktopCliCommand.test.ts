@@ -356,6 +356,35 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
     }),
   );
 
+  it.effect("names a command only when it runs this app", () =>
+    Effect.gen(function* () {
+      const env: NodeJS.ProcessEnv = { PATH: "", SHELL: "/bin/zsh" };
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const command = yield* commandIn({ home, env });
+      const local = path.join(home, ".local", "bin");
+      const other = path.join(home, "other");
+      yield* fs.makeDirectory(other);
+      const theirs = path.join(other, "libraos");
+      yield* fs.writeFileString(theirs, "#!/bin/sh\n", { mode: 0o755 });
+
+      expect((yield* command.install).command).toBe("libraos");
+      env.PATH = local;
+      expect((yield* command.state).command).toBe("libraos");
+      env.PATH = `${other}:${local}`;
+      expect((yield* command.state).command).toBe("libraos-next");
+
+      const next = path.join(other, "libraos-next");
+      yield* fs.writeFileString(next, "#!/bin/sh\n", { mode: 0o755 });
+      const hidden = yield* command.state;
+      expect(hidden).toMatchObject({ onPath: false, shadowedBy: next });
+      expect(hidden.command).toBeUndefined();
+      const fresh = yield* commandIn({ home: yield* fs.makeTempDirectoryScoped(), env });
+      expect((yield* Effect.flip(fresh.install)).message).toContain(`Another command at ${next}`);
+    }),
+  );
+
   it.effect("adds lnext on a later launch beside a command installed before it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -575,7 +604,8 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
           );
         });
         const command = yield* commandIn({ home, platform: "win32", wslOnly: "Ubuntu" }, spawner);
-        const installed = `${linuxHome}/.local/bin/lnext`;
+        const installed = `${linuxHome}/.local/bin/libraos`;
+        const earlierName = `${linuxHome}/.local/bin/lnext`;
         const runT3 = () =>
           NodeChildProcess.spawnSync(installed, ["--version"], {
             env: distroEnv,
@@ -592,13 +622,29 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         expect(yield* command.install).toMatchObject({ installedPath: installed, onPath: true });
         expect(wslArgs[0]).toEqual(["-d", "Ubuntu", "--exec", "sh", "-s"]);
         expect(runT3()).toMatchObject({ status: 127 });
+        expect(yield* fs.readFileString(earlierName)).toBe(yield* fs.readFileString(installed));
 
         // A link to the launcher earlier on PATH is the launcher, not another t3.
         yield* fs.makeDirectory(aliasDir);
-        yield* fs.symlink(installed, `${aliasDir}/lnext`);
+        yield* fs.symlink(installed, `${aliasDir}/libraos`);
         expect(yield* command.state).toMatchObject({ installedPath: installed, onPath: true });
         expect(yield* command.install).toMatchObject({ installedPath: installed, onPath: true });
         yield* fs.remove(aliasDir, { recursive: true });
+
+        // Someone else's `libraos` stays, and the app names the command that runs its own.
+        yield* fs.remove(earlierName);
+        yield* fs.writeFileString(installed, "their libraos\n", { mode: 0o755 });
+        expect(yield* command.install).toMatchObject({ installedPath: earlierName, onPath: true });
+        expect(yield* fs.readFileString(installed)).toBe("their libraos\n");
+        yield* command.uninstall;
+        expect(yield* fs.readFileString(installed)).toBe("their libraos\n");
+        yield* fs.writeFileString(earlierName, "their lnext\n", { mode: 0o755 });
+        expect((yield* Effect.flip(command.install)).message).toContain(
+          `Another command at ${installed}`,
+        );
+        yield* fs.remove(installed);
+        yield* fs.remove(earlierName);
+        yield* command.install;
 
         // Each app version stages a new runtime and prunes old ones; the backend moves `current`.
         const runtimes = path.join(linuxHome, ".agentd-desktop", "wsl-runtime");
@@ -623,6 +669,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         yield* fs.writeFileString(theirs, "npm's t3\n");
         expect(yield* command.uninstall).toMatchObject({ installedPath: null, onPath: false });
         expect(yield* fs.exists(installed)).toBe(false);
+        expect(yield* fs.exists(earlierName)).toBe(false);
         expect(yield* fs.readFileString(theirs)).toBe("npm's t3\n");
         // The launcher the Windows command uses is never written in WSL-only mode.
         expect(

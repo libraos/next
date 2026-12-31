@@ -20,7 +20,7 @@ import { makeRelayHostStatusQuery } from "./relayHostStatusQuery";
 const RELAY_HOST_WATCH_MS = 15_000;
 
 // This computer's relay host: the relay it uses and the devices paired through it. The server
-// keeps the keys; `lnext relay status|devices|revoke` read and change the same state.
+// keeps the keys; `libraos relay status|devices|revoke` read and change the same state.
 
 const scheduler = createAtomCommandScheduler();
 

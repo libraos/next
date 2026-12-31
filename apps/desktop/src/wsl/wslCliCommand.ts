@@ -2,8 +2,21 @@ import {
   DESKTOP_HOME_DIRECTORY_NAME,
   DESKTOP_HOME_ENV_NAMES,
 } from "@t3tools/shared/desktopIdentity";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+
 import { MARKER } from "../app/DesktopCliShim.ts";
-import { WSL_RUNTIME_CURRENT_LINK } from "./DesktopWslEnvironment.ts";
+
+/** The link in `wsl-runtime` to the runtime the backend last started. */
+export const WSL_RUNTIME_CURRENT_LINK = "current";
+
+/** The names installed in the distro, the one to suggest first. Earlier apps installed only `lnext`. */
+const WSL_CLI_NAMES = ["libraos", "lnext"] as const;
+const FALLBACK_WSL_CLI_NAME = "lnext";
 
 export type WslCliCommandAction = "state" | "install" | "uninstall";
 
@@ -67,7 +80,7 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
     '  [ -f "$1" ] && [ ! -L "$1" ] && [ "$(wc -c <"$1")" -le 16384 ] && grep -qF -- "$marker" "$1"',
     "}",
     "installed_at() {",
-    '  for candidate in "$local_bin/lnext" "$home_bin/lnext"; do',
+    '  for candidate in "$local_bin/$1" "$home_bin/$1"; do',
     '    if is_ours "$candidate"; then printf \'%s\\n\' "$candidate"; return 0; fi',
     "  done",
     "}",
@@ -75,28 +88,46 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
     '  case ":$2:" in *":$1:"*|*":$1/:"*) return 0 ;; esac',
     "  return 1",
     "}",
-    "first_lnext() {",
+    "first_on_path() {",
     "  saved_ifs=$IFS",
     "  IFS=:",
     "  set -f",
-    "  for entry in $1; do",
-    '    if [ -n "$entry" ] && [ -f "$entry/lnext" ] && [ -x "$entry/lnext" ]; then',
-    "      IFS=$saved_ifs; set +f; printf '%s\\n' \"${entry%/}/lnext\"; return 0",
+    "  for entry in $2; do",
+    '    if [ -n "$entry" ] && [ -f "$entry/$1" ] && [ -x "$entry/$1" ]; then',
+    "      IFS=$saved_ifs; set +f; printf '%s\\n' \"${entry%/}/$1\"; return 0",
     "    fi",
     "  done",
     "  IFS=$saved_ifs",
     "  set +f",
     "}",
+    // Reports one name: the first that runs ours, else an installed one, preferring one no other
+    // command hides. Another command counts only when it leaves no name to use or install.
     "report() {",
     "  path=$(login_path)",
-    "  installed=$(installed_at)",
-    '  first=$(first_lnext "$path")',
+    "  running= reachable= hidden= hidden_by= foreign= free=",
+    `  for name in ${WSL_CLI_NAMES.join(" ")}; do`,
+    '    installed=$(installed_at "$name")',
+    '    first=$(first_on_path "$name" "$path")',
+    '    if [ -n "$first" ] && [ "$first" -ef "$installed" ]; then',
+    '      [ -n "$running" ] || running=$installed',
+    '    elif [ -n "$first" ] && ! is_ours "$first"; then',
+    '      [ -n "$foreign" ] || foreign=$first',
+    '      if [ -n "$installed" ] && [ -z "$hidden" ]; then hidden=$installed; hidden_by=$first; fi',
+    '    elif [ -n "$installed" ]; then',
+    '      [ -n "$reachable" ] || reachable=$installed',
+    "    else",
+    "      free=1",
+    "    fi",
+    "  done",
     "  printf 'distro:%s\\n' \"${WSL_DISTRO_NAME:-}\"",
-    '  [ -z "$installed" ] || printf \'installed:%s\\n\' "$installed"',
-    '  if [ -n "$first" ] && [ "$first" -ef "$installed" ]; then',
-    "    printf 'onPath:1\\n'",
-    '  elif [ -n "$first" ] && ! is_ours "$first"; then',
-    "    printf 'shadowedBy:%s\\n' \"$first\"",
+    '  if [ -n "$running" ]; then',
+    "    printf 'installed:%s\\nonPath:1\\n' \"$running\"",
+    '  elif [ -n "$reachable" ]; then',
+    "    printf 'installed:%s\\n' \"$reachable\"",
+    '  elif [ -n "$hidden" ]; then',
+    '    printf \'installed:%s\\nshadowedBy:%s\\n\' "$hidden" "$hidden_by"',
+    '  elif [ -n "$foreign" ] && [ -z "$free" ]; then',
+    "    printf 'shadowedBy:%s\\n' \"$foreign\"",
     "  fi",
     "}",
     "fail() {",
@@ -107,35 +138,49 @@ export const buildWslCliCommandScript = (action: WslCliCommandAction) =>
     ...(action === "install"
       ? [
           "path=$(login_path)",
-          "target=$(installed_at)",
-          'first=$(first_lnext "$path")',
-          'if [ -n "$first" ] && [ ! "$first" -ef "$target" ] && ! is_ours "$first"; then',
-          '  fail "Another lnext at $first runs first in a new terminal. Remove it, then install again."',
-          "fi",
-          // Prefer a folder a new terminal already searches; never replace an lnext the app did not write.
-          'if [ -z "$target" ]; then',
-          '  for dir in "$local_bin" "$home_bin"; do',
-          '    if on_path "$dir" "$path" && [ ! -e "$dir/lnext" ] && [ ! -L "$dir/lnext" ]; then target="$dir/lnext"; break; fi',
-          "  done",
-          "fi",
-          'if [ -z "$target" ]; then',
-          '  for dir in "$local_bin" "$home_bin"; do',
-          '    if [ ! -e "$dir/lnext" ] && [ ! -L "$dir/lnext" ]; then target="$dir/lnext"; break; fi',
-          "  done",
-          "fi",
-          '[ -n "$target" ] || fail "Another lnext command is already in ~/.local/bin and ~/bin."',
-          'staging="$target.$$.tmp"',
-          'if ! { mkdir -p "${target%/*}" &&',
-          `  printf '%s' ${shellQuote(LAUNCHER)} >"$staging" &&`,
-          '  chmod 755 "$staging" && mv -f "$staging" "$target"; }; then',
-          '  rm -f "$staging"',
-          '  fail "Could not write $target."',
-          "fi",
+          "done= problem=",
+          'skip() { [ -n "$problem" ] || problem=$1; }',
+          `for name in ${WSL_CLI_NAMES.join(" ")}; do`,
+          '  target=$(installed_at "$name")',
+          '  first=$(first_on_path "$name" "$path")',
+          '  if [ -n "$first" ] && [ ! "$first" -ef "$target" ] && ! is_ours "$first"; then',
+          '    skip "Another command at $first runs first in a new terminal. Remove it, then install again."',
+          "    continue",
+          "  fi",
+          // Prefer a folder a new terminal already searches; never replace a command the app did not write.
+          '  if [ -z "$target" ]; then',
+          '    for dir in "$local_bin" "$home_bin"; do',
+          '      if on_path "$dir" "$path" && [ ! -e "$dir/$name" ] && [ ! -L "$dir/$name" ]; then target="$dir/$name"; break; fi',
+          "    done",
+          "  fi",
+          '  if [ -z "$target" ]; then',
+          '    for dir in "$local_bin" "$home_bin"; do',
+          '      if [ ! -e "$dir/$name" ] && [ ! -L "$dir/$name" ]; then target="$dir/$name"; break; fi',
+          "    done",
+          "  fi",
+          '  if [ -z "$target" ]; then',
+          '    skip "Another $name command is already in ~/.local/bin and ~/bin."',
+          "    continue",
+          "  fi",
+          '  staging="$target.$$.tmp"',
+          '  if mkdir -p "${target%/*}" &&',
+          `    printf '%s' ${shellQuote(LAUNCHER)} >"$staging" &&`,
+          '    chmod 755 "$staging" && mv -f "$staging" "$target"; then',
+          "    done=1",
+          "  else",
+          '    rm -f "$staging"',
+          '    skip "Could not write $target."',
+          "  fi",
+          "done",
+          // One name is enough to use the command; the report says which.
+          '[ -n "$done" ] || fail "$problem"',
         ]
       : action === "uninstall"
         ? [
-            'for candidate in "$local_bin/lnext" "$home_bin/lnext"; do',
-            '  if is_ours "$candidate"; then rm -f "$candidate" || fail "Could not remove $candidate."; fi',
+            `for name in ${WSL_CLI_NAMES.join(" ")}; do`,
+            '  for candidate in "$local_bin/$name" "$home_bin/$name"; do',
+            '    if is_ours "$candidate"; then rm -f "$candidate" || fail "Could not remove $candidate."; fi',
+            "  done",
             "done",
           ]
         : []),
@@ -162,3 +207,45 @@ export const parseWslCliCommandReport = (stdout: string): WslCliCommandReport =>
     error: field("error"),
   };
 };
+
+/** Runs one action in the distro. `distro` is null in the report when WSL did not answer. */
+export const runWslCliCommand = Effect.fn("wslCliCommand.run")(function* (
+  distro: string | null,
+  action: WslCliCommandAction,
+  timeout: Duration.Input,
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const stdout = yield* Effect.scoped(
+    Effect.gen(function* () {
+      const handle = yield* spawner.spawn(
+        ChildProcess.make(
+          "wsl.exe",
+          [...(distro === null ? [] : ["-d", distro]), "--exec", "sh", "-s"],
+          {
+            stdin: Stream.encodeText(Stream.make(buildWslCliCommandScript(action))),
+            stderr: "ignore",
+          },
+        ),
+      );
+      const [output] = yield* Effect.all(
+        [handle.stdout.pipe(Stream.decodeText(), Stream.mkString), handle.exitCode],
+        { concurrency: "unbounded" },
+      );
+      return output;
+    }),
+  ).pipe(
+    Effect.timeoutOption(timeout),
+    Effect.orElseSucceed(() => Option.none<string>()),
+  );
+  return parseWslCliCommandReport(Option.getOrElse(stdout, () => ""));
+});
+
+/** What to type in the distro: a name a new terminal finds, else the installed file's path. */
+export const wslCliCommandToType = (
+  report: Pick<WslCliCommandReport, "installedPath" | "onPath">,
+): string =>
+  report.installedPath === null
+    ? FALLBACK_WSL_CLI_NAME
+    : report.onPath
+      ? report.installedPath.slice(report.installedPath.lastIndexOf("/") + 1)
+      : report.installedPath;

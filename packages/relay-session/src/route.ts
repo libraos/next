@@ -29,7 +29,7 @@ export const setRelayRouteOnUrl = (pairingUrl: string, route: RelayRoute): strin
 /**
  * The hosted web app's `/pair` link for a computer on the LibraOS Console's relay: the computer's
  * address in the query, its pairing code and the route only in the fragment. Settings and
- * `lnext pair` both share this one, so a link opens the same way from either.
+ * `libraos pair` both share this one, so a link opens the same way from either.
  */
 export const hostedRelayPairingUrl = (input: {
   readonly hostedAppUrl: string;
