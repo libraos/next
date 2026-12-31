@@ -5,13 +5,14 @@ import {
   type LibraosGatewayPlan,
 } from "@t3tools/contracts/libraosGateway";
 import { T, useGT, useLocale } from "gt-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import {
   useLibraosCredits,
   useLibraosPlans,
   useSubscribeLibraosPlan,
 } from "../../lib/libraosGatewayState";
+import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -32,14 +33,16 @@ import { useMissingUsageScopeLine } from "./useMissingUsageScopeLine";
 export function LibraosPlansPanel({
   environmentId: target,
   heading = true,
+  inPopup = false,
 }: {
   readonly environmentId?: EnvironmentId | null | undefined;
   /** Off where the card around it already says Plans. */
-  readonly heading?: boolean;
+  readonly heading?: boolean | undefined;
+  /** Bounds the height, scrolling the cards between the heading and the lines under them. */
+  readonly inPopup?: boolean;
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const id = useId();
   const plans = useLibraosPlans(target);
   const credits = useLibraosCredits(target);
   const subscribing = useSubscribeLibraosPlan(plans.environmentId);
@@ -94,57 +97,36 @@ export function LibraosPlansPanel({
   };
   const hasCurrent = data.current !== null || data.plans.some((plan) => plan.state === "current");
   return (
-    <section className="space-y-2 text-sm" aria-label={gt`Plans`}>
+    <section
+      className={cn(
+        "text-sm",
+        inPopup
+          ? // The popup adds its own padding (2rem) and border (2px) around this.
+            "flex max-h-[calc(min(70dvh,var(--available-height,100dvh))-2rem-2px)] flex-col gap-2"
+          : "space-y-2",
+      )}
+      aria-label={gt`Plans`}
+    >
       {heading ? (
         <h4 className="font-medium text-foreground">
           <T>Plans</T>
         </h4>
       ) : null}
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
-        {data.plans.map((plan, index) => (
-          <li
-            key={plan.id}
-            aria-labelledby={`${id}-plan-${index}`}
-            className={cn(
-              "flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2 wrap-break-word",
-              plan.state === "current" ? "border-primary/40" : "border-border",
-            )}
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-              <p
-                id={`${id}-plan-${index}`}
-                className={cn(
-                  "font-medium",
-                  plan.state === "unavailable" ? "text-muted-foreground" : "text-foreground",
-                )}
-              >
-                {plan.name}
-              </p>
-              <p className="text-xs text-muted-foreground">{price(plan)}</p>
-            </div>
-            {plan.summary ? <p className="text-xs text-muted-foreground">{plan.summary}</p> : null}
-            {plan.includes && plan.includes.length > 0 ? (
-              <ul
-                className={cn(
-                  "list-disc space-y-0.5 ps-4 text-xs marker:text-muted-foreground",
-                  plan.state === "unavailable" ? "text-muted-foreground" : "text-foreground",
-                )}
-              >
-                {plan.includes.map((line, lineIndex) => (
-                  // oxlint-disable-next-line react/no-array-index-key -- Console's lines may repeat and never reorder.
-                  <li key={lineIndex}>{line}</li>
-                ))}
-              </ul>
-            ) : null}
-            <PlanAction
+      <div className={cn("space-y-2", inPopup && "min-h-16 overflow-y-auto overscroll-contain")}>
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-2">
+          {data.plans.map((plan) => (
+            <PlanCard
+              key={plan.id}
               plan={plan}
+              price={price(plan)}
               disabled={!subscribing.canSubscribe || subscribing.subscribing !== null}
               opening={subscribing.subscribing === plan.id}
               onSubscribe={() => void subscribing.subscribe(plan.id)}
             />
-          </li>
-        ))}
-      </ul>
+          ))}
+        </ul>
+        {data.note ? <p className="text-xs text-muted-foreground">{data.note}</p> : null}
+      </div>
       {subscribing.opened === null ? null : (
         <p role="status" className="text-muted-foreground">
           <T>Finish subscribing in your browser; your plan updates when you come back.</T>{" "}
@@ -162,6 +144,95 @@ export function LibraosPlansPanel({
         </p>
       ) : null}
     </section>
+  );
+}
+
+/** The most lines a card shows before the rest wait behind its Show more. */
+const PLAN_LINES_SHOWN = 4;
+
+function PlanCard({
+  plan,
+  price,
+  disabled,
+  opening,
+  onSubscribe,
+}: {
+  readonly plan: LibraosGatewayPlan;
+  readonly price: string;
+  readonly disabled: boolean;
+  readonly opening: boolean;
+  readonly onSubscribe: () => void;
+}) {
+  const gt = useGT();
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [summaryCut, setSummaryCut] = useState(false);
+  // Measured only while clamped: expanded, the summary no longer overflows.
+  const measureSummary = (element: HTMLParagraphElement | null) => {
+    if (element === null || expanded) return;
+    return observeResize(element, () =>
+      setSummaryCut(element.scrollHeight > element.clientHeight + 1),
+    );
+  };
+  const lines = plan.includes ?? [];
+  const hidden = Math.max(0, lines.length - PLAN_LINES_SHOWN);
+  const shown = expanded ? lines : lines.slice(0, PLAN_LINES_SHOWN);
+  const textColor = plan.state === "unavailable" ? "text-muted-foreground" : "text-foreground";
+  return (
+    <li
+      aria-labelledby={`${id}-name`}
+      className={cn(
+        "flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2 wrap-break-word",
+        plan.state === "current" ? "border-primary/40" : "border-border",
+      )}
+    >
+      <div className="flex items-baseline justify-between gap-x-2">
+        <p id={`${id}-name`} className={cn("min-w-0 font-medium", textColor)}>
+          {plan.name}
+        </p>
+        <p className="shrink-0 text-xs text-muted-foreground">{price}</p>
+      </div>
+      {plan.summary ? (
+        <p
+          ref={measureSummary}
+          className={cn("text-xs text-muted-foreground", !expanded && "line-clamp-2")}
+        >
+          {plan.summary}
+        </p>
+      ) : null}
+      {plan.includesLead ? <p className={cn("text-xs", textColor)}>{plan.includesLead}</p> : null}
+      {shown.length > 0 ? (
+        <ul
+          className={cn(
+            "list-disc space-y-0.5 ps-4 text-xs marker:text-muted-foreground",
+            textColor,
+          )}
+        >
+          {shown.map((line, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- Console's lines may repeat and never reorder.
+            <li key={index}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+      {hidden > 0 || summaryCut ? (
+        <div className="-ms-0.5">
+          <Button
+            size="xs"
+            variant="ghost-muted"
+            aria-expanded={expanded}
+            aria-describedby={`${id}-name`}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded
+              ? gt`Show less`
+              : hidden > 0
+                ? gt`Show ${{ count: hidden }} more`
+                : gt`Show more`}
+          </Button>
+        </div>
+      ) : null}
+      <PlanAction plan={plan} disabled={disabled} opening={opening} onSubscribe={onSubscribe} />
+    </li>
   );
 }
 
@@ -213,6 +284,23 @@ function PlanAction({
   }
 }
 
+/** Console's plans in a popup, for a `Popover` to open. */
+export function LibraosPlansPopup({
+  environmentId,
+  label,
+  heading,
+}: {
+  readonly environmentId?: EnvironmentId | null | undefined;
+  readonly label: string;
+  readonly heading?: boolean | undefined;
+}) {
+  return (
+    <PopoverPopup align="end" width="lg" aria-label={label}>
+      <LibraosPlansPanel environmentId={environmentId} heading={heading} inPopup />
+    </PopoverPopup>
+  );
+}
+
 /** See plans that opens Console's plans beside it; nothing while Console has none to show. */
 export function SeeLibraosPlansButton({
   environmentId,
@@ -229,9 +317,7 @@ export function SeeLibraosPlansButton({
       <PopoverTrigger render={<Button size="sm" variant={variant} />}>
         <T>See plans</T>
       </PopoverTrigger>
-      <PopoverPopup align="end" width="lg" aria-label={gt`LibraOS plans`}>
-        <LibraosPlansPanel environmentId={plans.environmentId} />
-      </PopoverPopup>
+      <LibraosPlansPopup environmentId={plans.environmentId} label={gt`LibraOS plans`} />
     </Popover>
   );
 }

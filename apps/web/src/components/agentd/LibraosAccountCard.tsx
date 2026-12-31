@@ -21,7 +21,7 @@ import { cn } from "../../lib/utils";
 import { useSearchableSetting } from "../settings/settingsSearch";
 import { Button } from "../ui/button";
 import { Label } from "../ui/label";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Popover, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
 import { useAmountsHidden } from "./amounts";
 import { LibraosCompanyGatewayLine } from "./LibraosCompanyGatewayLine";
@@ -35,7 +35,7 @@ import {
   type LibraosSignedInAs,
 } from "./libraosAccount.logic";
 import { LibraosPlanResets } from "./LibraosPlanResets";
-import { LibraosPlansPanel } from "./LibraosPlans";
+import { LibraosPlansPopup } from "./LibraosPlans";
 import { useLibraosMemberLines } from "./useLibraosMemberLines";
 import { useMissingUsageScopeLine } from "./useMissingUsageScopeLine";
 
@@ -213,9 +213,11 @@ export function LibraosAccountCard({
             <PopoverTrigger id={plansSetting.id} render={<Button size="sm" variant="outline" />}>
               <T>Plans</T>
             </PopoverTrigger>
-            <PopoverPopup align="end" width="lg" aria-label={plansSetting.title}>
-              <LibraosPlansPanel environmentId={environmentId} heading={false} />
-            </PopoverPopup>
+            <LibraosPlansPopup
+              environmentId={environmentId}
+              label={plansSetting.title}
+              heading={false}
+            />
           </Popover>
         </div>
       );

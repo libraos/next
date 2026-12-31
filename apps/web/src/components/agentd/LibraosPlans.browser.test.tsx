@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { LibraosGatewayCredits, LibraosGatewayPlans } from "@t3tools/contracts/libraosGateway";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "../../index.css";
 import { render } from "../../../test/render";
@@ -33,7 +33,7 @@ vi.mock("../../lib/libraosGatewayState", () => ({
   useSubscribeLibraosPlan: () => state.subscribing,
 }));
 
-import { LibraosPlansPanel } from "./LibraosPlans";
+import { LibraosPlansPanel, SeeLibraosPlansButton } from "./LibraosPlans";
 
 const environmentId = "env-1" as EnvironmentId;
 const MANAGE_URL = "https://console.libraos.com/plans?ws=acme";
@@ -317,7 +317,7 @@ it("shows only the summary, with no list, in every state when Console sends no i
   }
 });
 
-it("keeps cards in a row equal height with each badge inside its card at a narrow width", async () => {
+it("keeps cards in a row equal height with each badge inside its card", async () => {
   const data = withIncludes(everyState());
   setup({
     data: {
@@ -337,7 +337,7 @@ it("keeps cards in a row equal height with each badge inside its card at a narro
     },
   });
   await using _screen = await render(
-    <div style={{ width: "22rem" }}>
+    <div style={{ width: "30rem" }}>
       <LibraosPlansPanel environmentId={environmentId} />
     </div>,
   );
@@ -359,4 +359,182 @@ it("keeps cards in a row equal height with each badge inside its card at a narro
     );
     expect(card(name).element().scrollWidth).toBeLessThanOrEqual(card(name).element().clientWidth);
   }
+});
+
+const LONG_LINE =
+  "Cloud Workers that keep running long tasks after you close your computer, up to forty hours a month";
+const longLines = Array.from({ length: 9 }, (_, index) => `${LONG_LINE} (${index + 1}).`);
+const longPlans = (overrides: Partial<LibraosGatewayPlans> = {}): LibraosGatewayPlans => {
+  const data = everyState();
+  return {
+    ...data,
+    plans: data.plans.map((plan) => ({
+      ...plan,
+      summary: `${LONG_LINE}. ${LONG_LINE}. ${LONG_LINE}.`,
+      includes: longLines,
+    })),
+    ...overrides,
+  };
+};
+const cardBoxes = () =>
+  ["Plus", "Pro", "Team", "Legacy"].map((name) => card(name).element().getBoundingClientRect());
+
+it.each([
+  [1280, 800],
+  [390, 780],
+])(
+  "in a %ix%i window the popup is one column that scrolls within 70% of the height",
+  async (width, height) => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, height);
+    try {
+      setup({ data: longPlans() });
+      await using _screen = await render(<SeeLibraosPlansButton environmentId={environmentId} />);
+      await page.getByRole("button", { name: "See plans" }).click();
+      const popup = page.getByRole("dialog", { name: "LibraOS plans" });
+      await expect.element(card("Plus")).toBeVisible();
+      const plansFit = () => {
+        const boxes = cardBoxes();
+        const list = card("Plus").element().parentElement!.getBoundingClientRect();
+        for (const [index, box] of boxes.entries()) {
+          expect(box.left).toBe(list.left);
+          expect(box.width).toBeCloseTo(list.width, 0);
+          if (index > 0) expect(box.top).toBeGreaterThanOrEqual(boxes[index - 1]!.bottom);
+        }
+        const box = popup.element().getBoundingClientRect();
+        expect(box.height).toBeGreaterThan(height * 0.4);
+        expect(box.height).toBeLessThanOrEqual(height * 0.7 + 1);
+        expect(box.top).toBeGreaterThanOrEqual(0);
+        expect(box.bottom).toBeLessThanOrEqual(height);
+      };
+      await vi.waitFor(plansFit);
+
+      await card("Plus").getByRole("button", { name: "Show 5 more" }).click();
+      await vi.waitFor(plansFit);
+
+      // The heading and Manage plan stay while the last card is scrolled to.
+      card("Legacy").element().scrollIntoView({ block: "end" });
+      const inside = popup.element().getBoundingClientRect();
+      for (const kept of [
+        popup.getByRole("heading", { name: "Plans" }),
+        popup.getByRole("link", { name: "Manage plan" }),
+        card("Legacy").getByRole("button", { name: "Show 5 more" }),
+      ]) {
+        const box = kept.element().getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual(inside.top);
+        expect(box.bottom).toBeLessThanOrEqual(inside.bottom);
+      }
+    } finally {
+      await page.viewport(before.width, before.height);
+    }
+  },
+);
+
+it("sizes cards by the room around them: at least 14rem, or the full width of a narrow place", async () => {
+  setup({ data: longPlans() });
+  for (const [width, columns] of [
+    ["50rem", 3],
+    ["22rem", 1],
+    ["12rem", 1],
+  ] as const) {
+    await using _screen = await render(
+      <div style={{ width }}>
+        <LibraosPlansPanel environmentId={environmentId} />
+      </div>,
+    );
+    await expect.element(card("Plus")).toBeVisible();
+    const boxes = cardBoxes();
+    expect(new Set(boxes.map((box) => box.left)).size).toBe(columns);
+    if (columns > 1) for (const box of boxes) expect(box.width).toBeGreaterThanOrEqual(224);
+  }
+});
+
+it("shows 4 lines and a two-row summary, the rest behind one control per card, by keyboard too", async () => {
+  setup({ data: longPlans() });
+  await using _screen = await render(
+    <div style={{ width: "22rem" }}>
+      <LibraosPlansPanel environmentId={environmentId} />
+    </div>,
+  );
+  // Pro is the current plan, held to the same.
+  for (const name of ["Plus", "Pro", "Team", "Legacy"]) {
+    await expect.element(card(name).getByRole("button", { name: "Show 5 more" })).toBeVisible();
+    expect(listedLines(name)).toEqual(longLines.slice(0, 4));
+  }
+  const summary = card("Pro").getByText(`${LONG_LINE}. ${LONG_LINE}`, { exact: false }).element();
+  const rowHeight = Number.parseFloat(getComputedStyle(summary).lineHeight);
+  expect(summary.getBoundingClientRect().height).toBeLessThanOrEqual(rowHeight * 2 + 1);
+
+  const more = card("Pro").getByRole("button", { name: "Show 5 more" });
+  await expect.element(more).toHaveAttribute("aria-expanded", "false");
+  (more.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  const less = card("Pro").getByRole("button", { name: "Show less" });
+  await expect.element(less).toHaveAttribute("aria-expanded", "true");
+  expect(listedLines("Pro")).toEqual(longLines);
+  expect(summary.scrollHeight).toBeLessThanOrEqual(summary.clientHeight);
+  expect(listedLines("Plus")).toHaveLength(4);
+  await userEvent.keyboard("{Enter}");
+  await expect.element(more).toBeVisible();
+  expect(listedLines("Pro")).toHaveLength(4);
+});
+
+it("has no control on a card of 4 lines, unless its summary is cut off", async () => {
+  const data = longPlans();
+  setup({
+    data: {
+      ...data,
+      plans: data.plans.map((plan) => ({
+        ...plan,
+        summary: plan.id === "personal" ? plan.summary : "Short.",
+        includes: longLines.slice(0, 4),
+      })),
+    },
+  });
+  await using _screen = await render(
+    <div style={{ width: "22rem" }}>
+      <LibraosPlansPanel environmentId={environmentId} />
+    </div>,
+  );
+  const more = card("Plus").getByRole("button", { name: "Show more" });
+  await expect.element(more).toBeVisible();
+  expect(listedLines("Pro")).toHaveLength(4);
+  expect(page.getByRole("button", { name: /^Show/ }).elements()).toHaveLength(1);
+  const summary = card("Plus").getByText(`${LONG_LINE}. ${LONG_LINE}`, { exact: false }).element();
+  expect(summary.scrollHeight).toBeGreaterThan(summary.clientHeight);
+  await more.click();
+  await expect.element(card("Plus").getByRole("button", { name: "Show less" })).toBeVisible();
+  expect(summary.scrollHeight).toBeLessThanOrEqual(summary.clientHeight);
+});
+
+it("shows Console's lead above the lines, uncounted, and its note under the cards; nothing when not sent", async () => {
+  const lead = "Everything in Plus, and:";
+  const note = "Prices in US dollars, tax not included.";
+  const sent = longPlans({ note });
+  setup({
+    data: {
+      ...sent,
+      plans: sent.plans.map((plan) => (plan.id === "pro" ? { ...plan, includesLead: lead } : plan)),
+    },
+  });
+  let withBoth: string;
+  {
+    await using screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
+    await expect.element(card("Pro").getByText(lead)).toBeVisible();
+    expect(page.getByText(lead).elements()).toHaveLength(1);
+    expect(listedLines("Pro")).toEqual(longLines.slice(0, 4));
+    const follows = (first: Element, second: Element) =>
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(
+      follows(card("Pro").getByText(lead).element(), card("Pro").getByRole("list").element()),
+    ).toBeTruthy();
+    await expect.element(page.getByText(note)).toBeVisible();
+    expect(follows(card("Legacy").element(), page.getByText(note).element())).toBeTruthy();
+    withBoth = screen.container.textContent;
+  }
+  setup({ data: longPlans() });
+  await using screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
+  await expect.element(card("Pro")).toBeVisible();
+  expect(screen.container.textContent).toBe(withBoth.replace(lead, "").replace(note, ""));
+  expect(screen.container.querySelectorAll("p:empty")).toHaveLength(0);
 });

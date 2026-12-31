@@ -451,6 +451,9 @@ const PLAN_STATES: ReadonlyArray<LibraosGatewayPlan["state"]> = [
   "unavailable",
 ];
 
+const sentText = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+
 // A plan this app cannot read is left out rather than failing the list.
 function parsePlan(value: unknown): LibraosGatewayPlan | null {
   if (!isRecord(value)) return null;
@@ -462,6 +465,7 @@ function parsePlan(value: unknown): LibraosGatewayPlan | null {
   const lines = Array.isArray(includes)
     ? includes.flatMap((line) => (typeof line === "string" && line.trim() !== "" ? [line] : []))
     : [];
+  const includesLead = sentText(value.includesLead);
   return {
     id,
     name,
@@ -469,6 +473,7 @@ function parsePlan(value: unknown): LibraosGatewayPlan | null {
     interval,
     summary: typeof summary === "string" ? summary : "",
     ...(lines.length > 0 ? { includes: lines } : {}),
+    ...(includesLead === null ? {} : { includesLead }),
     state: known ?? "unavailable",
   };
 }
@@ -479,10 +484,12 @@ function parsePlans(body: unknown, origin: string): LibraosGatewayPlans | null {
   if (!isRecord(body) || body.member === true || !Array.isArray(body.plans)) return null;
   const plans = body.plans.flatMap((plan) => parsePlan(plan) ?? []);
   const current = typeof body.current === "string" && body.current !== "" ? body.current : null;
+  const note = sentText(body.note);
   return {
     plans,
     current,
     manageUrl: consolePageUrl(body.manage_url, origin) ?? consoleCreditsUrl(origin),
+    ...(note === null ? {} : { note }),
     ...parseCompanyGateway(body.gateway),
   };
 }
