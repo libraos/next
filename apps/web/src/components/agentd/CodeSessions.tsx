@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   delegatedUnderShownParent,
@@ -48,7 +49,11 @@ import { useThreadActions } from "../../hooks/useThreadActions";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { sidebarTabForProject } from "../../sidebarTabStore";
 import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../../state/entities";
-import { useConnectedEnvironmentIds } from "../../state/environments";
+import {
+  useConnectedEnvironmentIds,
+  useEnvironmentIdentities,
+  usePrimaryEnvironmentId,
+} from "../../state/environments";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
 import { environmentPresentations } from "../../state/presentation";
 import { useThreadSearch } from "../../state/queries";
@@ -65,6 +70,7 @@ import { Select, SelectTrigger, SelectPopup, SelectItem, SelectValue } from "../
 import { SidebarInset, SidebarTrigger, useSidebar } from "../ui/sidebar";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useCountFormat } from "./CodeSidebar";
+import { useMachineName } from "./sidebarGrouping";
 
 function Filter(props: {
   label: string;
@@ -114,7 +120,14 @@ function SectionIcon({ section }: { section: PageSection }) {
 }
 
 /** The Inbox across Code projects, or one project's Settled page. */
-export function CodeSessions({ project }: { project: string | undefined }) {
+export function CodeSessions({
+  project,
+  machine,
+}: {
+  project: string | undefined;
+  /** Lists one machine's threads of the project; undefined lists all machines'. */
+  machine?: string | undefined;
+}) {
   const inbox = project === undefined;
   const gt = useGT();
   const messages = useMessages();
@@ -154,6 +167,14 @@ export function CodeSessions({ project }: { project: string | undefined }) {
         : [],
     ),
   );
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const machineName = useMachineName();
+  const machineNames = new Map(
+    useEnvironmentIdentities().map(({ environmentId, label }) => [
+      environmentId,
+      machineName(label, environmentId === primaryEnvironmentId),
+    ]),
+  );
   // memberProjects holds one project per folder; an older duplicate's threads count in the sidebar.
   const codeMembers = groups.flatMap((group) =>
     group.memberProjectRefs
@@ -162,13 +183,15 @@ export function CodeSessions({ project }: { project: string | undefined }) {
         ...ref,
         projectKey: group.projectKey,
         name: group.displayName,
-        environment: group.memberProjects.find(
-          (candidate) => candidate.environmentId === ref.environmentId,
-        )?.environmentLabel,
+        environment: machineNames.get(ref.environmentId),
       })),
   );
   const projectOptions = new Map(codeMembers.map((member) => [member.projectKey, member.name]));
-  const members = codeMembers.filter((member) => !projectKey || member.projectKey === projectKey);
+  const members = codeMembers.filter(
+    (member) =>
+      (!projectKey || member.projectKey === projectKey) &&
+      (machine === undefined || member.environmentId === machine),
+  );
   const byProject = new Map(members.map((member) => [sessionProjectKey(member), member]));
   const scopedProjectKeys = new Set(byProject.keys());
   const connected = useConnectedEnvironmentIds();
@@ -304,6 +327,11 @@ export function CodeSessions({ project }: { project: string | undefined }) {
           {inbox ? gt`Inbox` : projectOptions.get(project)}
         </h1>
         {project ? <span className="text-sm text-muted-foreground">/ {labels.settled}</span> : null}
+        {machine ? (
+          <span className="min-w-0 truncate text-sm text-muted-foreground">
+            · <bdi>{machineNames.get(machine as EnvironmentId) ?? machine}</bdi>
+          </span>
+        ) : null}
       </WorkspacePageHeader>
       <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 sm:px-6">
         <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border py-3">

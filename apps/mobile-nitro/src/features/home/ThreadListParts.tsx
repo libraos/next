@@ -1,3 +1,5 @@
+import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { HomeProjectScope } from "@t3tools/client-runtime/state/home-project-scopes";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -89,6 +91,65 @@ export function ShelfHeader(props: {
         {String(props.count)}
       </Text>
       <Icon name={props.expanded ? "chevron.down" : "chevron.right"} size={12} color={color} />
+    </Pressable>
+  );
+}
+
+/** The heading of one machine, status or date in the grouped list. */
+export function SectionHeader(props: {
+  readonly label: string;
+  /** Set for a machine's section. */
+  readonly machine: EnvironmentMachineKind | null;
+  readonly connected: boolean;
+  readonly count: number;
+  readonly collapsed: boolean;
+  readonly onToggle: () => void;
+  readonly sidebarPane?: boolean;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const sidebarPane = props.sidebarPane === true;
+  const mutedColor = sidebarPane ? theme.drawerForegroundMuted : theme.muted;
+  const inset = sidebarPane ? SIDEBAR_EDGE_INSET : 20;
+  return (
+    <Pressable
+      onPress={props.onToggle}
+      layout={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        minHeight: 36,
+        marginTop: 12,
+        paddingLeft: inset,
+        paddingRight: inset,
+      }}
+    >
+      {props.machine === null ? null : (
+        <Icon name={MACHINE_SYMBOLS[props.machine]} size={14} color={mutedColor} />
+      )}
+      <Text
+        fontSize={14}
+        fontWeight="medium"
+        color={sidebarPane ? theme.drawerForeground : theme.foreground}
+        numberOfLines={1}
+        iosRenderer="core-text"
+        layout={{ flex: 1 }}
+      >
+        {props.label}
+      </Text>
+      {props.machine === null || props.connected ? null : (
+        <Text fontSize={12} color={mutedColor}>
+          {m(msg({ context: "machine connection state" })`Not connected`)}
+        </Text>
+      )}
+      <Text fontSize={12} color={mutedColor}>
+        {String(props.count)}
+      </Text>
+      <Icon
+        name={props.collapsed ? "chevron.right" : "chevron.down"}
+        size={12}
+        color={mutedColor}
+      />
     </Pressable>
   );
 }

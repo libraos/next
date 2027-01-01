@@ -26,6 +26,12 @@ import * as Schema from "effect/Schema";
 import { mSource, msg, type M } from "gt-i18n";
 
 import { formatCompactRelativeElapsed, relativeTimeElapsedMs } from "../relativeTime.ts";
+import {
+  groupThreadListSections,
+  threadListSectionKey,
+  type ThreadListSectionId,
+  type ThreadListSections,
+} from "./threadListGrouping.ts";
 import { resolveThreadProviderStack, type EnvironmentThreadShell } from "./models.ts";
 import { createInboxReturnTracker } from "./threadInbox.ts";
 import { canMarkThreadUnread } from "./threadSelection.ts";
@@ -483,6 +489,8 @@ export const PROJECT_FOLDER_PREVIEW_COUNT = 6;
 export interface ThreadListProjectFolders {
   readonly groups: ReadonlyArray<{
     readonly key: string;
+    /** The machine section that lists the folder. */
+    readonly sectionKey?: string;
     readonly memberProjectRefs: ReadonlyArray<ScopedProjectRef>;
     readonly keepEmpty?: boolean;
   }>;
@@ -492,12 +500,23 @@ export interface ThreadListProjectFolders {
 
 export interface ThreadListProjectFolder {
   readonly key: string;
+  readonly sectionKey?: string | undefined;
   readonly collapsed: boolean;
   readonly startIndex: number;
   readonly rowCount: number;
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
   readonly canShowLess: boolean;
+}
+
+/** One section heading and the rows of `items` under it, folders or threads. */
+export interface ThreadListSectionPlacement {
+  readonly id: ThreadListSectionId;
+  readonly key: string;
+  readonly count: number;
+  readonly collapsed: boolean;
+  readonly startIndex: number;
+  readonly rowCount: number;
 }
 
 export function resolveProjectFolderDot(
@@ -566,6 +585,7 @@ function buildProjectFolderSections(input: {
     const hiddenThreads = listsAll ? [] : hidden;
     folders.push({
       key: group.key,
+      sectionKey: group.sectionKey,
       collapsed,
       startIndex: input.startIndex + visibleThreads.length,
       rowCount: shown.length,
@@ -699,6 +719,8 @@ export interface ThreadListGroupHeadingPlacement {
   /** Lists before `items[index]`, or last in its section when no row of the section follows. */
   readonly index: number;
   readonly heading: ThreadListGroupHeading;
+  /** The machine section the heading lists in. */
+  readonly sectionKey?: string | undefined;
 }
 
 export function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadListGroupHeading) {
@@ -795,6 +817,8 @@ export interface ThreadListItem {
   readonly groupEnd?: boolean;
   /** Its group holds the selected thread. */
   readonly groupActive?: boolean;
+  /** Hidden under its machine's heading; named on a one-line row whose project is on several. */
+  readonly machine?: "hidden" | "named";
   readonly thread: EnvironmentThreadShell;
   readonly variant: ThreadListVariant;
   readonly snoozed: boolean;
@@ -806,6 +830,7 @@ export interface ThreadListItem {
 export interface ThreadListLayout {
   readonly items: ThreadListItem[];
   readonly projectFolders?: ReadonlyArray<ThreadListProjectFolder> | null;
+  readonly sections?: ReadonlyArray<ThreadListSectionPlacement> | null;
   readonly hiddenSettledCount: number;
   /** The settled rows the shelf may list, before its visible limit. */
   readonly listedSettledThreads: ReadonlyArray<EnvironmentThreadShell>;
@@ -879,6 +904,16 @@ export interface ThreadListSettledShelfListItem {
   readonly disabled: boolean;
 }
 
+export interface ThreadListSectionListItem {
+  readonly type: "list-section";
+  readonly key: string;
+  readonly id: ThreadListSectionId;
+  readonly sectionKey: string;
+  readonly count: number;
+  readonly collapsed: boolean;
+  readonly disabled: boolean;
+}
+
 export interface ThreadListProjectFolderListItem {
   readonly type: "list-project-folder";
   readonly key: string;
@@ -900,6 +935,7 @@ export type ThreadListRowItem<P extends ThreadListPendingTask = ThreadListPendin
   | ThreadListThreadRow
   | ThreadListGroupListItem
   | ThreadListPendingListItem<P>
+  | ThreadListSectionListItem
   | ThreadListProjectFolderListItem
   | ThreadListProjectFolderMoreListItem
   | ThreadListWorkingShelfListItem
@@ -1000,6 +1036,7 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         groupRowsEqual(previous.item.outline, item.item.outline) &&
         previous.item.groupEnd === item.item.groupEnd &&
         previous.item.groupActive === item.item.groupActive &&
+        previous.item.machine === item.item.machine &&
         previous.item.variant === item.item.variant &&
         previous.item.snoozed === item.item.snoozed &&
         previous.item.pinned === item.item.pinned &&
@@ -1025,6 +1062,14 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         previous.pendingTask === item.pendingTask &&
         previous.showPendingDivider === item.showPendingDivider &&
         previous.showTrailingDivider === item.showTrailingDivider
+      );
+    case "list-section":
+      return (
+        previous.type === "list-section" &&
+        previous.key === item.key &&
+        previous.count === item.count &&
+        previous.collapsed === item.collapsed &&
+        previous.disabled === item.disabled
       );
     case "list-project-folder":
     case "list-project-folder-more":
@@ -1109,6 +1154,7 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   readonly items: ReadonlyArray<ThreadListItem>;
   readonly pendingTasks: ReadonlyArray<P>;
   readonly projectFolders?: ThreadListLayout["projectFolders"];
+  readonly sections?: ThreadListLayout["sections"];
   readonly workingCount?: number;
   readonly workingShelfExpanded?: boolean;
   readonly workingShelfHeaderIndex?: number | null;
@@ -1198,18 +1244,49 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   const section = (start: number, end: number, sections: ReadonlyArray<ThreadListSection>) =>
     withThreadGroupHeadings(threadItems, start, end, headings, sections, toGroupItem);
   const folders = input.projectFolders;
+  const listSections = input.sections;
   // Folders list only the active section, whose rows have no headings.
-  const pinnedEnd = folders?.[0]?.startIndex ?? activeEnd;
+  const pinnedEnd = listSections?.[0]?.startIndex ?? folders?.[0]?.startIndex ?? activeEnd;
+  const sectionRows = (placement: ThreadListSectionPlacement): ThreadListRowItem<P>[] => {
+    const { startIndex, rowCount, key } = placement;
+    const own = placement.collapsed ? [] : folders?.filter((folder) => folder.sectionKey === key);
+    return own !== undefined && own.length > 0
+      ? spliceProjectFolderListItems(threadItems, startIndex, own, shelfDisabled).slice(startIndex)
+      : withThreadGroupHeadings(
+          threadItems,
+          startIndex,
+          startIndex + rowCount,
+          headings.filter((heading) => heading.sectionKey === key),
+          ["active"],
+          toGroupItem,
+        );
+  };
   const result: ThreadListRowItem<P>[] = [
     ...pendingItems,
-    ...(folders != null
+    ...(listSections != null
       ? [
           ...section(0, pinnedEnd, ["pinned"]),
-          ...spliceProjectFolderListItems(threadItems, activeEnd, folders, shelfDisabled).slice(
-            pinnedEnd,
-          ),
+          ...listSections.flatMap((placement): ThreadListRowItem<P>[] => [
+            {
+              type: "list-section",
+              key: `list-section:${placement.key}`,
+              id: placement.id,
+              sectionKey: placement.key,
+              count: placement.count,
+              collapsed: placement.collapsed,
+              disabled: shelfDisabled,
+            },
+            ...sectionRows(placement),
+          ]),
         ]
-      : section(0, activeEnd, ["pinned", "active"])),
+      : folders != null
+        ? [
+            ...section(0, pinnedEnd, ["pinned"]),
+            ...spliceProjectFolderListItems(threadItems, activeEnd, folders, shelfDisabled).slice(
+              pinnedEnd,
+            ),
+          ]
+        : section(0, activeEnd, ["pinned", "active"])),
   ];
   if (workingShelfHeaderIndex !== null && workingCount > 0) {
     result.push({
@@ -1279,6 +1356,7 @@ export function buildThreadListItems(input: {
   readonly workingShelfEnabled?: boolean;
   readonly workingShelfExpanded?: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
+  readonly sections?: ThreadListSections | null;
   readonly isWorking?: (thread: EnvironmentThreadShell) => boolean;
   readonly inboxReturnAt?: (thread: EnvironmentThreadShell) => number | undefined;
   readonly snoozedShelfExpanded?: boolean;
@@ -1308,7 +1386,11 @@ export function buildThreadListItems(input: {
     ? new Set(input.projectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`))
     : null;
   const projectFolders = input.projectFolders ?? null;
-  const workingShelfEnabled = input.workingShelfEnabled === true && projectFolders === null;
+  const listSections = input.sections ?? null;
+  const workingShelfEnabled =
+    input.workingShelfEnabled === true &&
+    projectFolders === null &&
+    (listSections === null || listSections.grouping === "machine");
   sortSettledThreadsReusingLast ??= createMemoizedSettledThreadSorter<EnvironmentThreadShell>();
   sortSectionsReusingLast ??= createMemoizedSectionThreadSorters<EnvironmentThreadShell>();
   const partition = partitionThreadList({
@@ -1412,8 +1494,9 @@ export function buildThreadListItems(input: {
   const push = (
     section: ThreadListSection,
     listed: ReadonlyArray<EnvironmentThreadShell>,
-    shape: Pick<ThreadListItem, "variant" | "snoozed" | "pinned">,
+    shape: Pick<ThreadListItem, "variant" | "snoozed" | "pinned" | "machine">,
     loaded: ReadonlyArray<EnvironmentThreadShell> | null = listed,
+    sectionKey?: string,
   ) => {
     // A closed shelf keeps only the open thread. Its group cannot expand until the shelf opens.
     const grouped =
@@ -1428,7 +1511,16 @@ export function buildThreadListItems(input: {
             toggledGroupKeys: input.toggledGroupKeys,
             selectedThreadKey,
           });
-    groupHeadings.push(...grouped.headings);
+    groupHeadings.push(
+      ...(sectionKey === undefined
+        ? grouped.headings
+        : // A group on two machines has a heading under each.
+          grouped.headings.map(({ index, heading }) => ({
+            index,
+            sectionKey,
+            heading: { ...heading, key: `${heading.key}@${sectionKey}` },
+          }))),
+    );
     for (const thread of grouped.threads) {
       items.push({
         thread,
@@ -1445,7 +1537,77 @@ export function buildThreadListItems(input: {
   };
   push("pinned", orderedPinned, { variant: "card", snoozed: false, pinned: true });
   let folders: ThreadListProjectFolder[] | null = null;
-  if (projectFolders !== null) {
+  let sections: ThreadListSectionPlacement[] | null = null;
+  if (listSections !== null) {
+    const { collapsedKeys, grouping, machineIds } = listSections;
+    const isSelected = (thread: EnvironmentThreadShell) =>
+      `${thread.environmentId}:${thread.id}` === selectedThreadKey;
+    folders = projectFolders === null ? null : [];
+    sections = [];
+    const groups =
+      projectFolders === null
+        ? groupThreadListSections(orderedActive, {
+            grouping,
+            machineIds,
+            sortOrder: "updated_at",
+            now: grouping === "date" ? listSections.day : Date.parse(now),
+          })
+        : machineIds.map((environmentId) => {
+            const id = { kind: "machine", environmentId } as const;
+            return {
+              id,
+              key: threadListSectionKey(id),
+              threads: orderedActive.filter((thread) => thread.environmentId === environmentId),
+            };
+          });
+    for (const { id, key, threads } of groups) {
+      const collapsed = collapsedKeys.has(key);
+      const startIndex = items.length;
+      const shape = {
+        snoozed: false,
+        pinned: false,
+        ...(id.kind === "machine" ? { machine: "hidden" as const } : {}),
+      };
+      if (projectFolders === null || collapsed) {
+        const listed = collapsed ? threads.filter(isSelected) : threads;
+        push(
+          "active",
+          listed,
+          { ...shape, variant: "card" },
+          collapsed || id.kind !== "machine" ? null : threads,
+          key,
+        );
+      } else {
+        const built = buildProjectFolderSections({
+          projectFolders: {
+            ...projectFolders,
+            groups: projectFolders.groups.filter((group) => group.sectionKey === key),
+          },
+          activeThreads: threads,
+          startIndex,
+          selectedThreadKey,
+        });
+        folders?.push(...built.folders);
+        push("active", built.visibleThreads, { ...shape, variant: "folder" });
+        if (built.folders.length === 0) continue;
+      }
+      // Folders kept while empty keep their closed heading too, or nothing could open it.
+      if (
+        threads.length === 0 &&
+        !projectFolders?.groups.some((group) => group.sectionKey === key && group.keepEmpty)
+      ) {
+        continue;
+      }
+      sections.push({
+        id,
+        key,
+        count: threads.length,
+        collapsed,
+        startIndex,
+        rowCount: items.length - startIndex,
+      });
+    }
+  } else if (projectFolders !== null) {
     const built = buildProjectFolderSections({
       projectFolders,
       activeThreads: orderedActive,
@@ -1454,6 +1616,14 @@ export function buildThreadListItems(input: {
     });
     folders = built.folders;
     push("active", built.visibleThreads, { variant: "folder", snoozed: false, pinned: false });
+    for (const folder of folders) {
+      const group = projectFolders.groups.find(({ key }) => key === folder.key);
+      if (new Set(group?.memberProjectRefs.map((ref) => ref.environmentId)).size < 2) continue;
+      const end = folder.startIndex + folder.rowCount;
+      for (let index = folder.startIndex; index < end; index += 1) {
+        items[index] = { ...items[index]!, machine: "named" };
+      }
+    }
   } else {
     push("active", orderedActive, { variant: "card", snoozed: false, pinned: false });
   }
@@ -1485,6 +1655,7 @@ export function buildThreadListItems(input: {
   return {
     items,
     projectFolders: folders,
+    sections,
     hiddenSettledCount: shelves.hiddenSettledCount,
     listedSettledThreads: shelves.listedSettledThreads,
     workingCount: shelves.workingCount,

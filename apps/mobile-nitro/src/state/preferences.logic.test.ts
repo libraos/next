@@ -105,6 +105,8 @@ describe("decodePreferences", () => {
       ],
       workingShelfEnabled: false,
       boringSidebarEnabled: true,
+      sidebarGroupBy: "machine",
+      sidebarGroupBySetAt: "2026-11-30T10:00:00.000Z",
       labsWarningAccepted: true,
       useLastProjectForNewThreads: false,
       lastThreadProject: { environmentId: "env-1", projectId: "proj-1" },

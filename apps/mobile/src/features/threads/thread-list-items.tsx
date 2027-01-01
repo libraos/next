@@ -1,3 +1,5 @@
+import { threadListSectionLabel } from "@t3tools/client-runtime/state/thread-list-grouping";
+import type { ThreadListSectionListItem } from "@t3tools/client-runtime/state/thread-list";
 import {
   threadGroupRowLayout,
   type ThreadGroupDestination,
@@ -589,6 +591,65 @@ export const ThreadListSettledShelfHeader = memo(function ThreadListSettledShelf
   props: ThreadListShelfHeaderProps,
 ) {
   return <ThreadListShelfHeader {...props} kind="settled" />;
+});
+
+/** The heading of one machine, status or date in the grouped list. */
+export const ThreadListSectionHeader = memo(function ThreadListSectionHeader(props: {
+  readonly item: ThreadListSectionListItem;
+  /** Set for a machine's section. */
+  readonly machine: {
+    readonly label: string;
+    readonly kind: EnvironmentMachineKind;
+    readonly connected: boolean;
+  } | null;
+  readonly onToggle: (sectionKey: string) => void;
+  readonly pane: "screen" | "sidebar";
+}) {
+  const m = useMessages();
+  const gt = useGT();
+  const { item, machine } = props;
+  const sidebarPane = props.pane === "sidebar";
+  const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
+  const mutedTint = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
+  const label =
+    machine?.label ?? (item.id.kind === "machine" ? "" : m(threadListSectionLabel(item.id)));
+  const state =
+    machine === null || machine.connected
+      ? null
+      : gt({ context: "machine connection state" })`Not connected`;
+  return (
+    <Pressable
+      accessibilityLabel={[label, state, String(item.count)].filter(Boolean).join(", ")}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: item.disabled, expanded: !item.collapsed }}
+      className={cn("mt-3 min-h-9 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}
+      disabled={item.disabled}
+      onPress={() => props.onToggle(item.sectionKey)}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    >
+      {machine === null ? null : (
+        <EnvironmentMachineSymbol kind={machine.kind} size={14} tintColorClassName={mutedTint} />
+      )}
+      <Text
+        className={cn(
+          "min-w-0 flex-1 text-sm font-t3-medium",
+          sidebarPane ? "text-drawer-foreground" : "text-foreground",
+        )}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+      {state === null ? null : <Text className={cn("shrink-0 text-xs", mutedText)}>{state}</Text>}
+      <Text className={cn("shrink-0 text-xs tabular-nums", mutedText)}>{item.count}</Text>
+      <SymbolView
+        name="chevron.down"
+        size={12}
+        tintColorClassName={mutedTint}
+        type="monochrome"
+        style={{ transform: [{ rotate: item.collapsed ? "-90deg" : "0deg" }] }}
+      />
+    </Pressable>
+  );
 });
 
 const FOLDER_DOT_CLASS_NAME: Record<ProjectFolderDot, string> = {
@@ -1497,6 +1558,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
   readonly providers: ReadonlyArray<ThreadListProvider> | undefined;
   readonly providerInstance: ThreadRowProviderInstance | null;
+  /** Names the machine on a one-line folder row, whose project is on several. */
+  readonly showsMachine?: boolean;
   readonly environmentLabel: string | null;
   readonly environmentMachine?: EnvironmentMachineKind;
   readonly rowLayout: SidebarRowLayout;
@@ -2793,6 +2856,32 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               />
             ) : null}
           </View>
+          {props.showsMachine && props.environmentLabel ? (
+            <View className="max-w-[35%] shrink-0 flex-row items-center gap-1">
+              {props.environmentMachine ? (
+                <EnvironmentMachineSymbol
+                  kind={props.environmentMachine}
+                  size={11}
+                  tintColorClassName={
+                    selected
+                      ? selectedThreadRowColors.mutedIconTintClassName
+                      : rowAppearance.mutedIconTintClassName
+                  }
+                />
+              ) : null}
+              <Text
+                className={cn(
+                  "min-w-0 shrink text-xs",
+                  selected
+                    ? selectedThreadRowColors.mutedForegroundClassName
+                    : rowAppearance.tertiaryForegroundClassName,
+                )}
+                numberOfLines={1}
+              >
+                {props.environmentLabel}
+              </Text>
+            </View>
+          ) : null}
           {pinnedRow ? (
             <SymbolView
               name="pin"

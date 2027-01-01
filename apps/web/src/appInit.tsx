@@ -39,6 +39,7 @@ import {
   useComposerDraftStore,
 } from "./composerDraftStore";
 import { environmentCatalog } from "./connection/catalog";
+import { startSidebarGroupingSync } from "./components/agentd/sidebarGrouping";
 import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
@@ -325,6 +326,7 @@ export function startAppServices(): AppRouter {
   startBrowserChromeThemeSync(router);
   startDefaultThemeAdoption();
   startModelPreferencesMigration();
+  startSidebarGroupingSync();
   startFollowingWorkspaceDefaults();
   startAgentOpenedPreviews();
   if (isElectron) startElectronBrowserHost();

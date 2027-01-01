@@ -1,6 +1,7 @@
 import { foldSearchText } from "@t3tools/shared/path";
 import {
   buildBoringProjectFolderScopes,
+  homeProjectScopesByMachine,
   resolveProjectFolderNewThreadProject,
   toProjectFolderGroups,
   type HomeProjectScope,
@@ -21,6 +22,7 @@ import {
   type ThreadListMessageMatches,
   type ThreadListProjectFolders,
 } from "@t3tools/client-runtime/state/thread-list";
+import type { ThreadListSections } from "@t3tools/client-runtime/state/thread-list-grouping";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { useLocale, useMessages } from "gt-react-native";
@@ -183,14 +185,15 @@ export function useThreadList(input: {
   readonly workingShelfEnabled: boolean;
   readonly workingShelfExpanded: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
+  readonly sections?: ThreadListSections | null;
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
 }) {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
-  const { threads, workingShelfEnabled, projectFolders = null } = input;
-  const activeReorderDisabled = workingShelfEnabled || projectFolders !== null;
+  const { threads, workingShelfEnabled, projectFolders = null, sections = null } = input;
+  const activeReorderDisabled = workingShelfEnabled || projectFolders !== null || sections !== null;
   const layoutTime = useMemo(
     () => threadListLayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
@@ -305,6 +308,7 @@ export function useThreadList(input: {
         workingShelfEnabled,
         workingShelfExpanded: input.workingShelfExpanded,
         projectFolders,
+        sections,
         inboxReturnAt: inbox.returnedAt,
         isWorking: inbox.isWorking,
         snoozedShelfExpanded: input.snoozedShelfExpanded,
@@ -339,6 +343,7 @@ export function useThreadList(input: {
       workingShelfEnabled,
       input.workingShelfExpanded,
       projectFolders,
+      sections,
       inbox.returnedAt,
       inbox.isWorking,
       input.snoozedShelfExpanded,
@@ -388,6 +393,7 @@ export function useThreadList(input: {
       items: layout.items,
       pendingTasks,
       projectFolders: layout.projectFolders,
+      sections: layout.sections,
       workingCount: layout.workingCount,
       workingShelfExpanded: input.workingShelfExpanded,
       workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
@@ -433,23 +439,47 @@ export function useThreadListProjectFolders(input: {
   readonly filterScope: HomeProjectScope | null;
   readonly collapsedKeys: ReadonlySet<string>;
   readonly selectedThreadKey: string | null;
+  /** Status and Date list threads instead; under machines each holds its part of a project. */
+  readonly sections: ThreadListSections | null;
 }) {
-  const { enabled, projectScopes, threads, filterScope, collapsedKeys, selectedThreadKey } = input;
+  const { threads, filterScope, collapsedKeys, selectedThreadKey, sections } = input;
+  const enabled = input.enabled && (sections === null || sections.grouping === "machine");
+  const byMachine = sections !== null;
+  const machineIds = sections?.machineIds;
   const [showAllKeys, setShowAllKeys] = useState<ReadonlySet<string>>(() => new Set());
   const scopeByKey = useMemo(() => {
     if (!enabled) return EMPTY_PROJECT_SCOPES;
-    const scopes = filterScope !== null ? [filterScope] : projectScopes;
-    return new Map(scopes.map((scope) => [scope.key, scope] as const));
-  }, [enabled, projectScopes, filterScope]);
+    const scopes = filterScope !== null ? [filterScope] : input.projectScopes;
+    const listed =
+      machineIds === undefined ? scopes : homeProjectScopesByMachine(scopes, machineIds);
+    return new Map(listed.map((scope) => [scope.key, scope] as const));
+  }, [enabled, input.projectScopes, filterScope, machineIds]);
   const projectFolders = useMemo((): ThreadListProjectFolders | null => {
     if (!enabled) return null;
-    const scopes = buildBoringProjectFolderScopes({ projectScopes, threads, filterScope });
+    const scopes = buildBoringProjectFolderScopes({
+      projectScopes: input.projectScopes,
+      threads,
+      filterScope,
+    });
     return {
-      groups: toProjectFolderGroups(scopes, filterScope !== null),
+      groups: toProjectFolderGroups(
+        machineIds === undefined ? scopes : homeProjectScopesByMachine(scopes, machineIds),
+        filterScope !== null,
+        byMachine,
+      ),
       collapsedKeys,
       showAllKeys,
     };
-  }, [enabled, projectScopes, threads, filterScope, collapsedKeys, showAllKeys]);
+  }, [
+    enabled,
+    input.projectScopes,
+    threads,
+    filterScope,
+    collapsedKeys,
+    showAllKeys,
+    machineIds,
+    byMachine,
+  ]);
   const selectedThread =
     selectedThreadKey === null
       ? undefined

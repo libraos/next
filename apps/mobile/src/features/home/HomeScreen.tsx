@@ -1,3 +1,5 @@
+import { useThreadListSections } from "../threads/sidebarGrouping";
+import type { ThreadListSectionId } from "@t3tools/client-runtime/state/thread-list-grouping";
 import {
   createListedThreadGroupsCache,
   createThreadGroupDestinationsCache,
@@ -100,6 +102,7 @@ import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layou
 import {
   renderThreadListProjectFolderRow,
   ThreadListGroupHeader,
+  ThreadListSectionHeader,
   ThreadListPendingRow,
   ThreadListRow,
   ThreadListSettledShelfHeader,
@@ -493,6 +496,14 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
+  const now = useThreadListNow(props.threads);
+  const { sections } = useThreadListSections({
+    projects: props.projects,
+    threads: props.threads,
+    environmentId: props.selectedEnvironmentId,
+    labels: environmentLabelsById,
+    now,
+  });
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(props.threads);
   const {
@@ -503,13 +514,13 @@ export function HomeScreen(props: HomeScreenProps) {
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
+    sections,
     projectScopes,
     threads: props.threads,
     filterScope: scopedProjectGroup,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
   });
-  const now = useThreadListNow(props.threads);
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
     providersByEnvironmentId,
@@ -578,6 +589,7 @@ export function HomeScreen(props: HomeScreenProps) {
     workingShelfEnabled,
     workingShelfExpanded,
     projectFolders,
+    sections,
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
@@ -709,6 +721,18 @@ export function HomeScreen(props: HomeScreenProps) {
       </>
     );
   };
+  const sectionMachine = (id: ThreadListSectionId) =>
+    id.kind !== "machine"
+      ? null
+      : {
+          label: environmentLabelsById.get(id.environmentId) ?? id.environmentId,
+          kind: machineByEnvironmentId.get(id.environmentId) ?? "server",
+          connected: props.environments.some(
+            (environment) =>
+              environment.environmentId === id.environmentId &&
+              environment.connectionState === "connected",
+          ),
+        };
   const renderRow = (item: HomeListItem) => {
     if (item.type === "list-shelf-spacer") {
       return <ThreadListShelfSpacer store={shelfAnchor.store} />;
@@ -773,6 +797,16 @@ export function HomeScreen(props: HomeScreenProps) {
           newThreadDestinations={groupDestinationsOf(item.heading.group.id)}
           onNewThreadInGroup={props.onNewThreadInGroup}
           onToggle={toggleThreadGroup}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+        />
+      );
+    }
+    if (item.type === "list-section") {
+      return (
+        <ThreadListSectionHeader
+          item={item}
+          machine={sectionMachine(item.id)}
+          onToggle={toggleProjectFolder}
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );
@@ -876,10 +910,11 @@ export function HomeScreen(props: HomeScreenProps) {
         providerInstance={resolveProviderInstance(thread)}
         providers={providersByEnvironmentId.get(thread.environmentId)}
         environmentLabel={
-          environmentLabelsById.size > 1
+          environmentLabelsById.size > 1 && item.item.machine !== "hidden"
             ? (environmentLabelsById.get(thread.environmentId) ?? null)
             : null
         }
+        showsMachine={item.item.machine === "named"}
         environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
         searchMatch={searchMatch}
         // Only rows that show the query get it, so a new one does not render the others.

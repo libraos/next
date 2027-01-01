@@ -83,10 +83,13 @@ export function resolveSidebarRowAccessibility(input: {
   readonly title: string;
   readonly statusLabel: string | null;
   readonly projectDisplayName: string | null;
+  readonly machineLabel?: string | null;
   readonly isActive: boolean;
 }): { readonly label: string; readonly current: "page" | undefined } {
   return {
-    label: [input.title, input.statusLabel, input.projectDisplayName].filter(Boolean).join(", "),
+    label: [input.title, input.statusLabel, input.projectDisplayName, input.machineLabel]
+      .filter(Boolean)
+      .join(", "),
     current: input.isActive ? "page" : undefined,
   };
 }
@@ -1157,6 +1160,16 @@ export function resolveWindowTitleThreadStatus(
 
 export { resolveProjectFolderDot as resolveSidebarFolderDot } from "@t3tools/client-runtime/state/thread-list";
 
+/** One folder's key: a project listed under two machines has a folder in each. */
+export function sidebarFolderKey(group: {
+  readonly projectKey: string;
+  readonly machineId?: EnvironmentId;
+}): string {
+  return group.machineId === undefined
+    ? group.projectKey
+    : `${group.projectKey}@${group.machineId}`;
+}
+
 /**
  * Keys the old per-project sidebar saved folder open state under, most
  * specific first, for `resolveProjectExpanded`. Boring folders read and write
@@ -1164,11 +1177,14 @@ export { resolveProjectFolderDot as resolveSidebarFolderDot } from "@t3tools/cli
  */
 export function sidebarFolderExpansionKeys(group: {
   readonly projectKey: string;
+  readonly machineId?: EnvironmentId;
   readonly memberProjects: ReadonlyArray<{
     readonly physicalProjectKey: string;
     readonly workspaceRoot: string;
   }>;
 }): string[] {
+  // Two machines can hold a project at the same path, so each part keeps to keys of its own.
+  if (group.machineId !== undefined) return [sidebarFolderKey(group)];
   return [
     group.projectKey,
     ...group.memberProjects.map((member) => member.physicalProjectKey),

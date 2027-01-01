@@ -52,6 +52,8 @@ export interface SidebarProjectSnapshot extends Project {
   remoteEnvironmentLabels: readonly string[];
   pinned: boolean;
   archived: boolean;
+  /** Set on one machine's part of a project that other machines hold too. */
+  machineId?: EnvironmentId;
 }
 
 export function projectGroupsSpanEnvironments(

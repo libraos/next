@@ -1,3 +1,4 @@
+import { useThreadListSections } from "./sidebarGrouping";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import {
@@ -99,6 +100,7 @@ import { useThreadRowLayout, useThreadSwipes } from "./thread-row-layout";
 import {
   renderThreadListProjectFolderRow,
   ThreadListGroupHeader,
+  ThreadListSectionHeader,
   ThreadListPendingRow,
   ThreadListRow,
   ThreadListSettledShelfHeader,
@@ -334,6 +336,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
+  const now = useThreadListNow(threads);
+  const { grouping, sections } = useThreadListSections({
+    projects,
+    threads: launchingThreads,
+    environmentId: options.selectedEnvironmentId,
+    labels: environmentLabelsById,
+    now,
+  });
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(launchingThreads);
   const {
@@ -344,13 +354,13 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
+    sections,
     projectScopes,
     threads: launchingThreads,
     filterScope: selectedProjectScope,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
   });
-  const now = useThreadListNow(threads);
   const {
     providersByEnvironmentId,
     machineByEnvironmentId,
@@ -418,6 +428,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     workingShelfEnabled,
     workingShelfExpanded,
     projectFolders,
+    sections,
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
@@ -672,10 +683,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             providerInstance={resolveProviderInstance(thread)}
             providers={providersByEnvironmentId.get(thread.environmentId)}
             environmentLabel={
-              environmentLabelsById.size > 1
+              environmentLabelsById.size > 1 && item.item.machine !== "hidden"
                 ? (environmentLabelsById.get(thread.environmentId) ?? null)
                 : null
             }
+            showsMachine={item.item.machine === "named"}
             environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
             searchMatch={searchMatch}
             // Only rows that show the query get it, so a new one does not render the others.
@@ -744,6 +756,29 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
+      case "list-section": {
+        const machineId = item.id.kind === "machine" ? item.id.environmentId : null;
+        return (
+          <ThreadListSectionHeader
+            item={item}
+            machine={
+              machineId === null
+                ? null
+                : {
+                    label: environmentLabelsById.get(machineId) ?? machineId,
+                    kind: machineByEnvironmentId.get(machineId) ?? "server",
+                    connected: environments.some(
+                      (environment) =>
+                        environment.environmentId === machineId &&
+                        environment.connectionState === "connected",
+                    ),
+                  }
+            }
+            onToggle={toggleProjectFolder}
+            pane="sidebar"
+          />
+        );
+      }
       case "list-project-folder":
       case "list-project-folder-more":
         return renderThreadListProjectFolderRow({
@@ -819,6 +854,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         items: buildHomeListFilterMenuItems(
           {
             environments,
+            grouping,
             projects: projectFilterOptions,
             selectedEnvironmentId: options.selectedEnvironmentId,
             selectedProjectKey,

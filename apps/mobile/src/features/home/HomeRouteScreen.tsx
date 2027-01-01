@@ -1,3 +1,6 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { useSidebarGrouping } from "../threads/sidebarGrouping";
+import { threadListMachineIds } from "@t3tools/client-runtime/state/thread-list-grouping";
 import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
 import { use, useEffect } from "react";
@@ -56,6 +59,8 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
+
+const NO_LABELS: ReadonlyMap<EnvironmentId, string> = new Map();
 
 export function HomeRouteScreen() {
   const gt = useGT();
@@ -187,6 +192,14 @@ export function HomeRouteScreen() {
   );
   const selectedProjectKey =
     resolveHomeProjectFilterScope(projectScopes, projects, listOptions)?.key ?? null;
+  const grouping = useSidebarGrouping(
+    threadListMachineIds({
+      projects,
+      threads,
+      environmentId: selectedEnvironmentId,
+      labels: NO_LABELS,
+    }).length,
+  );
   const selectionResetKey = `${selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${searchQuery.trim()}`;
   const [lastSelectionResetKey, setLastSelectionResetKey] = useState(selectionResetKey);
   const resetSelection = lastSelectionResetKey !== selectionResetKey;
@@ -226,6 +239,7 @@ export function HomeRouteScreen() {
           items: buildHomeListFilterMenuItems(
             {
               environments,
+              grouping,
               projects: projectFilterOptions,
               selectedEnvironmentId,
               selectedProjectKey,

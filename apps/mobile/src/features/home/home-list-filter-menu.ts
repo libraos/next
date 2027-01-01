@@ -1,4 +1,9 @@
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
+import {
+  SIDEBAR_GROUPING_LABELS,
+  sidebarGroupings,
+  type SidebarGrouping,
+} from "@t3tools/client-runtime/state/thread-list-grouping";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import * as Arr from "effect/Array";
@@ -9,6 +14,7 @@ import { mSource, msg } from "gt-react-native";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { MessageResolver } from "../../i18n/messages";
+import { chooseSidebarGrouping } from "../threads/sidebarGrouping";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 
 export interface HomeListFilterMenuEnvironment {
@@ -54,6 +60,7 @@ export function buildHomeListFilterMenuItems(
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
     readonly onProjectChange: (projectKey: string | null) => void;
     readonly onSelectThreads?: () => void;
+    readonly grouping: SidebarGrouping;
   },
   resolve: MessageResolver = mSource,
 ): AppBarMenuItem[] {
@@ -68,6 +75,16 @@ export function buildHomeListFilterMenuItems(
           },
         ]
       : []),
+    {
+      id: "group-by",
+      title: resolve(msg("Group by")),
+      items: sidebarGroupings.map((grouping) => ({
+        id: `group-by:${grouping}`,
+        title: resolve(SIDEBAR_GROUPING_LABELS[grouping]),
+        selected: props.grouping === grouping,
+        onPress: () => chooseSidebarGrouping(grouping),
+      })),
+    },
     {
       id: "environment",
       title: resolve(msg({ context: "filter menu heading" })`Environment`),

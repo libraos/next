@@ -1,3 +1,12 @@
+import {
+  localDayOf,
+  resolveSidebarGrouping,
+  SIDEBAR_GROUPING_LABELS,
+  sidebarGroupings,
+  threadListMachineIds,
+  threadListSectionLabel,
+} from "@t3tools/client-runtime/state/thread-list-grouping";
+import { chooseSidebarGrouping } from "./sidebarGrouping.ts";
 import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { foldSearchText } from "@t3tools/shared/path";
 import { useAtomValue } from "@effect/atom-react";
@@ -58,6 +67,7 @@ import {
 } from "@t3tools/client-runtime/state/workspace";
 import {
   buildBoringProjectFolderScopes,
+  homeProjectScopesByMachine,
   buildHomeProjectScopes,
   homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
@@ -187,6 +197,7 @@ import {
   HomeEmptyState,
   ListEmptyCard,
   ProjectFolderHeader,
+  SectionHeader,
   ProjectFolderMoreRow,
   SHELF_MIN_HEIGHT,
   ShelfHeader,
@@ -233,6 +244,7 @@ type Rows = {
     readonly sidebarPane: boolean;
     readonly jumpHint: string | undefined;
   };
+  section: Parameters<typeof SectionHeader>[0];
   projectFolder: {
     readonly scope: HomeProjectScope;
     readonly collapsed: boolean;
@@ -290,6 +302,7 @@ const chatRenderers: ListRenderers<Rows> = {
       jumpHint={item.data.jumpHint}
     />
   ),
+  section: ({ item }) => <SectionHeader {...item.data} />,
   projectFolder: ({ item }) => {
     const { newThreadProjectKey: _, ...headerProps } = item.data;
     return <ProjectFolderHeader {...headerProps} />;
@@ -755,8 +768,32 @@ function ChatsContent() {
     [],
   );
   const machineByEnvironmentId = listEnvironments.machineByEnvironmentId;
+  const labelByEnvironmentId = useMemo(
+    () => new Map(environments.map((entry) => [entry.environmentId, entry.environmentLabel])),
+    [environments],
+  );
+  const machineKey = threadListMachineIds({
+    projects,
+    threads,
+    environmentId: environmentFilter === "all" ? null : environmentFilter,
+    labels: labelByEnvironmentId,
+  }).join("\n");
+  const machineIds = useMemo(
+    () => (machineKey === "" ? [] : (machineKey.split("\n") as EnvironmentId[])),
+    [machineKey],
+  );
+  const grouping = resolveSidebarGrouping(preferences.sidebarGroupBy, machineIds.length);
   const { chipGroups, chipsKey } = useMemo(() => {
     const chipGroups = [
+      filterGroup(
+        m(msg("Group by")),
+        sidebarGroupings.map((option) => ({
+          value: option,
+          label: m(SIDEBAR_GROUPING_LABELS[option]),
+        })),
+        grouping,
+        chooseSidebarGrouping,
+      ),
       filterGroup(
         m(msg({ context: "filter menu heading" })`Environment`),
         [
@@ -785,6 +822,7 @@ function ChatsContent() {
   }, [
     environmentFilter,
     filterEnvironments,
+    grouping,
     m,
     machineByEnvironmentId,
     projectFilter,
@@ -793,16 +831,15 @@ function ChatsContent() {
   ]);
   const listChips: ReadonlyArray<FilterGroup | ChipButton> = chipGroups;
 
+  const connectedMachineKey = connectedEnvironments
+    .map((environment) => environment.environmentId)
+    .join("\n");
   const searchEnvironmentIds =
     environmentFilter === "all"
       ? connectedEnvironments.map((environment) => environment.environmentId)
       : connectedEnvironments.some((environment) => environment.environmentId === environmentFilter)
         ? [environmentFilter]
         : [];
-  const labelByEnvironmentId = useMemo(
-    () => new Map(environments.map((entry) => [entry.environmentId, entry.environmentLabel])),
-    [environments],
-  );
   const projectByKey = useMemo(
     () => new Map(projects.map((project) => [`${project.environmentId}:${project.id}`, project])),
     [projects],
@@ -890,31 +927,49 @@ function ChatsContent() {
   const layoutTime = threadListLayoutTime({ threads, now, searchQuery: query });
   const workingShelfEnabled = preferences.workingShelfEnabled;
   const boringSidebarEnabled = preferences.boringSidebarEnabled;
-  const activeReorderDisabled = workingShelfEnabled || boringSidebarEnabled;
+  const collapsedFolderKeys = useMemo(
+    () => new Set(preferences.threadListCollapsedProjectFolders),
+    [preferences.threadListCollapsedProjectFolders],
+  );
+  const day = localDayOf(now);
+  const sections = useMemo(
+    () =>
+      grouping === "project"
+        ? null
+        : { grouping, machineIds, collapsedKeys: collapsedFolderKeys, day },
+    [grouping, machineIds, collapsedFolderKeys, day],
+  );
+  const foldersEnabled = boringSidebarEnabled && (grouping === "project" || grouping === "machine");
+  const activeReorderDisabled =
+    workingShelfEnabled || boringSidebarEnabled || grouping !== "project";
   const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
   const { projectFolders, folderScopeByKey } = useMemo(() => {
-    if (!boringSidebarEnabled) {
+    if (!foldersEnabled) {
       return { projectFolders: null, folderScopeByKey: new Map<string, HomeProjectScope>() };
     }
-    const scopes = buildBoringProjectFolderScopes({
+    const byMachine = grouping === "machine";
+    const listed = buildBoringProjectFolderScopes({
       projectScopes,
       threads,
       filterScope: projectScope,
     });
+    const scopes = byMachine ? homeProjectScopesByMachine(listed, machineIds) : listed;
     return {
       folderScopeByKey: new Map(scopes.map((scope) => [scope.key, scope] as const)),
       projectFolders: {
-        groups: toProjectFolderGroups(scopes, projectScope !== null),
-        collapsedKeys: new Set(preferences.threadListCollapsedProjectFolders),
+        groups: toProjectFolderGroups(scopes, projectScope !== null, byMachine),
+        collapsedKeys: collapsedFolderKeys,
         showAllKeys: showAllFolderKeys,
       } satisfies ThreadListProjectFolders,
     };
   }, [
-    boringSidebarEnabled,
+    foldersEnabled,
+    grouping,
+    machineIds,
     projectScopes,
     threads,
     projectScope,
-    preferences.threadListCollapsedProjectFolders,
+    collapsedFolderKeys,
     showAllFolderKeys,
   ]);
   // A thread can stop working when the threads change, or when its exit grace expires.
@@ -1023,6 +1078,7 @@ function ChatsContent() {
         workingShelfEnabled,
         workingShelfExpanded,
         projectFolders,
+        sections,
         inboxReturnAt: inbox.returnedAt,
         isWorking: inbox.isWorking,
         snoozedShelfExpanded,
@@ -1047,6 +1103,7 @@ function ChatsContent() {
       workingShelfEnabled,
       workingShelfExpanded,
       projectFolders,
+      sections,
       inbox,
       snoozedShelfExpanded,
       settledShelfExpanded,
@@ -1080,6 +1137,7 @@ function ChatsContent() {
         items: layout.items,
         pendingTasks,
         projectFolders: layout.projectFolders,
+        sections: layout.sections,
         workingCount: layout.workingCount,
         workingShelfExpanded,
         workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
@@ -1294,7 +1352,9 @@ function ChatsContent() {
         operateDenied: operate?.denied ?? false,
         // Only rows from several environments name theirs.
         environmentLabel:
-          environmentCount > 1 ? (labelByEnvironmentId.get(environmentId) ?? null) : null,
+          environmentCount > 1 && item.item.machine !== "hidden"
+            ? (labelByEnvironmentId.get(environmentId) ?? null)
+            : null,
         machine: listEnvironments.machineByEnvironmentId.get(environmentId),
         providers: listEnvironments.providersByEnvironmentId.get(environmentId),
         providerInstance: resolveProviderInstance(thread),
@@ -1571,6 +1631,26 @@ function ChatsContent() {
             jumpHint: jumpHintByKey?.get(entry.key),
           },
         });
+      } else if (entry.type === "list-section") {
+        const id = entry.id;
+        const machineId = id.kind === "machine" ? id.environmentId : null;
+        listRows.push({
+          type: "section",
+          key: entry.key,
+          data: {
+            label:
+              id.kind === "machine"
+                ? (labelByEnvironmentId.get(id.environmentId) ?? id.environmentId)
+                : m(threadListSectionLabel(id)),
+            machine:
+              machineId === null ? null : (machineByEnvironmentId.get(machineId) ?? "server"),
+            connected: machineId !== null && connectedMachineKey.split("\n").includes(machineId),
+            count: entry.count,
+            collapsed: entry.collapsed,
+            sidebarPane: inSidebar,
+            onToggle: () => toggleProjectFolder(entry.sectionKey),
+          },
+        });
       } else if (entry.type === "list-project-folder") {
         const scope = folderScopeByKey.get(entry.folderKey);
         if (scope === undefined) continue;
@@ -1703,6 +1783,8 @@ function ChatsContent() {
     emptyDetail,
     settledShelfExpanded,
     hiddenSettledCount,
+    connectedMachineKey,
+    m,
     olderSettledState,
     showMoreSettled,
     rows,

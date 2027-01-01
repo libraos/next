@@ -1,3 +1,4 @@
+import { threadListSectionKey } from "./threadListGrouping.ts";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type {
@@ -251,13 +252,47 @@ export function buildBoringProjectFolderScopes(input: {
   return [...pickableProjectGroups(sorted), ...sorted.filter((scope) => scope.archived)];
 }
 
+/** Each machine's part of the scopes, in machine order; a project on two machines has two parts. */
+export function homeProjectScopesByMachine(
+  scopes: ReadonlyArray<HomeProjectScope>,
+  machineIds: ReadonlyArray<EnvironmentId>,
+): ReadonlyArray<HomeProjectScope> {
+  return machineIds.flatMap((environmentId) =>
+    scopes.flatMap((scope): HomeProjectScope[] => {
+      const projects = scope.projects.filter((project) => project.environmentId === environmentId);
+      if (projects.length === 0) return [];
+      if (projects.length === scope.projects.length) return [scope];
+      return [
+        {
+          ...scope,
+          key: `${scope.key}@${environmentId}`,
+          representative:
+            projects.find((project) => project === scope.representative) ?? projects[0]!,
+          projects,
+          projectRefs: scope.projectRefs.filter((ref) => ref.environmentId === environmentId),
+        },
+      ];
+    }),
+  );
+}
+
 /** Convert boring-mode folder scopes into `buildThreadListItems` folder groups. */
 export function toProjectFolderGroups(
   scopes: ReadonlyArray<HomeProjectScope>,
   filterActive: boolean,
+  /** The scopes come from `homeProjectScopesByMachine` and list under machine headings. */
+  byMachine = false,
 ) {
   return scopes.map((scope) => ({
     key: scope.key,
+    ...(byMachine
+      ? {
+          sectionKey: threadListSectionKey({
+            kind: "machine",
+            environmentId: scope.representative.environmentId,
+          }),
+        }
+      : {}),
     memberProjectRefs: scope.projectRefs,
     keepEmpty: filterActive || (scope.pinned && !scope.archived),
   }));

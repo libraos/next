@@ -197,6 +197,9 @@ export interface Preferences {
   readonly sidebarThreadGroupTint?: boolean;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
+  /** How the thread list is grouped; unset follows the number of machines. */
+  readonly sidebarGroupBy?: string;
+  readonly sidebarGroupBySetAt?: string;
   /** Set once the Labs page's experimental-features notice is dismissed. */
   readonly labsWarningAccepted?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
@@ -320,6 +323,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     sidebarThreadGroupTint?: boolean;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
+    sidebarGroupBy?: string;
+    sidebarGroupBySetAt?: string;
     labsWarningAccepted?: boolean;
     workflowQuestionKind?: string;
     useLastProjectForNewThreads?: boolean;
@@ -539,6 +544,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.boringSidebarEnabled === "boolean") {
     preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;
+  }
+  if (typeof parsed.sidebarGroupBy === "string") {
+    preferences.sidebarGroupBy = parsed.sidebarGroupBy;
+  }
+  if (typeof parsed.sidebarGroupBySetAt === "string") {
+    preferences.sidebarGroupBySetAt = parsed.sidebarGroupBySetAt;
   }
   if (typeof parsed.labsWarningAccepted === "boolean") {
     preferences.labsWarningAccepted = parsed.labsWarningAccepted;

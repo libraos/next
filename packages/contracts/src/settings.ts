@@ -685,6 +685,11 @@ export const ClientSettingsSchema = Schema.Struct({
   sidebarThreadSortOrder: SidebarThreadSortOrder.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_THREAD_SORT_ORDER)),
   ),
+  // How the sidebar groups its list: "project", "machine", "status" or "date". Empty until chosen.
+  // Open string, so a client that does not know a newer choice falls back to its default.
+  sidebarGroupBy: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  // When the choice was made on any device. The newest wins; servers carry it between devices.
+  sidebarGroupBySetAt: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   timestampFormat: TimestampFormat.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_TIMESTAMP_FORMAT)),
   ),
@@ -1813,6 +1818,13 @@ export const ServerSettings = Schema.Struct({
   defaultSidebarRowLayoutSetAt: Schema.String.check(Schema.isMaxLength(64)).pipe(
     Schema.withDecodingDefault(Effect.succeed("")),
   ),
+  /** The newest `sidebarGroupBy` choice a client stored here for the person's other devices. */
+  sharedSidebarGroupBy: Schema.String.check(Schema.isMaxLength(64)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
+  sharedSidebarGroupBySetAt: Schema.String.check(Schema.isMaxLength(64)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
   environmentIcon: ForwardCompatibleNullable(EnvironmentMachineKind).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2584,6 +2596,8 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Record(Schema.String, Schema.Array(Schema.String)),
   ),
   defaultSidebarRowLayoutSetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+  sharedSidebarGroupBy: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+  sharedSidebarGroupBySetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
   environmentIcon: Schema.optionalKey(Schema.NullOr(EnvironmentMachineKind)),
   environmentName: Schema.optionalKey(EnvironmentName),
   defaultThreadEnvMode: Schema.optionalKey(Schema.NullOr(ThreadEnvMode)),

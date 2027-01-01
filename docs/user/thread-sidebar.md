@@ -83,6 +83,17 @@ While the setting is off for a machine, its threads list as normal threads on ev
 
 Mobile cannot drag threads or add several selected threads to a group; use web or desktop for those. Threads on a machine with an older server cannot join a group until you update it. Rename and ungroup do not reach archived threads, or older settled threads this device has not loaded.
 
+### Group by machine, project, status, or date
+
+On web and desktop, open **Projects** beside Search and choose **Group by**, or set it in **Settings → General → Group by**. On mobile, **Group by** is in the thread list's filter menu.
+
+- **Project** lists project folders. A project on more than one machine names them, and each of its threads shows its machine.
+- **Machine** gives each machine a section, with the computer you are using first. A project on two machines shows under both.
+- **Status** sorts threads into **Needs you**, **Blocked**, **Working**, and **Active**. Snoozed and settled threads are left out.
+- **Date** sorts threads into **Today**, **Yesterday**, **Previous 7 days**, **Previous 30 days**, and **Older**.
+
+Until you choose, the list groups by machine when your projects are on more than one, and by project otherwise. Your choice follows you to your other devices. With more than one machine, **Chat** also lists its conversations by machine.
+
 ### Group sessions by project
 
 On web and desktop, active threads are grouped into collapsible project folders by default; turn off **Settings → Labs → Group sessions by project** (per device) to list them without folders. On mobile, enable **Settings → Labs → Boring sidebar (group by project)** (per device). Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). On web and desktop, drop a thread on another project's folder to open **Move to project…** with that project first.
