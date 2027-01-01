@@ -62,7 +62,7 @@ import { useThreadSearch } from "../state/queries";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
-import { rememberSidebarTabThread } from "../sidebarTabStore";
+import { rememberSidebarTabThread, setSidebarTab } from "../sidebarTabStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
@@ -533,8 +533,9 @@ it("groups sessions under project and machine headings with default settings", a
   expect(arrivals.size).toBe(0);
 });
 
-it("groups the Code list by machine, project, status and date", async () => {
+it("groups the Code list by machine, project, status and date, and Chat by machine", async () => {
   using stack = new DisposableStack();
+  stack.defer(() => setSidebarTab("code"));
   const previousSettings = getClientSettings();
   stack.defer(() => __setClientSettingsForTests(previousSettings));
   __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
@@ -617,6 +618,18 @@ it("groups the Code list by machine, project, status and date", async () => {
   await expect.poll(folders).toBe(1);
 
   await choose("Project");
+  const chats = [there, here].map((entry) => ({ ...entry, isScratch: true as const }));
+  vi.mocked(useProjects).mockReturnValue(chats);
+  setSidebarTab("chat");
+  await screen.rerender(sidebar());
+  await expect
+    .poll(headings)
+    .toEqual([expect.stringMatching(/^Laptop/), expect.stringMatching(/^Attic/)]);
+  vi.mocked(useProjects).mockReturnValue(chats.slice(1));
+  await screen.rerender(sidebar());
+  await expect.poll(headings).toEqual([]);
+
+  setSidebarTab("code");
   vi.mocked(useProjects).mockReturnValue([here]);
   __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
   await screen.rerender(sidebar());
