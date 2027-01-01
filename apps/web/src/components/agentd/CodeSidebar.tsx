@@ -41,7 +41,11 @@ export function useCodeSidebar(input: {
     if (isMobile) setOpenMobile(false);
     void router.navigate({
       to: "/sessions",
-      search: { view: "history", project: group.projectKey },
+      search: {
+        view: "history",
+        project: group.projectKey,
+        ...(group.machineId === undefined ? {} : { machine: group.machineId }),
+      },
     });
   });
   const { enabled, threads, projectKeys, delegatedUnderParent, olderSettled } = input;
@@ -78,6 +82,11 @@ export function settledPageProject(search: {
     : undefined;
 }
 
+/** The one machine a project's Settled page is about; undefined lists all of them. */
+export function settledPageMachine(search: { readonly machine?: unknown }): string | undefined {
+  return typeof search.machine === "string" && search.machine !== "" ? search.machine : undefined;
+}
+
 /** The project whose Settled page is open, "" on the Inbox, null on any other page. */
 export function useOpenSessionsPage(): string | null {
   return useRouterState({
@@ -85,6 +94,15 @@ export function useOpenSessionsPage(): string | null {
       state.location.pathname === "/sessions"
         ? (settledPageProject(state.location.search) ?? "")
         : null,
+  });
+}
+
+export function useOpenSettledMachine(): string | undefined {
+  return useRouterState({
+    select: (state) =>
+      state.location.pathname === "/sessions"
+        ? settledPageMachine(state.location.search)
+        : undefined,
   });
 }
 
@@ -98,6 +116,8 @@ export function CodeSidebarActions(props: {
   settledGroups: readonly SidebarProjectSnapshot[] | null;
   settledCount: (group: SidebarProjectSnapshot) => number;
   onOpenSettled: (group: SidebarProjectSnapshot) => void;
+  /** Names a project's machines; null while one machine is listed. */
+  machineNames: ((group: SidebarProjectSnapshot) => string) | null;
 }) {
   const gt = useGT();
   const formatCount = useCountFormat();
@@ -138,6 +158,7 @@ export function CodeSidebarActions(props: {
               <ProjectHistoryItem
                 key={group.projectKey}
                 group={group}
+                machine={props.machineNames?.(group) ?? null}
                 count={props.settledCount(group)}
                 current={openPage === group.projectKey}
                 onOpen={props.onOpenSettled}
@@ -180,28 +201,29 @@ function isolateName(name: string) {
     : name;
 }
 
-function useProjectHistoryLabel(group: SidebarProjectSnapshot, count: string) {
+function useProjectHistoryLabel(
+  group: SidebarProjectSnapshot,
+  machineLabel: string | null,
+  count: string,
+) {
   const gt = useGT();
   const project = isolateName(group.displayName);
-  if (group.environmentPresence === "local-only") {
-    return gt`Settled threads in ${{ project }} (${{ count }})`;
-  }
-  const remote = group.remoteEnvironmentLabels.join(", ") || gt`Remote machine`;
-  const machine = isolateName(
-    group.environmentPresence === "mixed" ? `${gt`This computer`}, ${remote}` : remote,
-  );
-  return gt`Settled threads in ${{ project }} on ${{ machine }} (${{ count }})`;
+  const machine = machineLabel === null ? null : isolateName(machineLabel);
+  return machine === null
+    ? gt`Settled threads in ${{ project }} (${{ count }})`
+    : gt`Settled threads in ${{ project }} on ${{ machine }} (${{ count }})`;
 }
 
 function ProjectHistoryItem(props: {
   group: SidebarProjectSnapshot;
+  machine: string | null;
   count: number;
   current: boolean;
   onOpen: (group: SidebarProjectSnapshot) => void;
 }) {
   const { group } = props;
   const count = useCountFormat()(props.count);
-  const label = useProjectHistoryLabel(group, count);
+  const label = useProjectHistoryLabel(group, props.machine, count);
   return (
     <MenuItem
       aria-label={label}
@@ -210,10 +232,10 @@ function ProjectHistoryItem(props: {
     >
       <span className="min-w-0 truncate">
         <bdi>{group.displayName}</bdi>
-        {group.environmentPresence !== "local-only" && group.remoteEnvironmentLabels.length > 0 ? (
+        {props.machine !== null ? (
           <>
             {" "}
-            · <bdi>{group.remoteEnvironmentLabels.join(", ")}</bdi>
+            · <bdi>{props.machine}</bdi>
           </>
         ) : null}
       </span>
@@ -224,19 +246,25 @@ function ProjectHistoryItem(props: {
 
 export function ProjectHistoryButton({
   group,
+  machine,
   count,
   compact = false,
   onOpen,
 }: {
   group: SidebarProjectSnapshot;
+  /** Named in the label; null while one machine is listed. */
+  machine: string | null;
   count: number;
   compact?: boolean;
   onOpen: (group: SidebarProjectSnapshot) => void;
 }) {
   const gt = useGT();
   const shownCount = useCountFormat()(count);
-  const label = useProjectHistoryLabel(group, shownCount);
-  const current = useOpenSessionsPage() === group.projectKey;
+  const label = useProjectHistoryLabel(group, machine, shownCount);
+  const openMachine = useOpenSettledMachine();
+  const current =
+    useOpenSessionsPage() === group.projectKey &&
+    (group.machineId === undefined || openMachine === undefined || openMachine === group.machineId);
   return (
     <SharedTooltipTrigger
       label={label}

@@ -90,7 +90,7 @@ export function SidebarEnvironmentFilter(props: {
                 {environment.label}
               </span>
               {environment.environmentId === props.primaryEnvironmentId ? (
-                <span className="text-xs text-muted-foreground">{gt`This machine`}</span>
+                <span className="text-xs text-muted-foreground">{gt`This computer`}</span>
               ) : null}
             </label>
           ))}

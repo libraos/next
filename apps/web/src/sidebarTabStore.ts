@@ -10,6 +10,8 @@ export type SidebarTab = "chat" | "code";
 /** A /sessions address: one project's Settled page, or the Inbox without a project. */
 export interface SessionsPage {
   readonly project: string | undefined;
+  /** The one machine a Settled page is about. */
+  readonly machine?: string | undefined;
 }
 
 interface SidebarTabState {

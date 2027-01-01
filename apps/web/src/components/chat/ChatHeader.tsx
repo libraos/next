@@ -31,7 +31,9 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
+import { useListedMachineCount } from "../agentd/sidebarGrouping";
 import { useProjects } from "../../state/entities";
+import { useEnvironmentLabel } from "../../state/environments";
 import { useProjectIconFallbacks } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
@@ -112,6 +114,9 @@ export const ChatHeader = memo(function ChatHeader({
     ? (scratchProjectDefaultLabel(activeProject, m) ??
       resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings))
     : undefined;
+  const machineLabel = useEnvironmentLabel(activeThreadEnvironmentId);
+  const severalMachines = useListedMachineCount() > 1;
+  const machineName = severalMachines ? machineLabel : null;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
   const breadcrumbContainerRef = useRef<HTMLDivElement>(null);
@@ -187,6 +192,7 @@ export const ChatHeader = memo(function ChatHeader({
     };
   }, [
     // Title, font and rename changes resize the breadcrumb text without resizing the list, so it re-measures.
+    machineName,
     activeProjectName,
     activeThreadTitle,
     originTitle,
@@ -331,6 +337,19 @@ export const ChatHeader = memo(function ChatHeader({
         ariaLabel={gt`Thread breadcrumb`}
         className="flex-1 overflow-clip [overflow-clip-margin:2px]"
       >
+        {machineName !== null ? (
+          <>
+            {/* Gives up its room before the project and the title do. */}
+            <WorkspaceBreadcrumbItem className="shrink-[100]">
+              <WorkspaceBreadcrumbText>
+                <bdi>{machineName}</bdi>
+              </WorkspaceBreadcrumbText>
+            </WorkspaceBreadcrumbItem>
+            <WorkspaceBreadcrumbSeparator>
+              <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
+            </WorkspaceBreadcrumbSeparator>
+          </>
+        ) : null}
         {activeProject ? (
           <>
             <WorkspaceBreadcrumbItem className="shrink">

@@ -13,7 +13,11 @@ import { textDirection } from "~/textDirection";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
-import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import {
+  resolveSidebarFolderDot,
+  resolveThreadLastVisitedAt,
+  sidebarFolderKey,
+} from "../Sidebar.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -39,8 +43,8 @@ function folderSection(group: SidebarProjectSnapshot) {
 }
 
 /** The folder's sidebar tree row; its thread rows name it as their parent. */
-export function sidebarFolderRowId(projectKey: string) {
-  return `folder:${projectKey}`;
+export function sidebarFolderRowId(group: SidebarProjectSnapshot) {
+  return `folder:${sidebarFolderKey(group)}`;
 }
 
 /**
@@ -51,6 +55,12 @@ export function sidebarFolderRowId(projectKey: string) {
 export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHeader(props: {
   group: SidebarProjectSnapshot;
   collapsed: boolean;
+  /** The project's machines, this computer first. */
+  machineLabel: string;
+  /** The machine section the folder sits in, which already names the machine on screen. */
+  sectionRow?: string | undefined;
+  /** False when one machine is listed and the Settled entry need not name it. */
+  namesMachine: boolean;
   settledCount?: number | undefined;
   onOpenSettled?: ((group: SidebarProjectSnapshot) => void) | undefined;
   hiddenThreads: readonly EnvironmentThreadShell[];
@@ -67,24 +77,16 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { group, collapsed, hiddenThreads } = props;
+  const { group, collapsed, hiddenThreads, machineLabel } = props;
   const [dragOver, setDragOver] = useState(false);
   const [cutOffName, setCutOffName] = useState<string | null>(null);
   const canDrop =
     props.onDragProject &&
     props.draggedProject &&
-    props.draggedProject !== group &&
+    props.draggedProject.projectKey !== group.projectKey &&
     folderSection(props.draggedProject) === folderSection(group);
   if (dragOver && !canDrop) setDragOver(false);
-  const rowId = sidebarFolderRowId(group.projectKey);
-  const localLabel = gt`This computer`;
-  const remoteLabel = group.remoteEnvironmentLabels.join(", ") || gt`Remote machine`;
-  const machineLabel =
-    group.environmentPresence === "local-only"
-      ? localLabel
-      : group.environmentPresence === "remote-only"
-        ? remoteLabel
-        : `${localLabel}, ${remoteLabel}`;
+  const rowId = sidebarFolderRowId(group);
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const hasHiddenThreads = hiddenThreads.length > 0;
   const dot = hasHiddenThreads
@@ -111,6 +113,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       <button
         type="button"
         data-sidebar-row={rowId}
+        data-sidebar-parent={props.sectionRow}
         data-project-folder={group.projectKey}
         aria-expanded={!collapsed}
         draggable={!!props.onDragProject}
@@ -180,9 +183,13 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           {group.displayName}
         </SharedTooltipTrigger>{" "}
         <SharedTooltipTrigger
-          render={<span className="max-w-24 truncate text-xs text-sidebar-muted-foreground" />}
+          render={
+            <span className="max-w-[45%] shrink-0 truncate text-xs text-sidebar-muted-foreground" />
+          }
           label={machineLabel}
-          {...(settledCount === undefined ? null : { render: <span className="sr-only" /> })}
+          {...(settledCount === undefined && props.sectionRow === undefined
+            ? null
+            : { render: <span className="sr-only" /> })}
         >
           {machineLabel}
         </SharedTooltipTrigger>
@@ -217,6 +224,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         {settledCount !== undefined && props.onOpenSettled ? (
           <ProjectHistoryButton
             compact
+            machine={props.namesMachine ? machineLabel : null}
             group={group}
             count={settledCount}
             onOpen={props.onOpenSettled}

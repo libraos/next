@@ -1,3 +1,5 @@
+import { sidebarGroupingSetAt } from "../agentd/sidebarGrouping";
+import { SidebarGroupBySettingsRow } from "../agentd/SidebarGroupBySettingsRow";
 import { getDesktopUpdateActionLabel } from "../../components/desktopUpdate.logic";
 import { scopedIdleCompaction } from "@t3tools/client-runtime/provider-advanced";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -542,6 +544,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
+    ...(settings.sidebarGroupBy !== DEFAULT_UNIFIED_SETTINGS.sidebarGroupBy ? [gt`Group by`] : []),
     ...(settings.sidebarProjectGroupingMode !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode
       ? [gt`Project Grouping`]
       : []),
@@ -774,6 +777,8 @@ export function useSettingsRestore(onRestored?: () => void) {
         environmentIdentificationMode: DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode,
         glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity,
         panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
+        sidebarGroupBy: DEFAULT_UNIFIED_SETTINGS.sidebarGroupBy,
+        sidebarGroupBySetAt: sidebarGroupingSetAt(),
         sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
         sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
         sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
@@ -965,6 +970,7 @@ export function GeneralSettingsPanel() {
 
       <SettingsSection id="sidebar" title={gt`Sidebar`}>
         <SidebarNavigationSettings />
+        <SidebarGroupBySettingsRow />
         <SettingsRow
           {...setting("project-grouping")}
           description={<T>Combine matching repositories across environments.</T>}

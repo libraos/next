@@ -918,6 +918,8 @@ type SidebarThreadRowProps = {
   jumpLabel: string | null;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
+  /** Names the machine on a one-line folder row, whose project is on several. */
+  showsMachine?: boolean | undefined;
   project: EnvironmentProject | null;
   /** Projects whose icons the row tries, in order, when its own checkout has none. */
   projectIconFallbacks?: ReadonlyArray<EnvironmentProject> | undefined;
@@ -1368,6 +1370,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     title: thread.title,
     statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
+    machineLabel: props.showsMachine ? props.environmentLabel : null,
     isActive: props.isActive,
   });
 
@@ -2023,6 +2026,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </span>
             ) : multiline ? (
               titleLineItems
+            ) : props.showsMachine && props.environmentLabel !== null ? (
+              <span className="flex max-w-[35%] min-w-0 shrink-0 items-center gap-1 text-secondary-label text-xs">
+                {environmentIcon}
+                <bdi className="min-w-0 truncate">{props.environmentLabel}</bdi>
+              </span>
             ) : null}
             {pinIndicator}
             {hostPressureIcon}

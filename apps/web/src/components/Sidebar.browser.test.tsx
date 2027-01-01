@@ -418,7 +418,7 @@ it("groups sessions under project and machine headings with default settings", a
   );
 
   await expect
-    .element(screen.getByRole("button", { name: "Local project This computer" }))
+    .element(screen.getByRole("button", { name: "Local project Local host (this computer)" }))
     .toBeVisible();
   await expect
     .element(screen.getByRole("button", { name: "Remote project Build server" }))
@@ -432,14 +432,18 @@ it("groups sessions under project and machine headings with default settings", a
     projectId: remote.id,
   });
 
-  const history = screen.getByRole("button", { name: "Settled threads in Local project (1)" });
+  const history = screen.getByRole("button", {
+    name: "Settled threads in Local project on Local host (this computer) (1)",
+  });
   await expect.element(history).toBeVisible();
   await expect
     .element(
       screen.getByRole("button", { name: "Settled threads in Remote project on Build server (0)" }),
     )
     .toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Local project This computer" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Local project Local host (this computer)" }),
+  );
   await expect.element(history).toBeVisible();
   const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
   await userEvent.click(history);
@@ -527,6 +531,97 @@ it("groups sessions under project and machine headings with default settings", a
     "github.com/acme/added",
   ]);
   expect(arrivals.size).toBe(0);
+});
+
+it("groups the Code list by machine, project, status and date", async () => {
+  using stack = new DisposableStack();
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  const ui = useUiStateStore.getState();
+  stack.defer(() => useUiStateStore.setState(ui, true));
+  const studio = EnvironmentId.make("studio");
+  const repositoryIdentity = {
+    canonicalKey: "git.example.com/acme/storefront",
+    locator: {
+      source: "git-remote" as const,
+      remoteName: "origin",
+      remoteUrl: "https://git.example.com/acme/storefront.git",
+    },
+  };
+  const here = { ...project("storefront"), repositoryIdentity };
+  const there = { ...here, id: ProjectId.make("storefront-studio"), environmentId: studio };
+  vi.mocked(usePrimaryEnvironmentId).mockReturnValue(here.environmentId);
+  vi.mocked(useEnvironmentIdentities).mockReturnValue([
+    { environmentId: studio, label: "Attic" },
+    { environmentId: here.environmentId, label: "Laptop" },
+  ]);
+  vi.mocked(useProjects).mockReturnValue([there, here]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    threadShell(here.id, 1),
+    { ...threadShell(there.id, 2), environmentId: studio, hasPendingUserInput: true },
+  ]);
+  stack.defer(() => {
+    vi.mocked(usePrimaryEnvironmentId).mockReset();
+    vi.mocked(useEnvironmentIdentities).mockReset();
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  const sidebar = () => (
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>
+  );
+  await using screen = await render(sidebar());
+  const headings = () =>
+    screen
+      .getByTestId("sidebar-list-section")
+      .elements()
+      .map((element) => element.querySelector("button")?.textContent);
+  const folders = () => document.querySelectorAll("[data-project-folder]").length;
+  const choose = async (name: string) => {
+    await userEvent.click(screen.getByRole("combobox", { name: "Projects", exact: true }));
+    await userEvent.click(page.getByRole("button", { name: /^Group by/ }));
+    await userEvent.click(page.getByRole("menuitemradio", { name, exact: true }));
+    await expect
+      .element(page.getByRole("button", { name: `Group by ${name}`, exact: true }))
+      .toBeVisible();
+    await userEvent.keyboard("{Escape}");
+  };
+
+  await expect.element(screen.getByTestId("sidebar-list-section").first()).toBeVisible();
+  expect(headings()).toEqual([
+    expect.stringMatching(/^Laptop.*this computer/),
+    expect.stringMatching(/^Attic/),
+  ]);
+  await expect.poll(folders).toBe(2);
+  await userEvent.click(screen.getByRole("button", { name: /^Laptop/ }).first());
+  await expect.poll(folders).toBe(1);
+  await expect.element(screen.getByRole("button", { name: /^Thread 2/ })).toBeVisible();
+
+  await choose("Project");
+  await expect.poll(headings).toEqual([]);
+  await expect.poll(folders).toBe(1);
+  await expect
+    .element(screen.getByRole("button", { name: "Thread 1, storefront, Laptop", exact: true }))
+    .toBeVisible();
+
+  await choose("Status");
+  await expect.poll(headings).toEqual(["Needs you 1", "Active 1"]);
+  await choose("Date");
+  await expect.poll(headings).toEqual(["Older 2"]);
+  expect(getClientSettings().sidebarGroupBy).toBe("date");
+
+  await choose("Machine");
+  // The closed section is remembered.
+  await expect.poll(folders).toBe(1);
+
+  await choose("Project");
+  vi.mocked(useProjects).mockReturnValue([here]);
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  await screen.rerender(sidebar());
+  await expect.poll(headings).toEqual([]);
+  await expect.poll(folders).toBe(1);
 });
 
 it("lists on the Code pages every thread the sidebar counts for a folder added twice", async () => {
@@ -654,7 +749,7 @@ it("marks the open project's Settled entry and tells two same-named projects apa
     .element(entry("Settled threads in API on Build server (1)"))
     .toHaveAttribute("aria-current", "page");
   await expect
-    .element(entry("Settled threads in API (1)"))
+    .element(entry("Settled threads in API on Local host (this computer) (1)"))
     .not.toHaveAttribute("aria-current", "page");
   await expect.element(entry("Inbox")).not.toHaveAttribute("aria-current", "page");
 });
@@ -2273,6 +2368,8 @@ describe("sidebar thread card layout", () => {
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
       boringSidebarEnabled: false,
+      // Under a machine heading a card leaves the machine out.
+      sidebarGroupBy: "project",
       sidebarRowLayout: layout,
     });
     const shortProject = project("web");

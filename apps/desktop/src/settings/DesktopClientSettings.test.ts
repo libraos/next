@@ -58,6 +58,8 @@ const clientSettings: ClientSettings = {
   },
   sidebarProjectSortOrder: "manual",
   sidebarThreadSortOrder: "created_at",
+  sidebarGroupBy: "machine",
+  sidebarGroupBySetAt: "2026-12-01T00:00:00.000Z",
   boringSidebarEnabled: false,
   boringSidebarMultilineRows: false,
   threadDetailsUsageEnabled: false,

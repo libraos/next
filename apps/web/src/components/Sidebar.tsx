@@ -4,6 +4,17 @@ import { useScratchProject } from "../hooks/useScratchProject";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
+import type { SidebarGrouping } from "@t3tools/client-runtime/state/thread-list-grouping";
+import { SidebarListSection } from "./agentd/SidebarListSection";
+import {
+  listedMachines,
+  projectsByMachine,
+  sidebarListEntries,
+  sidebarListEntryThreads,
+  useLocalDay,
+  useProjectMachineNames,
+  useSidebarGrouping,
+} from "./agentd/sidebarGrouping";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
@@ -217,6 +228,7 @@ import {
   applySidebarThreadDrop,
   groupSidebarThreadsByProject,
   sidebarFolderExpansionKeys,
+  sidebarFolderKey,
   buildBulkTitleRegenerationContextMenuItem,
   buildBulkUnpinContextMenuItem,
   deleteSelectedThreadEntries,
@@ -578,6 +590,9 @@ function useSidebarThreads(input: {
   readonly departingThreadKey: string | null;
   // Set in boring mode: the project groups to fold active threads into, in order.
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
+  /** Machine, Status and Date put headings over the active threads or their folders. */
+  readonly grouping: SidebarGrouping;
+  readonly machineIds: readonly EnvironmentId[];
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
 }) {
@@ -593,12 +608,19 @@ function useSidebarThreads(input: {
     routeRowThreadKey,
     departingThreadKey,
     folderGroups,
+    grouping,
+    machineIds,
     keepEmptyFolders: keepEmpty,
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
-  // Folders already separate the work, so boring mode has no Working shelf.
+  // Folders, statuses and dates already separate the work, so they have no Working shelf.
   const workingShelfEnabled =
-    useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
+    useClientSettings((s) => s.sidebarWorkingShelfEnabled) &&
+    folderGroups === null &&
+    grouping !== "status" &&
+    grouping !== "date";
+  const threadSortOrder = useClientSettings((s) => s.sidebarThreadSortOrder);
+  const localDay = useLocalDay();
   const inboxReturnsVersion = useSyncExternalStore(
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
@@ -701,7 +723,7 @@ function useSidebarThreads(input: {
             projectExpandedById,
             sidebarFolderExpansionKeys(folder.group),
           );
-          const showAll = !collapsed && showAllFolderKeys.has(folder.group.projectKey);
+          const showAll = !collapsed && showAllFolderKeys.has(sidebarFolderKey(folder.group));
           // A closed folder previews nothing; either way the open thread stays listed.
           const previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
           const tail = folder.threads.slice(previewCount);
@@ -720,11 +742,19 @@ function useSidebarThreads(input: {
             canShowLess: showAll && hidden.length > 0,
           };
         });
+  const listEntries = sidebarListEntries({
+    grouping,
+    folders: projectFolders,
+    threads: activeThreads,
+    machineIds,
+    sortOrder: threadSortOrder,
+    now: Math.max(localDay, snoozeWakeClock),
+    expandedByKey: projectExpandedById,
+    isRouteThread: (thread) => threadShellKey(thread) === routeRowThreadKey,
+  });
   const orderedThreads = [
     ...pinnedThreads,
-    ...(projectFolders === null
-      ? activeThreads
-      : projectFolders.flatMap((folder) => folder.threads)),
+    ...(listEntries === null ? activeThreads : sidebarListEntryThreads(listEntries)),
     ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
@@ -773,14 +803,16 @@ function useSidebarThreads(input: {
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
+    listEntries,
+    toggleListSection: (key: string) => setProjectExpanded(key, projectExpandedById[key] === false),
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
       setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
     },
-    toggleProjectFolderShowAll: (projectKey: string) =>
+    toggleProjectFolderShowAll: (folderKey: string) =>
       setShowAllFolderKeys((current) => {
         const next = new Set(current);
-        if (!next.delete(projectKey)) next.add(projectKey);
+        if (!next.delete(folderKey)) next.add(folderKey);
         return next;
       }),
     renderedSettledThreads,
@@ -1528,13 +1560,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : projectGroups.find((group) => group.projectKey === draggedProjectKey);
   const dropProject = useStableCallback((target: SidebarProjectSnapshot) => {
     if (!draggedProject) return;
-    useUiStateStore
-      .getState()
-      .reorderProjects(
-        projectGroups,
-        projectGroups.indexOf(draggedProject),
-        projectGroups.indexOf(target),
-      );
+    useUiStateStore.getState().reorderProjects(
+      projectGroups,
+      projectGroups.indexOf(draggedProject),
+      projectGroups.findIndex((group) => group.projectKey === target.projectKey),
+    );
     setDraggedProjectKey(null);
   });
   const startThreadInProjectFolder = useStableCallback((group: SidebarProjectSnapshot) => {
@@ -1596,6 +1626,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   );
 
+  const machines = listedMachines(
+    projects.flatMap((project) =>
+      !excludedEnvironmentIds.has(project.environmentId) &&
+      tabProjectKeys.has(`${project.environmentId}:${project.id}`)
+        ? [project.environmentId]
+        : [],
+    ),
+    environmentLabelById,
+    primaryEnvironmentId,
+  );
+  const machineIds = machines.map((machine) => machine.environmentId);
+  const severalMachines = machines.length > 1;
+  const codeGrouping = useSidebarGrouping(machines.length);
+  const grouping = sidebarTab === "code" ? codeGrouping : severalMachines ? "machine" : "project";
+  const projectMachineNames = useProjectMachineNames(primaryEnvironmentId);
+  const shownFolderGroups =
+    scopedProjectGroups.length === 0
+      ? // An archived project keeps a folder for its active threads, below the rest.
+        [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
+      : scopedProjectGroups;
   const {
     pinnedThreads,
     draggableThreadKeys,
@@ -1621,6 +1671,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     workingShelfExpanded,
     toggleWorkingShelf,
     projectFolders,
+    listEntries,
+    toggleListSection,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
     renderedSettledThreads,
@@ -1645,12 +1697,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeRowThreadKey,
     departingThreadKey,
     folderGroups:
-      boringSidebarEnabled && sidebarTab === "code"
-        ? scopedProjectGroups.length === 0
-          ? // An archived project keeps a folder for its active threads, below the rest.
-            [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
-          : scopedProjectGroups
-        : null,
+      !boringSidebarEnabled || sidebarTab !== "code"
+        ? null
+        : grouping === "project"
+          ? shownFolderGroups
+          : grouping === "machine"
+            ? projectsByMachine(shownFolderGroups, machineIds, primaryEnvironmentId)
+            : null,
+    grouping,
+    machineIds,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
@@ -1660,7 +1715,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     useSidebarOutlines({
       sections: [
         ["pinned", pinnedThreads],
-        ["active", projectFolders === null ? activeThreads : []],
+        ["active", listEntries === null ? activeThreads : []],
         ["working", workingShelfExpanded ? visibleWorkingThreads : []],
         ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
         ["settled", settledShelfExpanded ? renderedSettledThreads : []],
@@ -2220,10 +2275,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     };
   };
 
-  // Folder rows drag out to the composer or onto another project's folder. Folders own their
-  // order, so nothing sorts in the list.
+  // Folder rows drag out to the composer or onto another project's folder. Folders and sections own
+  // their order, so nothing sorts in the list.
   const isContextDrag =
-    projectFolders !== null ||
+    listEntries !== null ||
     dragState?.contextDrag === true ||
     dragState?.activeSection === "working";
   const dragTargetSection = isContextDrag ? null : (dragState?.targetSection ?? null);
@@ -2533,7 +2588,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       16;
     // dnd-kit compensates for the headers above the lifted row once, on pickup.
     dragScrollRef.current =
-      viewport && projectFolders === null && activeSection !== "working" && !draggedGroup
+      viewport && listEntries === null && activeSection !== "working" && !draggedGroup
         ? {
             viewport,
             top: viewport.scrollTop,
@@ -2745,10 +2800,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Only order, section, or draft changes need layout reads and motion.
   const listMotionLayoutKey = [
     sidebarListItemsKey,
-    projectFolders
-      ?.map(
-        (folder) =>
-          `${folder.group.projectKey}:${folder.canShowLess}:${folder.threads.map(threadShellKey).join(",")}`,
+    listEntries
+      ?.map((entry) =>
+        entry.kind === "section"
+          ? `${entry.key}:${entry.collapsed}`
+          : entry.kind === "thread"
+            ? threadShellKey(entry.thread)
+            : `${sidebarFolderKey(entry.folder.group)}:${entry.folder.canShowLess}:${entry.folder.threads.map(threadShellKey).join(",")}`,
       )
       .join("\n") ?? "",
     draftIds.join("\n"),
@@ -2905,7 +2963,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           activationY: dragActivationY ?? null,
         });
   const handleThreadDragEnd = (event: DragEndEvent) => {
-    if (projectFolders !== null) return;
+    if (listEntries !== null) return;
     // dnd-kit publishes `over` in an effect, one commit behind the measured collisions.
     const overId = event.collisions?.[0]?.id ?? event.over?.id;
     const planned = overId === undefined ? null : planDrop(String(event.active.id), String(overId));
@@ -4011,6 +4069,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               projectScope={
                 <SidebarProjectScopeMenu
                   triggerRef={projectScopeTriggerRef}
+                  grouping={grouping}
                   environments={environments}
                   excludedEnvironmentIds={excludedEnvironmentIds}
                   onChangeEnvironmentFilter={changeEnvironmentFilter}
@@ -4053,8 +4112,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   clearThreadSearch();
                   scrollSidebarToTop(sidebarContentRef.current);
                 }}
+                machineNames={severalMachines ? projectMachineNames : null}
                 settledGroups={
-                  projectFolders === null
+                  projectFolders === null && grouping !== "status" && grouping !== "date"
                     ? scopedProjectGroups.length > 0
                       ? scopedProjectGroups
                       : scopeGroups.filter((group) => !group.isScratch)
@@ -4279,9 +4339,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     const renderThreadRow = (
                       thread: EnvironmentThreadShell,
                       section: SidebarSection,
-                      // The tree row of the project folder this row sits in.
-                      folderRow?: string,
+                      place: {
+                        /** The tree row of the project folder this row sits in. */
+                        readonly folderRow?: string;
+                        /** The tree row of the machine, status or date section it sits in. */
+                        readonly sectionRow?: string;
+                        readonly machine?: "named" | "hidden";
+                      } = {},
                     ) => {
+                      const { folderRow } = place;
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
@@ -4328,6 +4394,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           navigationParent={
                             outline?.id ??
                             folderRow ??
+                            place.sectionRow ??
                             (section === "working" || section === "snoozed" || section === "settled"
                               ? `shelf:${section}`
                               : undefined)
@@ -4364,7 +4431,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           isRouteThread={routeThreadKey === threadKey}
                           readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
                           jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
-                          environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
+                          environmentLabel={
+                            place.machine === "hidden"
+                              ? null
+                              : (environmentLabelById.get(thread.environmentId) ?? null)
+                          }
+                          showsMachine={place.machine === "named"}
                           environmentMachine={
                             environmentMachineById.get(thread.environmentId) ?? "server"
                           }
@@ -4510,19 +4582,66 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       }
                       if (item.kind === "thread") {
                         // Folders draw active rows in their own place below.
-                        if (projectFolders !== null && item.section === "active") continue;
+                        if (listEntries !== null && item.section === "active") continue;
                         if (!item.hidden)
                           items.push(renderThreadRow(threadByKey.get(item.key)!, item.section));
                         continue;
                       }
-                      if (projectFolders !== null && item.marker === "active-placeholder") {
-                        for (const folder of projectFolders) {
-                          const folderRow = sidebarFolderRowId(folder.group.projectKey);
+                      if (listEntries !== null && item.marker === "active-placeholder") {
+                        for (const entry of listEntries) {
+                          if (entry.kind === "section") {
+                            const machineId =
+                              entry.id.kind === "machine" ? entry.id.environmentId : null;
+                            items.push(
+                              <SidebarListSection
+                                key={`section:${entry.key}`}
+                                id={entry.id}
+                                rowId={entry.key}
+                                machine={
+                                  machineId === null
+                                    ? null
+                                    : {
+                                        label: environmentLabelById.get(machineId) ?? machineId,
+                                        kind: environmentMachineById.get(machineId) ?? "server",
+                                        isLocal: machineId === primaryEnvironmentId,
+                                        connected: connectedEnvironmentIds.includes(machineId),
+                                      }
+                                }
+                                count={entry.count}
+                                collapsed={entry.collapsed}
+                                onToggle={toggleListSection}
+                              />,
+                            );
+                            continue;
+                          }
+                          if (entry.kind === "thread") {
+                            items.push(
+                              renderThreadRow(entry.thread, "active", {
+                                sectionRow: entry.sectionKey,
+                                ...(grouping === "machine" || !severalMachines
+                                  ? { machine: "hidden" }
+                                  : {}),
+                              }),
+                            );
+                            continue;
+                          }
+                          const { folder } = entry;
+                          const folderRow = sidebarFolderRowId(folder.group);
+                          const folderKey = sidebarFolderKey(folder.group);
+                          const machineLabel = severalMachines
+                            ? projectMachineNames(folder.group)
+                            : folder.group.environmentPresence === "local-only"
+                              ? gt`This computer`
+                              : folder.group.remoteEnvironmentLabels.join(", ") ||
+                                gt`Remote machine`;
                           const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
                           items.push(
                             <SidebarProjectFolderHeader
-                              key={`project-folder:${folder.group.projectKey}`}
+                              key={`project-folder:${folderKey}`}
                               group={folder.group}
+                              machineLabel={machineLabel}
+                              namesMachine={severalMachines}
+                              sectionRow={entry.sectionKey}
                               collapsed={folder.collapsed}
                               settledCount={codeSidebar?.settledCount(folder.group)}
                               onOpenSettled={codeSidebar?.openSettled}
@@ -4536,21 +4655,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           for (const thread of folder.threads) {
-                            items.push(renderThreadRow(thread, "active", folderRow));
+                            items.push(
+                              renderThreadRow(thread, "active", {
+                                folderRow,
+                                ...(entry.sectionKey !== undefined
+                                  ? { machine: "hidden" }
+                                  : projectGroupsSpanEnvironments([folder.group])
+                                    ? { machine: "named" }
+                                    : {}),
+                              }),
+                            );
                           }
                           if (showMore || folder.canShowLess) {
                             items.push(
-                              <li
-                                key={`project-folder-more:${folder.group.projectKey}`}
-                                className="list-none"
-                              >
+                              <li key={`project-folder-more:${folderKey}`} className="list-none">
                                 <button
                                   type="button"
                                   data-sidebar-row={`${folderRow}:more`}
                                   data-sidebar-parent={folderRow}
-                                  onClick={() =>
-                                    toggleProjectFolderShowAll(folder.group.projectKey)
-                                  }
+                                  onClick={() => toggleProjectFolderShowAll(folderKey)}
                                   className={REVEAL_ROW_CLASS_NAME}
                                 >
                                   <ChevronDownIcon
@@ -4574,6 +4697,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             items.push(
                               <li className="list-none" key={`${folderRow}:history`}>
                                 <ProjectHistoryButton
+                                  machine={severalMachines ? machineLabel : null}
                                   group={folder.group}
                                   count={codeSidebar.settledCount(folder.group)}
                                   onOpen={codeSidebar.openSettled}

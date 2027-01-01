@@ -550,6 +550,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("combine matching repositories environments sidebar")],
   },
   {
+    id: "sidebar-group-by",
+    title: msg("Group by"),
+    to: "/settings/general",
+    searchTerms: [msg("sidebar sections project machine computer server status date")],
+  },
+  {
     id: "navigation-entries",
     title: msg("Navigation entries"),
     to: "/settings/general",

@@ -17,6 +17,8 @@ vi.mock(import("../../state/use-orchestration-command"), async (importOriginal) 
       return { _tag: "Success" };
     }) as never,
 }));
+vi.mock("../../state/entities", { spy: true });
+vi.mock("../../state/environments", { spy: true });
 vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
   useThreadActionMenu: ({ threadRef }) => ({
     openMenu: () => openMenu(threadRef?.threadId),
@@ -26,6 +28,8 @@ vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
 }));
 
 import { render } from "../../../test/render";
+import { useProjects } from "../../state/entities";
+import { useEnvironmentLabel } from "../../state/environments";
 import { ChatHeader } from "./ChatHeader";
 
 function header(title: string) {
@@ -118,4 +122,23 @@ it("does not open the current thread's menu when the parent is right-clicked", a
     .getByRole("button", { name: "Thread actions for Child thread" })
     .click({ button: "right" });
   expect(openMenu).toHaveBeenLastCalledWith("thread");
+});
+
+it("names the thread's machine when projects of more than one are listed", async () => {
+  using stack = new DisposableStack();
+  stack.defer(() => {
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useEnvironmentLabel).mockReset();
+  });
+  const on = (environmentId: string) =>
+    ({ id: environmentId, environmentId, workspaceRoot: "/projects/web" }) as never;
+  vi.mocked(useEnvironmentLabel).mockReturnValue("Studio");
+  vi.mocked(useProjects).mockReturnValue([on("environment")]);
+  await using screen = await render(header("Fix the shadow bias"));
+  await expect.element(screen.getByText("Fix the shadow bias").first()).toBeVisible();
+  await expect.element(screen.getByText("Studio")).not.toBeInTheDocument();
+
+  vi.mocked(useProjects).mockReturnValue([on("environment"), on("laptop")]);
+  await screen.rerender(header("Fix the shadow bias "));
+  await expect.element(screen.getByText("Studio")).toBeVisible();
 });
