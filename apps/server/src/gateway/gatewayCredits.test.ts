@@ -827,7 +827,7 @@ describe("the plans' lead lines and note", () => {
   it("passes them on as Console words them", () => {
     expect(
       read(
-        { includes: ["Longer runs."], includesLead: "Everything in Plus, and:" },
+        { includes: ["Longer runs."], lead: "Everything in Plus, and:" },
         { note: "Tax not included." },
       ),
     ).toMatchObject({
@@ -842,7 +842,7 @@ describe("the plans' lead lines and note", () => {
     const without = read({}, {});
     expect(without).toMatchObject({ plans: { plans: [{ id: "pro" }] } });
     for (const value of [null, 3, "  ", ["a"], { text: "a" }]) {
-      expect(read({ includesLead: value }, { note: value })).toEqual(without);
+      expect(read({ lead: value }, { note: value })).toEqual(without);
     }
   });
 });

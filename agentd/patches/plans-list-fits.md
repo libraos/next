@@ -3,8 +3,8 @@
 The Settings and See plans popups list the plans in one column, at most 70% of the window high: the
 cards scroll between the heading and Manage plan. Elsewhere cards are at least 14rem wide, by the
 room around them. A card shows two rows of the summary and 4 of its lines, the rest behind Show N
-more. Two optional fields of Console's `GET /v1/plans` are shown when sent: a plan's `includesLead`
-above its lines and the answer's `note` under the cards.
+more. Two optional fields of Console's `GET /v1/plans` are shown when sent: a plan's `lead`
+(our `includesLead`) above its lines and the answer's `note` under the cards.
 
 Ours (no upstream counterpart):
 

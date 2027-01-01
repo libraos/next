@@ -465,7 +465,7 @@ function parsePlan(value: unknown): LibraosGatewayPlan | null {
   const lines = Array.isArray(includes)
     ? includes.flatMap((line) => (typeof line === "string" && line.trim() !== "" ? [line] : []))
     : [];
-  const includesLead = sentText(value.includesLead);
+  const includesLead = sentText(value.lead);
   return {
     id,
     name,
