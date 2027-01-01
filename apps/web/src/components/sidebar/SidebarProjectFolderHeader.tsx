@@ -105,6 +105,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   const hasCount = collapsed && hiddenThreads.length > 0;
   // A closed folder also shows its settled count, so the machine moves to the name's tooltip.
   const settledCount = collapsed ? props.settledCount : undefined;
+  const showsMachine = settledCount === undefined && props.sectionRow === undefined;
   return (
     <li
       data-testid="sidebar-project-folder"
@@ -169,7 +170,10 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
                   setCutOffName(name.scrollWidth > name.clientWidth ? group.displayName : null),
                 );
               }}
-              className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90"
+              className={cn(
+                "min-w-0 truncate text-sm font-medium text-sidebar-foreground/90",
+                showsMachine ? "flex-[0_1_auto]" : "flex-1",
+              )}
               dir={textDirection(group.displayName)}
             />
           }
@@ -184,12 +188,10 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         </SharedTooltipTrigger>{" "}
         <SharedTooltipTrigger
           render={
-            <span className="max-w-[45%] shrink-0 truncate text-xs text-sidebar-muted-foreground" />
+            <span className="min-w-8 flex-[1_999_0%] truncate text-end text-xs text-sidebar-muted-foreground" />
           }
           label={machineLabel}
-          {...(settledCount === undefined && props.sectionRow === undefined
-            ? null
-            : { render: <span className="sr-only" /> })}
+          {...(showsMachine ? null : { render: <span className="sr-only" /> })}
         >
           {machineLabel}
         </SharedTooltipTrigger>
