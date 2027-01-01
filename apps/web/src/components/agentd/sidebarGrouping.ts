@@ -1,15 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
+  createSidebarGroupingSync,
   groupThreadListSections,
   nextLocalDayStart,
   orderMachines,
-  planSidebarGroupingSync,
   resolveSidebarGrouping,
-  type DateSection,
   type SidebarGrouping,
   sidebarGroupingChosenAt,
-  type StatusSection,
   type ThreadListSectionId,
   threadListSectionKey,
 } from "@t3tools/client-runtime/state/thread-list-grouping";
@@ -17,7 +15,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { SidebarThreadSortOrder } from "@t3tools/contracts/settings";
-import { msg, useGT, type Msg } from "gt-react";
+import { useGT } from "gt-react";
 import { useState } from "react";
 
 import {
@@ -40,28 +38,6 @@ import { environmentPresentations } from "../../state/presentation";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { readEnvironmentScope } from "../../state/session";
 import { useUiStateStore } from "../../uiStateStore";
-
-export const SIDEBAR_GROUPING_LABELS: Record<SidebarGrouping, string | Msg> = {
-  project: msg({ context: "group the sidebar by" })`Project`,
-  machine: msg({ context: "group the sidebar by" })`Machine`,
-  status: msg({ context: "group the sidebar by" })`Status`,
-  date: msg({ context: "group the sidebar by" })`Date`,
-};
-
-export const STATUS_SECTION_LABELS: Record<StatusSection, string | Msg> = {
-  attention: msg("Needs you"),
-  blocked: msg("Blocked"),
-  working: msg("Working"),
-  active: msg("Active"),
-};
-
-export const DATE_SECTION_LABELS: Record<DateSection, string | Msg> = {
-  today: msg({ context: "sidebar date section" })`Today`,
-  yesterday: msg({ context: "sidebar date section" })`Yesterday`,
-  week: msg({ context: "sidebar date section" })`Previous 7 days`,
-  month: msg({ context: "sidebar date section" })`Previous 30 days`,
-  older: msg({ context: "sidebar date section" })`Older`,
-};
 
 export function useSidebarGrouping(machineCount: number): SidebarGrouping {
   return resolveSidebarGrouping(
@@ -110,37 +86,21 @@ export function chooseSidebarGrouping(grouping: SidebarGrouping | ""): void {
   }));
 }
 
-// A server that predates the setting, or refuses it, is asked once per choice.
-const pushedSetAt = new Map<EnvironmentId, string>();
-let adoptingSetAt = "";
-
-function syncSidebarGrouping(): void {
-  if (!isClientSettingsHydrated()) return;
-  const { sidebarGroupBy, sidebarGroupBySetAt } = getClientSettings();
-  const { adopt, push } = planSidebarGroupingSync(
-    { value: sidebarGroupBy, setAt: sidebarGroupBySetAt },
-    appAtomRegistry.get(environmentServerConfigsAtom),
-  );
-  if (adopt !== null) {
-    if (adopt.setAt <= adoptingSetAt) return;
-    adoptingSetAt = adopt.setAt;
-    void persistClientSettingsUpdate((settings) =>
-      settings.sidebarGroupBySetAt >= adopt.setAt
+const syncSidebarGrouping = createSidebarGroupingSync({
+  read: () => {
+    if (!isClientSettingsHydrated()) return null;
+    const { sidebarGroupBy, sidebarGroupBySetAt } = getClientSettings();
+    return { value: sidebarGroupBy, setAt: sidebarGroupBySetAt };
+  },
+  servers: () => appAtomRegistry.get(environmentServerConfigsAtom),
+  adopt: (choice) =>
+    persistClientSettingsUpdate((settings) =>
+      settings.sidebarGroupBySetAt >= choice.setAt
         ? settings
-        : { ...settings, sidebarGroupBy: adopt.value, sidebarGroupBySetAt: adopt.setAt },
-    ).catch(() => {
-      if (adoptingSetAt === adopt.setAt) adoptingSetAt = "";
-    });
-    return;
-  }
-  for (const environmentId of push) {
-    if (
-      pushedSetAt.get(environmentId) === sidebarGroupBySetAt ||
-      !readEnvironmentScope(environmentId, AuthSettingsWriteScope)
-    ) {
-      continue;
-    }
-    pushedSetAt.set(environmentId, sidebarGroupBySetAt);
+        : { ...settings, sidebarGroupBy: choice.value, sidebarGroupBySetAt: choice.setAt },
+    ),
+  canWrite: (environmentId) => readEnvironmentScope(environmentId, AuthSettingsWriteScope),
+  push: (environmentId, choice) =>
     void runAtomCommand(
       appAtomRegistry,
       serverEnvironment.updateSettings,
@@ -148,15 +108,14 @@ function syncSidebarGrouping(): void {
         environmentId,
         input: {
           patch: {
-            sharedSidebarGroupBy: sidebarGroupBy,
-            sharedSidebarGroupBySetAt: sidebarGroupBySetAt,
+            sharedSidebarGroupBy: choice.value,
+            sharedSidebarGroupBySetAt: choice.setAt,
           },
         },
       },
       { reportFailure: false },
-    );
-  }
-}
+    ),
+});
 
 export function startSidebarGroupingSync(): () => void {
   const unsubscribes = [

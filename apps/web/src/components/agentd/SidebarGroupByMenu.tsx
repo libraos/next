@@ -1,4 +1,5 @@
 import {
+  SIDEBAR_GROUPING_LABELS,
   sidebarGroupings,
   type SidebarGrouping,
 } from "@t3tools/client-runtime/state/thread-list-grouping";
@@ -13,7 +14,7 @@ import {
   MenuRadioItemIndicator,
   MenuTrigger,
 } from "../ui/menu";
-import { chooseSidebarGrouping, SIDEBAR_GROUPING_LABELS } from "./sidebarGrouping";
+import { chooseSidebarGrouping } from "./sidebarGrouping";
 
 /** The first row of the sidebar's filter menu: how the Code list is grouped. */
 export function SidebarGroupByMenu({ grouping }: { readonly grouping: SidebarGrouping }) {

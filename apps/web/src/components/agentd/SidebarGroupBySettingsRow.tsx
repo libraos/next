@@ -1,5 +1,6 @@
 import {
   isSidebarGrouping,
+  SIDEBAR_GROUPING_LABELS,
   sidebarGroupings,
 } from "@t3tools/client-runtime/state/thread-list-grouping";
 import { T, useGT, useMessages } from "gt-react";
@@ -10,7 +11,6 @@ import { useSearchableSetting } from "../settings/settingsSearch";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import {
   chooseSidebarGrouping,
-  SIDEBAR_GROUPING_LABELS,
   useListedMachineCount,
   useSidebarGrouping,
 } from "./sidebarGrouping";

@@ -55,6 +55,7 @@ import {
   useAppearancePreferences,
 } from "./features/settings/appearance/AppearancePreferencesProvider";
 import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
+import { installSidebarGroupingSync } from "./features/threads/sidebarGrouping";
 import { RootStack, rootPathnameFromState, workspaceLocationFromState } from "./Stack";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { appAtomRegistry } from "./state/atom-registry";
@@ -298,6 +299,7 @@ const appServiceDisposers = [
   }),
   installAppearanceRuntime(),
   installAgentThreadRowLayout(),
+  installSidebarGroupingSync(),
   installSubscriptionUsageRefresh(),
   installPermissionUpdateNotice(),
   installThreadOutboxDelivery(),

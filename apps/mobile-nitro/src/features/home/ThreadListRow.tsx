@@ -306,6 +306,13 @@ const OPACITY_DIM_STYLE = { opacity: 0.55 } as const;
 const OPACITY_SYNC_STYLE = { opacity: 0.76 } as const;
 const FADE_OPACITY = 0.55;
 const SLIM_ICON_OPACITY = 0.4;
+const FOLDER_MACHINE_LAYOUT = {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 4,
+  flexShrink: 0,
+  maxWidth: 120,
+} as const;
 const SLIM_WAKE_LAYOUT = {
   flexDirection: "row" as const,
   alignItems: "center" as const,
@@ -1803,6 +1810,22 @@ function ThreadListRowView(props: ThreadRowData) {
             />
           )}
         </View>
+        {item.item.machine !== "named" || context.environmentLabel === null ? null : (
+          <View layout={FOLDER_MACHINE_LAYOUT}>
+            {context.machine === undefined ? null : (
+              <Icon name={MACHINE_SYMBOLS[context.machine]} size={11} color={tone.tertiary} />
+            )}
+            <Text
+              fontSize={12}
+              color={tone.tertiary}
+              numberOfLines={1}
+              iosRenderer="core-text"
+              layout={{ flexShrink: 1 }}
+            >
+              {context.environmentLabel}
+            </Text>
+          </View>
+        )}
         {hostPressure === null ? null : (
           <ThreadHostPressureIcon
             note={hostPressure}

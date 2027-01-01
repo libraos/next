@@ -1,3 +1,10 @@
+import { environmentProjects } from "../../state/threads.ts";
+import {
+  resolveSidebarGrouping,
+  SIDEBAR_GROUPING_LABELS,
+  sidebarGroupings,
+} from "@t3tools/client-runtime/state/thread-list-grouping";
+import { chooseSidebarGrouping } from "../home/sidebarGrouping.ts";
 import { useAtomValue } from "@effect/atom-react";
 import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
 import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
@@ -104,6 +111,11 @@ export function GeneralScreen() {
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<SettingsRoutes>>();
   const preferences = useAtomValue(preferencesAtom);
+  const projects = useAtomValue(environmentProjects.projectsAtom);
+  const grouping = resolveSidebarGrouping(
+    preferences.sidebarGroupBy,
+    new Set(projects.map((project) => project.environmentId)).size,
+  );
   return (
     <SettingsPage>
       <GroupedSection>
@@ -118,6 +130,16 @@ export function GeneralScreen() {
           chevron
           onPress={() => navigation.navigate("Language")}
         />
+      </GroupedSection>
+      <GroupedSection title={m(msg("Group by"))}>
+        {sidebarGroupings.map((option) => (
+          <ChoiceRow
+            key={option}
+            title={m(SIDEBAR_GROUPING_LABELS[option])}
+            selected={grouping === option}
+            onPress={() => chooseSidebarGrouping(option)}
+          />
+        ))}
       </GroupedSection>
       <GroupedSection
         title={m(msg("Project grouping"))}

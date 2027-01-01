@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { mSource, type M } from "gt-i18n";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -134,6 +134,77 @@ describe("buildThreadListItems", () => {
         settledOpen!.id,
       ],
     );
+  });
+
+  it("lists each machine's part of a project under its heading, also while it is closed", () => {
+    const laptop = EnvironmentId.make("laptop");
+    const studio = EnvironmentId.make("studio");
+    const project = (environmentId: EnvironmentId) => ({
+      environmentId,
+      projectId: ProjectId.make("storefront"),
+    });
+    const on = (environmentId: EnvironmentId, id: string) => ({
+      ...active!,
+      id: ThreadId.make(id),
+      projectId: ProjectId.make("storefront"),
+      environmentId,
+    });
+    const threads = [on(studio, "s"), on(laptop, "l")];
+    const rows = (collapsed: string[], folders: "machine" | "shared" | null) => {
+      const layout = buildThreadListItems({
+        threads,
+        environmentId: null,
+        searchQuery: "",
+        now: NOW,
+        selectedThreadKey: "studio:s",
+        projectFolders:
+          folders === null
+            ? null
+            : {
+                groups:
+                  folders === "shared"
+                    ? [{ key: "web", memberProjectRefs: [project(laptop), project(studio)] }]
+                    : [laptop, studio].map((id) => ({
+                        key: `web@${id}`,
+                        sectionKey: `machine:${id}`,
+                        memberProjectRefs: [project(id)],
+                      })),
+                collapsedKeys: new Set(),
+                showAllKeys: new Set(),
+              },
+        sections:
+          folders === "shared"
+            ? null
+            : {
+                grouping: "machine",
+                machineIds: [laptop, studio],
+                collapsedKeys: new Set(collapsed),
+                day: 0,
+              },
+      });
+      return buildThreadListRowItems({ ...layout, pendingTasks: [] }).map((row) =>
+        row.type === "list-thread" ? `${row.item.thread.id}:${row.item.machine}` : row.key,
+      );
+    };
+    expect(rows([], "machine")).toEqual([
+      "list-section:machine:laptop",
+      "list-project-folder:web@laptop",
+      "l:hidden",
+      "list-section:machine:studio",
+      "list-project-folder:web@studio",
+      "s:hidden",
+    ]);
+    // A closed heading keeps the open thread, as a closed shelf does.
+    expect(rows(["machine:laptop", "machine:studio"], null)).toEqual([
+      "list-section:machine:laptop",
+      "list-section:machine:studio",
+      "s:hidden",
+    ]);
+    expect(rows([], "shared").toSorted()).toEqual([
+      "l:named",
+      "list-project-folder:web",
+      "s:named",
+    ]);
   });
 
   it("lays out collapsible group headings and shares snooze wake labels", () => {

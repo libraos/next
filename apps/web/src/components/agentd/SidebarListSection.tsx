@@ -1,11 +1,13 @@
-import type { ThreadListSectionId } from "@t3tools/client-runtime/state/thread-list-grouping";
+import {
+  threadListSectionLabel,
+  type ThreadListSectionId,
+} from "@t3tools/client-runtime/state/thread-list-grouping";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import { T, useMessages } from "gt-react";
 
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { useCountFormat } from "./CodeSidebar";
-import { DATE_SECTION_LABELS, STATUS_SECTION_LABELS } from "./sidebarGrouping";
 
 export interface SidebarSectionMachine {
   readonly label: string;
@@ -63,11 +65,9 @@ export function SidebarListSection(props: {
               </span>
             ) : null}
           </span>
-        ) : id.kind === "status" ? (
-          m(STATUS_SECTION_LABELS[id.section])
-        ) : id.kind === "date" ? (
-          m(DATE_SECTION_LABELS[id.section])
-        ) : null}
+        ) : id.kind === "machine" ? null : (
+          m(threadListSectionLabel(id))
+        )}
       </CollapsibleSectionHeader>
     </li>
   );

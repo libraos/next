@@ -1,3 +1,9 @@
+import {
+  SIDEBAR_GROUPING_LABELS,
+  sidebarGroupings,
+} from "@t3tools/client-runtime/state/thread-list-grouping";
+import { useProjects } from "../../state/entities";
+import { chooseSidebarGrouping, useSidebarGrouping } from "../threads/sidebarGrouping";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
@@ -50,6 +56,10 @@ export function SettingsProjectGroupingRouteScreen() {
     ? resolveMobileProjectGroupingSettings(preferencesResult.value).sidebarProjectGroupingMode
     : null;
 
+  const grouping = useSidebarGrouping(
+    new Set(useProjects().map((project) => project.environmentId)).size,
+  );
+
   return (
     <SettingsScreen title={gt`General`}>
       <ScrollView
@@ -60,6 +70,18 @@ export function SettingsProjectGroupingRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <LanguageSettingsSection />
+        <SettingsSection title={gt`Group by`}>
+          {sidebarGroupings.map((option, index) => (
+            <SettingsChoiceRow
+              key={option}
+              label={m(SIDEBAR_GROUPING_LABELS[option])}
+              selected={preferencesReady && grouping === option}
+              separated={index > 0}
+              disabled={!preferencesReady}
+              onPress={() => chooseSidebarGrouping(option)}
+            />
+          ))}
+        </SettingsSection>
         <SettingsSection title={gt`Project grouping`}>
           {GROUPING_OPTIONS.map((option, index) => (
             <SettingsChoiceRow
