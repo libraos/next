@@ -722,6 +722,8 @@ export const LibraosGatewayPlan = Schema.Struct({
   includes: Schema.optional(Schema.Array(Schema.String)),
   /** Console's line above `includes`, such as "Everything in Plus, and:"; absent when it sends none. */
   includesLead: Schema.optionalKey(Schema.String),
+  /** `priceUsd` is for each seat, not the whole team; absent otherwise. */
+  perSeat: Schema.optionalKey(Schema.Boolean),
   state: LibraosGatewayPlanState,
 });
 export type LibraosGatewayPlan = typeof LibraosGatewayPlan.Type;
