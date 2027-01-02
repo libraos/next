@@ -91,6 +91,10 @@ export function LibraosPlansPanel({
 
   const price = (plan: LibraosGatewayPlan) => {
     const amount = formatCreditsUsd(plan.priceUsd, locale);
+    if (plan.perSeat === true)
+      return plan.interval === "year"
+        ? gt`${{ price: amount }} per seat per year`
+        : gt`${{ price: amount }} per seat per month`;
     return plan.interval === "year"
       ? gt`${{ price: amount }} per year`
       : gt`${{ price: amount }} per month`;
@@ -186,11 +190,24 @@ function PlanCard({
         plan.state === "current" ? "border-primary/40" : "border-border",
       )}
     >
-      <div className="flex items-baseline justify-between gap-x-2">
+      <div
+        className={cn(
+          "flex items-baseline justify-between gap-x-2",
+          // The longer price takes its own row where the name leaves it too little room.
+          plan.perSeat === true && "flex-wrap",
+        )}
+      >
         <p id={`${id}-name`} className={cn("min-w-0 font-medium", textColor)}>
           {plan.name}
         </p>
-        <p className="shrink-0 text-xs text-muted-foreground">{price}</p>
+        <p
+          className={cn(
+            "text-xs text-muted-foreground",
+            plan.perSeat === true ? "min-w-0" : "shrink-0",
+          )}
+        >
+          {price}
+        </p>
       </div>
       {plan.summary ? (
         <p

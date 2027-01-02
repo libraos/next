@@ -815,7 +815,7 @@ describe("a key without the budget scope", () => {
   });
 });
 
-describe("the plans' lead lines and note", () => {
+describe("the plans' lead lines, note and per-seat mark", () => {
   const plan = { id: "pro", name: "Pro", price_usd: 20, interval: "month", state: "available" };
   const read = (sent: object, answer: object) =>
     readPlansAnswer(
@@ -844,5 +844,16 @@ describe("the plans' lead lines and note", () => {
     for (const value of [null, 3, "  ", ["a"], { text: "a" }]) {
       expect(read({ lead: value }, { note: value })).toEqual(without);
     }
+  });
+
+  it("marks a price per seat only when Console sends true", () => {
+    const without = read({}, {});
+    expect(read({ per_seat: true }, {})).toMatchObject({
+      plans: { plans: [{ id: "pro", perSeat: true }] },
+    });
+    for (const value of [false, null, "true", 1, {}]) {
+      expect(read({ per_seat: value }, {})).toEqual(without);
+    }
+    expect("plans" in without && without.plans?.plans[0]).not.toHaveProperty("perSeat");
   });
 });

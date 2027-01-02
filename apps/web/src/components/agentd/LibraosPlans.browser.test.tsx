@@ -538,3 +538,63 @@ it("shows Console's lead above the lines, uncounted, and its note under the card
   expect(screen.container.textContent).toBe(withBoth.replace(lead, "").replace(note, ""));
   expect(screen.container.querySelectorAll("p:empty")).toHaveLength(0);
 });
+
+const perSeatPlans = (): LibraosGatewayPlans => {
+  const data = everyState();
+  return {
+    ...data,
+    plans: data.plans.map((plan) =>
+      plan.id === "pro" || plan.id === "personal" ? { ...plan, perSeat: true } : plan,
+    ),
+  };
+};
+
+it("says a per-seat price is per seat, by month and by year, and leaves the others as they were", async () => {
+  setup({ data: perSeatPlans() });
+  await using _screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
+  await expect
+    .element(card("Plus").getByText("$9 per seat per month", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(card("Pro").getByText("$480 per seat per year", { exact: true }))
+    .toBeVisible();
+  await expect.element(card("Team").getByText("$50 per month", { exact: true })).toBeVisible();
+  await expect.element(card("Legacy").getByText("$5 per month", { exact: true })).toBeVisible();
+});
+
+it.each(["en", "de", "ru"] as const)(
+  "keeps a per-seat price, badge and button inside a 14rem card and a narrower one (%s)",
+  async (locale) => {
+    const data = perSeatPlans();
+    setup({
+      data: {
+        ...data,
+        plans: data.plans.map((plan) => ({
+          ...plan,
+          name: `${plan.name} for teams`,
+          priceUsd: 1234.5,
+        })),
+      },
+    });
+    for (const width of ["14rem", "10rem"]) {
+      await using _screen = await render(
+        <div style={{ width }}>
+          <LibraosPlansPanel environmentId={environmentId} />
+        </div>,
+        { locale },
+      );
+      for (const name of ["Plus for teams", "Pro for teams"]) {
+        await expect.element(card(name)).toBeVisible();
+        const element = card(name).element();
+        expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+        const box = element.getBoundingClientRect();
+        for (const inside of element.querySelectorAll("p, button, [data-slot=badge]")) {
+          const { left, right, bottom } = inside.getBoundingClientRect();
+          expect(left).toBeGreaterThanOrEqual(box.left);
+          expect(right).toBeLessThanOrEqual(box.right);
+          expect(bottom).toBeLessThanOrEqual(box.bottom);
+        }
+      }
+    }
+  },
+);

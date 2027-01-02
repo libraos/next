@@ -474,6 +474,7 @@ function parsePlan(value: unknown): LibraosGatewayPlan | null {
     summary: typeof summary === "string" ? summary : "",
     ...(lines.length > 0 ? { includes: lines } : {}),
     ...(includesLead === null ? {} : { includesLead }),
+    ...(value.per_seat === true ? { perSeat: true } : {}),
     state: known ?? "unavailable",
   };
 }
