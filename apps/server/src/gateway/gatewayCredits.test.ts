@@ -814,3 +814,35 @@ describe("a key without the budget scope", () => {
     );
   });
 });
+
+describe("the plans' lead lines and note", () => {
+  const plan = { id: "pro", name: "Pro", price_usd: 20, interval: "month", state: "available" };
+  const read = (sent: object, answer: object) =>
+    readPlansAnswer(
+      200,
+      { current: null, manage_url: "/plans", plans: [{ ...plan, ...sent }], ...answer },
+      ORIGIN,
+    );
+
+  it("passes them on as Console words them", () => {
+    expect(
+      read(
+        { includes: ["Longer runs."], lead: "Everything in Plus, and:" },
+        { note: "Tax not included." },
+      ),
+    ).toMatchObject({
+      plans: {
+        plans: [{ includes: ["Longer runs."], includesLead: "Everything in Plus, and:" }],
+        note: "Tax not included.",
+      },
+    });
+  });
+
+  it("leaves out one that is missing, blank or not text, and keeps the plan", () => {
+    const without = read({}, {});
+    expect(without).toMatchObject({ plans: { plans: [{ id: "pro" }] } });
+    for (const value of [null, 3, "  ", ["a"], { text: "a" }]) {
+      expect(read({ lead: value }, { note: value })).toEqual(without);
+    }
+  });
+});

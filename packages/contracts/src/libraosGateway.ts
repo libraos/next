@@ -720,6 +720,8 @@ export const LibraosGatewayPlan = Schema.Struct({
   summary: Schema.String,
   /** Console's lines of what the plan includes, as on its Plans page; older Consoles send none. */
   includes: Schema.optional(Schema.Array(Schema.String)),
+  /** Console's line above `includes`, such as "Everything in Plus, and:"; absent when it sends none. */
+  includesLead: Schema.optionalKey(Schema.String),
   state: LibraosGatewayPlanState,
 });
 export type LibraosGatewayPlan = typeof LibraosGatewayPlan.Type;
@@ -730,6 +732,8 @@ export const LibraosGatewayPlans = Schema.Struct({
   current: Schema.NullOr(Schema.String),
   /** Console's page for changing or cancelling a plan; the app never does either. */
   manageUrl: Schema.String,
+  /** Console's one note for the whole list, shown as is under it; absent when it sends none. */
+  note: Schema.optionalKey(Schema.String),
   /** The account's models run on its company gateway; absent otherwise or from an older server. */
   gateway: Schema.optionalKey(LibraosCompanyGateway),
 });
